@@ -28,3 +28,11 @@ One NestJS process serves three origins, chosen from the `Host` header: applicat
 - Templates: no JavaScript, no `on…` or `style` attribute, no external resource, no `raw` filter. A missing value is added to the contract for all templates, never as an exception for one.
 - Tests: `*.spec.ts` next to the code, `*.e2e-spec.ts` in `backend/test/` on real MariaDB and storage. 2 workers at most.
 - Work on `dev` or a branch from it, one commit per ticket: `FOLIO-<n> <summary>`, with the version bump in every `package.json` and a `CHANGELOG.md` section.
+
+## graphify
+
+Only if `graphify-out/` exists. It is a local knowledge graph, never committed, so CI, worktrees and fresh clones do not have it: work normally there.
+
+- Before searching the code, run `graphify query "<question>"`. Use `graphify path "<A>" "<B>"` for a relation and `graphify explain "<concept>"` for one concept.
+- After changing code, run `graphify update .`.
+- The graph does not link Liquid files and does not contain CSS or SQL: search those directly.
