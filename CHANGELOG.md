@@ -2,6 +2,11 @@
 
 Versions follow `0.<n>.<ticket>`: one patch version per Jira ticket.
 
+## 0.1.4 — 2026-12-21
+
+- Playable projects run on their own origin, one per project, inside a sandboxed frame.
+- Unpublishing a project or its portfolio also hides every one of its files.
+
 ## 0.1.3 — 2026-12-21
 
 - Portfolios are rendered on the server: home, about, projects, project page and contact, in French or English.

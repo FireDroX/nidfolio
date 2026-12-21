@@ -17,7 +17,11 @@ describe('portfolio pages', () => {
       .set('Host', 'site.localhost:3000');
   }
 
-  async function changeDemo(changes: Partial<Portfolio>): Promise<void> {
+  async function changeDemo(
+    changes: Omit<Partial<Portfolio>, 'config' | 'template'> & {
+      config?: object;
+    },
+  ): Promise<void> {
     await content.database.manager.update(
       Portfolio,
       { username: 'demo' },

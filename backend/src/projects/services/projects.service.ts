@@ -4,6 +4,18 @@ import { PUBLIC_ID_PATTERN } from '../../common/variables.global.js';
 import type { Project } from '../entities/project.entity.js';
 import type { ProjectRepository } from '../persistence/project.repository.js';
 
+const UNSAFE_CHARACTERS = /[/\\\p{Cc}]/u;
+
+function isSafeSegment(segment: string, index: number, all: string[]): boolean {
+  const isTrailingSlash = segment === '' && index === all.length - 1;
+  return (
+    isTrailingSlash ||
+    (segment !== '' &&
+      !segment.startsWith('.') &&
+      !UNSAFE_CHARACTERS.test(segment))
+  );
+}
+
 @Injectable()
 export class ProjectsService {
   constructor(
@@ -23,5 +35,19 @@ export class ProjectsService {
       throw new ProjectNotFoundException();
     }
     return project;
+  }
+
+  async getPublishedFileKey(
+    publicId: string,
+    segments: string[],
+  ): Promise<string> {
+    const { bundleKey } = await this.getPublishedByPublicId(publicId);
+    if (bundleKey === null || !segments.every(isSafeSegment)) {
+      throw new ProjectNotFoundException();
+    }
+    const file = segments.join('/');
+    return file === '' || file.endsWith('/')
+      ? `${bundleKey}/${file}index.html`
+      : `${bundleKey}/${file}`;
   }
 }
