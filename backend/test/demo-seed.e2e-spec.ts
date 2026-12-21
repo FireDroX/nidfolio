@@ -65,6 +65,18 @@ describe('demo data', () => {
     }
   });
 
+  it('turns the achievements on for one of them only', async () => {
+    for (const [username, config] of [
+      ['firedrox', { version: 1, achievements: true }],
+      ['demo', { version: 1 }],
+    ] as const) {
+      const portfolio = await database.manager.findOneByOrFail(Portfolio, {
+        username,
+      });
+      expect(portfolio.config).toEqual(config);
+    }
+  });
+
   it('stores the files of each playable project under its bundle key', async () => {
     const projects = await database.manager.findBy(Project, {
       source: 'static',

@@ -57,6 +57,9 @@
           "type": "boolean"
         }
       }
+    },
+    "achievements": {
+      "type": "boolean"
     }
   },
   "$defs": {

@@ -92,7 +92,39 @@ Un texte facultatif absent vaut `null`, jamais une chaîne vide. Les adresses de
 
 Filtres propres à la plateforme : `asset_url` (fichier du modèle), `paragraphs` (découpe un texte en paragraphes), `tech_icon` (nom d'icône d'une technologie, ou `null`). `{% render 'platform/head', page: page, locales: locales %}` écrit le contenu commun du `<head>`, y compris les variables de couleurs et `style.css`. `{% render 'platform/icon', name: 'mail' %}` affiche une icône.
 
+Chaque `layout.liquid` marque son élément de copyright avec l'attribut `data-pl-copyright`, exactement une fois. La plateforme s'en sert pour les achievements ; le modèle n'écrit aucun script.
+
+`{% render 'platform/head' %}` ajoute aussi, quand le portfolio a activé les achievements, leurs données et leur script, tirés de `platform.achievements` (voir ci-dessous). Un modèle n'a rien à faire de plus.
+
 Changer ce contrat casse des modèles. Toute évolution ajoute un champ, sans en renommer ni en retirer.
+
+## Achievements intégrés
+
+Réglage `achievements` de `portfolios.config` : booléen facultatif, `false` s'il est absent. Les achievements, leurs déclencheurs et les cas impossibles sont décrits dans [achievements.md](achievements.md).
+
+Quand il est activé, la page reçoit une balise `<meta name="pl-achievements">` et le script `platform/achievements.js`. La balise contient `platform.achievements` en JSON, échappé comme tout attribut ; la variable vaut `null` quand le réglage est désactivé, et la page ne charge alors rien.
+
+| Champ | Contenu |
+|---|---|
+| `portfolio` | pseudo |
+| `page` | `home`, `about`, `projects`, `project`, `contact` ou `not_found` |
+| `project` | slug du projet affiché, ou `null` |
+| `pages` | pages visibles |
+| `projects` | slugs des projets publiés ; liste vide si la page `projects` est masquée |
+| `first_name` | prénom à taper : premier mot du nom, en minuscules, sans accents, traits d'union ni apostrophes ; `null` s'il ne reste pas au moins deux caractères, tous dans `a-z0-9` |
+| `items` | achievements possibles sur ce portfolio, Cheater compris : `key`, `emoji`, `name`, `description`, dans la langue de la page. Les indices ne sont pas envoyés |
+
+Le script ne fait aucun appel au serveur et ne pose aucun cookie. La progression reste dans le navigateur du visiteur :
+
+- `localStorage`, clé `pl-achievements:<pseudo>` : `{unlocked, pages, projects, days, visits}`. Une clé par portfolio, car ils partagent la même origine.
+- `sessionStorage`, même clé : `{elapsed}`, les secondes passées pendant la visite en cours. Une visite est une session d'onglet.
+
+Il échange deux évènements sur `window` :
+
+- `portfolio:achievement`, émis une fois par achievement débloqué, avec `detail` : `key`, `emoji`, `name`, `description`, `unlocked`, `total`. Les deux compteurs n'incluent Cheater qu'une fois débloqué.
+- `portfolio:cheater`, à déclencher à la main : efface la progression et ne laisse que Cheater.
+
+**Lost Page.** La 404 d'une adresse située sous un portfolio publié, réglage activé, charge le script avec `page` à `not_found`. Un brouillon, un portfolio suspendu et un pseudo inconnu répondent exactement la même 404, sans script.
 
 ## Sécurité
 

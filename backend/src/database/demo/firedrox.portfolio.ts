@@ -3,6 +3,7 @@ import type { DemoPortfolio } from './demo-portfolio.interface.js';
 export const FIREDROX_PORTFOLIO: DemoPortfolio = {
   accountEmail: 'firedrox@demo.invalid',
   template: 'signature',
+  settings: { achievements: true },
   profile: {
     username: 'firedrox',
     displayName: 'Adrien',

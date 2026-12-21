@@ -2,6 +2,11 @@
 
 Versions follow `0.<n>.<ticket>`: one patch version per Jira ticket.
 
+## 0.2.0 — 2026-12-22
+
+- Achievements: a new `achievements` setting, off by default, tracks the secrets a visitor finds on a portfolio, such as the Konami code or opening every project. Progress stays in the visitor's browser, separately for each portfolio, and nothing is sent to the server.
+- The firedrox demo portfolio has achievements turned on. ⚠️ Run `pnpm --filter backend seed:demo` again to get the setting on an existing demo.
+
 ## 0.1.7 — 2026-12-21
 
 - Signature template: styles for portraits, long names and projects without an image.

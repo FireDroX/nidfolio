@@ -7,6 +7,27 @@ import { type DemoContent, openDemoContent } from './support/seed-demos.js';
 
 const HOSTILE = `<script>alert(1)</script>"'><img src=x onerror=alert(1)>{{ 7 | times: 7 }}`;
 
+const ACHIEVEMENTS_SCRIPT =
+  /<script type="module" src="\/assets\/platform\/achievements\.js\?v=\w+"><\/script>/;
+const ENTITIES: Record<string, string> = {
+  '&#34;': '"',
+  '&#39;': "'",
+  '&lt;': '<',
+  '&gt;': '>',
+  '&amp;': '&',
+};
+
+function readAchievements(html: string): unknown {
+  const content = /<meta name="pl-achievements" content="([^"]*)">/.exec(
+    html,
+  )?.[1];
+  return content === undefined
+    ? null
+    : JSON.parse(
+        content.replace(/&(#34|#39|lt|gt|amp);/g, (entity) => ENTITIES[entity]),
+      );
+}
+
 describe('portfolio pages', () => {
   let app: NestExpressApplication;
   let content: DemoContent;
@@ -260,6 +281,7 @@ describe('portfolio pages', () => {
 
   it.each([
     ['/assets/platform/terminal.js', 200],
+    ['/assets/platform/achievements.js', 200],
     ['/assets/platform/fonts/inter-latin-wght-normal.woff2', 200],
     ['/assets/templates/signature/style.css', 200],
     ['/assets/templates/signature/assets/file.txt', 200],
@@ -273,5 +295,103 @@ describe('portfolio pages', () => {
     ['/assets/platform/fonts', 404],
   ])('answers %s with %i', async (url, status) => {
     expect((await visit(url)).status).toBe(status);
+  });
+
+  describe('achievements', () => {
+    const on = { version: 1, achievements: true };
+
+    it('gives their data and script to a portfolio that turned them on', async () => {
+      const home = await visit('/firedrox');
+      expect(home.text).toMatch(ACHIEVEMENTS_SCRIPT);
+      expect(readAchievements(home.text)).toMatchObject({
+        portfolio: 'firedrox',
+        page: 'home',
+        project: null,
+        pages: ['home', 'about', 'projects', 'contact'],
+        projects: ['nestwiki', 'orbite', 'pokeflip-v2', 'homelab'],
+        first_name: 'adrien',
+      });
+      expect(home.headers['content-security-policy']).toContain(
+        "script-src 'self';",
+      );
+      const project = await visit('/firedrox/projects/orbite?lang=en');
+      expect(readAchievements(project.text)).toMatchObject({
+        page: 'project',
+        project: 'orbite',
+        items: expect.arrayContaining([
+          expect.objectContaining({ key: 'explorer', name: 'Explorer' }),
+        ]) as unknown,
+      });
+    });
+
+    it('loads nothing when they are off', async () => {
+      for (const url of ['/demo', '/demo/projects/paires', '/demo/unknown']) {
+        const { text } = await visit(url);
+        expect(text, url).not.toContain('achievements');
+      }
+      await changeDemo({ config: { version: 1, achievements: false } });
+      expect((await visit('/demo')).text).not.toContain('achievements');
+      expect((await visit('/demo/unknown')).text).toBe(
+        (await visit('/nobody')).text,
+      );
+    });
+
+    it.each([
+      '/demo/unknown',
+      '/demo/about',
+      '/demo/projects/unknown',
+      '/demo/projects/paires/extra',
+    ])('tells the 404 of %s that it is a lost page', async (url) => {
+      await changeDemo({ config: { ...on, pages: { about: false } } });
+      const response = await visit(url);
+      expect(response.status).toBe(404);
+      expect(response.text).toMatch(ACHIEVEMENTS_SCRIPT);
+      expect(readAchievements(response.text)).toMatchObject({
+        portfolio: 'demo',
+        page: 'not_found',
+        project: null,
+        pages: ['home', 'projects', 'contact'],
+      });
+      expect(response.headers['content-security-policy']).toBe(
+        (await visit('/nobody')).headers['content-security-policy'],
+      );
+    });
+
+    it.each(['draft', 'suspended'] as const)(
+      'answers the same 404 for a %s portfolio as for an unknown one',
+      async (status) => {
+        const answer = async (url: string) => {
+          const { status: code, headers, text } = await visit(url);
+          return { code, headers: { ...headers, date: undefined }, text };
+        };
+        await changeDemo({ status, config: on });
+        for (const path of ['', '/unknown', '/about', '/projects/unknown']) {
+          const hidden = await answer(`/demo${path}`);
+          expect(hidden.code).toBe(404);
+          expect(hidden.text).not.toContain('achievements');
+          expect(hidden).toEqual(await answer(`/nobody${path}`));
+        }
+      },
+    );
+
+    it('gives no portfolio data to a missing file', async () => {
+      for (const url of [
+        '/assets/platform/unknown.js',
+        '/assets/portfolios/firedrox/avatar',
+        '/assets/templates/signature/theme.json',
+      ]) {
+        const { status, text } = await visit(url);
+        expect(status).toBe(404);
+        expect(text, url).not.toContain('achievements');
+      }
+    });
+
+    it('still answers 404 when the settings cannot be read', async () => {
+      await changeDemo({ config: { version: 1, achievements: 'yes' } });
+      const response = await visit('/demo/unknown');
+      expect(response.status).toBe(404);
+      expect(response.text).toContain('Page introuvable');
+      expect(response.text).not.toContain('achievements');
+    });
   });
 });

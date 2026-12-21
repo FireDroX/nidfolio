@@ -79,6 +79,10 @@ export class SiteContextMapper {
     return key === 'home' || config.pages?.[key] !== false;
   }
 
+  static listVisiblePages(config: PortfolioConfig): PageKey[] {
+    return PAGE_KEYS.filter((key) => SiteContextMapper.isVisible(key, config));
+  }
+
   private static listLocales({ headline, defaultLocale }: Portfolio): Locale[] {
     return LOCALES.filter(
       (locale) => locale === defaultLocale || headline[locale]?.trim(),
@@ -87,9 +91,7 @@ export class SiteContextMapper {
 
   private map(): SiteContext | null {
     const { portfolio, content, config, pageKey, projectSlug } = this.source;
-    const visible = PAGE_KEYS.filter((key) =>
-      SiteContextMapper.isVisible(key, config),
-    );
+    const visible = SiteContextMapper.listVisiblePages(config);
     const projects = visible.includes('projects') ? this.source.projects : [];
     const project =
       pageKey === 'project'

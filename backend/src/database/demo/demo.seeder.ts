@@ -59,7 +59,7 @@ export class DemoSeeder {
       userId: user.id,
       templateId: template.id,
       status: 'published' as const,
-      config: { version: 1 },
+      config: { version: 1, ...demo.settings },
     });
     const avatarKey = demo.avatar
       ? await this.uploadImage(
