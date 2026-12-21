@@ -1,0 +1,39 @@
+# Dependencies
+**/node_modules/
+
+# Build output
+**/dist/
+**/build/
+
+# Env files (keep the .example templates tracked)
+.env
+.env.*
+!.env.example
+
+# Logs
+**/*.log
+
+# Test coverage
+**/coverage/
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# TypeScript incremental build info
+**/*.tsbuildinfo
+
+# Graphify
+graphify-out/
+
+# Claude
+.claude/
+
+# dev-* skills (local config, state and worktrees)
+.dev/
+.worktrees/
+
+# Local mission brief
+/PROMPT.md

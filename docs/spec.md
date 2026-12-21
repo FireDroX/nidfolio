@@ -1,0 +1,122 @@
+# Nidfolio : spécification
+
+## Produit
+
+Un étudiant en informatique crée un vrai site portfolio en quelques minutes pour ses candidatures de stage ou d'alternance. Il remplit son contenu une fois, choisit un modèle, et peut en changer sans rien ressaisir. Ses projets web sont **jouables directement dans la page**.
+
+| | Gratuit | Pro (après la bêta) |
+|---|---|---|
+| Projets | 5 | illimités |
+| Taille d'un projet | 25 Mo | 100 Mo |
+| Stockage | 100 Mo | 2 Go |
+| Modèle | au choix, couleurs et polices réglables | HTML/CSS modifiable, y compris via un MCP |
+
+Les limites viennent de la table `plans`, jamais du code.
+
+## Pages d'un portfolio
+
+| URL | Contenu | Masquable |
+|---|---|---|
+| `/<pseudo>` | accueil, accroche, disponibilité, projets mis en avant | non |
+| `/<pseudo>/about` | présentation, parcours, compétences | oui |
+| `/<pseudo>/projects` | liste des projets publiés | oui |
+| `/<pseudo>/projects/<slug>` | projet jouable, description, stack, contributeurs | avec `projects` |
+| `/<pseudo>/contact` | e-mail public et liens | oui |
+
+Langue : `default_locale`, ou `?lang=en` si la traduction existe. Un texte absent dans la langue demandée retombe sur la langue par défaut.
+
+Les pseudos réservés sont refusés dans le code : `admin`, `api`, `app`, `assets`, `about`, `contact`, `login`, `logout`, `projects`, `settings`, `static`, `support`, `www`, etc.
+
+## Architecture
+
+- `backend/` : NestJS + TypeORM + MariaDB 11, conventions de NestWiki. API sous `/api`, et rendu des portfolios.
+- `frontend/` : React + Vite + Tailwind + shadcn/ui. **Le dashboard uniquement**, jamais les portfolios.
+- `templates/<slug>/` : un modèle.
+- Stockage S3 (RustFS) : images et projets statiques.
+
+Trois origines, choisies selon l'en-tête `Host` et configurées par `APP_ORIGIN`, `SITE_ORIGIN` et `PROJECTS_ORIGIN`. Le nom affiché vient de `APP_NAME`.
+
+| Rôle | Développement | Production |
+|---|---|---|
+| Application et API | `localhost:3000` (API), `localhost:5173` (React) | `app.<domaine>` |
+| Portfolios | `site.localhost:3000/<pseudo>` | `<domaine>/<pseudo>` |
+| Projets jouables | `<public_id>.projects.localhost:3000` | `<public_id>.<autre domaine>` |
+
+Un hôte inconnu répond 404. En production, les projets jouables sont sur **un autre nom de domaine**, pas un sous-domaine du premier.
+
+## Modèles
+
+```
+templates/signature/
+  theme.json        nom, couleurs claires et sombres, polices, mode par défaut
+  layout.liquid     <head>, menu, pied de page
+  home.liquid  about.liquid  projects.liquid  project.liquid  contact.liquid
+  style.css
+  assets/           polices et images du modèle
+```
+
+Un modèle contient du HTML, du CSS et des variables. **Jamais de JavaScript**, de gestionnaire `onclick`, d'attribut `style`, ni de ressource externe.
+
+Les parties interactives sont des composants de la plateforme, avec leur script et un rendu correct sans JavaScript :
+
+```liquid
+{% render 'platform/project-player', project: project %}
+{% render 'platform/terminal', projects: projects, base_url: base_url %}
+{% render 'platform/hero-effect', name: 'painterly-landscape' %}
+```
+
+Les couleurs et polices sont des variables CSS communes à tous les modèles : `--bg`, `--surface`, `--ink`, `--muted`, `--accent`, `--font-display`, `--font-text`. La plateforme les écrit à partir de `theme.json`, puis des réglages de `portfolios.config`, validés par `portfolio-config.schema.json`.
+
+### Contrat : les variables d'un modèle
+
+Tout modèle reçoit exactement ces données, déjà traduites dans la langue affichée. Un modèle ne lit jamais une entité de la base.
+
+| Variable | Contenu |
+|---|---|
+| `base_url` | préfixe de tous les liens internes : `/<pseudo>`, ou vide avec un domaine personnel |
+| `locale`, `locales` | langue affichée, langues disponibles |
+| `t` | textes de l'interface (« Voir mes projets »…) |
+| `nav` | pages visibles : `key`, `label`, `url`, `current` |
+| `page` | `key`, `title`, `description`, `canonical_url` |
+| `profile` | `name`, `headline`, `bio`, `about`, `avatar_url`, `location`, `email` |
+| `availability` | `null`, ou `looking_for`, `label`, `from`, `duration_months` |
+| `links` | `kind`, `label`, `url` |
+| `path_steps` | `kind`, `title`, `place`, `started_on`, `ended_on`, `description`, `stack` |
+| `skills` | groupes : `category`, `items` |
+| `projects` | `slug`, `url`, `name`, `description`, `type`, `stack`, `image_url`, `featured`, `source` |
+| `project` | page projet : les champs ci-dessus, plus `player_url`, `repo_url`, `demo_url`, `contributors` |
+
+Changer ce contrat casse des modèles. Toute évolution ajoute un champ, sans en renommer ni en retirer.
+
+## Sécurité
+
+Le produit héberge du contenu et du code d'inconnus. Ces règles ne sont pas négociables.
+
+**Rendu Liquid**
+- `outputEscape: 'escape'`, `ownPropertyOnly: true`, `strictFilters: true`, et des valeurs pour `parseLimit`, `renderLimit` et `memoryLimit`.
+- Le filtre `raw` désactive l'échappement : un test échoue s'il apparaît dans `templates/`.
+- `about` et les descriptions sont du texte simple avec retours à la ligne. Pas de Markdown ni de HTML avant la bêta.
+
+**Portfolios** : une CSP stricte.
+```
+default-src 'none'; script-src 'self'; style-src 'self' 'nonce-…';
+img-src 'self' <origine des médias>; font-src 'self'; connect-src 'self';
+frame-src <origine des projets>; form-action 'none'; base-uri 'none';
+frame-ancestors <origine de l'application>
+```
+Le nonce ne sert qu'au bloc de variables CSS écrit par la plateforme. Aucun cookie de session sur cette origine.
+
+**Projets jouables**
+- Une origine par projet, donc sans accès au site, à l'application ni aux autres projets.
+- `sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-pointer-lock allow-popups allow-downloads"`. `allow-same-origin` n'est sûr que parce que l'origine est différente : il garde `localStorage`. Jamais `allow-top-navigation`.
+- Fichiers servis en flux depuis le S3 par le backend, avec `X-Content-Type-Options: nosniff` et `frame-ancestors` limité au site des portfolios.
+
+**ZIP (bêta)** : refuser chemins absolus, `..`, liens symboliques et archives sans `index.html` à la racine. Limiter le nombre de fichiers et la taille **réellement décompressée**, comptée pendant l'extraction. Voir `services/projectArchive.js` de `dynamic-portfolio`.
+
+**Quotas** : la base ne les bloque pas. Dans une transaction, verrouiller la ligne du portfolio (`SELECT … FOR UPDATE`), puis compter, puis insérer.
+
+**Vie privée** : pas d'IP, de user-agent ni de cookie dans les statistiques. Supprimer un compte efface ses lignes en cascade ; ses fichiers S3 sont à effacer par le code.
+
+## Schéma de base
+
+`docs/schema/001-mvp.sql`, testé sur MariaDB 10.11. `002-v2.sql` et `003-v3.sql` sont prévus pour après la bêta.

@@ -1,0 +1,44 @@
+services:
+  mariadb:
+    image: mariadb:11
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_PASSWORD:?run pnpm run env:init first}
+      MARIADB_DATABASE: ${DB_DATABASE:-nidfolio}
+    ports:
+      - "${BACKING_BIND_ADDRESS:-127.0.0.1}:${DB_PORT:-3308}:3306"
+    volumes:
+      - mariadb-data:/var/lib/mysql
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "mariadb-admin ping -h 127.0.0.1 -uroot -p$$MARIADB_ROOT_PASSWORD --silent",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  minio:
+    image: rustfs/rustfs:latest
+    restart: unless-stopped
+    command: /data
+    environment:
+      RUSTFS_ACCESS_KEY: ${MINIO_ACCESS_KEY:-nidfolio}
+      RUSTFS_SECRET_KEY: ${MINIO_SECRET_KEY:?run pnpm run env:init first}
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ENABLE: "false"
+    ports:
+      - "${BACKING_BIND_ADDRESS:-127.0.0.1}:${MINIO_PORT:-9002}:9000"
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:9000/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  mariadb-data:
+  minio-data:

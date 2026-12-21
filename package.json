@@ -1,0 +1,22 @@
+{
+  "name": "nidfolio",
+  "version": "0.1.0",
+  "description": "Multi-page developer portfolios with interchangeable templates and playable projects.",
+  "private": true,
+  "license": "UNLICENSED",
+  "author": "FireDroX",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/FireDroX/nidfolio.git"
+  },
+  "packageManager": "pnpm@11.24.0",
+  "scripts": {
+    "env:init": "node scripts/init-env.mjs",
+    "back:dev": "pnpm --filter backend start:dev",
+    "front:dev": "pnpm --filter frontend dev",
+    "build": "pnpm -r --if-present build",
+    "lint": "pnpm -r --if-present lint",
+    "test": "pnpm -r --if-present --workspace-concurrency=1 test",
+    "test:e2e": "pnpm --filter backend test:e2e"
+  }
+}

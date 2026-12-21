@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main, dev]
+  push:
+    branches: [main, dev]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# DB_PASSWORD and MINIO_SECRET_KEY are generated in the job that needs
+# them (.github/scripts/ci-secrets.sh).
+env:
+  NODE_VERSION: '24'
+  APP_NAME: Nidfolio
+  APP_ORIGIN: http://localhost:5173
+  SITE_ORIGIN: http://site.localhost:3000
+  PROJECTS_ORIGIN: http://projects.localhost:3000
+  PORT: '3000'
+  DB_HOST: 127.0.0.1
+  DB_PORT: '3308'
+  DB_USERNAME: root
+  DB_DATABASE: nidfolio
+  MINIO_ENDPOINT: 127.0.0.1
+  MINIO_PORT: '9002'
+  MINIO_ACCESS_KEY: nidfolio
+  MINIO_BUCKET: nidfolio
+  MINIO_USE_SSL: 'false'
+
+jobs:
+  checks:
+    name: lint, unit tests, build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run lint
+      - run: pnpm run test
+      - run: pnpm run build
+
+  e2e:
+    name: e2e tests (MariaDB, object storage)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Generate throwaway secrets
+        run: .github/scripts/ci-secrets.sh
+      - name: Start MariaDB and object storage
+        run: .github/scripts/test-services.sh start
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Wait for MariaDB and object storage
+        run: .github/scripts/test-services.sh wait
+      - run: pnpm run test:e2e

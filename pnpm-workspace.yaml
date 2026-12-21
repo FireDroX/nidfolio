@@ -1,0 +1,14 @@
+packages:
+  - backend
+  - frontend
+  - templates
+allowBuilds:
+  '@scarf/scarf': false
+  esbuild: true
+  msw: false
+overrides:
+  decode-uri-component: 0.5.1
+  stream-json: 3.7.0
+  '@nestjs/cli>minimatch': 11.0.10
+patchedDependencies:
+  minio@8.0.7: patches/minio@8.0.7.patch
