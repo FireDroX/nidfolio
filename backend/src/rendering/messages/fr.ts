@@ -9,6 +9,7 @@ export const FR: Messages = {
   menu: 'Menu',
   skip_to_content: 'Aller au contenu',
   language_label: 'Langue',
+  available: 'Ouvert aux propositions',
   about_title: 'À propos',
   about_link: 'En savoir plus sur moi',
   path_title: 'Parcours',
@@ -53,7 +54,7 @@ export const FR: Messages = {
   terminal_command_label: 'Nom du projet à ouvrir',
   terminal_hint: 'Tab ou → pour compléter, Entrée pour ouvrir.',
   terminal_required: 'Saisissez le nom d’un projet.',
-  terminal_not_found: 'run : le projet « %name% » n’existe pas.',
+  terminal_not_found: 'run : le projet « %name% » n’existe pas.',
   project_count: (count) => `${count} ${count > 1 ? 'projets' : 'projet'}`,
   project_types: { game: 'Jeu', webapp: 'Application web', tool: 'Outil' },
   path_kinds: {

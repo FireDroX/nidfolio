@@ -11,14 +11,14 @@ export const FIREDROX_PORTFOLIO: DemoPortfolio = {
       en: 'Web developer looking for a work-study placement',
     },
     bio: {
-      fr: 'Étudiant à l’ESGI Paris, je construis en React et Node.js. Mes projets tournent en ligne : essayez-les.',
+      fr: 'Étudiant à l’ESGI Paris, je construis en React et Node.js. Mes projets tournent en ligne : essayez-les.',
       en: 'I study at ESGI Paris and build with React and Node.js. My projects run online: try them.',
     },
     about: {
       fr: [
-        'Adrien, développeur web : je construis pour comprendre.',
+        'Adrien, développeur web : je construis pour comprendre.',
         'J’étudie l’informatique à l’ESGI Paris et je code surtout du web avec React et Node.js.',
-        'Ce portfolio est mon terrain d’essai : chaque projet s’essaie en direct. Je cherche une alternance dès septembre 2027.',
+        'Ce portfolio est mon terrain d’essai : chaque projet s’essaie en direct. Je cherche une alternance dès septembre 2027.',
       ].join('\n\n'),
       en: [
         'Adrien, a web developer who builds to understand.',
@@ -69,7 +69,7 @@ export const FIREDROX_PORTFOLIO: DemoPortfolio = {
       startedOn: '2026-08-01',
       endedOn: '2026-08-31',
       description: {
-        fr: 'Une application web de comptabilité qui garde chaque justificatif au bon endroit : gestion et stockage des pièces (MinIO / S3), et un schéma de base de données qui évolue par migrations versionnées sans casser les données (PostgreSQL / TypeORM). Travail en équipe avec Jira et un workflow Git/GitHub.',
+        fr: 'Une application web de comptabilité qui garde chaque justificatif au bon endroit : gestion et stockage des pièces (MinIO / S3), et un schéma de base de données qui évolue par migrations versionnées sans casser les données (PostgreSQL / TypeORM). Travail en équipe avec Jira et un workflow Git/GitHub.',
         en: 'A web accounting app that keeps every receipt in the right place: managing and storing documents (MinIO / S3), and a database schema that evolves through versioned migrations without breaking data (PostgreSQL / TypeORM). Teamwork with Jira and a Git/GitHub workflow.',
       },
       stack: ['NestJS', 'React', 'TypeScript', 'shadcn/ui'],
@@ -98,7 +98,7 @@ export const FIREDROX_PORTFOLIO: DemoPortfolio = {
       source: 'github',
       name: 'NestWiki - Wiki collaboratif',
       description: {
-        fr: 'Clone de WikiJS développé de zéro (NestJS/TypeORM/MySQL + React) : pages versionnées, permissions par rôle, recherche full-text et connecteur MCP en OAuth 2.0.',
+        fr: 'Clone de WikiJS développé de zéro (NestJS/TypeORM/MySQL + React) : pages versionnées, permissions par rôle, recherche full-text et connecteur MCP en OAuth 2.0.',
         en: 'A WikiJS-inspired wiki built from scratch (NestJS/TypeORM/MySQL + React): append-only page versioning, role-based permissions, full-text search and an OAuth 2.0 MCP connector.',
       },
       type: 'webapp',
@@ -116,7 +116,7 @@ export const FIREDROX_PORTFOLIO: DemoPortfolio = {
       source: 'static',
       name: 'Orbite',
       description: {
-        fr: 'Un jeu d’adresse à un seul bouton, écrit en JavaScript sans bibliothèque : changez d’orbite pour attraper les éclats et éviter les débris. Le meilleur score reste enregistré dans le navigateur.',
+        fr: 'Un jeu d’adresse à un seul bouton, écrit en JavaScript sans bibliothèque : changez d’orbite pour attraper les éclats et éviter les débris. Le meilleur score reste enregistré dans le navigateur.',
         en: 'A one-button skill game written in JavaScript without any library: switch orbits to catch the sparks and avoid the debris. The best score is kept in the browser.',
       },
       type: 'game',
@@ -132,7 +132,7 @@ export const FIREDROX_PORTFOLIO: DemoPortfolio = {
       source: 'link',
       name: 'Pokeflip V2',
       description: {
-        fr: 'Refonte complète de PokeFlip : migration vers Vite et MySQL, nouvelle DA responsive, multijoueur Socket.IO fiabilisé, profils enrichis avec succès et couleurs animées, mentions légales revues et déploiement Docker corrigé.',
+        fr: 'Refonte complète de PokeFlip : migration vers Vite et MySQL, nouvelle DA responsive, multijoueur Socket.IO fiabilisé, profils enrichis avec succès et couleurs animées, mentions légales revues et déploiement Docker corrigé.',
         en: 'Complete rebuild of PokeFlip: migration to Vite and MySQL, new responsive design, reliable Socket.IO multiplayer, enhanced profiles with achievements and animated colors, updated legal pages and improved Docker deployment.',
       },
       type: 'game',
@@ -148,7 +148,7 @@ export const FIREDROX_PORTFOLIO: DemoPortfolio = {
       source: 'link',
       name: 'Homelab',
       description: {
-        fr: 'Le schéma interactif de mon homelab Proxmox : suis une requête vers addrien.fr, wiki.addrien.fr ou url.addrien.fr, de Cloudflare au conteneur, par un tunnel sortant chiffré. Aucun port ouvert à la maison : essaie l’accès direct.',
+        fr: 'Le schéma interactif de mon homelab Proxmox : suis une requête vers addrien.fr, wiki.addrien.fr ou url.addrien.fr, de Cloudflare au conteneur, par un tunnel sortant chiffré. Aucun port ouvert à la maison : essaie l’accès direct.',
         en: 'An interactive map of my Proxmox homelab: follow a request to addrien.fr, wiki.addrien.fr or url.addrien.fr from Cloudflare down to its container, through an encrypted outbound tunnel. No port is open at home: try the direct route.',
       },
       type: 'tool',

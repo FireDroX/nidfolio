@@ -1,0 +1,77 @@
+{% layout 'layout' %}
+{% block content %}
+{%- assign projects_page = nav | where: 'key', 'projects' | first -%}
+{%- assign contact_page = nav | where: 'key', 'contact' | first -%}
+{%- assign about_page = nav | where: 'key', 'about' | first -%}
+{%- assign school = path_steps | where: 'kind', 'education' | first -%}
+{%- assign featured = projects | where: 'featured', true -%}
+{%- if featured.size == 0 %}{% assign featured = projects %}{% endif -%}
+<section class="hero hero--statement home-hero" aria-labelledby="home-hero-title">
+  {% render 'platform/hero-effect', name: 'painterly-landscape' %}
+  <div class="wrap">
+    <div class="hero-text hero__in">
+      <div>
+        {% if availability %}<p class="home-online">{{ t.available }}<span aria-hidden="true"></span></p>{% endif %}
+        <h1 id="home-hero-title">
+          <span class="home-hero__name{% if profile.name.size > 30 %} home-hero__name--longest{% elsif profile.name.size > 12 %} home-hero__name--long{% endif %}">{{ profile.name }}</span>
+          <span class="home-hero__role">{{ profile.headline }}</span>
+        </h1>
+        {% if profile.bio %}<p class="hero__lead">{{ profile.bio }}</p>{% endif %}
+        <div class="btn-row">
+          {% if projects.size > 0 %}<a class="btn btn--primary" href="{{ projects_page.url }}">{{ t.view_projects }}</a>
+          {% if contact_page %}<a class="btn btn--secondary" href="{{ contact_page.url }}">{{ t.contact_title }}</a>{% endif -%}
+          {% elsif contact_page %}<a class="btn btn--primary" href="{{ contact_page.url }}">{{ t.contact_title }}</a>{% endif %}
+        </div>
+      </div>
+      {% if school or skills.size > 0 or availability or profile.location -%}
+      <dl class="hero__facts" aria-label="{{ t.facts_label }}">
+        {% if school %}<div class="home-fact--wide"><dt>{{ t.fact_school }}</dt><dd>{{ school.place }}</dd></div>{% endif %}
+        {% if skills.size > 0 %}<div class="home-fact--wide"><dt>{{ t.fact_stack }}</dt><dd>{% for group in skills limit: 2 %}{% unless forloop.first %}, {% endunless %}{{ group.items.first }}{% endfor %}</dd></div>{% endif %}
+        {% if availability %}<div><dt>{{ availability.type_label }}</dt><dd>{{ availability.from_label }}{% if availability.duration_label %} · {{ availability.duration_label }}{% endif %}</dd></div>{% endif %}
+        {% if profile.location %}<div><dt>{{ t.fact_location }}</dt><dd>{{ profile.location }}</dd></div>{% endif %}
+      </dl>
+      {%- endif %}
+    </div>
+  </div>
+</section>
+{% if projects.size > 0 %}
+<section id="terminal">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>{{ t.terminal_title }}</h2>
+      <p>{{ t.terminal_text }}</p>
+    </div>
+    {% render 'platform/terminal', projects: projects, base_url: base_url %}
+  </div>
+</section>
+<section id="selection">
+  <div class="wrap">
+    <div class="section-head section-head--row">
+      <h2>{{ t.selected_projects }}</h2>
+      <a class="btn btn--secondary" href="{{ projects_page.url }}">{{ t.all_projects }}</a>
+    </div>
+    <ul class="home-selection">
+      {% for project in featured limit: 3 -%}
+      <li><a class="card preview" href="{{ project.url }}">
+        <div class="panel panel--top">{% render 'partials/thumbnail', project: project %}</div>
+        <h3>{{ project.name }}</h3>
+        <p>{{ project.description | paragraphs | first }}</p>
+        {% render 'partials/tech-stack', stack: project.stack, class: 'preview__stack' %}
+        <span class="preview__badge">{% if project.playable %}<i aria-hidden="true"></i>{{ t.playable }}{% else %}{{ project.type_label | default: project.date_label }}{% endif %}</span>
+      </a></li>
+      {% endfor %}
+    </ul>
+  </div>
+</section>
+{% elsif about_page and profile.about %}
+<section id="about">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>{{ t.about_title }}</h2>
+      <p>{{ profile.about | paragraphs | first }}</p>
+    </div>
+    <div class="btn-row"><a class="btn btn--secondary" href="{{ about_page.url }}">{{ t.about_link }}</a></div>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,53 @@
+{% layout 'layout' %}
+{% block content %}
+{%- assign projects_page = nav | where: 'key', 'projects' | first -%}
+<section class="hero project-stage{% unless project.player_url or project.image_url %} project-stage--text{% endunless %}">
+  <div class="wrap">
+    <div class="hero-text project-stage__layout">
+      <header class="project-hero">
+        <a href="{{ projects_page.url }}" class="project-hero__back">{% render 'platform/icon', name: 'back' %}{{ t.project_back }}</a>
+        <div class="project-hero__main">
+          <div>
+            <h1>{{ project.name }}</h1>
+            <p class="project-hero__facts">{% if project.type_label %}{{ project.type_label }} · {% endif %}{% if project.playable %}{{ t.playable }} · {% endif %}<time datetime="{{ project.created_on }}">{{ project.date_label }}</time></p>
+            {% render 'partials/tech-stack', stack: project.stack, class: 'project-hero__stack' %}
+          </div>
+          <div class="btn-row">
+            {% if project.player_url %}<a class="btn btn--primary" href="{{ project.player_url }}" target="_blank" rel="noopener noreferrer">{{ t.project_open }}</a>
+            {% elsif project.demo_url %}<a class="btn btn--primary" href="{{ project.demo_url }}" target="_blank" rel="noopener noreferrer">{{ t.project_demo }}</a>{% endif %}
+            {% if project.repo_url %}<a class="btn btn--secondary" href="{{ project.repo_url }}" target="_blank" rel="noopener noreferrer">{{ t.project_code }}</a>{% endif %}
+          </div>
+        </div>
+      </header>
+      {% if project.player_url %}{% render 'platform/project-player', project: project %}
+      {% elsif project.image_url %}<div class="project-stage__picture"><img src="{{ project.image_url }}" alt=""></div>{% endif %}
+    </div>
+  </div>
+</section>
+<section id="about">
+  <div class="wrap">
+    <div class="grid project-about">
+      <div class="span-6 project-case">
+        <h2>{{ t.project_about }}</h2>
+        {% assign story = project.description | paragraphs %}{% for paragraph in story %}<p>{{ paragraph }}</p>
+        {% endfor %}
+        {% if project.contributors.size > 0 -%}
+        <div class="project-case__block">
+          <h3>{{ t.project_contributors }}</h3>
+          <ul class="contributor-avatars">
+            {% for person in project.contributors -%}
+            <li>{% if person.url %}<a href="{{ person.url }}" target="_blank" rel="noopener noreferrer">{% else %}<span>{% endif %}<b aria-hidden="true">{{ person.name | slice: 0 | upcase }}</b>{{ person.name }}{% if person.url %}</a>{% else %}</span>{% endif %}</li>
+            {% endfor %}
+          </ul>
+        </div>
+        {%- endif %}
+        <div class="btn-row">
+          {% if project.player_url and project.demo_url %}<a class="btn btn--primary" href="{{ project.demo_url }}" target="_blank" rel="noopener noreferrer">{{ t.project_demo }}</a>{% endif %}
+          <a class="btn btn--secondary" href="{{ projects_page.url }}">{{ t.project_back }}</a>
+        </div>
+      </div>
+      {% if project.player_url and project.image_url %}<div class="card project-about__thumb span-6 start-7"><img src="{{ project.image_url }}" alt="" loading="lazy" decoding="async"></div>{% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}

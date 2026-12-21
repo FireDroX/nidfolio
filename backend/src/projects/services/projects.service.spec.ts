@@ -1,4 +1,3 @@
-import type { Project } from '../entities/project.entity.js';
 import { createPublicId } from '../public-id.js';
 import { ProjectsService } from './projects.service.js';
 

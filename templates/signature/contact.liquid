@@ -1,0 +1,19 @@
+{% layout 'layout' %}
+{% block content %}
+<section class="hero home-contact" aria-labelledby="contact-title">
+  <div class="wrap">
+    <div class="hero-text grid home-contact__grid">
+      <div class="closing__cta close--type span-6">
+        <div class="section-head">
+          {% if availability %}<p class="home-online">{{ availability.label }}<span aria-hidden="true"></span></p>{% endif %}
+          <h1 id="contact-title">{{ t.contact_title }}</h1>
+          {% if profile.email %}<p>{{ t.contact_text }}</p>{% endif %}
+        </div>
+        {% if profile.email %}<a class="btn btn--primary" href="mailto:{{ profile.email }}">{{ t.contact_mail }}</a>
+        <p class="contact-address">{{ profile.email }}{% if profile.location %} · {{ profile.location }}{% endif %}</p>{% endif %}
+      </div>
+      {% if links.size > 0 %}{% render 'partials/links', links: links, class: 'span-6 start-7' %}{% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}

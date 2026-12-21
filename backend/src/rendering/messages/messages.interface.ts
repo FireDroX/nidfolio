@@ -7,6 +7,7 @@ export const TEMPLATE_MESSAGE_KEYS = [
   'menu',
   'skip_to_content',
   'language_label',
+  'available',
   'about_title',
   'about_link',
   'path_title',

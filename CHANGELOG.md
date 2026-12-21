@@ -2,6 +2,12 @@
 
 Versions follow `0.<n>.<ticket>`: one patch version per Jira ticket.
 
+## 0.1.5 — 2026-12-21
+
+- Signature template: the design of addrien.fr as Liquid and CSS, in light and dark, readable without JavaScript.
+- Shared components: project terminal, animated hero background and project player.
+- A test forbids scripts, inline styles and external resources in every template.
+
 ## 0.1.4 — 2026-12-21
 
 - Playable projects run on their own origin, one per project, inside a sandboxed frame.

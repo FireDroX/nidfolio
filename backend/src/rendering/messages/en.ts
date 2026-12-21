@@ -9,6 +9,7 @@ export const EN: Messages = {
   menu: 'Menu',
   skip_to_content: 'Skip to content',
   language_label: 'Language',
+  available: 'Open to offers',
   about_title: 'About',
   about_link: 'More about me',
   path_title: 'Path',

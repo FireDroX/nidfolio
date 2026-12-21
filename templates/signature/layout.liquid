@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="{{ locale }}" data-type="software" data-radius="soft" data-buttons="pill" data-motion>
+<head>
+{% render 'platform/head', page: page, locales: locales %}
+</head>
+<body>
+<a class="skip-link" href="#content">{{ t.skip_to_content }}</a>
+<header class="nav nav--centre">
+  <div class="wrap nav__bar">
+    <a href="{{ nav.first.url }}" class="nav__logo"><span class="mark" data-mark="stack" aria-hidden="true"></span><span class="nav__name">{{ profile.name }}</span></a>
+    <details class="nav__sheet">
+      <summary class="nav__toggle" aria-label="{{ t.menu }}"><span class="nav__burger" aria-hidden="true"></span></summary>
+    </details>
+    <nav class="nav__links" aria-label="{{ t.nav_label }}">
+      {% for item in nav -%}
+      <div class="nav__item"><a href="{{ item.url }}" class="nav__link"{% if item.current %} aria-current="page"{% endif %}>{{ item.label }}</a></div>
+      {% endfor %}
+    </nav>
+    {% if locales.size > 1 -%}
+    <div class="nav__actions">
+      <nav class="nav__lang" aria-label="{{ t.language_label }}">
+        {%- for option in locales %}<a href="{{ option.url }}" lang="{{ option.code }}" hreflang="{{ option.code }}" title="{{ option.label }}"{% if option.current %} aria-current="true"{% endif %}>{{ option.code | upcase }}</a>{% endfor -%}
+      </nav>
+    </div>
+    {%- endif %}
+  </div>
+</header>
+<main id="content" class="{{ page.key }}-page">
+{% block content %}{% endblock %}
+</main>
+<footer class="footer">
+  <div class="wrap">
+    <div class="grid">
+      <div class="span-6 stack-4">
+        <a href="{{ nav.first.url }}" class="nav__logo"><span class="mark" data-mark="stack" aria-hidden="true"></span><span class="nav__name">{{ profile.name }}</span></a>
+        <p class="footer__lede">{{ profile.headline }}</p>
+      </div>
+      <div class="span-3 footer__col">
+        <h3>{{ t.footer_navigation }}</h3>
+        <ul>
+          {% for item in nav %}<li><a href="{{ item.url }}">{{ item.label }}</a></li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% if profile.email or links.size > 0 -%}
+      <div class="span-3 footer__col">
+        <h3>{{ t.footer_contact }}</h3>
+        <ul>
+          {% if profile.email %}<li><a href="mailto:{{ profile.email }}">{{ profile.email }}</a></li>{% endif %}
+          {% for link in links limit: 4 %}<li><a href="{{ link.url }}" target="_blank" rel="noopener noreferrer">{{ link.label }}</a></li>
+          {% endfor %}
+        </ul>
+      </div>
+      {%- endif %}
+    </div>
+    <div class="footer__legal">
+      <span>&copy; {{ 'now' | date: '%Y' }} {{ profile.name }}</span>
+      <span>{{ t.made_with }}</span>
+    </div>
+  </div>
+</footer>
+</body>
+</html>
