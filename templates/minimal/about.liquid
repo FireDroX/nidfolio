@@ -1,0 +1,36 @@
+{% layout 'layout' %}
+{% block content %}
+{%- assign story = profile.about | default: profile.bio | paragraphs -%}
+<section class="row row--first">
+  <h1>{{ t.about_title }}</h1>
+  <div class="prose">
+    {% if profile.avatar_url %}<img class="portrait" src="{{ profile.avatar_url }}" alt="{{ profile.name }}">{% endif %}
+    {% for paragraph in story %}<p>{{ paragraph }}</p>
+    {% else %}<p>{{ profile.headline }}</p>{% endfor %}
+  </div>
+</section>
+{% if path_steps.size > 0 -%}
+<section class="row">
+  <h2>{{ t.path_title }}</h2>
+  <ol class="path">
+    {% for step in path_steps -%}
+    <li>
+      <p class="path-when">{{ step.period | default: step.kind_label }}</p>
+      <div>
+        <h3>{{ step.title }}</h3>
+        <p class="path-where">{{ step.kind_label }} · {{ step.place }}</p>
+        {% if step.description %}<p>{{ step.description }}</p>{% endif %}
+        {% if step.stack.size > 0 %}<p class="path-where">{{ step.stack | join: ', ' }}</p>{% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ol>
+</section>
+{%- endif %}
+{% if skills.size > 0 -%}
+<section class="row">
+  <h2>{{ t.skills_title }}</h2>
+  {% render 'partials/skills', skills: skills %}
+</section>
+{%- endif %}
+{% endblock %}
