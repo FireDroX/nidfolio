@@ -1,0 +1,35 @@
+# Dependencies
+node_modules/
+pnpm-lock.yaml
+
+# Build output
+dist/
+build/
+coverage/
+
+# Env files
+.env*
+
+# Local tooling and worktrees
+.worktrees/
+.dev/
+.claude/
+graphify-out/
+
+# Local mission briefs
+/PROMPT.md
+/prompt-*.md
+
+# Images and fonts
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.webp
+*.avif
+*.svg
+*.ico
+*.woff
+*.woff2
+*.ttf
+*.otf
