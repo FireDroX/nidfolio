@@ -28,6 +28,7 @@ Point de départ : la v1 (EPIC-1) affiche deux portfolios de démo, avec deux mo
 - Lien discret « créé avec Nidfolio ».
 - Page d'accueil du produit, page 404, mentions légales, confidentialité, conditions d'utilisation.
 - Accessibilité et performances des deux modèles sur mobile.
+- Achievements intégrés, désactivés par défaut : voir [achievements.md](achievements.md).
 
 ## EPIC-6 : Sécurité et modération
 - Bouton « Signaler » sur chaque portfolio et chaque projet, protégé contre l'abus.
@@ -45,3 +46,4 @@ Point de départ : la v1 (EPIC-1) affiche deux portfolios de démo, avec deux mo
 - V2 : CV en PDF, suivi des ouvertures, score du portfolio.
 - V3 : modèles de la communauté.
 - Paiement, offre Pro, domaine personnel, MCP.
+- Achievements personnalisés, avec l'offre Pro : voir [achievements.md](achievements.md#achievements-personnalisés-offre-pro-hors-bêta).

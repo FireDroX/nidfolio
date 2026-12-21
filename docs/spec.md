@@ -25,6 +25,8 @@ Les limites viennent de la table `plans`, jamais du code.
 
 Langue : `default_locale`, ou `?lang=en` si la traduction existe. Un texte absent dans la langue demandée retombe sur la langue par défaut.
 
+Une page cachée facultative, `/<pseudo>/achievements`, est prévue pour la bêta : déclencheurs, réglage, confidentialité et suite Pro sont décrits dans [achievements.md](achievements.md).
+
 Les pseudos réservés sont refusés dans le code : `admin`, `api`, `app`, `assets`, `about`, `contact`, `login`, `logout`, `projects`, `settings`, `static`, `support`, `www`, etc.
 
 ## Architecture
