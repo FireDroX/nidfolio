@@ -1,5 +1,5 @@
-import { DataSource } from 'typeorm';
-import dataSource from '../src/config/data-source.js';
+import type { DataSource } from 'typeorm';
+import { openTestDatabase } from './support/test-database.js';
 
 const CHECK_FAILED = /CONSTRAINT `ck_\w+` failed/;
 
@@ -41,12 +41,7 @@ describe('database schema', () => {
   }
 
   beforeAll(async () => {
-    dataSource.setOptions({
-      database: process.env.DB_DATABASE,
-      entities: [],
-      migrations: [],
-    });
-    database = await dataSource.initialize();
+    database = await openTestDatabase();
     const [template]: { id: number }[] = await database.query(
       "SELECT id FROM templates WHERE slug = 'signature'",
     );

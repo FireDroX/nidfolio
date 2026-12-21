@@ -2,6 +2,12 @@
 
 Versions follow `0.<n>.<ticket>`: one patch version per Jira ticket.
 
+## 0.1.2 — 2026-12-21
+
+- Two demo portfolios with `pnpm --filter backend seed:demo`: a real one in French and English, and a fictional student in French.
+- Two small games written for the demo, Orbite and Paires. Each keeps its best score in the browser.
+- Images and playable projects are kept in the object storage.
+
 ## 0.1.1 — 2026-12-21
 
 - Database schema: plans, accounts, templates, portfolios, projects and reports, created by a reversible migration.

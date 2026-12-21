@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Paires</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Paires</h1>
+        <p>Coups <output id="moves">0</output></p>
+        <p>Record <output id="best">aucun</output></p>
+        <button id="restart" type="button">Nouvelle partie</button>
+      </header>
+      <div id="board" role="group" aria-label="Cartes"></div>
+      <p id="status" role="status">Retrouvez les huit paires en un minimum de coups.</p>
+    </main>
+    <script src="game.js"></script>
+  </body>
+</html>

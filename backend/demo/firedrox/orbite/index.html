@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Orbite</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <canvas id="space" aria-hidden="true"></canvas>
+    <div class="hud">
+      <p><span data-t="score">Score</span> <output id="score">0</output></p>
+      <p><span data-t="best">Record</span> <output id="best">0</output></p>
+    </div>
+    <button id="panel" type="button">
+      <strong id="title">Orbite</strong>
+      <span id="rules" data-t="rules"></span>
+      <span class="action" id="action" data-t="start"></span>
+    </button>
+    <script src="game.js"></script>
+  </body>
+</html>
