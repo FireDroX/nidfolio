@@ -2,6 +2,10 @@
 
 Versions follow `0.<n>.<ticket>`: one patch version per Jira ticket.
 
+## 0.1.7 — 2026-12-21
+
+- Signature template: styles for portraits, long names and projects without an image.
+
 ## 0.1.6 — 2026-12-21
 
 - Minimal template: a light, typographic design with the same pages and content, and no effect.

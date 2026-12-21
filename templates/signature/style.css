@@ -359,6 +359,9 @@ main > :is(.hero) {
   .start-7 {
     grid-column-start: 7;
   }
+  .start-10 {
+    grid-column-start: 10;
+  }
 }
 .section-head {
   max-width: 760px;
@@ -2020,7 +2023,6 @@ main > section#parcours {
   font-size: var(--t-label);
   font-weight: 560;
 }
-
 .skip-link {
   position: fixed;
   top: var(--s-2);
@@ -2155,6 +2157,15 @@ main > section.hero > .wrap {
   overflow-wrap: anywhere;
 }
 
+.home-hero__name--long {
+  font-size: clamp(48px, min(7vw, 16svh), 112px);
+}
+
+.home-hero__name--longest {
+  font-size: clamp(34px, min(4.4vw, 10svh), 64px);
+  line-height: 1;
+}
+
 .preview > .panel {
   overflow: hidden;
 }
@@ -2170,6 +2181,21 @@ main > section.hero > .wrap {
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 4;
+}
+
+.thumbnail-letter {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  background: color-mix(in oklab, var(--accent) 14%, var(--surface));
+  color: var(--accent);
+  font: 500 56px/1 var(--font-display);
+}
+
+.project-card__media > .thumbnail-letter {
+  position: absolute;
+  inset: 0;
 }
 
 .project-card__meta {
@@ -2196,6 +2222,14 @@ main > section.hero > .wrap {
   letter-spacing: 0;
 }
 
+.about-portrait {
+  align-self: center;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--r-lg);
+  object-fit: cover;
+}
+
 .projects-mosaic-frame {
   min-height: 20rem;
 }
@@ -2208,9 +2242,17 @@ main > section.hero > .wrap {
   grid-column: span 3;
 }
 
+.projects-mosaic li:nth-child(3):last-child {
+  grid-column: 1 / -1;
+}
+
 .projects-mosaic li:nth-child(n + 3):has(~ li:nth-child(4):last-child),
 .projects-mosaic li:nth-child(4):last-child {
   grid-column: span 3;
+}
+
+.projects-mosaic:has(li:nth-child(2):last-child) {
+  grid-template-rows: minmax(0, 1fr);
 }
 
 .project-stage .pl-player,
@@ -2233,6 +2275,10 @@ main > section.hero > .wrap {
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+
+main > section.project-stage--text {
+  min-height: 0;
 }
 
 .project-hero__main .btn-row {
@@ -2304,9 +2350,25 @@ main > section.hero > .wrap {
   margin-bottom: 0;
 }
 
+@media (max-width: 1023px) {
+  .about-portrait {
+    grid-column: 1 / -1;
+    max-width: 12rem;
+    order: -1;
+  }
+}
+
 @media (max-width: 639px) {
   .home-hero .hero__facts > .home-fact--wide {
     display: none;
+  }
+
+  .home-hero__name--long {
+    font-size: clamp(44px, 14vw, 64px);
+  }
+
+  .home-hero__name--longest {
+    font-size: 32px;
   }
 
   .btn-row > .btn--secondary {
@@ -2325,4 +2387,13 @@ main > section.hero > .wrap {
   .contributor-avatars li > * {
     min-height: 44px;
   }
+}
+
+h1 {
+  hyphens: manual;
+  -webkit-hyphens: manual;
+}
+
+main > section.projects-hero:not(:has(.hero-visual)) {
+  min-height: 0;
 }
