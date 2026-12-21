@@ -1,0 +1,21 @@
+{
+  "name": "Minimal",
+  "mode": "auto",
+  "colors": {
+    "dark": {
+      "bg": "#131417",
+      "surface": "#1d1f24",
+      "ink": "#eceef2",
+      "muted": "#a2a7b3",
+      "accent": "#9aa8ff"
+    },
+    "light": {
+      "bg": "#ffffff",
+      "surface": "#f3f4f7",
+      "ink": "#14161c",
+      "muted": "#5b606d",
+      "accent": "#2a3bd0"
+    }
+  },
+  "fonts": { "display": "inter", "text": "inter" }
+}

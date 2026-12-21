@@ -1,0 +1,162 @@
+import type { DemoPortfolio } from './demo-portfolio.interface.js';
+
+export const FIREDROX_PORTFOLIO: DemoPortfolio = {
+  accountEmail: 'firedrox@demo.invalid',
+  template: 'signature',
+  profile: {
+    username: 'firedrox',
+    displayName: 'Adrien',
+    headline: {
+      fr: 'Développeur web, je cherche une alternance',
+      en: 'Web developer looking for a work-study placement',
+    },
+    bio: {
+      fr: 'Étudiant à l’ESGI Paris, je construis en React et Node.js. Mes projets tournent en ligne : essayez-les.',
+      en: 'I study at ESGI Paris and build with React and Node.js. My projects run online: try them.',
+    },
+    about: {
+      fr: [
+        'Adrien, développeur web : je construis pour comprendre.',
+        'J’étudie l’informatique à l’ESGI Paris et je code surtout du web avec React et Node.js.',
+        'Ce portfolio est mon terrain d’essai : chaque projet s’essaie en direct. Je cherche une alternance dès septembre 2027.',
+      ].join('\n\n'),
+      en: [
+        'Adrien, a web developer who builds to understand.',
+        'I study computer science at ESGI Paris and mostly write web code with React and Node.js.',
+        'This portfolio is my testing ground: every project can be tried live. I am looking for a work-study placement from September 2027.',
+      ].join('\n\n'),
+    },
+    location: 'Paris',
+    contactEmail: 'contact@addrien.fr',
+    defaultLocale: 'fr',
+    lookingFor: 'apprenticeship',
+    availableFrom: '2027-09-01',
+    durationMonths: null,
+  },
+  links: [
+    { kind: 'github', label: 'GitHub', url: 'https://github.com/FireDroX' },
+    {
+      kind: 'linkedin',
+      label: 'LinkedIn',
+      url: 'https://www.linkedin.com/in/adrien-pourlier/',
+    },
+    { kind: 'other', label: 'Fiverr', url: 'https://fr.fiverr.com/s/GzV441Z' },
+    { kind: 'other', label: 'Ko-fi', url: 'https://ko-fi.com/addrien' },
+  ],
+  pathSteps: [
+    {
+      kind: 'education',
+      title: {
+        fr: 'Bachelor Informatique',
+        en: 'Bachelor in Computer Science',
+      },
+      place: 'ESGI Paris 12e',
+      startedOn: '2025-09-01',
+      endedOn: null,
+      description: {
+        fr: 'Programmation en C, développement web en HTML/CSS et PHP, algorithmique.',
+        en: 'C programming, web development with HTML/CSS and PHP, algorithms.',
+      },
+      stack: [],
+    },
+    {
+      kind: 'experience',
+      title: {
+        fr: 'Stage développeur fullstack',
+        en: 'Full-stack developer internship',
+      },
+      place: 'CHASSOCIES · Ctrl-Alt-Debt, Paris',
+      startedOn: '2026-08-01',
+      endedOn: '2026-08-31',
+      description: {
+        fr: 'Une application web de comptabilité qui garde chaque justificatif au bon endroit : gestion et stockage des pièces (MinIO / S3), et un schéma de base de données qui évolue par migrations versionnées sans casser les données (PostgreSQL / TypeORM). Travail en équipe avec Jira et un workflow Git/GitHub.',
+        en: 'A web accounting app that keeps every receipt in the right place: managing and storing documents (MinIO / S3), and a database schema that evolves through versioned migrations without breaking data (PostgreSQL / TypeORM). Teamwork with Jira and a Git/GitHub workflow.',
+      },
+      stack: ['NestJS', 'React', 'TypeScript', 'shadcn/ui'],
+    },
+    {
+      kind: 'next',
+      title: { fr: 'Alternance recherchée', en: 'Work-study wanted' },
+      place: 'Paris',
+      startedOn: '2027-09-01',
+      endedOn: null,
+      description: {
+        fr: 'Dès septembre 2027, à raison d’une semaine d’école pour trois en entreprise.',
+        en: 'From September 2027, with one week at school for three at the company.',
+      },
+      stack: [],
+    },
+  ],
+  skills: {
+    Frontend: ['React', 'JavaScript', 'TypeScript', 'HTML', 'CSS', 'Tailwind'],
+    Backend: ['Node', 'Express', 'Nest', 'PHP', 'MySQL', 'PostgreSQL'],
+    Outils: ['VS Code', 'Docker', 'Git', 'GitHub', 'Cloudflare', 'WebStorm'],
+  },
+  projects: [
+    {
+      slug: 'nestwiki',
+      source: 'github',
+      name: 'NestWiki - Wiki collaboratif',
+      description: {
+        fr: 'Clone de WikiJS développé de zéro (NestJS/TypeORM/MySQL + React) : pages versionnées, permissions par rôle, recherche full-text et connecteur MCP en OAuth 2.0.',
+        en: 'A WikiJS-inspired wiki built from scratch (NestJS/TypeORM/MySQL + React): append-only page versioning, role-based permissions, full-text search and an OAuth 2.0 MCP connector.',
+      },
+      type: 'webapp',
+      stack: ['React', 'TypeScript', 'NestJS'],
+      contributors: ['FireDroX', 'Claude'],
+      repoUrl: 'https://github.com/FireDroX/nestwiki',
+      demoUrl: 'https://wiki.addrien.fr',
+      githubRepoId: '1350531478',
+      featured: true,
+      createdOn: '2026-09-17',
+      image: 'nestwiki.webp',
+    },
+    {
+      slug: 'orbite',
+      source: 'static',
+      name: 'Orbite',
+      description: {
+        fr: 'Un jeu d’adresse à un seul bouton, écrit en JavaScript sans bibliothèque : changez d’orbite pour attraper les éclats et éviter les débris. Le meilleur score reste enregistré dans le navigateur.',
+        en: 'A one-button skill game written in JavaScript without any library: switch orbits to catch the sparks and avoid the debris. The best score is kept in the browser.',
+      },
+      type: 'game',
+      stack: ['JavaScript', 'HTML', 'CSS'],
+      contributors: ['FireDroX', 'Claude'],
+      featured: true,
+      createdOn: '2026-12-21',
+      image: 'orbite.webp',
+      bundle: 'orbite',
+    },
+    {
+      slug: 'pokeflip-v2',
+      source: 'link',
+      name: 'Pokeflip V2',
+      description: {
+        fr: 'Refonte complète de PokeFlip : migration vers Vite et MySQL, nouvelle DA responsive, multijoueur Socket.IO fiabilisé, profils enrichis avec succès et couleurs animées, mentions légales revues et déploiement Docker corrigé.',
+        en: 'Complete rebuild of PokeFlip: migration to Vite and MySQL, new responsive design, reliable Socket.IO multiplayer, enhanced profiles with achievements and animated colors, updated legal pages and improved Docker deployment.',
+      },
+      type: 'game',
+      stack: ['React', 'Express', 'Socket.io'],
+      contributors: ['FireDroX', 'Claude'],
+      demoUrl: 'https://addrien.fr/projects/pokeflip_v2',
+      featured: true,
+      createdOn: '2026-07-23',
+      image: 'pokeflip.webp',
+    },
+    {
+      slug: 'homelab',
+      source: 'link',
+      name: 'Homelab',
+      description: {
+        fr: 'Le schéma interactif de mon homelab Proxmox : suis une requête vers addrien.fr, wiki.addrien.fr ou url.addrien.fr, de Cloudflare au conteneur, par un tunnel sortant chiffré. Aucun port ouvert à la maison : essaie l’accès direct.',
+        en: 'An interactive map of my Proxmox homelab: follow a request to addrien.fr, wiki.addrien.fr or url.addrien.fr from Cloudflare down to its container, through an encrypted outbound tunnel. No port is open at home: try the direct route.',
+      },
+      type: 'tool',
+      stack: ['Cloudflare', 'Docker', 'Proxmox'],
+      contributors: ['FireDroX'],
+      demoUrl: 'https://addrien.fr/projects/homelab',
+      createdOn: '2026-06-27',
+      image: 'homelab.webp',
+    },
+  ],
+};

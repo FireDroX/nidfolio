@@ -1,0 +1,14 @@
+<ul class="index">
+  {% for project in projects -%}
+  <li><a href="{{ project.url }}">
+    <time datetime="{{ project.created_on }}">{{ project.short_date_label }}</time>
+    <span class="index-main">
+      <strong>{{ project.name }}</strong>
+      <span class="index-text">{{ project.description | paragraphs | first }}</span>
+      <span class="index-meta">{% if project.type_label %}{{ project.type_label }}{% endif %}{% if project.stack.size > 0 %}{% if project.type_label %} · {% endif %}{{ project.stack | join: ', ' }}{% endif %}</span>
+      {% if project.playable %}<span class="index-play">{{ t.playable }}</span>{% endif %}
+    </span>
+    {% if project.image_url %}<img src="{{ project.image_url }}" alt="" loading="lazy" decoding="async">{% endif %}
+  </a></li>
+  {% endfor %}
+</ul>

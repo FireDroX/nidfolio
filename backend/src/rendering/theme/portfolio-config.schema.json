@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Réglages d'un portfolio (portfolios.config)",
+  "description": "Tout est facultatif sauf version : ce qui manque prend la valeur du modèle. Jamais de HTML, CSS, JS ni URL ici.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "mode": {
+      "enum": [
+        "auto",
+        "dark",
+        "light"
+      ]
+    },
+    "colors": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "dark": {
+          "$ref": "#/$defs/palette"
+        },
+        "light": {
+          "$ref": "#/$defs/palette"
+        }
+      }
+    },
+    "fonts": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "display": {
+          "$ref": "#/$defs/font"
+        },
+        "text": {
+          "$ref": "#/$defs/font"
+        }
+      }
+    },
+    "pages": {
+      "description": "false masque la page et son lien dans le menu. L'accueil est toujours affiché.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "about": {
+          "type": "boolean"
+        },
+        "projects": {
+          "type": "boolean"
+        },
+        "contact": {
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "color": {
+      "type": "string",
+      "pattern": "^#[0-9a-f]{6}$"
+    },
+    "font": {
+      "enum": [
+        "urbanist",
+        "inter",
+        "dm-mono"
+      ]
+    },
+    "palette": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "bg": {
+          "$ref": "#/$defs/color"
+        },
+        "surface": {
+          "$ref": "#/$defs/color"
+        },
+        "ink": {
+          "$ref": "#/$defs/color"
+        },
+        "muted": {
+          "$ref": "#/$defs/color"
+        },
+        "accent": {
+          "$ref": "#/$defs/color"
+        }
+      }
+    }
+  }
+}

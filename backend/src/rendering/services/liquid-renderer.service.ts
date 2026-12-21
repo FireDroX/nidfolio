@@ -1,0 +1,93 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { Liquid } from 'liquidjs';
+import path from 'node:path';
+import { PLATFORM_ROOT } from '../../common/paths.js';
+import type { Origins } from '../../origins/origins.interface.js';
+import { LIQUID_LIMITS } from '../rendering.constants.js';
+import type { SiteContext } from '../interfaces/site-context.interface.js';
+import type { ThemeColor } from '../theme/theme.interface.js';
+import { SiteAssetsService } from './site-assets.service.js';
+import { techIcon } from './tech-icon.js';
+
+export interface PlatformContext {
+  nonce: string;
+  theme_css: string;
+  theme_colors: ThemeColor[];
+}
+
+export interface ErrorPageContext {
+  status: number;
+  locale: string;
+  title: string;
+  text: string;
+  app_name: string;
+}
+
+@Injectable()
+export class LiquidRendererService {
+  private readonly engines = new Map<string, Liquid>();
+  private readonly platformEngine: Liquid;
+
+  constructor(
+    @Inject('Origins') private readonly origins: Origins,
+    @Inject('TemplatesRoot') private readonly templatesRoot: string,
+    private readonly assets: SiteAssetsService,
+  ) {
+    this.platformEngine = this.createEngine(path.join(PLATFORM_ROOT, 'pages'));
+  }
+
+  async renderPage(
+    slug: string,
+    context: SiteContext,
+    platform: PlatformContext,
+  ): Promise<string> {
+    return (await this.templateEngine(slug).renderFile(
+      context.page.key,
+      context,
+      { globals: { t: context.t, locale: context.locale, platform } },
+    )) as string;
+  }
+
+  async renderError(context: ErrorPageContext): Promise<string> {
+    return (await this.platformEngine.renderFile('error', context)) as string;
+  }
+
+  private templateEngine(slug: string): Liquid {
+    let engine = this.engines.get(slug);
+    if (engine === undefined) {
+      engine = this.createEngine(path.join(this.templatesRoot, slug));
+      engine.registerFilter('asset_url', (file: string) =>
+        this.assets.templateUrl(slug, file),
+      );
+      this.engines.set(slug, engine);
+    }
+    return engine;
+  }
+
+  private createEngine(root: string): Liquid {
+    const engine = new Liquid({
+      root,
+      layouts: root,
+      partials: [path.join(PLATFORM_ROOT, 'partials'), root],
+      extname: '.liquid',
+      outputEscape: 'escape',
+      ownPropertyOnly: true,
+      strictFilters: true,
+      strictVariables: !this.origins.isProduction,
+      lenientIf: true,
+      cache: this.origins.isProduction,
+      ...LIQUID_LIMITS,
+    });
+    engine.registerFilter('platform_url', (file: string) =>
+      this.assets.platformUrl(file),
+    );
+    engine.registerFilter('tech_icon', techIcon);
+    engine.registerFilter('paragraphs', (text: string | null) =>
+      (text ?? '')
+        .split(/\r?\n\s*\r?\n/)
+        .map((paragraph) => paragraph.trim())
+        .filter(Boolean),
+    );
+    return engine;
+  }
+}

@@ -1,0 +1,36 @@
+{% layout 'layout' %}
+{% block content %}
+{%- assign projects_page = nav | where: 'key', 'projects' | first -%}
+{%- assign about_page = nav | where: 'key', 'about' | first -%}
+{%- assign school = path_steps | where: 'kind', 'education' | first -%}
+{%- assign featured = projects | where: 'featured', true -%}
+{%- if featured.size == 0 %}{% assign featured = projects %}{% endif -%}
+<section class="intro">
+  <h1><span>{{ profile.name }}</span> {{ profile.headline }}</h1>
+  {% if profile.bio %}<p class="lead">{{ profile.bio }}</p>{% endif %}
+  <dl class="facts">
+    {% if availability %}<div><dt>{{ availability.type_label }}</dt><dd>{{ availability.from_label }}{% if availability.duration_label %} · {{ availability.duration_label }}{% endif %}</dd></div>{% endif %}
+    {% if school %}<div><dt>{{ t.fact_school }}</dt><dd>{{ school.place }}</dd></div>{% endif %}
+    {% if profile.location %}<div><dt>{{ t.fact_location }}</dt><dd>{{ profile.location }}</dd></div>{% endif %}
+    {% if profile.email %}<div><dt>{{ t.footer_contact }}</dt><dd><a href="mailto:{{ profile.email }}">{{ profile.email }}</a></dd></div>{% endif %}
+  </dl>
+</section>
+{% if projects.size > 0 -%}
+<section class="row">
+  <h2>{{ t.selected_projects }}</h2>
+  <div>
+    {% assign shown = featured | slice: 0, 3 %}{% render 'partials/project-list', projects: shown %}
+    <p class="more"><a href="{{ projects_page.url }}">{{ t.all_projects }}</a></p>
+  </div>
+</section>
+{%- endif %}
+{% if skills.size > 0 -%}
+<section class="row">
+  <h2>{{ t.skills_title }}</h2>
+  <div>
+    {% render 'partials/skills', skills: skills %}
+    {% if about_page %}<p class="more"><a href="{{ about_page.url }}">{{ t.about_link }}</a></p>{% endif %}
+  </div>
+</section>
+{%- endif %}
+{% endblock %}

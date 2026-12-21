@@ -1,0 +1,36 @@
+{%- assign owner = base_url | remove: '/' | default: 'me' -%}
+<div class="pl-window pl-terminal" data-pl-terminal role="group" aria-label="{{ t.terminal_label }}">
+  <div class="pl-window__bar">
+    <span class="pl-window__dots" aria-hidden="true"><i></i><i></i><i></i></span>
+    <span class="pl-window__title">{{ owner }}@portfolio: ~/projects</span>
+    {% render 'platform/icon', name: 'terminal' %}
+  </div>
+  <div class="pl-terminal__body">
+    <p class="pl-terminal__command"><span aria-hidden="true">$</span>ls -lah</p>
+    <div class="pl-terminal__list">
+      <p class="pl-terminal__total">{{ t.terminal_total }}</p>
+      {% for project in projects limit: 8 -%}
+      <a class="pl-terminal__row" href="{{ project.url }}" data-pl-project="{{ project.slug }}">
+        <span aria-hidden="true">drwxr-xr-x</span>
+        <span aria-hidden="true">1</span>
+        <span aria-hidden="true">{{ owner }}</span>
+        <span aria-hidden="true">4.0K</span>
+        <time datetime="{{ project.created_on }}">{{ project.short_date_label }}</time>
+        <strong>{{ project.slug }}/</strong>
+      </a>
+      {% endfor %}
+    </div>
+    <form class="pl-terminal__command pl-terminal__runner" data-pl-runner hidden>
+      <span aria-hidden="true">$</span>
+      <span class="pl-terminal__run" aria-hidden="true">run</span>
+      <label class="pl-sr-only" for="pl-command">{{ t.terminal_command_label }}</label>
+      <span class="pl-terminal__field">
+        <span class="pl-terminal__prediction" aria-hidden="true"><span data-pl-typed></span><strong data-pl-completion></strong></span>
+        <input id="pl-command" class="pl-terminal__input" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="pl-command-feedback">
+        <i class="pl-terminal__cursor" aria-hidden="true"></i>
+      </span>
+    </form>
+    <p id="pl-command-feedback" class="pl-terminal__feedback" data-pl-feedback data-hint="{{ t.terminal_hint }}" data-required="{{ t.terminal_required }}" data-not-found="{{ t.terminal_not_found }}" role="status" hidden>{{ t.terminal_hint }}</p>
+  </div>
+</div>
+<script type="module" src="{{ 'terminal.js' | platform_url }}"></script>

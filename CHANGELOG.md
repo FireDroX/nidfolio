@@ -2,6 +2,44 @@
 
 Versions follow `0.<n>.<ticket>`: one patch version per Jira ticket.
 
+## 0.1.7 — 2026-12-21
+
+- Signature template: styles for portraits, long names and projects without an image.
+
+## 0.1.6 — 2026-12-21
+
+- Minimal template: a light, typographic design with the same pages and content, and no effect.
+- Both templates are tested with full, empty and hostile content.
+
+## 0.1.5 — 2026-12-21
+
+- Signature template: the design of addrien.fr as Liquid and CSS, in light and dark, readable without JavaScript.
+- Shared components: project terminal, animated hero background and project player.
+- A test forbids scripts, inline styles and external resources in every template.
+
+## 0.1.4 — 2026-12-21
+
+- Playable projects run on their own origin, one per project, inside a sandboxed frame.
+- Unpublishing a project or its portfolio also hides every one of its files.
+
+## 0.1.3 — 2026-12-21
+
+- Portfolios are rendered on the server: home, about, projects, project page and contact, in French or English.
+- Hidden pages, unpublished portfolios and unknown usernames answer a 404 page.
+- Colours, fonts and hidden pages follow the settings of the portfolio.
+- Outside production, `?template=<slug>` shows the same content with another template.
+
+## 0.1.2 — 2026-12-21
+
+- Two demo portfolios with `pnpm --filter backend seed:demo`: a real one in French and English, and a fictional student in French.
+- Two small games written for the demo, Orbite and Paires. Each keeps its best score in the browser.
+- Images and playable projects are kept in the object storage.
+
+## 0.1.1 — 2026-12-21
+
+- Database schema: plans, accounts, templates, portfolios, projects and reports, created by a reversible migration.
+- The database itself refuses invalid usernames, project slugs and links that are not https.
+
 ## 0.1.0 — 2026-12-21
 
 - Project skeleton: NestJS backend with `GET /api/health`, React application shell, templates workspace.

@@ -1,12 +1,12 @@
 {
   "name": "templates",
-  "version": "0.1.0",
+  "version": "0.1.7",
   "description": "Portfolio templates: Liquid, CSS and assets, never JavaScript.",
   "private": true,
   "license": "UNLICENSED",
   "type": "module",
   "scripts": {
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run"
   },
   "devDependencies": {
     "vitest": "^5.1.2"

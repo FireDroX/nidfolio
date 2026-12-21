@@ -1,0 +1,7 @@
+<div class="card home-contact__card {{ class }}">
+  <ul>
+    {% for link in links -%}
+    <li><a href="{{ link.url }}" target="_blank" rel="noopener noreferrer">{% render 'platform/icon', name: link.icon %}<span><strong>{{ link.label }}</strong><small>{{ link.display_url }}</small></span></a></li>
+    {% endfor %}
+  </ul>
+</div>

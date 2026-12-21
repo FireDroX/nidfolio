@@ -1,0 +1,75 @@
+import type { PathStepKind } from '../../portfolios/entities/path-step.entity.js';
+import type { LookingFor } from '../../portfolios/entities/portfolio.entity.js';
+import type { ProjectType } from '../../projects/entities/project.entity.js';
+
+export const TEMPLATE_MESSAGE_KEYS = [
+  'nav_label',
+  'menu',
+  'skip_to_content',
+  'language_label',
+  'available',
+  'about_title',
+  'about_link',
+  'path_title',
+  'skills_title',
+  'marks',
+  'facts_label',
+  'fact_school',
+  'fact_stack',
+  'fact_location',
+  'view_projects',
+  'all_projects',
+  'selected_projects',
+  'projects_title',
+  'projects_text',
+  'projects_empty',
+  'playable',
+  'project_back',
+  'project_about',
+  'project_stack',
+  'project_contributors',
+  'project_open',
+  'project_demo',
+  'project_code',
+  'contact_title',
+  'contact_text',
+  'contact_mail',
+  'contact_links',
+  'footer_contact',
+  'footer_navigation',
+  'player_reload',
+  'player_fullscreen',
+  'player_phone',
+  'terminal_title',
+  'terminal_text',
+  'terminal_label',
+  'terminal_command_label',
+  'terminal_hint',
+  'terminal_required',
+  'terminal_not_found',
+] as const;
+
+type TemplateMessages = Record<(typeof TEMPLATE_MESSAGE_KEYS)[number], string>;
+
+export interface Messages extends TemplateMessages {
+  nav_home: string;
+  nav_about: string;
+  nav_projects: string;
+  nav_contact: string;
+  made_with: (appName: string) => string;
+  player_title: (name: string) => string;
+  terminal_total: (count: number) => string;
+  project_count: (count: number) => string;
+  project_types: Record<ProjectType, string>;
+  path_kinds: Record<PathStepKind, string>;
+  looking_for: Record<LookingFor, string>;
+  since: (date: string) => string;
+  from: (date: string) => string;
+  until: (date: string) => string;
+  now: string;
+  months: (count: number) => string;
+  not_found_title: string;
+  not_found_text: string;
+  failure_title: string;
+  failure_text: string;
+}

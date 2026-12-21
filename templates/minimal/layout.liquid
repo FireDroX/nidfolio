@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="{{ locale }}">
+<head>
+{% render 'platform/head', page: page, locales: locales %}
+</head>
+<body>
+<a class="skip" href="#content">{{ t.skip_to_content }}</a>
+<header class="top">
+  <a class="top-name" href="{{ nav.first.url }}">{{ profile.name }}</a>
+  <nav aria-label="{{ t.nav_label }}">
+    <ul>
+      {% for item in nav offset: 1 %}<li><a href="{{ item.url }}"{% if item.current %} aria-current="page"{% endif %}>{{ item.label }}</a></li>
+      {% endfor %}
+    </ul>
+  </nav>
+  {% if locales.size > 1 -%}
+  <nav aria-label="{{ t.language_label }}">
+    <ul>
+      {% for option in locales %}{% unless option.current %}<li><a href="{{ option.url }}" lang="{{ option.code }}" hreflang="{{ option.code }}">{{ option.label }}</a></li>{% endunless %}{% endfor %}
+    </ul>
+  </nav>
+  {%- endif %}
+</header>
+<main id="content">
+{% block content %}{% endblock %}
+</main>
+<footer class="bottom">
+  <p>&copy; {{ 'now' | date: '%Y' }} {{ profile.name }}</p>
+  <p>{{ t.made_with }}</p>
+</footer>
+</body>
+</html>

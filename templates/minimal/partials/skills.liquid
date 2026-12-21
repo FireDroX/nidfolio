@@ -1,0 +1,4 @@
+<dl class="skills">
+  {% for group in skills %}<div><dt>{{ group.category }}</dt><dd>{{ group.items | join: ', ' }}</dd></div>
+  {% endfor %}
+</dl>

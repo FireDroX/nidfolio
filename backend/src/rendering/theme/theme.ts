@@ -1,0 +1,53 @@
+import type {
+  Palette,
+  PortfolioConfig,
+  Theme,
+  ThemeColor,
+  ThemeFont,
+} from './theme.interface.js';
+
+const FONT_STACKS: Record<ThemeFont, string> = {
+  urbanist: 'Urbanist, system-ui, sans-serif',
+  inter: 'Inter, system-ui, sans-serif',
+  'dm-mono': 'DM Mono, ui-monospace, Menlo, Consolas, monospace',
+};
+const LIGHT_MEDIA = '(prefers-color-scheme: light)';
+const DARK_MEDIA = '(prefers-color-scheme: dark)';
+
+export function applyConfig(theme: Theme, config: PortfolioConfig): Theme {
+  return {
+    name: theme.name,
+    mode: config.mode ?? theme.mode,
+    colors: {
+      dark: { ...theme.colors.dark, ...config.colors?.dark },
+      light: { ...theme.colors.light, ...config.colors?.light },
+    },
+    fonts: { ...theme.fonts, ...config.fonts },
+  };
+}
+
+function declareColors(palette: Palette): string {
+  return Object.entries(palette)
+    .map(([name, value]) => `--${name}:${value}`)
+    .join(';');
+}
+
+export function writeThemeCss({ mode, colors, fonts }: Theme): string {
+  const fontVariables = `--font-display:${FONT_STACKS[fonts.display]};--font-text:${FONT_STACKS[fonts.text]}`;
+  if (mode !== 'auto') {
+    return `:root{color-scheme:${mode};${declareColors(colors[mode])};${fontVariables}}`;
+  }
+  return [
+    `:root{color-scheme:dark light;${declareColors(colors.dark)};${fontVariables}}`,
+    `@media ${LIGHT_MEDIA}{:root{${declareColors(colors.light)}}}`,
+  ].join('');
+}
+
+export function listThemeColors({ mode, colors }: Theme): ThemeColor[] {
+  return mode === 'auto'
+    ? [
+        { value: colors.dark.bg, media: DARK_MEDIA },
+        { value: colors.light.bg, media: LIGHT_MEDIA },
+      ]
+    : [{ value: colors[mode].bg, media: null }];
+}

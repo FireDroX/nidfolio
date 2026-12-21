@@ -1,0 +1,100 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import type { Theme } from './theme.interface.js';
+import { applyConfig, listThemeColors, writeThemeCss } from './theme.js';
+import { parsePortfolioConfig, parseTheme } from './theme.validator.js';
+
+const palette = (bg: string) => ({
+  bg,
+  surface: '#222222',
+  ink: '#eeeeee',
+  muted: '#999999',
+  accent: '#b29a80',
+});
+
+const THEME: Theme = {
+  name: 'Example',
+  mode: 'auto',
+  colors: { dark: palette('#000000'), light: palette('#ffffff') },
+  fonts: { display: 'urbanist', text: 'inter' },
+};
+
+describe('portfolio settings', () => {
+  it('use the same schema as the documentation', () => {
+    const read = (file: string): unknown =>
+      JSON.parse(readFileSync(file, 'utf8'));
+    expect(
+      read(path.join(import.meta.dirname, 'portfolio-config.schema.json')),
+    ).toEqual(
+      read(
+        path.join(
+          import.meta.dirname,
+          '../../../../docs/schema/portfolio-config.schema.json',
+        ),
+      ),
+    );
+  });
+
+  it.each([
+    { version: 1 },
+    { version: 1, mode: 'dark', pages: { about: false } },
+    { version: 1, colors: { dark: { accent: '#ff0000' } } },
+  ])('accept %j', (config) => {
+    expect(parsePortfolioConfig(config)).toEqual(config);
+  });
+
+  it.each([
+    null,
+    {},
+    { version: 2 },
+    { version: 1, css: 'body{}' },
+    { version: 1, colors: { dark: { accent: 'red' } } },
+    { version: 1, colors: { dark: { accent: '#ff0000}</style>' } } },
+    { version: 1, colors: { dark: { accent: '#ff0000\n' } } },
+    { version: 1, fonts: { text: 'Comic Sans' } },
+    { version: 1, pages: { home: false } },
+  ])('refuse %j', (config) => {
+    expect(() => parsePortfolioConfig(config)).toThrow('Invalid portfolio');
+  });
+
+  it('only replace the values they contain', () => {
+    const theme = applyConfig(THEME, {
+      version: 1,
+      colors: { light: { accent: '#112233' } },
+      fonts: { display: 'dm-mono' },
+    });
+    expect(theme.colors.light).toEqual({
+      ...THEME.colors.light,
+      accent: '#112233',
+    });
+    expect(theme.colors.dark).toEqual(THEME.colors.dark);
+    expect(theme.fonts).toEqual({ display: 'dm-mono', text: 'inter' });
+  });
+});
+
+describe('theme', () => {
+  it('follows the system in auto mode, dark first', () => {
+    const css = writeThemeCss(THEME);
+    expect(css).toMatch(/^:root\{color-scheme:dark light;--bg:#000000;/);
+    expect(css).toContain(
+      '@media (prefers-color-scheme: light){:root{--bg:#ffffff',
+    );
+    expect(listThemeColors(THEME)).toHaveLength(2);
+  });
+
+  it('writes a single palette when the mode is forced', () => {
+    const css = writeThemeCss({ ...THEME, mode: 'light' });
+    expect(css).toContain('color-scheme:light;--bg:#ffffff');
+    expect(css).not.toContain('@media');
+  });
+
+  it('contains nothing that HTML escaping would change', () => {
+    expect(writeThemeCss(THEME)).not.toMatch(/[&<>"']/);
+  });
+
+  it('refuses an incomplete theme', () => {
+    expect(() => parseTheme('example', { name: 'Example' })).toThrow(
+      'Invalid template "example"',
+    );
+  });
+});

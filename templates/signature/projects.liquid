@@ -1,0 +1,52 @@
+{% layout 'layout' %}
+{% block content %}
+{%- assign about_page = nav | where: 'key', 'about' | first -%}
+{%- assign illustrated = projects | where_exp: 'project', 'project.image_url' -%}
+<section class="hero projects-hero" aria-labelledby="projects-hero-title">
+  <div class="wrap">
+    <div class="hero-text grid hero-split">
+      <div class="hero-copy span-6">
+        <h1 id="projects-hero-title">{{ t.projects_title }}</h1>
+        <p class="t-lead projects-lead">{% if projects.size > 0 %}{{ t.projects_text }}{% else %}{{ t.projects_empty }}{% endif %}</p>
+        {% if projects.size > 0 %}<div class="btn-row"><a class="btn btn--primary" href="#collection">{{ t.view_projects }}</a></div>{% endif %}
+      </div>
+      {% if illustrated.size > 1 -%}
+      <div class="hero-visual span-6 start-7" aria-hidden="true">
+        <div class="pl-window projects-mosaic-frame">
+          <div class="pl-window__bar"><span class="pl-window__dots"><i></i><i></i><i></i></span><span class="pl-window__title">~/projects</span></div>
+          <ul class="projects-mosaic">
+            {% for project in illustrated limit: 5 %}<li><img src="{{ project.image_url }}" alt=""></li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+      {%- endif %}
+    </div>
+  </div>
+</section>
+{% if projects.size > 0 %}
+<section id="collection">
+  <div class="wrap projects-collection">
+    <div class="section-head">
+      <h2>{{ t.project_count }}</h2>
+      {% if about_page %}<a class="btn btn--secondary" href="{{ about_page.url }}">{{ t.about_link }}</a>{% endif %}
+    </div>
+    <ul class="projects-grid grid">
+      {% for project in projects -%}
+      <li class="span-6"><a class="card project-card" href="{{ project.url }}">
+        <div class="project-card__media m-zoom">{% render 'partials/thumbnail', project: project %}</div>
+        <div class="project-card__body">
+          <h3 class="card__title">{{ project.name }}</h3>
+          {% render 'partials/tech-stack', stack: project.stack, class: '' %}
+          <div class="project-card__foot">
+            {% if project.playable %}<span class="projects-badge">{{ t.playable }}</span>{% endif %}
+            <span class="project-card__meta">{% if project.type_label %}<span class="project-card__type">{{ project.type_label }}</span><span aria-hidden="true"> · </span>{% endif %}<time datetime="{{ project.created_on }}">{{ project.date_label }}</time></span>
+          </div>
+        </div>
+      </a></li>
+      {% endfor %}
+    </ul>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,69 @@
+{% layout 'layout' %}
+{% block content %}
+{%- assign projects_page = nav | where: 'key', 'projects' | first -%}
+{%- assign contact_page = nav | where: 'key', 'contact' | first -%}
+{%- assign story = profile.about | default: profile.bio | paragraphs -%}
+{%- assign title = profile.headline -%}
+{%- assign story_start = 0 -%}
+{%- if story.size > 1 and story.first.size <= 90 -%}
+{%- assign title = story.first -%}
+{%- assign story_start = 1 -%}
+{%- endif -%}
+<section class="hero" aria-labelledby="about-hero-title">
+  <div class="wrap">
+    <div class="hero-text grid hero__grid">
+      <div class="hero__text span-8">
+        <p class="hero__kicker">{{ t.about_title }}</p>
+        <h1 id="about-hero-title">{{ title }}</h1>
+        {% for paragraph in story offset: story_start %}<p class="hero__lead{% unless forloop.first %} muted{% endunless %}">{{ paragraph }}</p>
+        {% endfor %}
+        <div class="btn-row">
+          {% if projects_page %}<a class="btn btn--primary" href="{{ projects_page.url }}">{{ t.view_projects }}</a>{% endif %}
+          {% if contact_page %}<a class="btn btn--secondary" href="{{ contact_page.url }}">{{ t.contact_title }}</a>{% endif %}
+        </div>
+      </div>
+      {% if profile.avatar_url %}<img class="about-portrait span-3 start-10" src="{{ profile.avatar_url }}" alt="{{ profile.name }}">{% endif %}
+    </div>
+  </div>
+</section>
+{% if path_steps.size > 0 or skills.size > 0 %}
+<section id="parcours">
+  <div class="wrap">
+    <div class="grid about-split">
+      {% if path_steps.size > 0 -%}
+      <div class="span-6">
+        <div class="section-head"><h2>{{ t.path_title }}</h2></div>
+        <ol class="about-path">
+          {% for step in path_steps -%}
+          <li class="about-path__step about-path__step--{{ step.kind }}">
+            <p class="about-path__meta"><span class="about-path__kind">{{ step.kind_label }}</span><span>{{ step.place }}</span>{% if step.period %}<span>{{ step.period }}</span>{% endif %}</p>
+            <h3 class="about-path__title">{{ step.title }}</h3>
+            {% if step.description %}<p>{{ step.description }}</p>{% endif %}
+            {% if step.stack.size > 0 %}<p class="about-path__stack">{{ step.stack | join: ' · ' }}</p>{% endif %}
+          </li>
+          {% endfor %}
+        </ol>
+      </div>
+      {%- endif %}
+      {% if skills.size > 0 -%}
+      <div class="span-6{% if path_steps.size > 0 %} start-7{% endif %}">
+        <div class="section-head"><h2>{{ t.skills_title }}</h2></div>
+        <div class="about-stack">
+          {% for group in skills -%}
+          <div class="about-stack__group">
+            <h3 class="about-stack__label">{{ group.category }}</h3>
+            <ul>
+              {% for name in group.items %}{% assign icon = name | tech_icon %}<li>{% if icon %}{% render 'platform/icon', name: icon %}{% endif %}<span>{{ name }}</span></li>
+              {% endfor %}
+            </ul>
+          </div>
+          {% endfor %}
+          <p class="about-marks">{{ t.marks }}</p>
+        </div>
+      </div>
+      {%- endif %}
+    </div>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

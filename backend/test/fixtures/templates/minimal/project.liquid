@@ -1,0 +1,1 @@
+{% layout 'layout' %}{% block content %}<h1>{{ project.name }}</h1><p>{{ project.description }}</p>{% render 'platform/project-player', project: project %}{% for person in project.contributors %}<b data-url="{{ person.url }}">{{ person.name }}</b>{% endfor %}{% endblock %}

@@ -1,0 +1,363 @@
+import path from 'node:path';
+import type { Link } from '../../portfolios/entities/link.entity.js';
+import {
+  LOCALES,
+  type Locale,
+  type LocalizedText,
+} from '../../portfolios/entities/localized-text.js';
+import type { Portfolio } from '../../portfolios/entities/portfolio.entity.js';
+import type { Skill } from '../../portfolios/entities/skill.entity.js';
+import type { PortfolioContent } from '../../portfolios/persistence/portfolio.repository.js';
+import type { Project } from '../../projects/entities/project.entity.js';
+import type { Origins } from '../../origins/origins.interface.js';
+import { projectOrigin } from '../../origins/origins.factory.js';
+import {
+  type AvailabilityContext,
+  type ContributorContext,
+  type LinkContext,
+  type LocaleOption,
+  type NavItem,
+  PAGE_KEYS,
+  type PageInfo,
+  type PageKey,
+  type ProfileContext,
+  type ProjectContext,
+  type ProjectSummaryContext,
+  type SiteContext,
+  type SkillGroupContext,
+} from '../interfaces/site-context.interface.js';
+import { LOCALE_NAMES, MESSAGES } from '../messages/messages.js';
+import {
+  type Messages,
+  TEMPLATE_MESSAGE_KEYS,
+} from '../messages/messages.interface.js';
+import type { PortfolioConfig } from '../theme/theme.interface.js';
+import { capitalize, formatMonth, formatPeriod } from './site-dates.js';
+import {
+  displayUrl,
+  httpsUrl,
+  linkIcon,
+  readGithubLogin,
+} from './site-links.js';
+
+const DESCRIPTION_LENGTH = 160;
+
+export interface SiteContextSource {
+  portfolio: Portfolio;
+  content: PortfolioContent;
+  projects: Project[];
+  config: PortfolioConfig;
+  pageKey: PageKey | 'project';
+  projectSlug: string | null;
+  requestedLocale: string | null;
+  templateOverride: string | null;
+  origins: Origins;
+  today: string;
+}
+
+export class SiteContextMapper {
+  private readonly locale: Locale;
+  private readonly messages: Messages;
+  private readonly basePath: string;
+
+  private constructor(private readonly source: SiteContextSource) {
+    const { portfolio, requestedLocale } = source;
+    const available = SiteContextMapper.listLocales(portfolio);
+    this.locale =
+      available.find((locale) => locale === requestedLocale) ??
+      portfolio.defaultLocale;
+    this.messages = MESSAGES[this.locale];
+    this.basePath = `/${portfolio.username}`;
+  }
+
+  static toContext(source: SiteContextSource): SiteContext | null {
+    return new SiteContextMapper(source).map();
+  }
+
+  static isVisible(page: PageKey | 'project', config: PortfolioConfig) {
+    const key = page === 'project' ? 'projects' : page;
+    return key === 'home' || config.pages?.[key] !== false;
+  }
+
+  private static listLocales({ headline, defaultLocale }: Portfolio): Locale[] {
+    return LOCALES.filter(
+      (locale) => locale === defaultLocale || headline[locale]?.trim(),
+    );
+  }
+
+  private map(): SiteContext | null {
+    const { portfolio, content, config, pageKey, projectSlug } = this.source;
+    const visible = PAGE_KEYS.filter((key) =>
+      SiteContextMapper.isVisible(key, config),
+    );
+    const projects = visible.includes('projects') ? this.source.projects : [];
+    const project =
+      pageKey === 'project'
+        ? projects.find(({ slug }) => slug === projectSlug)
+        : undefined;
+    if (
+      !SiteContextMapper.isVisible(pageKey, config) ||
+      (pageKey === 'project' && !project)
+    ) {
+      return null;
+    }
+
+    const profile = this.toProfile(portfolio);
+    const projectContext = project ? this.toProject(project) : null;
+    return {
+      base_url: this.basePath,
+      locale: this.locale,
+      locales: this.toLocales(),
+      t: this.toTexts(projects.length),
+      nav: visible.map((key) => this.toNavItem(key)),
+      page: this.toPage(profile, projectContext),
+      profile,
+      availability: this.toAvailability(portfolio),
+      links: content.links.flatMap((link) => this.toLink(link)),
+      path_steps: content.pathSteps.map((step) => ({
+        kind: step.kind,
+        kind_label: this.messages.path_kinds[step.kind],
+        title: this.localize(step.title) ?? '',
+        place: step.place,
+        started_on: step.startedOn,
+        ended_on: step.endedOn,
+        period: formatPeriod(step, this.locale, this.messages),
+        description: this.localize(step.description),
+        stack: step.stack,
+      })),
+      skills: this.toSkillGroups(content.skills),
+      projects: projects.map((item) => this.toProjectSummary(item)),
+      project: projectContext,
+    };
+  }
+
+  private localize(text: LocalizedText | null): string | null {
+    const { defaultLocale } = this.source.portfolio;
+    const candidates = [
+      text?.[this.locale],
+      text?.[defaultLocale],
+      ...LOCALES.map((locale) => text?.[locale]),
+    ];
+    return candidates.find((value) => value?.trim()) ?? null;
+  }
+
+  private pagePath(key: PageKey | 'project'): string {
+    if (key === 'home') {
+      return this.basePath;
+    }
+    return key === 'project'
+      ? `${this.basePath}/projects/${this.source.projectSlug}`
+      : `${this.basePath}/${key}`;
+  }
+
+  private withQuery(pathname: string, locale: Locale = this.locale): string {
+    const query = new URLSearchParams();
+    if (locale !== this.source.portfolio.defaultLocale) {
+      query.set('lang', locale);
+    }
+    if (this.source.templateOverride) {
+      query.set('template', this.source.templateOverride);
+    }
+    return query.size > 0 ? `${pathname}?${query.toString()}` : pathname;
+  }
+
+  private canonicalUrl(locale: Locale): string {
+    const url = new URL(
+      this.pagePath(this.source.pageKey),
+      this.source.origins.site,
+    );
+    if (locale !== this.source.portfolio.defaultLocale) {
+      url.searchParams.set('lang', locale);
+    }
+    return url.href;
+  }
+
+  private toLocales(): LocaleOption[] {
+    return SiteContextMapper.listLocales(this.source.portfolio).map(
+      (locale) => ({
+        code: locale,
+        label: LOCALE_NAMES[locale],
+        url: this.withQuery(this.pagePath(this.source.pageKey), locale),
+        canonical_url: this.canonicalUrl(locale),
+        current: locale === this.locale,
+      }),
+    );
+  }
+
+  private toTexts(projectCount: number): Record<string, string> {
+    return {
+      ...Object.fromEntries(
+        TEMPLATE_MESSAGE_KEYS.map((key) => [key, this.messages[key]]),
+      ),
+      project_count: this.messages.project_count(projectCount),
+      terminal_total: this.messages.terminal_total(projectCount),
+      made_with: this.messages.made_with(this.source.origins.appName),
+    };
+  }
+
+  private toNavItem(key: PageKey): NavItem {
+    const { pageKey } = this.source;
+    return {
+      key,
+      label: this.messages[`nav_${key}`],
+      url: this.withQuery(this.pagePath(key)),
+      current: key === (pageKey === 'project' ? 'projects' : pageKey),
+    };
+  }
+
+  private toPage(
+    profile: ProfileContext,
+    project: ProjectContext | null,
+  ): PageInfo {
+    const { pageKey, origins } = this.source;
+    const title =
+      pageKey === 'home'
+        ? `${profile.name} · ${profile.headline}`
+        : `${project?.name ?? this.messages[`nav_${pageKey as PageKey}`]} · ${profile.name}`;
+    return {
+      key: pageKey,
+      title,
+      description: this.shorten(
+        project?.description || profile.bio || profile.headline,
+      ),
+      canonical_url: this.canonicalUrl(this.locale),
+      image_url: project?.image_url
+        ? new URL(project.image_url, origins.site).href
+        : null,
+    };
+  }
+
+  private shorten(text: string): string {
+    const line = text.replace(/\s+/g, ' ').trim();
+    return line.length <= DESCRIPTION_LENGTH
+      ? line
+      : `${line.slice(0, DESCRIPTION_LENGTH - 1).replace(/\s+\S*$/, '')}…`;
+  }
+
+  private toProfile(portfolio: Portfolio): ProfileContext {
+    return {
+      name: portfolio.displayName,
+      headline: this.localize(portfolio.headline) ?? '',
+      bio: this.localize(portfolio.bio),
+      about: this.localize(portfolio.about),
+      avatar_url: this.mediaUrl(
+        `/assets/portfolios/${portfolio.username}/avatar`,
+        portfolio.avatarKey,
+      ),
+      location: portfolio.location,
+      email: portfolio.contactEmail,
+    };
+  }
+
+  private mediaUrl(pathname: string, key: string | null): string | null {
+    return key === null
+      ? null
+      : `${pathname}?v=${encodeURIComponent(path.parse(key).name)}`;
+  }
+
+  private toAvailability(portfolio: Portfolio): AvailabilityContext | null {
+    const { lookingFor, availableFrom, durationMonths } = portfolio;
+    if (lookingFor === null) {
+      return null;
+    }
+    const typeLabel = this.messages.looking_for[lookingFor];
+    const fromLabel =
+      availableFrom === null || availableFrom <= this.source.today
+        ? this.messages.now
+        : this.messages.from(formatMonth(availableFrom, this.locale));
+    const durationLabel =
+      durationMonths === null ? null : this.messages.months(durationMonths);
+    return {
+      looking_for: lookingFor,
+      label: [
+        `${typeLabel} ${fromLabel.charAt(0).toLowerCase()}${fromLabel.slice(1)}`,
+        durationLabel,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      type_label: typeLabel,
+      from: availableFrom,
+      from_label: fromLabel,
+      duration_months: durationMonths,
+      duration_label: durationLabel,
+    };
+  }
+
+  private toLink(link: Link): LinkContext[] {
+    const url = httpsUrl(link.url);
+    return url === null
+      ? []
+      : [
+          {
+            kind: link.kind,
+            label: link.label,
+            url,
+            display_url: displayUrl(url),
+            icon: linkIcon(link),
+          },
+        ];
+  }
+
+  private toSkillGroups(skills: Skill[]): SkillGroupContext[] {
+    const groups = Map.groupBy(skills, ({ category }) => category);
+    return [...groups].map(([category, items]) => ({
+      category,
+      items: items.map(({ name }) => name),
+    }));
+  }
+
+  private toProjectSummary(project: Project): ProjectSummaryContext {
+    const createdOn = project.createdAt.toISOString().slice(0, 10);
+    return {
+      slug: project.slug,
+      url: this.withQuery(`${this.basePath}/projects/${project.slug}`),
+      name: project.name,
+      description: this.localize(project.description) ?? '',
+      type: project.type,
+      type_label:
+        project.type === null
+          ? null
+          : this.messages.project_types[project.type],
+      stack: project.stack,
+      image_url: this.mediaUrl(
+        `/assets/projects/${project.publicId}/image`,
+        project.imageKey,
+      ),
+      featured: project.featured,
+      source: project.source,
+      playable: project.bundleKey !== null,
+      created_on: createdOn,
+      date_label: capitalize(formatMonth(createdOn, this.locale)),
+      short_date_label: formatMonth(createdOn, this.locale, 'short'),
+    };
+  }
+
+  private toProject(project: Project): ProjectContext {
+    return {
+      ...this.toProjectSummary(project),
+      player_url:
+        project.bundleKey === null
+          ? null
+          : `${projectOrigin(this.source.origins, project.publicId)}/`,
+      player_title: this.messages.player_title(project.name),
+      repo_url: httpsUrl(project.repoUrl),
+      demo_url: httpsUrl(project.demoUrl),
+      contributors: project.contributors.map((name) =>
+        this.toContributor(name, project),
+      ),
+    };
+  }
+
+  private toContributor(name: string, project: Project): ContributorContext {
+    const knownLogins = [
+      project.repoUrl,
+      ...this.source.content.links.map(({ url }) => url),
+    ].map((url) => readGithubLogin(url)?.toLowerCase());
+    return {
+      name,
+      url: knownLogins.includes(name.toLowerCase())
+        ? `https://github.com/${name}`
+        : null,
+    };
+  }
+}
