@@ -2,6 +2,11 @@
 
 Versions follow `0.<n>.<ticket>`: one patch version per Jira ticket.
 
+## 0.1.1 — 2026-12-21
+
+- Database schema: plans, accounts, templates, portfolios, projects and reports, created by a reversible migration.
+- The database itself refuses invalid usernames, project slugs and links that are not https.
+
 ## 0.1.0 — 2026-12-21
 
 - Project skeleton: NestJS backend with `GET /api/health`, React application shell, templates workspace.
