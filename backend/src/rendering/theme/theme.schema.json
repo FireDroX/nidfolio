@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Template theme (templates/<slug>/theme.json)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name", "mode", "colors", "fonts"],
+  "properties": {
+    "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+    "mode": { "enum": ["auto", "dark", "light"] },
+    "colors": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["dark", "light"],
+      "properties": {
+        "dark": { "$ref": "#/$defs/palette" },
+        "light": { "$ref": "#/$defs/palette" }
+      }
+    },
+    "fonts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["display", "text"],
+      "properties": {
+        "display": { "$ref": "#/$defs/font" },
+        "text": { "$ref": "#/$defs/font" }
+      }
+    }
+  },
+  "$defs": {
+    "color": { "type": "string", "pattern": "^#[0-9a-f]{6}$" },
+    "font": { "enum": ["urbanist", "inter", "dm-mono"] },
+    "palette": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bg", "surface", "ink", "muted", "accent"],
+      "properties": {
+        "bg": { "$ref": "#/$defs/color" },
+        "surface": { "$ref": "#/$defs/color" },
+        "ink": { "$ref": "#/$defs/color" },
+        "muted": { "$ref": "#/$defs/color" },
+        "accent": { "$ref": "#/$defs/color" }
+      }
+    }
+  }
+}

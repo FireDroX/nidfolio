@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="{{ locale }}" data-template="signature">
+<head>{% render 'platform/head', page: page, locales: locales %}</head>
+<body>
+<nav>{% for item in nav %}<a href="{{ item.url }}"{% if item.current %} aria-current="page"{% endif %}>{{ item.label }}</a>{% endfor %}</nav>
+<main>{% block content %}{% endblock %}</main>
+</body>
+</html>

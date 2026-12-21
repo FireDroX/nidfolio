@@ -1,0 +1,1 @@
+{% layout 'layout' %}{% block content %}<h1>{{ t.project_count }}</h1>{% for project in projects %}<a href="{{ project.url }}">{{ project.name }}</a>{% endfor %}{% endblock %}

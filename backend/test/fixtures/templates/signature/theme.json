@@ -1,0 +1,9 @@
+{
+  "name": "Fixture signature",
+  "mode": "auto",
+  "colors": {
+    "dark": { "bg": "#0e0e0e", "surface": "#151515", "ink": "#e7e5e5", "muted": "#acabaa", "accent": "#b29a80" },
+    "light": { "bg": "#f2f2f2", "surface": "#e6e6e6", "ink": "#1b1818", "muted": "#555453", "accent": "#80674d" }
+  },
+  "fonts": { "display": "urbanist", "text": "inter" }
+}

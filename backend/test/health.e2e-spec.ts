@@ -12,7 +12,9 @@ describe('health', () => {
   afterAll(() => app.close());
 
   it('answers without authentication', async () => {
-    const response = await request(app.getHttpServer()).get('/api/health');
+    const response = await request(app.getHttpServer())
+      .get('/api/health')
+      .set('Host', 'localhost:3000');
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ status: 'ok' });
   });

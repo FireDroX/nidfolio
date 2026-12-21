@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { MinioStorageService } from './services/minio.storage.service.js';
+import { StoredFileResponder } from './services/stored-file.responder.js';
 import {
   createStorageClient,
   readStorageSettings,
@@ -26,7 +27,8 @@ import {
       useFactory: (settings: StorageSettings): string => settings.bucket,
     },
     { provide: 'StorageService', useClass: MinioStorageService },
+    StoredFileResponder,
   ],
-  exports: ['StorageService'],
+  exports: ['StorageService', StoredFileResponder],
 })
 export class StorageModule {}

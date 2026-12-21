@@ -1,12 +1,39 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
+import path from 'node:path';
 import { configureApp } from '../../src/app.setup.js';
+import type { Origins } from '../../src/origins/origins.interface.js';
 
-export async function createTestApp(): Promise<NestExpressApplication> {
+export const FIXTURE_TEMPLATES = path.resolve(
+  import.meta.dirname,
+  '../fixtures/templates',
+);
+
+interface TestAppOptions {
+  templatesRoot?: string;
+  origins?: Partial<Origins>;
+}
+
+export async function createTestApp({
+  templatesRoot,
+  origins,
+}: TestAppOptions = {}): Promise<NestExpressApplication> {
   const { AppModule } = await import('../../src/app.module.js');
-  const module = await Test.createTestingModule({
-    imports: [AppModule],
-  }).compile();
+  const builder = Test.createTestingModule({ imports: [AppModule] });
+  if (templatesRoot) {
+    builder.overrideProvider('TemplatesRoot').useValue(templatesRoot);
+  }
+  if (origins) {
+    builder.overrideProvider('Origins').useValue({
+      appName: 'Example',
+      isProduction: false,
+      app: new URL('http://localhost:5173'),
+      site: new URL('http://site.localhost:3000'),
+      projects: new URL('http://projects.localhost:3000'),
+      ...origins,
+    } satisfies Origins);
+  }
+  const module = await builder.compile();
   const app = module.createNestApplication<NestExpressApplication>();
   configureApp(app);
   await app.init();

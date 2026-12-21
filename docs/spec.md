@@ -74,17 +74,21 @@ Tout modèle reçoit exactement ces données, déjà traduites dans la langue af
 | Variable | Contenu |
 |---|---|
 | `base_url` | préfixe de tous les liens internes : `/<pseudo>`, ou vide avec un domaine personnel |
-| `locale`, `locales` | langue affichée, langues disponibles |
+| `locale`, `locales` | langue affichée ; langues disponibles : `code`, `label`, `url`, `canonical_url`, `current` |
 | `t` | textes de l'interface (« Voir mes projets »…) |
 | `nav` | pages visibles : `key`, `label`, `url`, `current` |
-| `page` | `key`, `title`, `description`, `canonical_url` |
+| `page` | `key`, `title`, `description`, `canonical_url`, `image_url` |
 | `profile` | `name`, `headline`, `bio`, `about`, `avatar_url`, `location`, `email` |
-| `availability` | `null`, ou `looking_for`, `label`, `from`, `duration_months` |
-| `links` | `kind`, `label`, `url` |
-| `path_steps` | `kind`, `title`, `place`, `started_on`, `ended_on`, `description`, `stack` |
+| `availability` | `null`, ou `looking_for`, `label`, `type_label`, `from`, `from_label`, `duration_months`, `duration_label` |
+| `links` | `kind`, `label`, `url`, `display_url`, `icon` |
+| `path_steps` | `kind`, `kind_label`, `title`, `place`, `started_on`, `ended_on`, `period`, `description`, `stack` |
 | `skills` | groupes : `category`, `items` |
-| `projects` | `slug`, `url`, `name`, `description`, `type`, `stack`, `image_url`, `featured`, `source` |
-| `project` | page projet : les champs ci-dessus, plus `player_url`, `repo_url`, `demo_url`, `contributors` |
+| `projects` | `slug`, `url`, `name`, `description`, `type`, `type_label`, `stack`, `image_url`, `featured`, `source`, `playable`, `created_on`, `date_label`, `short_date_label` ; liste vide si la page `projects` est masquée |
+| `project` | page projet : les champs ci-dessus, plus `player_url`, `player_title`, `repo_url`, `demo_url`, `contributors` (`name`, `url` ou `null`) |
+
+Un texte facultatif absent vaut `null`, jamais une chaîne vide. Les adresses de `nav`, `locales` et `projects` gardent déjà la langue : un modèle les reprend telles quelles, sans les reconstruire à partir de `base_url`.
+
+Filtres propres à la plateforme : `asset_url` (fichier du modèle), `paragraphs` (découpe un texte en paragraphes), `tech_icon` (nom d'icône d'une technologie, ou `null`). `{% render 'platform/head', page: page, locales: locales %}` écrit le contenu commun du `<head>`, y compris les variables de couleurs et `style.css`. `{% render 'platform/icon', name: 'mail' %}` affiche une icône.
 
 Changer ce contrat casse des modèles. Toute évolution ajoute un champ, sans en renommer ni en retirer.
 
@@ -101,7 +105,7 @@ Le produit héberge du contenu et du code d'inconnus. Ces règles ne sont pas n�
 ```
 default-src 'none'; script-src 'self'; style-src 'self' 'nonce-…';
 img-src 'self' <origine des médias>; font-src 'self'; connect-src 'self';
-frame-src <origine des projets>; form-action 'none'; base-uri 'none';
+frame-src <origine exacte du projet affiché, sinon 'none'>; form-action 'none'; base-uri 'none';
 frame-ancestors <origine de l'application>
 ```
 Le nonce ne sert qu'au bloc de variables CSS écrit par la plateforme. Aucun cookie de session sur cette origine.

@@ -1,0 +1,273 @@
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import request from 'supertest';
+import { Portfolio } from '../src/portfolios/entities/portfolio.entity.js';
+import { Project } from '../src/projects/entities/project.entity.js';
+import { createTestApp, FIXTURE_TEMPLATES } from './support/create-test-app.js';
+import { type DemoContent, openDemoContent } from './support/seed-demos.js';
+
+const HOSTILE = `<script>alert(1)</script>"'><img src=x onerror=alert(1)>{{ 7 | times: 7 }}`;
+
+describe('portfolio pages', () => {
+  let app: NestExpressApplication;
+  let content: DemoContent;
+
+  function visit(url: string, target = app) {
+    return request(target.getHttpServer())
+      .get(url)
+      .set('Host', 'site.localhost:3000');
+  }
+
+  async function changeDemo(changes: Partial<Portfolio>): Promise<void> {
+    await content.database.manager.update(
+      Portfolio,
+      { username: 'demo' },
+      changes,
+    );
+  }
+
+  async function findProject(slug: string): Promise<Project> {
+    return content.database.manager.findOneByOrFail(Project, { slug });
+  }
+
+  beforeAll(async () => {
+    content = await openDemoContent();
+    app = await createTestApp({
+      templatesRoot: FIXTURE_TEMPLATES,
+      origins: {},
+    });
+  });
+
+  afterEach(() => content.seedAll());
+
+  afterAll(async () => {
+    await app.close();
+    await content.close();
+  });
+
+  it.each([
+    ['/firedrox', 'Développeur web, je cherche une alternance'],
+    ['/firedrox/about', 'Bachelor Informatique'],
+    ['/firedrox/projects', '4 projets'],
+    ['/firedrox/projects/orbite', 'changez d’orbite'],
+    ['/firedrox/contact', 'contact@addrien.fr'],
+    ['/demo', 'Stage dès avril 2027 · 3 mois'],
+  ])('renders %s', async (url, text) => {
+    const response = await visit(url);
+    expect(response.status).toBe(200);
+    expect(response.type).toBe('text/html');
+    expect(response.text).toContain(text);
+  });
+
+  it('uses the language of the URL only when the portfolio has it', async () => {
+    const english = await visit('/firedrox?lang=en');
+    expect(english.text).toContain('Web developer looking for');
+    expect(english.text).toContain('href="/firedrox/about?lang=en"');
+    expect(english.headers['content-language']).toBe('en');
+
+    const french = await visit('/demo?lang=en');
+    expect(french.text).toContain('Étudiante en BUT Informatique');
+    expect(french.text).toContain('href="/demo/about"');
+    expect((await visit('/firedrox?lang=de')).text).toContain('Développeur');
+  });
+
+  it('falls back to the default language for a missing text', async () => {
+    await content.database.manager.update(
+      Project,
+      { slug: 'orbite' },
+      { description: { fr: 'Seulement en français' } },
+    );
+    const { text } = await visit('/firedrox/projects/orbite?lang=en');
+    expect(text).toContain('Seulement en français');
+  });
+
+  it.each([
+    '/',
+    '/nobody',
+    '/admin',
+    '/Firedrox',
+    '/firedrox/unknown',
+    '/firedrox/projects/unknown',
+    '/firedrox/projects/orbite/extra',
+    '/api/health',
+    '/_site/firedrox',
+  ])('answers 404 to %s', async (url) => {
+    const response = await visit(url);
+    expect(response.status).toBe(404);
+    expect(response.text).toContain('Page introuvable');
+  });
+
+  it.each(['draft', 'suspended'] as const)(
+    'answers 404 when the portfolio is %s',
+    async (status) => {
+      await changeDemo({ status });
+      expect((await visit('/demo')).status).toBe(404);
+      expect((await visit('/assets/portfolios/demo/avatar')).status).toBe(404);
+      const { publicId } = await findProject('paires');
+      expect((await visit(`/assets/projects/${publicId}/image`)).status).toBe(
+        404,
+      );
+    },
+  );
+
+  it.each([
+    ['about', ['/demo/about']],
+    ['projects', ['/demo/projects', '/demo/projects/paires']],
+    ['contact', ['/demo/contact']],
+  ])('hides the page %s and its links', async (page, urls) => {
+    await changeDemo({ config: { version: 1, pages: { [page]: false } } });
+    for (const url of urls) {
+      expect((await visit(url)).status).toBe(404);
+    }
+    const home = await visit('/demo');
+    expect(home.status).toBe(200);
+    expect(home.text).not.toContain(urls[0]);
+  });
+
+  it('hides an unpublished project', async () => {
+    const { id, publicId } = await findProject('paires');
+    await content.database.manager.update(Project, id, { published: false });
+    expect((await visit('/demo/projects/paires')).status).toBe(404);
+    expect((await visit('/demo/projects')).text).not.toContain('Paires');
+    expect((await visit(`/assets/projects/${publicId}/image`)).status).toBe(
+      404,
+    );
+  });
+
+  it('applies the colours of the portfolio settings', async () => {
+    await changeDemo({
+      config: {
+        version: 1,
+        mode: 'dark',
+        colors: { dark: { accent: '#12ab34' } },
+      },
+    });
+    const { text } = await visit('/demo');
+    expect(text).toContain(':root{color-scheme:dark;--bg:#0e0e0e');
+    expect(text).toContain('--accent:#12ab34');
+  });
+
+  it('refuses to render invalid settings', async () => {
+    await changeDemo({ config: { version: 1, colors: { dark: '</style>' } } });
+    const response = await visit('/demo');
+    expect(response.status).toBe(500);
+    expect(response.text).not.toContain('Invalid portfolio settings');
+  });
+
+  it('changes template with the URL, except in production', async () => {
+    const switched = await visit('/firedrox?template=minimal');
+    expect(switched.text).toContain('data-template="minimal"');
+    expect(switched.text).toContain('/firedrox/about?template=minimal');
+    for (const template of ['unknown', '../signature', '']) {
+      const { text } = await visit(`/firedrox?template=${template}`);
+      expect(text).toContain('data-template="signature"');
+    }
+
+    const production = await createTestApp({
+      templatesRoot: FIXTURE_TEMPLATES,
+      origins: { isProduction: true },
+    });
+    const { text } = await visit('/firedrox?template=minimal', production);
+    expect(text).toContain('data-template="signature"');
+    expect(text).toContain('href="/firedrox/about"');
+    await production.close();
+  });
+
+  it('displays hostile content as text on every page', async () => {
+    await changeDemo({
+      displayName: HOSTILE.slice(0, 80),
+      headline: { fr: HOSTILE },
+      bio: { fr: HOSTILE },
+      about: { fr: HOSTILE },
+      location: HOSTILE.slice(0, 80),
+      contactEmail: HOSTILE,
+    });
+    const project = await findProject('paires');
+    await content.database.manager.update(Project, project.id, {
+      name: HOSTILE,
+      description: { fr: HOSTILE },
+      stack: [HOSTILE],
+      contributors: [HOSTILE],
+    });
+    for (const page of [
+      '',
+      '/about',
+      '/projects',
+      '/projects/paires',
+      '/contact',
+    ]) {
+      const { status, text } = await visit(`/demo${page}`);
+      expect(status).toBe(200);
+      expect(text).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+      expect(text).not.toContain('<script>');
+      expect(text).not.toContain('<img src=x');
+    }
+  });
+
+  it('sends a strict policy with a nonce for the variables only', async () => {
+    const { headers, text } = await visit('/firedrox/projects/orbite');
+    const policy = headers['content-security-policy'];
+    const nonce = /'nonce-([^']+)'/.exec(policy)?.[1];
+    const { publicId } = await findProject('orbite');
+    const origin = `http://${publicId}.projects.localhost:3000`;
+    expect(policy).toContain("default-src 'none'; script-src 'self';");
+    expect(policy).toContain(`frame-src ${origin};`);
+    expect(policy).toContain('frame-ancestors http://localhost:5173');
+    expect(text.split(`nonce="${nonce}"`)).toHaveLength(2);
+    expect(text).toContain(`<iframe src="${origin}/"`);
+    expect(text).toContain(
+      'sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-pointer-lock allow-popups allow-downloads"',
+    );
+    expect(headers['set-cookie']).toBeUndefined();
+
+    const second = await visit('/firedrox/projects/nestwiki');
+    expect(second.headers['content-security-policy']).toContain(
+      "frame-src 'none'",
+    );
+    expect(second.headers['content-security-policy']).not.toContain(nonce);
+    expect(second.text).not.toContain('<iframe');
+  });
+
+  it('only links the contributors known to be on GitHub', async () => {
+    const { text } = await visit('/firedrox/projects/orbite');
+    expect(text).toContain(
+      '<b data-url="https://github.com/FireDroX">FireDroX</b>',
+    );
+    expect(text).toContain('<b data-url="">Claude</b>');
+  });
+
+  it('serves images without exposing their storage key', async () => {
+    const { publicId, imageKey } = await findProject('paires');
+    const image = await visit(`/assets/projects/${publicId}/image`);
+    expect(image.status).toBe(200);
+    expect(image.type).toBe('image/webp');
+    expect(image.headers['x-content-type-options']).toBe('nosniff');
+    expect((await visit('/demo/projects/paires')).text).not.toContain(imageKey);
+
+    const cached = await visit(`/assets/projects/${publicId}/image`).set(
+      'If-None-Match',
+      image.headers.etag,
+    );
+    expect(cached.status).toBe(304);
+    expect((await visit('/assets/portfolios/demo/avatar')).status).toBe(200);
+    expect((await visit('/assets/portfolios/firedrox/avatar')).status).toBe(
+      404,
+    );
+  });
+
+  it.each([
+    ['/assets/platform/terminal.js', 200],
+    ['/assets/platform/fonts/inter-latin-wght-normal.woff2', 200],
+    ['/assets/templates/signature/style.css', 200],
+    ['/assets/templates/signature/assets/file.txt', 200],
+    ['/assets/templates/signature/theme.json', 404],
+    ['/assets/templates/signature/home.liquid', 404],
+    ['/assets/templates/signature/assets/.hidden', 404],
+    ['/assets/templates/signature/assets/..%2Fhome.liquid', 404],
+    ['/assets/templates/..%2Fsignature/style.css', 404],
+    ['/assets/platform/..%2F..%2Fpackage.json', 404],
+    ['/assets/platform/%00', 404],
+    ['/assets/platform/fonts', 404],
+  ])('answers %s with %i', async (url, status) => {
+    expect((await visit(url)).status).toBe(status);
+  });
+});

@@ -1,0 +1,43 @@
+const ICONS: Record<string, string> = {
+  react: 'react',
+  javascript: 'javascript',
+  js: 'javascript',
+  typescript: 'typescript',
+  ts: 'typescript',
+  html: 'html',
+  html5: 'html',
+  css: 'css',
+  css3: 'css',
+  tailwind: 'tailwind',
+  tailwindcss: 'tailwind',
+  node: 'node',
+  nodejs: 'node',
+  express: 'express',
+  expressjs: 'express',
+  nest: 'nest',
+  nestjs: 'nest',
+  php: 'php',
+  mysql: 'mysql',
+  postgres: 'postgresql',
+  postgresql: 'postgresql',
+  vscode: 'vscode',
+  visualstudiocode: 'vscode',
+  docker: 'docker',
+  git: 'git',
+  github: 'github',
+  cloudflare: 'cloudflare',
+  proxmox: 'proxmox',
+  proxmoxve: 'proxmox',
+  webstorm: 'webstorm',
+  socketio: 'socketio',
+  vue: 'vue',
+  vuejs: 'vue',
+  django: 'django',
+  python: 'python',
+  figma: 'figma',
+};
+
+export function techIcon(name: string): string | null {
+  const key = name.toLowerCase().replace(/[\s.-]/g, '');
+  return Object.hasOwn(ICONS, key) ? ICONS[key] : null;
+}

@@ -8,3 +8,57 @@ export const KNOWN_DEFAULT_SECRETS: readonly string[] = [
   'admin',
   'root',
 ];
+
+export const RESERVED_USERNAMES: ReadonlySet<string> = new Set([
+  'about',
+  'account',
+  'admin',
+  'api',
+  'app',
+  'assets',
+  'auth',
+  'billing',
+  'blog',
+  'contact',
+  'dashboard',
+  'docs',
+  'favicon',
+  'help',
+  'legal',
+  'login',
+  'logout',
+  'mail',
+  'mcp',
+  'oauth',
+  'pricing',
+  'privacy',
+  'projects',
+  'public',
+  'register',
+  'report',
+  'robots',
+  'root',
+  'security',
+  'settings',
+  'signup',
+  'sitemap',
+  'static',
+  'status',
+  'support',
+  'system',
+  'templates',
+  'terms',
+  'user',
+  'users',
+  'www',
+]);
+
+export const USERNAME_PATTERN = /^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$/;
+
+export const PUBLIC_ID_PATTERN = /^[a-z0-9]{16}$/;
+
+export const TEMPLATE_SLUG_PATTERN = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/;
+
+export const SITE_ROUTE = '_site';
+
+export const PROJECTS_ROUTE = '_projects';

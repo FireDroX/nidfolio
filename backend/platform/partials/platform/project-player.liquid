@@ -1,0 +1,19 @@
+{%- if project.player_url -%}
+<div class="pl-player" data-pl-player>
+  <div class="pl-window">
+    <div class="pl-window__bar">
+      <span class="pl-window__dots" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span class="pl-window__title">{{ project.name }}</span>
+      <span class="pl-player__actions" data-pl-actions hidden>
+        <button type="button" data-pl-action="reload" aria-label="{{ t.player_reload }}" title="{{ t.player_reload }}">{% render 'platform/icon', name: 'reload' %}</button>
+        <button type="button" data-pl-action="fullscreen" aria-label="{{ t.player_fullscreen }}" title="{{ t.player_fullscreen }}">{% render 'platform/icon', name: 'expand' %}</button>
+        <button type="button" data-pl-action="phone" aria-pressed="false" aria-label="{{ t.player_phone }}" title="{{ t.player_phone }}">{% render 'platform/icon', name: 'phone' %}</button>
+      </span>
+    </div>
+    <div class="pl-player__viewport">
+      <iframe src="{{ project.player_url }}" title="{{ project.player_title }}" sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-pointer-lock allow-popups allow-downloads" allow="fullscreen; gamepad; autoplay" referrerpolicy="no-referrer"></iframe>
+    </div>
+  </div>
+</div>
+<script type="module" src="{{ 'project-player.js' | platform_url }}"></script>
+{%- endif -%}

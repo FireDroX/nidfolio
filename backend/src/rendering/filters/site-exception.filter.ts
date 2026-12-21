@@ -1,0 +1,78 @@
+import {
+  ArgumentsHost,
+  Catch,
+  ExceptionFilter,
+  HttpException,
+  Inject,
+  Injectable,
+  Logger,
+} from '@nestjs/common';
+import type { Request, Response } from 'express';
+import { PortfolioNotFoundException } from '../../common/exceptions/portfolios/portfolio-not-found.exception.js';
+import { ProjectNotFoundException } from '../../common/exceptions/projects/project-not-found.exception.js';
+import { PageNotFoundException } from '../../common/exceptions/rendering/page-not-found.exception.js';
+import { StorageObjectNotFoundException } from '../../common/exceptions/storage/storage-object-not-found.exception.js';
+import type { Origins } from '../../origins/origins.interface.js';
+import type { Locale } from '../../portfolios/entities/localized-text.js';
+import { MESSAGES } from '../messages/messages.js';
+import { LiquidRendererService } from '../services/liquid-renderer.service.js';
+import { setSiteHeaders } from '../site-security.js';
+
+const NOT_FOUND_EXCEPTIONS = [
+  PageNotFoundException,
+  PortfolioNotFoundException,
+  ProjectNotFoundException,
+  StorageObjectNotFoundException,
+];
+
+@Catch()
+@Injectable()
+export class SiteExceptionFilter implements ExceptionFilter {
+  private readonly logger = new Logger(SiteExceptionFilter.name);
+
+  constructor(
+    @Inject('Origins') private readonly origins: Origins,
+    private readonly renderer: LiquidRendererService,
+  ) {}
+
+  async catch(exception: unknown, host: ArgumentsHost): Promise<void> {
+    const http = host.switchToHttp();
+    const request = http.getRequest<Request>();
+    const response = http.getResponse<Response>();
+    if (response.headersSent) {
+      response.destroy();
+      return;
+    }
+
+    const status = this.statusOf(exception);
+    if (status >= 500) {
+      this.logger.error(exception);
+    }
+    const locale: Locale =
+      request.acceptsLanguages(['fr', 'en']) === 'en' ? 'en' : 'fr';
+    const messages = MESSAGES[locale];
+    const html = await this.renderer.renderError({
+      status,
+      locale,
+      title: status >= 500 ? messages.failure_title : messages.not_found_title,
+      text: status >= 500 ? messages.failure_text : messages.not_found_text,
+      app_name: this.origins.appName,
+    });
+    for (const name of ['Content-Length', 'ETag', 'Last-Modified']) {
+      response.removeHeader(name);
+    }
+    setSiteHeaders(response, { appOrigin: this.origins.app.origin });
+    response
+      .status(status)
+      .set({ 'Cache-Control': 'no-store', 'Content-Language': locale })
+      .type('html')
+      .send(html);
+  }
+
+  private statusOf(exception: unknown): number {
+    if (NOT_FOUND_EXCEPTIONS.some((type) => exception instanceof type)) {
+      return 404;
+    }
+    return exception instanceof HttpException ? exception.getStatus() : 500;
+  }
+}

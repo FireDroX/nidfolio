@@ -92,7 +92,7 @@ export class Portfolio {
   template: Template;
 
   @Column({ type: 'json' })
-  config: unknown;
+  config: Record<string, unknown>;
 
   @CreateDateColumn({ name: 'created_at', type: 'datetime' })
   createdAt: Date;

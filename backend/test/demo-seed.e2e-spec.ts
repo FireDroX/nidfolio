@@ -1,15 +1,16 @@
 import type { DataSource } from 'typeorm';
-import { DemoSeeder } from '../src/database/demo/demo.seeder.js';
-import { FIREDROX_PORTFOLIO } from '../src/database/demo/firedrox.portfolio.js';
+import type { DemoSeeder } from '../src/database/demo/demo.seeder.js';
 import { STUDENT_PORTFOLIO } from '../src/database/demo/student.portfolio.js';
 import { Portfolio } from '../src/portfolios/entities/portfolio.entity.js';
 import { Project } from '../src/projects/entities/project.entity.js';
 import type { StorageService } from '../src/storage/services/storage.service.js';
 import { User } from '../src/users/entities/user.entity.js';
-import { openTestDatabase } from './support/test-database.js';
-import { openTestStorage } from './support/test-storage.js';
+import {
+  type DemoContent,
+  DEMOS,
+  openDemoContent,
+} from './support/seed-demos.js';
 
-const DEMOS = [FIREDROX_PORTFOLIO, STUDENT_PORTFOLIO];
 const TABLES = [
   'users',
   'portfolios',
@@ -20,15 +21,10 @@ const TABLES = [
 ];
 
 describe('demo data', () => {
+  let content: DemoContent;
   let database: DataSource;
   let storage: StorageService;
   let seeder: DemoSeeder;
-
-  async function seedAll(): Promise<void> {
-    for (const demo of DEMOS) {
-      await seeder.seed(demo);
-    }
-  }
 
   async function snapshot(): Promise<unknown> {
     const counts: Record<string, unknown> = {};
@@ -46,17 +42,11 @@ describe('demo data', () => {
   }
 
   beforeAll(async () => {
-    database = await openTestDatabase();
-    storage = await openTestStorage();
-    seeder = new DemoSeeder(database, storage);
-    await seedAll();
+    content = await openDemoContent();
+    ({ database, storage, seeder } = content);
   });
 
-  afterAll(async () => {
-    await storage.deleteMany(await storage.listKeys('portfolios/'));
-    await database.manager.deleteAll(User);
-    await database.destroy();
-  });
+  afterAll(() => content.close());
 
   it('publishes both portfolios with three to five projects', async () => {
     for (const { profile, template } of DEMOS) {
@@ -94,7 +84,7 @@ describe('demo data', () => {
 
   it('can be replayed without duplicates', async () => {
     const before = await snapshot();
-    await seedAll();
+    await content.seedAll();
     expect(await snapshot()).toEqual(before);
   });
 

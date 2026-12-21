@@ -2,6 +2,13 @@
 
 Versions follow `0.<n>.<ticket>`: one patch version per Jira ticket.
 
+## 0.1.3 — 2026-12-21
+
+- Portfolios are rendered on the server: home, about, projects, project page and contact, in French or English.
+- Hidden pages, unpublished portfolios and unknown usernames answer a 404 page.
+- Colours, fonts and hidden pages follow the settings of the portfolio.
+- Outside production, `?template=<slug>` shows the same content with another template.
+
 ## 0.1.2 — 2026-12-21
 
 - Two demo portfolios with `pnpm --filter backend seed:demo`: a real one in French and English, and a fictional student in French.

@@ -1,0 +1,1 @@
+{% layout 'layout' %}{% block content %}<a href="mailto:{{ profile.email }}">{{ profile.email }}</a>{% for link in links %}<a href="{{ link.url }}">{{ link.label }}</a>{% endfor %}{% endblock %}
