@@ -9,6 +9,10 @@ function validConfig(): Record<string, unknown> {
     PROJECTS_ORIGIN: 'https://example-projects.net',
     DB_PASSWORD: 'db-password-from-a-vault',
     MINIO_SECRET_KEY: 'storage-secret-from-a-vault',
+    JWT_ACCESS_SECRET: 'a'.repeat(32),
+    JWT_REFRESH_SECRET: 'b'.repeat(32),
+    GITHUB_CLIENT_ID: 'client-id-from-github',
+    GITHUB_CLIENT_SECRET: 'client-secret-from-github',
   };
 }
 
@@ -36,6 +40,10 @@ describe('validateEnvironment', () => {
     'PROJECTS_ORIGIN',
     'DB_PASSWORD',
     'MINIO_SECRET_KEY',
+    'JWT_ACCESS_SECRET',
+    'JWT_REFRESH_SECRET',
+    'GITHUB_CLIENT_ID',
+    'GITHUB_CLIENT_SECRET',
   ])('requires %s', (key) => {
     expect(problemsFor({ [key]: '  ' })).toEqual([`${key}: is required`]);
   });
@@ -45,6 +53,45 @@ describe('validateEnvironment', () => {
       'DB_PASSWORD: uses a well-known default value',
     ]);
   });
+
+  it.each([
+    ['JWT_ACCESS_SECRET', 'ci-jwt-access-secret-not-for-production'],
+    ['JWT_REFRESH_SECRET', 'ci-jwt-refresh-secret-not-for-production'],
+    ['GITHUB_CLIENT_ID', 'your-client-id'],
+    ['GITHUB_CLIENT_SECRET', 'Your-Client-Secret'],
+  ])('refuses a well-known %s', (key, value) => {
+    expect(problemsFor({ [key]: value })).toEqual([
+      `${key}: uses a well-known default value`,
+    ]);
+  });
+
+  it.each(['JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET'])(
+    'refuses a short %s without printing it',
+    (key) => {
+      expect(problemsFor({ [key]: 'c'.repeat(31) })).toEqual([
+        `${key}: must be at least 32 characters long`,
+      ]);
+    },
+  );
+
+  it('refuses the same secret for both session tokens', () => {
+    expect(problemsFor({ JWT_REFRESH_SECRET: 'a'.repeat(32) })).toEqual([
+      'JWT_ACCESS_SECRET, JWT_REFRESH_SECRET: must differ',
+    ]);
+  });
+
+  it.each(['0', '1', '10', ''])('accepts %j proxy hops', (value) => {
+    expect(problemsFor({ TRUST_PROXY_HOPS: value })).toEqual([]);
+  });
+
+  it.each(['-1', '11', '1.5', 'true', 'loopback'])(
+    'refuses %s proxy hops',
+    (value) => {
+      expect(problemsFor({ TRUST_PROXY_HOPS: value })).toEqual([
+        'TRUST_PROXY_HOPS: must be an integer from 0 to 10',
+      ]);
+    },
+  );
 
   it.each(['example.org', 'https://example.org/', 'ftp://example.org'])(
     'refuses %s as an origin',

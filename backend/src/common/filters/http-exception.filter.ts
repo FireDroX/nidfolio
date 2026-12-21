@@ -5,6 +5,7 @@ import {
   ForbiddenException,
   HttpException,
   HttpStatus,
+  Logger,
   UnauthorizedException,
 } from '@nestjs/common';
 import type { Response } from 'express';
@@ -12,6 +13,8 @@ import { ErrorResponseDto } from '../dto/error-response.dto.js';
 
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
+  private static readonly logger = new Logger(HttpExceptionFilter.name);
+
   catch(exception: unknown, host: ArgumentsHost): void {
     HttpExceptionFilter.respond(
       exception,
@@ -28,10 +31,16 @@ export class HttpExceptionFilter implements ExceptionFilter {
       return;
     }
 
+    const status = HttpExceptionFilter.statusOf(exception);
+    if (status >= 500 && !(exception instanceof HttpException)) {
+      const name =
+        exception instanceof Error ? exception.name : typeof exception;
+      HttpExceptionFilter.logger.error(`Unexpected error: ${name}`);
+    }
     const body: ErrorResponseDto = {
       error: HttpExceptionFilter.extractMessage(exception),
     };
-    response.status(HttpExceptionFilter.statusOf(exception)).json(body);
+    response.status(status).json(body);
   }
 
   static statusOf(exception: unknown): number {
@@ -79,7 +88,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
       }
       return exception.message;
     }
-    return exception instanceof Error
+    return HttpExceptionFilter.isExposedClientError(exception)
       ? exception.message
       : 'Internal server error';
   }

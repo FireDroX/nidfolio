@@ -3,6 +3,8 @@ import { KNOWN_DEFAULT_SECRETS } from '../common/variables.global.js';
 
 type RawEnvironment = Record<string, unknown>;
 
+const MIN_SIGNING_SECRET_LENGTH = 32;
+
 const ORIGIN_KEYS = ['APP_ORIGIN', 'SITE_ORIGIN', 'PROJECTS_ORIGIN'] as const;
 
 function readValue(config: RawEnvironment, key: string): string | undefined {
@@ -24,6 +26,29 @@ function requiredSecret(config: RawEnvironment, key: string): string[] {
   return KNOWN_DEFAULT_SECRETS.includes(value.toLowerCase())
     ? [`${key}: uses a well-known default value`]
     : [];
+}
+
+function signingSecretProblems(config: RawEnvironment, key: string): string[] {
+  const problems = requiredSecret(config, key);
+  const value = readValue(config, key);
+  return problems.length === 0 && value!.length < MIN_SIGNING_SECRET_LENGTH
+    ? [`${key}: must be at least ${MIN_SIGNING_SECRET_LENGTH} characters long`]
+    : problems;
+}
+
+function distinctSecretProblems(config: RawEnvironment): string[] {
+  const access = readValue(config, 'JWT_ACCESS_SECRET');
+  return access !== undefined &&
+    access === readValue(config, 'JWT_REFRESH_SECRET')
+    ? ['JWT_ACCESS_SECRET, JWT_REFRESH_SECRET: must differ']
+    : [];
+}
+
+function proxyHopsProblems(config: RawEnvironment): string[] {
+  const value = readValue(config, 'TRUST_PROXY_HOPS');
+  return value === undefined || /^(?:\d|10)$/.test(value)
+    ? []
+    : ['TRUST_PROXY_HOPS: must be an integer from 0 to 10'];
 }
 
 function originProblems(config: RawEnvironment, key: string): string[] {
@@ -71,6 +96,12 @@ export function validateEnvironment(config: RawEnvironment): RawEnvironment {
     ...(invalidOrigins.length === 0 ? originSeparationProblems(config) : []),
     ...requiredSecret(config, 'DB_PASSWORD'),
     ...requiredSecret(config, 'MINIO_SECRET_KEY'),
+    ...signingSecretProblems(config, 'JWT_ACCESS_SECRET'),
+    ...signingSecretProblems(config, 'JWT_REFRESH_SECRET'),
+    ...distinctSecretProblems(config),
+    ...requiredSecret(config, 'GITHUB_CLIENT_ID'),
+    ...requiredSecret(config, 'GITHUB_CLIENT_SECRET'),
+    ...proxyHopsProblems(config),
   ];
   if (problems.length > 0) {
     throw new InvalidEnvironmentException(problems);

@@ -14,8 +14,8 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# DB_PASSWORD and MINIO_SECRET_KEY are generated in the job that needs
-# them (.github/scripts/ci-secrets.sh).
+# Passwords and signing secrets are generated in the job that needs them
+# (.github/scripts/ci-secrets.sh).
 env:
   NODE_VERSION: '24'
   APP_NAME: Nidfolio
