@@ -1,12 +1,20 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
+import { PortfolioNotFoundException } from '../../common/exceptions/portfolios/portfolio-not-found.exception.js';
 import { PageNotFoundException } from '../../common/exceptions/rendering/page-not-found.exception.js';
 import type { Origins } from '../../origins/origins.interface.js';
+import type { Locale } from '../../portfolios/entities/localized-text.js';
+import type { Portfolio } from '../../portfolios/entities/portfolio.entity.js';
 import { PortfoliosService } from '../../portfolios/services/portfolios.service.js';
 import { ProjectsService } from '../../projects/services/projects.service.js';
+import {
+  type AchievementsContext,
+  toAchievementsContext,
+} from '../achievements/achievements-context.js';
 import type { PageKey } from '../interfaces/site-context.interface.js';
 import { SiteContextMapper } from '../mappers/site-context.mapper.js';
 import { applyConfig, listThemeColors, writeThemeCss } from '../theme/theme.js';
+import type { PortfolioConfig, Theme } from '../theme/theme.interface.js';
 import { parsePortfolioConfig } from '../theme/theme.validator.js';
 import { LiquidRendererService } from './liquid-renderer.service.js';
 import { TemplateRegistryService } from './template-registry.service.js';
@@ -61,12 +69,21 @@ export class SitePagesService {
     }
 
     const slug = templateOverride ?? portfolio.template.slug;
-    const theme = applyConfig(this.templates.getTheme(slug), config);
+    const theme = this.readTheme(slug, config);
     const nonce = randomBytes(16).toString('base64');
     const html = await this.renderer.renderPage(slug, context, {
       nonce,
       theme_css: writeThemeCss(theme),
       theme_colors: listThemeColors(theme),
+      achievements: toAchievementsContext({
+        portfolio,
+        config,
+        mode: theme.mode,
+        projects,
+        locale: context.locale,
+        page: request.pageKey,
+        projectSlug: request.projectSlug,
+      }),
     });
     const playerUrl = context.project?.player_url ?? null;
     return {
@@ -75,6 +92,44 @@ export class SitePagesService {
       locale: context.locale,
       frameOrigin: playerUrl === null ? null : new URL(playerUrl).origin,
     };
+  }
+
+  async findNotFoundAchievements(
+    username: string,
+    locale: Locale,
+  ): Promise<AchievementsContext | null> {
+    const portfolio = await this.findPublished(username);
+    if (portfolio === null) {
+      return null;
+    }
+    const config = parsePortfolioConfig(portfolio.config);
+    if (!config.achievements) {
+      return null;
+    }
+    return toAchievementsContext({
+      portfolio,
+      config,
+      mode: this.readTheme(portfolio.template.slug, config).mode,
+      projects: await this.projects.findPublished(portfolio.id),
+      locale,
+      page: 'not_found',
+      projectSlug: null,
+    });
+  }
+
+  private async findPublished(username: string): Promise<Portfolio | null> {
+    try {
+      return await this.portfolios.getPublished(username);
+    } catch (error) {
+      if (error instanceof PortfolioNotFoundException) {
+        return null;
+      }
+      throw error;
+    }
+  }
+
+  private readTheme(slug: string, config: PortfolioConfig): Theme {
+    return applyConfig(this.templates.getTheme(slug), config);
   }
 
   private readTemplateOverride(slug: string | null): string | null {

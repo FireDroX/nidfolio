@@ -4,6 +4,7 @@ import path from 'node:path';
 import { PLATFORM_ROOT } from '../../common/paths.js';
 import type { Origins } from '../../origins/origins.interface.js';
 import { LIQUID_LIMITS } from '../rendering.constants.js';
+import type { AchievementsContext } from '../achievements/achievements-context.js';
 import type { SiteContext } from '../interfaces/site-context.interface.js';
 import type { ThemeColor } from '../theme/theme.interface.js';
 import { SiteAssetsService } from './site-assets.service.js';
@@ -13,6 +14,7 @@ export interface PlatformContext {
   nonce: string;
   theme_css: string;
   theme_colors: ThemeColor[];
+  achievements: AchievementsContext | null;
 }
 
 export interface ErrorPageContext {
@@ -48,8 +50,13 @@ export class LiquidRendererService {
     )) as string;
   }
 
-  async renderError(context: ErrorPageContext): Promise<string> {
-    return (await this.platformEngine.renderFile('error', context)) as string;
+  async renderError(
+    context: ErrorPageContext,
+    achievements: AchievementsContext | null = null,
+  ): Promise<string> {
+    return (await this.platformEngine.renderFile('error', context, {
+      globals: { platform: { achievements } },
+    })) as string;
   }
 
   private templateEngine(slug: string): Liquid {

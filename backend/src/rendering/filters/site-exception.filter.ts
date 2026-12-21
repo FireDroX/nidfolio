@@ -14,8 +14,10 @@ import { PageNotFoundException } from '../../common/exceptions/rendering/page-no
 import { StorageObjectNotFoundException } from '../../common/exceptions/storage/storage-object-not-found.exception.js';
 import type { Origins } from '../../origins/origins.interface.js';
 import type { Locale } from '../../portfolios/entities/localized-text.js';
+import type { AchievementsContext } from '../achievements/achievements-context.js';
 import { MESSAGES } from '../messages/messages.js';
 import { LiquidRendererService } from '../services/liquid-renderer.service.js';
+import { SitePagesService } from '../services/site-pages.service.js';
 import { setSiteHeaders } from '../site-security.js';
 
 const NOT_FOUND_EXCEPTIONS = [
@@ -33,6 +35,7 @@ export class SiteExceptionFilter implements ExceptionFilter {
   constructor(
     @Inject('Origins') private readonly origins: Origins,
     private readonly renderer: LiquidRendererService,
+    private readonly pages: SitePagesService,
   ) {}
 
   async catch(exception: unknown, host: ArgumentsHost): Promise<void> {
@@ -51,13 +54,21 @@ export class SiteExceptionFilter implements ExceptionFilter {
     const locale: Locale =
       request.acceptsLanguages(['fr', 'en']) === 'en' ? 'en' : 'fr';
     const messages = MESSAGES[locale];
-    const html = await this.renderer.renderError({
-      status,
-      locale,
-      title: status >= 500 ? messages.failure_title : messages.not_found_title,
-      text: status >= 500 ? messages.failure_text : messages.not_found_text,
-      app_name: this.origins.appName,
-    });
+    const achievements =
+      status === 404 && !(exception instanceof PortfolioNotFoundException)
+        ? await this.findAchievements(request.path, locale)
+        : null;
+    const html = await this.renderer.renderError(
+      {
+        status,
+        locale,
+        title:
+          status >= 500 ? messages.failure_title : messages.not_found_title,
+        text: status >= 500 ? messages.failure_text : messages.not_found_text,
+        app_name: this.origins.appName,
+      },
+      achievements,
+    );
     for (const name of ['Content-Length', 'ETag', 'Last-Modified']) {
       response.removeHeader(name);
     }
@@ -67,6 +78,22 @@ export class SiteExceptionFilter implements ExceptionFilter {
       .set({ 'Cache-Control': 'no-store', 'Content-Language': locale })
       .type('html')
       .send(html);
+  }
+
+  private async findAchievements(
+    pathname: string,
+    locale: Locale,
+  ): Promise<AchievementsContext | null> {
+    try {
+      const [, , username = ''] = pathname.split('/');
+      return await this.pages.findNotFoundAchievements(
+        decodeURIComponent(username),
+        locale,
+      );
+    } catch (error) {
+      this.logger.error(error);
+      return null;
+    }
   }
 
   private statusOf(exception: unknown): number {

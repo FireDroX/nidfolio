@@ -41,6 +41,11 @@ describe.each(slugs)("template %s", (slug) => {
     }
   });
 
+  it("marks its copyright once for the platform", () => {
+    const layout = readFileSync(path.join(ROOT, slug, "layout.liquid"), "utf8");
+    expect(layout.match(/data-pl-copyright/g)).toHaveLength(1);
+  });
+
   it.each([
     ["a script", /<script/i],
     ["an event handler", /[\s"']on[a-z]+\s*=/i],

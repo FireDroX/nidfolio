@@ -22,6 +22,7 @@ export interface PortfolioConfig {
   colors?: { dark?: Partial<Palette>; light?: Partial<Palette> };
   fonts?: Partial<Theme['fonts']>;
   pages?: { about?: boolean; projects?: boolean; contact?: boolean };
+  achievements?: boolean;
 }
 
 export interface ThemeColor {

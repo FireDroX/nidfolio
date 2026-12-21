@@ -1,6 +1,8 @@
+import { ACHIEVEMENTS_EN } from './achievements.en.js';
 import type { Messages } from './messages.interface.js';
 
 export const EN: Messages = {
+  achievements: ACHIEVEMENTS_EN,
   nav_label: 'Main navigation',
   nav_home: 'Home',
   nav_about: 'About',

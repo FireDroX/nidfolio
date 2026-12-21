@@ -1,3 +1,4 @@
+import type { AchievementKey } from '../achievements/achievement-catalog.js';
 import type { PathStepKind } from '../../portfolios/entities/path-step.entity.js';
 import type { LookingFor } from '../../portfolios/entities/portfolio.entity.js';
 import type { ProjectType } from '../../projects/entities/project.entity.js';
@@ -51,7 +52,16 @@ export const TEMPLATE_MESSAGE_KEYS = [
 
 type TemplateMessages = Record<(typeof TEMPLATE_MESSAGE_KEYS)[number], string>;
 
+export interface AchievementText {
+  name: string;
+  description: string;
+  hint: string;
+}
+
+export type AchievementMessages = Record<AchievementKey, AchievementText>;
+
 export interface Messages extends TemplateMessages {
+  achievements: AchievementMessages;
   nav_home: string;
   nav_about: string;
   nav_projects: string;

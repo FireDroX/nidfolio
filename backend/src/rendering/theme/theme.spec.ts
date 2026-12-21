@@ -39,6 +39,8 @@ describe('portfolio settings', () => {
     { version: 1 },
     { version: 1, mode: 'dark', pages: { about: false } },
     { version: 1, colors: { dark: { accent: '#ff0000' } } },
+    { version: 1, achievements: true },
+    { version: 1, achievements: false },
   ])('accept %j', (config) => {
     expect(parsePortfolioConfig(config)).toEqual(config);
   });
@@ -53,6 +55,8 @@ describe('portfolio settings', () => {
     { version: 1, colors: { dark: { accent: '#ff0000\n' } } },
     { version: 1, fonts: { text: 'Comic Sans' } },
     { version: 1, pages: { home: false } },
+    { version: 1, achievements: 'yes' },
+    { version: 1, achievements: 1 },
   ])('refuse %j', (config) => {
     expect(() => parsePortfolioConfig(config)).toThrow('Invalid portfolio');
   });

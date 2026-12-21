@@ -2,6 +2,7 @@ import type { Link } from '../../portfolios/entities/link.entity.js';
 import type { PathStep } from '../../portfolios/entities/path-step.entity.js';
 import type { Portfolio } from '../../portfolios/entities/portfolio.entity.js';
 import type { Project } from '../../projects/entities/project.entity.js';
+import type { PortfolioConfig } from '../../rendering/theme/theme.interface.js';
 
 export type DemoProject = Pick<
   Project,
@@ -19,6 +20,7 @@ export interface DemoPortfolio {
   accountEmail: string;
   template: string;
   avatar?: string;
+  settings?: Pick<PortfolioConfig, 'achievements'>;
   profile: Pick<
     Portfolio,
     | 'username'

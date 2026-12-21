@@ -45,6 +45,8 @@ describe.each(['signature', 'minimal'])('template %s', (template) => {
         'je construis en React et Node.js',
         'Dès septembre 2027',
         'NestWiki',
+        '/assets/platform/achievements.js',
+        'data-pl-copyright',
       ],
       '/firedrox/about': [
         'je construis pour comprendre',
