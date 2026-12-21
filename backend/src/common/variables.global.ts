@@ -7,6 +7,12 @@ export const KNOWN_DEFAULT_SECRETS: readonly string[] = [
   'secret',
   'admin',
   'root',
+  'your-client-id',
+  'your-client-secret',
+  'your-jwt-access-secret',
+  'your-jwt-refresh-secret',
+  'ci-jwt-access-secret-not-for-production',
+  'ci-jwt-refresh-secret-not-for-production',
 ];
 
 export const RESERVED_USERNAMES: ReadonlySet<string> = new Set([

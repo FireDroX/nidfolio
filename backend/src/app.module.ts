@@ -1,6 +1,14 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { AuthModule } from './auth/auth.module.js';
+import {
+  ApiThrottlerGuard,
+  RATE_LIMITS,
+} from './common/guards/api-throttler.guard.js';
+import { OriginGuard } from './common/guards/origin.guard.js';
 import { validateEnvironment } from './config/env.validation.js';
 import { typeOrmConfig } from './config/typeorm.config.js';
 import { HealthModule } from './health/health.module.js';
@@ -18,9 +26,15 @@ import { RenderingModule } from './rendering/rendering.module.js';
       inject: [ConfigService],
       useFactory: typeOrmConfig,
     }),
+    ThrottlerModule.forRoot(RATE_LIMITS),
     OriginsModule,
+    AuthModule,
     HealthModule,
     RenderingModule,
+  ],
+  providers: [
+    { provide: APP_GUARD, useClass: ApiThrottlerGuard },
+    { provide: APP_GUARD, useClass: OriginGuard },
   ],
 })
 export class AppModule {}

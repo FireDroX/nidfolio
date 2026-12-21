@@ -1,3 +1,4 @@
+import { ConfigService } from '@nestjs/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import path from 'node:path';
@@ -12,11 +13,13 @@ export const FIXTURE_TEMPLATES = path.resolve(
 interface TestAppOptions {
   templatesRoot?: string;
   origins?: Partial<Origins>;
+  trustProxyHops?: number;
 }
 
 export async function createTestApp({
   templatesRoot,
   origins,
+  trustProxyHops = 0,
 }: TestAppOptions = {}): Promise<NestExpressApplication> {
   const { AppModule } = await import('../../src/app.module.js');
   const builder = Test.createTestingModule({ imports: [AppModule] });
@@ -34,6 +37,7 @@ export async function createTestApp({
     } satisfies Origins);
   }
   const module = await builder.compile();
+  module.get(ConfigService).set('TRUST_PROXY_HOPS', String(trustProxyHops));
   const app = module.createNestApplication<NestExpressApplication>();
   configureApp(app);
   await app.init();

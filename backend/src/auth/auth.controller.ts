@@ -1,0 +1,143 @@
+import {
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Inject,
+  Logger,
+  Post,
+  Query,
+  Req,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
+import type { Request, Response } from 'express';
+import { CurrentAccount } from '../common/decorators/current-account.decorator.js';
+import { SignInRateLimit } from '../common/decorators/sign-in-rate-limit.decorator.js';
+import { InvalidSessionException } from '../common/exceptions/auth/invalid-session.exception.js';
+import {
+  SignInErrorCode,
+  SignInException,
+} from '../common/exceptions/auth/sign-in.exception.js';
+import { SessionGuard } from '../common/guards/session.guard.js';
+import type { Origins } from '../origins/origins.interface.js';
+import { User } from '../users/entities/user.entity.js';
+import { UsersService } from '../users/services/users.service.js';
+import { AccountResponseDto } from './dto/account-response.dto.js';
+import { SessionCookiesService } from './services/session-cookies.service.js';
+import { SessionTokensService } from './services/session-tokens.service.js';
+import { SignInService } from './services/sign-in.service.js';
+import {
+  ACCESS_TOKEN_COOKIE,
+  OAUTH_STATE_COOKIE,
+  REFRESH_TOKEN_COOKIE,
+} from './session-cookies.js';
+
+@Controller('auth')
+export class AuthController {
+  private readonly logger = new Logger(AuthController.name);
+
+  constructor(
+    private readonly signInService: SignInService,
+    private readonly sessionTokens: SessionTokensService,
+    private readonly sessionCookies: SessionCookiesService,
+    private readonly usersService: UsersService,
+    @Inject('Origins') private readonly origins: Origins,
+  ) {}
+
+  @Get('github')
+  @SignInRateLimit()
+  async github(
+    @Query('redirect') redirect: unknown,
+    @Res() response: Response,
+  ): Promise<void> {
+    const { authorizationUrl, stateToken } =
+      await this.signInService.start(redirect);
+    this.sessionCookies.set(response, OAUTH_STATE_COOKIE, stateToken);
+    response.redirect(HttpStatus.FOUND, authorizationUrl);
+  }
+
+  @Get('github/callback')
+  @SignInRateLimit()
+  async githubCallback(
+    @Req() request: Request,
+    @Res() response: Response,
+  ): Promise<void> {
+    this.sessionCookies.clear(response, OAUTH_STATE_COOKIE);
+    try {
+      const { accountId, redirectUrl } = await this.signInService.complete(
+        request.query,
+        this.sessionCookies.read(request, OAUTH_STATE_COOKIE),
+      );
+      await this.openSession(response, accountId);
+      response.redirect(HttpStatus.FOUND, redirectUrl);
+    } catch (error) {
+      const loginUrl = new URL('/login', this.origins.app);
+      loginUrl.searchParams.set('error', this.errorCode(error));
+      response.redirect(HttpStatus.FOUND, loginUrl.href);
+    }
+  }
+
+  @Post('refresh')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async refresh(
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<void> {
+    const accountId = await this.sessionTokens.readSession(
+      'refresh',
+      this.sessionCookies.read(request, REFRESH_TOKEN_COOKIE),
+    );
+    const account =
+      accountId === null ? null : await this.usersService.findById(accountId);
+    if (!account) {
+      this.closeSession(response);
+      throw new InvalidSessionException();
+    }
+    this.sessionCookies.set(
+      response,
+      ACCESS_TOKEN_COOKIE,
+      await this.sessionTokens.signSession('access', account.id),
+    );
+  }
+
+  @Post('logout')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  logout(@Res({ passthrough: true }) response: Response): void {
+    this.closeSession(response);
+  }
+
+  @Get('me')
+  @UseGuards(SessionGuard)
+  me(@CurrentAccount() account: User): AccountResponseDto {
+    const { id, email, role, plan } = account;
+    return { id, email, role, plan };
+  }
+
+  private async openSession(
+    response: Response,
+    accountId: number,
+  ): Promise<void> {
+    const [accessToken, refreshToken] = await Promise.all([
+      this.sessionTokens.signSession('access', accountId),
+      this.sessionTokens.signSession('refresh', accountId),
+    ]);
+    this.sessionCookies.set(response, ACCESS_TOKEN_COOKIE, accessToken);
+    this.sessionCookies.set(response, REFRESH_TOKEN_COOKIE, refreshToken);
+  }
+
+  private closeSession(response: Response): void {
+    this.sessionCookies.clear(response, ACCESS_TOKEN_COOKIE);
+    this.sessionCookies.clear(response, REFRESH_TOKEN_COOKIE);
+  }
+
+  private errorCode(error: unknown): SignInErrorCode {
+    if (error instanceof SignInException) {
+      return error.code;
+    }
+    this.logger.error(
+      `server_error: ${error instanceof Error ? error.name : typeof error}`,
+    );
+    return 'server_error';
+  }
+}

@@ -144,6 +144,16 @@ frame-ancestors <origine de l'application>
 ```
 Le nonce ne sert qu'au bloc de variables CSS écrit par la plateforme. Aucun cookie de session sur cette origine.
 
+**Connexion et session**
+- Connexion par GitHub uniquement (`user:email`). `GET /api/auth/github?redirect=<chemin>` envoie vers GitHub avec un `state` à usage unique et PKCE (S256), gardés 10 minutes dans un cookie signé. L'adresse de retour de l'application OAuth est `<APP_ORIGIN>/api/auth/github/callback`.
+- Le compte est retrouvé par l'identifiant numérique GitHub. À la première connexion, il est créé avec l'e-mail principal et vérifié. Un e-mail déjà pris est refusé, jamais rattaché automatiquement.
+- Aucun jeton GitHub n'est conservé, journalisé ni renvoyé.
+- Après connexion, la redirection ne mène qu'à une page du dashboard, sinon à `/`. Un échec renvoie vers `<APP_ORIGIN>/login?error=<code>` : `invalid_state`, `access_denied`, `invalid_code`, `github_unavailable`, `email_unverified`, `email_taken`, `server_error`.
+- Cookies `httpOnly`, `SameSite=Lax`, chemin `/`, sans attribut `Domain` : `accessToken` (15 minutes), `refreshToken` (7 jours) et `oauthState` (10 minutes). En production, ou dès que `APP_ORIGIN` est en https, ils sont `Secure` et leur nom est préfixé par `__Host-` ; un cookie de même nom sans ce préfixe est ignoré : un sous-domaine ne peut pas imposer une session. Les cookies de session ne contiennent que l'identifiant du compte.
+- `GET /api/auth/me` décrit le compte (`id`, `email`, `role`, `plan`), `POST /api/auth/refresh` renouvelle l'accès, `POST /api/auth/logout` ferme la session. Le compte est relu en base à chaque requête : supprimé, il reçoit 401 ; un changement de rôle s'applique aussitôt. Une panne de la base répond 500 et ne ferme pas la session.
+- Toute requête d'écriture sur `/api` exige un en-tête `Origin` exactement égal à `APP_ORIGIN` : absent, `null` ou différent, y compris depuis un autre sous-domaine, elle reçoit 403. Aucune route `GET` ne modifie de données, sauf le retour de GitHub, protégé par `state`.
+- Débit limité par adresse IP : 300 requêtes par minute sur l'ensemble de `/api`, 20 pour la connexion, puis 429. L'IP reste en mémoire. `TRUST_PROXY_HOPS` donne le nombre de proxys devant le serveur (0 par défaut, 1 derrière un Cloudflare Tunnel) : seule l'adresse écrite par le proxy compte.
+
 **Projets jouables**
 - Une origine par projet, donc sans accès au site, à l'application ni aux autres projets.
 - `sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-pointer-lock allow-popups allow-downloads"`. `allow-same-origin` n'est sûr que parce que l'origine est différente : il garde `localStorage`. Jamais `allow-top-navigation`.

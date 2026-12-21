@@ -2,6 +2,14 @@
 
 Versions follow `0.<n>.<ticket>`: one patch version per Jira ticket.
 
+## 0.2.1 — 2026-12-22
+
+- Sign in with GitHub: the account is created on the first sign-in with your primary, verified e-mail address, and found again afterwards even if your GitHub name or address has changed.
+- You stay signed in for seven days at most, and can sign out at any time.
+- Security: session cookies stay on the application and never reach portfolios or playable projects. In production, another subdomain of the same domain cannot plant a session. No GitHub access token is kept.
+- Security: the API limits how many requests one address can send, more strictly for sign-in, and refuses changes sent from any other address, including another subdomain of the same domain.
+- ⚠️ The server no longer starts without the new settings. When updating, add `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` (two different random values of at least 32 characters), `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` (from a GitHub OAuth app whose callback URL is `<APP_ORIGIN>/api/auth/github/callback`) to `.env`, and `TRUST_PROXY_HOPS=1` if the server is behind a proxy.
+
 ## 0.2.0 — 2026-12-22
 
 - Achievements: a new `achievements` setting, off by default, tracks the secrets a visitor finds on a portfolio, such as the Konami code or opening every project. Progress stays in the visitor's browser, separately for each portfolio, and nothing is sent to the server.
