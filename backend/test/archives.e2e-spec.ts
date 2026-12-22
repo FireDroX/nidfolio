@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import * as fs from 'node:fs';
 import path from 'node:path';
 import type { Client } from 'minio';
 import type { ArchiveLimits } from '../src/archives/archives.interface.js';
@@ -15,6 +16,28 @@ import {
 } from './support/archive-workspace.js';
 import { openTestStorage } from './support/test-storage.js';
 import { buildZip } from './support/zip-builder.js';
+
+vi.mock('node:fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof fs>();
+  return { ...actual, createReadStream: vi.fn(actual.createReadStream) };
+});
+
+const disk = await vi.importActual<typeof fs>('node:fs');
+
+function breakNextStream(): void {
+  vi.mocked(fs.createReadStream).mockImplementationOnce((path) =>
+    disk.createReadStream(path, {
+      fs: {
+        open: (...args: unknown[]) => {
+          const done = args.at(-1) as (error: Error) => void;
+          process.nextTick(done, new Error('open refused'));
+        },
+        read: disk.read,
+        close: disk.close,
+      },
+    }),
+  );
+}
 
 const LIMITS: ArchiveLimits = {
   archiveBytes: 1024 * 1024,
@@ -104,6 +127,37 @@ describe('archives on the real storage', () => {
     ).rejects.toThrow(StorageUnavailableException);
 
     expect(uploaded).toEqual([2]);
+    expect(await storage.listKeys(`${prefix}/`)).toEqual([]);
+    expect(await workspace.leftovers()).toEqual([]);
+  });
+
+  it('leaves no file when an empty file cannot be read', async () => {
+    const uploadFile = storage.uploadFile.bind(storage);
+    const uploaded: number[] = [];
+    const failing: StorageService = Object.assign(
+      Object.create(storage) as StorageService,
+      {
+        async uploadFile(key: string, source: string, type: string) {
+          if (key.endsWith('/empty.css')) {
+            uploaded.push((await storage.listKeys(`${prefix}/`)).length);
+            breakNextStream();
+          }
+          await uploadFile(key, source, type);
+        },
+      },
+    );
+    const archive = await workspace.write(
+      buildZip([
+        { name: 'index.html', content: '<title>Game</title>' },
+        { name: 'empty.css' },
+      ]),
+    );
+
+    await expect(
+      new ArchivesService(failing).store(archive, prefix, LIMITS),
+    ).rejects.toThrow(StorageUnavailableException);
+
+    expect(uploaded).toEqual([1]);
     expect(await storage.listKeys(`${prefix}/`)).toEqual([]);
     expect(await workspace.leftovers()).toEqual([]);
   });

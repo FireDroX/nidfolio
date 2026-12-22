@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { once } from 'node:events';
 import { createReadStream, type ReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import type { Readable } from 'node:stream';
@@ -38,9 +39,14 @@ export class MinioStorageService implements StorageService, OnModuleInit {
     try {
       const { size } = await stat(filePath);
       stream = createReadStream(filePath);
-      await this.client.putObject(this.bucket, key, stream, size, {
-        'Content-Type': contentType,
-      });
+      const readFailure = this.readFailure(stream);
+      await Promise.race([once(stream, 'open'), readFailure]);
+      await Promise.race([
+        this.client.putObject(this.bucket, key, stream, size, {
+          'Content-Type': contentType,
+        }),
+        readFailure,
+      ]);
     } catch (error) {
       await this.removeIncompleteUpload(key);
       throw this.toStorageException(error);
@@ -102,11 +108,24 @@ export class MinioStorageService implements StorageService, OnModuleInit {
     }
   }
 
+  private readFailure(stream: ReadStream): Promise<never> {
+    return new Promise((_, reject) => {
+      stream.on('error', (error) => {
+        if (!stream.readableEnded) {
+          reject(error);
+        }
+      });
+    });
+  }
+
   private async removeIncompleteUpload(key: string): Promise<void> {
     try {
       await this.client.removeIncompleteUpload(this.bucket, key);
     } catch (error) {
-      this.logger.error(`Incomplete upload not removed: ${this.reason(error)}`);
+      const reason = this.reason(error);
+      if (reason !== 'NoSuchUpload') {
+        this.logger.error(`Incomplete upload not removed: ${reason}`);
+      }
     }
   }
 

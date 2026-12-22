@@ -1,12 +1,99 @@
 import { Logger } from '@nestjs/common';
-import { once } from 'node:events';
-import type { ReadStream } from 'node:fs';
+import * as fs from 'node:fs';
 import { mkdtemp, rm, truncate, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setImmediate } from 'node:timers/promises';
 import { Client } from 'minio';
 import { StorageUnavailableException } from '../../common/exceptions/storage/storage-unavailable.exception.js';
 import { MinioStorageService } from './minio.storage.service.js';
+
+vi.mock('node:fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof fs>();
+  return { ...actual, createReadStream: vi.fn(actual.createReadStream) };
+});
+
+const disk = await vi.importActual<typeof fs>('node:fs');
+
+const PART_SIZE = 5 * 1024 * 1024;
+
+function diskError(code: string): NodeJS.ErrnoException {
+  return Object.assign(new Error(code), { code });
+}
+
+function breakNextStream(faults: object): void {
+  vi.mocked(fs.createReadStream).mockImplementationOnce((path) =>
+    disk.createReadStream(path, {
+      fs: { open: disk.open, read: disk.read, close: disk.close, ...faults },
+    }),
+  );
+}
+
+const failingOpen = {
+  open: (...args: unknown[]) => {
+    const done = args.at(-1) as (error: Error) => void;
+    process.nextTick(done, diskError('EACCES'));
+  },
+};
+
+function failingReadAfter(bytes: number): object {
+  const read = disk.read as (...args: unknown[]) => void;
+  let total = 0;
+  return {
+    read: (...args: unknown[]) => {
+      const done = args.pop() as (...result: unknown[]) => void;
+      if (total >= bytes) {
+        process.nextTick(done, diskError('EIO'));
+        return;
+      }
+      read(...args, (error: unknown, count: number, buffer: Buffer) => {
+        total += count;
+        done(error, count, buffer);
+      });
+    },
+  };
+}
+
+const failingClose = {
+  close: (fd: number, done: (error: Error) => void) => {
+    disk.close(fd, () => done(diskError('EIO')));
+  },
+};
+
+function offlineClient(partSize?: number) {
+  const client = new Client({
+    endPoint: 'localhost',
+    port: 1,
+    useSSL: false,
+    accessKey: 'key',
+    secretKey: 'secret-key',
+    partSize,
+  });
+  const internals = client as unknown as Record<string, () => unknown>;
+  vi.spyOn(internals, 'findUploadId').mockResolvedValue(undefined);
+  return {
+    service: new MinioStorageService(client, 'bucket'),
+    put: vi.spyOn(client, 'putObject'),
+    initiate: vi
+      .spyOn(internals, 'initiateNewMultipartUpload')
+      .mockResolvedValue('upload'),
+    send: vi
+      .spyOn(internals, 'makeRequestAsyncOmit')
+      .mockResolvedValue({ headers: {} }),
+    single: vi.spyOn(internals, 'makeRequestStreamAsync'),
+    complete: vi.spyOn(internals, 'completeMultipartUpload'),
+  };
+}
+
+function openedStream(): fs.ReadStream {
+  return vi.mocked(fs.createReadStream).mock.results[0].value as fs.ReadStream;
+}
+
+async function closed(stream: fs.ReadStream): Promise<void> {
+  if (!stream.closed) {
+    await new Promise((resolve) => stream.once('close', resolve));
+  }
+}
 
 describe('MinioStorageService', () => {
   const client = {
@@ -30,6 +117,17 @@ describe('MinioStorageService', () => {
 
   afterAll(() => rm(directory, { recursive: true, force: true }));
 
+  async function sparseFile(name: string, size: number): Promise<string> {
+    const path = join(directory, name);
+    await writeFile(path, '');
+    await truncate(path, size);
+    return path;
+  }
+
+  function upload(target: MinioStorageService, path: string): Promise<void> {
+    return target.uploadFile('a/large.bin', path, 'application/octet-stream');
+  }
+
   beforeEach(() => {
     vi.resetAllMocks();
     vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
@@ -47,7 +145,7 @@ describe('MinioStorageService', () => {
       7,
       { 'Content-Type': 'text/css' },
     );
-    const stream = client.putObject.mock.calls[0][2] as ReadStream;
+    const stream = client.putObject.mock.calls[0][2] as fs.ReadStream;
     expect(stream.destroyed).toBe(true);
     expect(client.removeIncompleteUpload).not.toHaveBeenCalled();
   });
@@ -80,46 +178,124 @@ describe('MinioStorageService', () => {
     );
   });
 
-  it('closes a large file when its multipart upload fails', async () => {
-    const partSize = 5 * 1024 * 1024;
-    const real = new Client({
-      endPoint: 'localhost',
-      port: 1,
-      useSSL: false,
-      accessKey: 'key',
-      secretKey: 'secret-key',
-      partSize,
-    });
-    const internals = real as unknown as Record<string, () => unknown>;
-    vi.spyOn(internals, 'findUploadId').mockResolvedValue(undefined);
-    const initiate = vi
-      .spyOn(internals, 'initiateNewMultipartUpload')
-      .mockResolvedValue('upload');
-    vi.spyOn(internals, 'makeRequestAsyncOmit').mockRejectedValue(
-      new Error('socket'),
+  it('does not log that there was no multipart upload to drop', async () => {
+    const log = vi.spyOn(Logger.prototype, 'error');
+    client.putObject.mockRejectedValue(new Error('socket'));
+    client.removeIncompleteUpload.mockRejectedValue(
+      Object.assign(new Error('gone'), { code: 'NoSuchUpload' }),
     );
-    const put = vi.spyOn(real, 'putObject');
-    const large = join(directory, 'large');
-    await writeFile(large, '');
-    await truncate(large, 4 * partSize);
-
     await expect(
-      new MinioStorageService(real, 'bucket').uploadFile(
-        'a/large.bin',
-        large,
-        'application/octet-stream',
-      ),
+      service.uploadFile('a/b.css', file, 'text/css'),
     ).rejects.toThrow(StorageUnavailableException);
+    expect(client.removeIncompleteUpload).toHaveBeenCalled();
+    expect(log.mock.calls).toEqual([['Storage request failed: Error']]);
+  });
+
+  it('closes a large file when its multipart upload fails', async () => {
+    const { service: offline, initiate, send } = offlineClient(PART_SIZE);
+    send.mockRejectedValue(new Error('socket'));
+    const large = await sparseFile('large', 4 * PART_SIZE);
+
+    await expect(upload(offline, large)).rejects.toThrow(
+      StorageUnavailableException,
+    );
 
     expect(initiate).toHaveBeenCalled();
-    const stream = put.mock.calls[0][2] as ReadStream;
-    if (!stream.closed) {
-      await Promise.race([
-        once(stream, 'close'),
-        new Promise((resolve) => setTimeout(resolve, 1000)),
-      ]);
-    }
-    expect(stream.closed).toBe(true);
+    await closed(openedStream());
+    expect(openedStream().destroyed).toBe(true);
+  });
+
+  it.each([
+    ['a file over 64 MiB', 65 * 1024 * 1024],
+    ['an empty file', 0],
+  ])('rejects when %s cannot be opened', async (_, size) => {
+    const { service: offline, put, send, single } = offlineClient();
+    single.mockRejectedValue(new Error('socket'));
+    const path = await sparseFile('unopenable', size);
+    breakNextStream(failingOpen);
+
+    await expect(upload(offline, path)).rejects.toThrow(
+      StorageUnavailableException,
+    );
+
+    expect(openedStream().destroyed).toBe(true);
+    expect(put).not.toHaveBeenCalled();
+    expect(single).not.toHaveBeenCalled();
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith(
+      expect.objectContaining({ method: 'DELETE' }),
+      '',
+      [204],
+    );
+  });
+
+  it('rejects when reading fails during a multipart upload', async () => {
+    const { service: offline, send, complete } = offlineClient(PART_SIZE);
+    const path = await sparseFile('unreadable', 4 * PART_SIZE);
+    breakNextStream(failingReadAfter(PART_SIZE + 1024 * 1024));
+
+    await expect(upload(offline, path)).rejects.toThrow(
+      StorageUnavailableException,
+    );
+
+    await closed(openedStream());
+    await setImmediate();
+    expect(openedStream().destroyed).toBe(true);
+    expect(send).toHaveBeenCalledWith(
+      expect.objectContaining({ method: 'PUT' }),
+      expect.anything(),
+    );
+    expect(send).toHaveBeenCalledWith(
+      expect.objectContaining({ method: 'DELETE' }),
+      '',
+      [204],
+    );
+    expect(complete).not.toHaveBeenCalled();
+  });
+
+  it('ignores a part that fails after the read error', async () => {
+    const { service: offline, send, complete } = offlineClient(PART_SIZE);
+    const part = Promise.withResolvers<unknown>();
+    send.mockReturnValueOnce(part.promise);
+    const path = await sparseFile('unreadable', 4 * PART_SIZE);
+    breakNextStream(failingReadAfter(PART_SIZE + 1024 * 1024));
+
+    await expect(upload(offline, path)).rejects.toThrow(
+      StorageUnavailableException,
+    );
+    part.reject(new Error('NoSuchUpload'));
+    await setImmediate();
+
+    expect(complete).not.toHaveBeenCalled();
+  });
+
+  it('waits for the storage when only closing the file fails', async () => {
+    const stored = Promise.withResolvers<object>();
+    client.putObject.mockImplementation(
+      (_bucket, _key, stream: fs.ReadStream) => {
+        stream.once('close', () => stored.resolve({}));
+        stream.resume();
+        return stored.promise;
+      },
+    );
+    breakNextStream(failingClose);
+
+    await service.uploadFile('a/b.css', file, 'text/css');
+
+    expect(openedStream().errored).toMatchObject({ code: 'EIO' });
+    expect(client.removeIncompleteUpload).not.toHaveBeenCalled();
+  });
+
+  it('survives a file that fails to close after a failed upload', async () => {
+    client.putObject.mockRejectedValue(new Error('socket'));
+    breakNextStream(failingClose);
+
+    await expect(
+      service.uploadFile('a/b.css', file, 'text/css'),
+    ).rejects.toThrow(StorageUnavailableException);
+
+    await closed(openedStream());
+    expect(openedStream().errored).toMatchObject({ code: 'EIO' });
   });
 
   it('deletes the keys', async () => {
