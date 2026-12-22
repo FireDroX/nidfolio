@@ -1,5 +1,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+{% if page.key == 'achievements' %}<meta name="robots" content="noindex">
+{% endif -%}
 <title>{{ page.title }}</title>
 <meta name="description" content="{{ page.description }}">
 <link rel="canonical" href="{{ page.canonical_url }}">
@@ -17,6 +19,8 @@
 <link rel="icon" type="image/svg+xml" href="{{ 'favicon.svg' | platform_url }}">
 <link rel="stylesheet" href="{{ 'fonts.css' | platform_url }}">
 <link rel="stylesheet" href="{{ 'components.css' | platform_url }}">
+{% if platform.achievements %}<link rel="stylesheet" href="{{ 'achievements.css' | platform_url }}">
+{% endif -%}
 <style nonce="{{ platform.nonce }}">{{ platform.theme_css }}</style>
 <link rel="stylesheet" href="{{ 'style.css' | asset_url }}">
 {% render 'platform/achievements' -%}

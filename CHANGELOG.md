@@ -2,6 +2,12 @@
 
 Versions follow `0.<n>.<ticket>`: one patch version per Jira ticket.
 
+## 0.2.3 — 2026-12-22
+
+- Achievements: a portfolio that turned them on now has a hidden page at `/<username>/achievements`, with the visitor's progress and one card per secret. Locked cards only give a hint. The page is in no menu and asks search engines to ignore it.
+- Achievements: a small notification announces each secret found, one at a time, without blocking the page or moving the keyboard focus. It follows the reduced motion setting.
+- Templates can give the achievements page their own design with an optional `achievements.liquid`. Signature has one; other templates show the default page in their layout.
+
 ## 0.2.1 — 2026-12-22
 
 - Sign in with GitHub: the account is created on the first sign-in with your primary, verified e-mail address, and found again afterwards even if your GitHub name or address has changed.

@@ -1,0 +1,5 @@
+<div class="pl-progress" data-pl-progress data-pl-label-complete="{{ t.achievements_complete }}" data-pl-label-in-progress="{{ t.achievements_in_progress }}">
+  <p class="pl-progress__count"><span class="pl-progress__done" data-pl-count>0</span> / <span data-pl-total>{{ achievements.total }}</span></p>
+  <progress class="pl-progress__bar" value="0" max="{{ achievements.total }}" aria-label="{{ t.achievements_progress }}"></progress>
+  <p class="pl-progress__status" data-pl-status>{{ t.achievements_in_progress }}</p>
+</div>

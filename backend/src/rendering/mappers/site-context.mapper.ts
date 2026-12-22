@@ -24,6 +24,7 @@ import {
   type ProjectContext,
   type ProjectSummaryContext,
   type SiteContext,
+  type SitePageKey,
   type SkillGroupContext,
 } from '../interfaces/site-context.interface.js';
 import { LOCALE_NAMES, MESSAGES } from '../messages/messages.js';
@@ -47,7 +48,7 @@ export interface SiteContextSource {
   content: PortfolioContent;
   projects: Project[];
   config: PortfolioConfig;
-  pageKey: PageKey | 'project';
+  pageKey: SitePageKey;
   projectSlug: string | null;
   requestedLocale: string | null;
   templateOverride: string | null;
@@ -74,7 +75,10 @@ export class SiteContextMapper {
     return new SiteContextMapper(source).map();
   }
 
-  static isVisible(page: PageKey | 'project', config: PortfolioConfig) {
+  static isVisible(page: SitePageKey, config: PortfolioConfig) {
+    if (page === 'achievements') {
+      return config.achievements === true;
+    }
     const key = page === 'project' ? 'projects' : page;
     return key === 'home' || config.pages?.[key] !== false;
   }
@@ -130,6 +134,7 @@ export class SiteContextMapper {
       skills: this.toSkillGroups(content.skills),
       projects: projects.map((item) => this.toProjectSummary(item)),
       project: projectContext,
+      achievements: null,
     };
   }
 
@@ -143,7 +148,7 @@ export class SiteContextMapper {
     return candidates.find((value) => value?.trim()) ?? null;
   }
 
-  private pagePath(key: PageKey | 'project'): string {
+  private pagePath(key: SitePageKey): string {
     if (key === 'home') {
       return this.basePath;
     }
@@ -215,18 +220,26 @@ export class SiteContextMapper {
     const title =
       pageKey === 'home'
         ? `${profile.name} · ${profile.headline}`
-        : `${project?.name ?? this.messages[`nav_${pageKey as PageKey}`]} · ${profile.name}`;
+        : `${project?.name ?? this.toPageName(pageKey)} · ${profile.name}`;
     return {
       key: pageKey,
       title,
       description: this.shorten(
-        project?.description || profile.bio || profile.headline,
+        pageKey === 'achievements'
+          ? this.messages.achievements_text
+          : project?.description || profile.bio || profile.headline,
       ),
       canonical_url: this.canonicalUrl(this.locale),
       image_url: project?.image_url
         ? new URL(project.image_url, origins.site).href
         : null,
     };
+  }
+
+  private toPageName(key: SitePageKey): string {
+    return key === 'achievements'
+      ? this.messages.achievements_label
+      : this.messages[`nav_${key as PageKey}`];
   }
 
   private shorten(text: string): string {
