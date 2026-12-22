@@ -33,6 +33,19 @@ export interface RequestOptions {
   signal?: AbortSignal
 }
 
+export interface DownloadOptions {
+  signal?: AbortSignal
+  onProgress?: (receivedBytes: number) => void
+}
+
+export interface Download {
+  blob: Blob
+  filename: string
+}
+
+const ARCHIVE_TYPE = 'application/zip'
+const ARCHIVE_FALLBACK_NAME = 'export.zip'
+
 let sessionLostListener: (() => void) | undefined
 let pendingRefresh: Promise<void> | undefined
 let refreshHolds = 0
@@ -57,13 +70,7 @@ export async function withoutRefresh<T>(task: () => Promise<T>): Promise<T> {
 }
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  let response = await send(path, options)
-  if (response.status === 401 && refreshHolds === 0) {
-    response = await replayAfterRefresh(path, options)
-  }
-  if (!response.ok) {
-    throw await toApiError(response)
-  }
+  const response = await authorizedSend(path, options)
   if (response.status === 204) {
     return undefined as T
   }
@@ -75,6 +82,53 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     }
     throw new ApiError('unexpected', response.status)
   }
+}
+
+export async function apiDownload(
+  path: string,
+  { signal, onProgress }: DownloadOptions = {},
+): Promise<Download> {
+  const response = await authorizedSend(path, { signal })
+  const type = response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase()
+  if (type !== ARCHIVE_TYPE || !response.body) {
+    await response.body?.cancel().catch(() => undefined)
+    throw new ApiError('unexpected', response.status)
+  }
+  const reader = response.body.getReader()
+  const chunks: Uint8Array<ArrayBuffer>[] = []
+  let receivedBytes = 0
+  try {
+    for (let part = await reader.read(); !part.done; part = await reader.read()) {
+      chunks.push(part.value)
+      receivedBytes += part.value.byteLength
+      onProgress?.(receivedBytes)
+    }
+  } catch (error) {
+    if (isAbortError(error)) {
+      throw error
+    }
+    throw new ApiError('network')
+  }
+  return {
+    blob: new Blob(chunks, { type: ARCHIVE_TYPE }),
+    filename: readFilename(response.headers),
+  }
+}
+
+function readFilename(headers: Headers) {
+  const name = headers.get('Content-Disposition')?.match(/filename="([^"]*)"/)?.[1]
+  return name && /^\w[\w.-]*\.zip$/.test(name) ? name : ARCHIVE_FALLBACK_NAME
+}
+
+async function authorizedSend(path: string, options: RequestOptions) {
+  let response = await send(path, options)
+  if (response.status === 401 && refreshHolds === 0) {
+    response = await replayAfterRefresh(path, options)
+  }
+  if (!response.ok) {
+    throw await toApiError(response)
+  }
+  return response
 }
 
 async function send(path: string, { method = 'GET', body, signal }: RequestOptions) {
@@ -138,7 +192,8 @@ async function toApiError(response: Response): Promise<ApiError> {
     const seconds = Number(
       headers.get('Retry-After') ??
         headers.get('Retry-After-signIn') ??
-        headers.get('Retry-After-usernameCheck'),
+        headers.get('Retry-After-usernameCheck') ??
+        headers.get('Retry-After-accountDeletion'),
     )
     return new ApiError('rateLimited', status, seconds > 0 ? Math.ceil(seconds) : undefined)
   }

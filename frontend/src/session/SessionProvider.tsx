@@ -74,9 +74,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setSession({ status: 'anonymous', reason: 'signedOut' })
   }, [])
 
+  const accountDeleted = useCallback(() => {
+    generation.current += 1
+    setSession({ status: 'anonymous', reason: 'deleted' })
+  }, [])
+
   const value = useMemo(
-    () => ({ session, retry: reload, recheck, signOut }),
-    [session, reload, recheck, signOut],
+    () => ({ session, retry: reload, recheck, signOut, accountDeleted }),
+    [session, reload, recheck, signOut, accountDeleted],
   )
 
   return <SessionContext value={value}>{children}</SessionContext>

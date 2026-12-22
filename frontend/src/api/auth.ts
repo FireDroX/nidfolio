@@ -1,10 +1,16 @@
 import { apiRequest, withoutRefresh } from './client'
 
+export interface SignInMethod {
+  provider: string
+  login: string
+}
+
 export interface Account {
   id: number
   email: string
   role: 'user' | 'admin'
   plan: string
+  signInMethods: SignInMethod[]
 }
 
 export function getAccount(signal?: AbortSignal): Promise<Account> {

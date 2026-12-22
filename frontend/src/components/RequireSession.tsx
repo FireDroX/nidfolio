@@ -12,7 +12,7 @@ export function RequireSession() {
   }
   if (session.status === 'anonymous') {
     const to =
-      session.reason === 'signedOut'
+      session.reason === 'signedOut' || session.reason === 'deleted'
         ? '/login'
         : `/login?redirect=${encodeURIComponent(`${pathname}${search}${hash}`)}`
     return <Navigate to={to} replace />

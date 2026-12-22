@@ -2,7 +2,13 @@ import { vi } from 'vitest'
 
 export type Reply = () => Response | Promise<Response>
 
-export const ACCOUNT = { id: 1, email: 'ada@example.org', role: 'user', plan: 'free' }
+export const ACCOUNT = {
+  id: 1,
+  email: 'ada@example.org',
+  role: 'user',
+  plan: 'free',
+  signInMethods: [{ provider: 'github', login: 'ada-lovelace' }],
+}
 
 export const account: Reply = () => Response.json(ACCOUNT)
 
@@ -49,4 +55,32 @@ export function deferred() {
     resolve = done
   })
   return { reply: () => promise, resolve }
+}
+
+export function archive(name = 'export-2026-12-22.zip') {
+  let body!: ReadableStreamDefaultController<Uint8Array>
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      body = controller
+    },
+  })
+  const headers = {
+    'Content-Type': 'application/zip',
+    'Content-Disposition': `attachment; filename="${name}"`,
+  }
+  return {
+    reply: () => new Response(stream, { headers }),
+    send: (bytes: number) => body.enqueue(new Uint8Array(bytes)),
+    end: () => body.close(),
+    cut: () => body.error(new TypeError('terminated')),
+  }
+}
+
+export function zip(bytes = 3): Reply {
+  return () => {
+    const file = archive()
+    file.send(bytes)
+    file.end()
+    return file.reply()
+  }
 }

@@ -1,4 +1,4 @@
-import { act, screen } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -38,7 +38,7 @@ describe('PortfolioGate', () => {
     vi.unstubAllGlobals()
   })
 
-  it.each(['/', '/account', '/nowhere', '/onboarding'])(
+  it.each(['/', '/nowhere', '/onboarding'])(
     'leads %s to the onboarding without a portfolio',
     async (path) => {
       stubApi({ [ME]: account, [PORTFOLIO_CALL]: none, [TEMPLATES]: templates })
@@ -47,10 +47,37 @@ describe('PortfolioGate', () => {
       await onboarding()
 
       expect(address()).toBe('/onboarding')
-      expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
       expect(screen.getByRole('button', { name: texts.layout.signOut })).toBeEnabled()
     },
   )
+
+  it('shows the account page without a portfolio', async () => {
+    stubApi({ [ME]: account, [PORTFOLIO_CALL]: none })
+    const { address } = renderApp('/account')
+
+    await heading(texts.account.title)
+
+    expect(address()).toBe('/account')
+  })
+
+  it('goes from the onboarding to the account page and back without a portfolio', async () => {
+    stubApi({ [ME]: account, [PORTFOLIO_CALL]: none, [TEMPLATES]: templates })
+    const { address } = renderApp('/onboarding')
+    await onboarding()
+    const links = () =>
+      within(screen.getByRole('navigation'))
+        .getAllByRole('link')
+        .map((link) => link.textContent)
+    expect(links()).toEqual([texts.layout.onboarding, texts.layout.account])
+
+    await userEvent.click(screen.getByRole('link', { name: texts.layout.account }))
+    await heading(texts.account.title)
+    expect(address()).toBe('/account')
+
+    await userEvent.click(screen.getByRole('link', { name: texts.layout.onboarding }))
+    await onboarding()
+    expect(address()).toBe('/onboarding')
+  })
 
   it.each(['/onboarding', '/onboarding/', '/Onboarding'])(
     'makes %s unreachable with a portfolio',
