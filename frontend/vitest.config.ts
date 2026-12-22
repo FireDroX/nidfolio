@@ -6,7 +6,7 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'jsdom',
-    env: { VITE_APP_NAME: 'Atelier' },
+    env: { VITE_APP_NAME: 'Atelier', VITE_SITE_ORIGIN: 'https://sites.example.test' },
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
     maxWorkers: 2,

@@ -1,7 +1,15 @@
 import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { account, ACCOUNT, deferred, offline, status, stubApi } from './test/api'
+import {
+  account,
+  ACCOUNT,
+  deferred,
+  offline,
+  PORTFOLIO,
+  status,
+  stubApi,
+} from './test/api'
 import { renderApp } from './test/app'
 import { texts } from './texts'
 
@@ -342,6 +350,27 @@ describe('App', () => {
     })
 
     expect(calls).toEqual([])
+  })
+
+  it('tells that a draft portfolio is visible to nobody, with its future address', async () => {
+    stubApi({ [ME]: account })
+    renderApp('/')
+
+    await heading(texts.home.heading)
+
+    expect(screen.getByRole('main')).toHaveTextContent(`${texts.home.draft} ${PORTFOLIO.url}`)
+  })
+
+  it('says nothing about a draft once the portfolio is published', async () => {
+    stubApi({
+      [ME]: account,
+      'GET /api/portfolio': () => Response.json({ ...PORTFOLIO, status: 'published' }),
+    })
+    renderApp('/')
+
+    await heading(texts.home.heading)
+
+    expect(screen.getByRole('main')).not.toHaveTextContent(texts.home.draft)
   })
 
   it('can be used with the keyboard', async () => {

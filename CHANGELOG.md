@@ -2,11 +2,24 @@
 
 Versions follow `0.<n>.<ticket>`: one patch version per Jira ticket.
 
-## 0.2.7 — 2026-12-22
+## 0.2.10 — 2026-12-22
 
 - Export your data through the API: a ZIP holding your account and portfolio as readable JSON, your images and the files of your playable projects. A file that can no longer be found is listed in the archive instead of stopping the export.
 - Delete your account through the API by typing your exact username, or your e-mail address if you have no portfolio. Your data, your files, your public pages and your sessions are removed for good.
 - Security: one export at a time per account, and account deletion has its own limit on how many attempts one address can send.
+
+## 0.2.8 — 2026-12-22
+
+- Dashboard: after your first sign-in, two steps create your portfolio. Choose a username, checked while you type and shown in your future address, then a template from its preview. It works with the keyboard, a screen reader and on a phone.
+- Dashboard: the home page says that your portfolio is still a draft nobody can see, with its future address.
+- ⚠️ Building the dashboard now also reads `SITE_ORIGIN`, to show portfolio addresses. When updating, make sure it is set, in `.env` or in the environment, when you build.
+
+## 0.2.7 — 2026-12-22
+
+- Fill in your profile through the API: your name, headline, short bio, about text, location, public e-mail address and default language. Texts exist in French and English, the English ones being optional, and a change only touches what you send.
+- Say what you are looking for (internship, apprenticeship, job or freelance work), from when and for how long, or remove it from your portfolio.
+- Choose up to 10 links and the order they are shown in.
+- Security: links must use `https` and cannot carry a user name or password, and the public e-mail address cannot add a subject or other recipients to the message a visitor writes.
 
 ## 0.2.6 — 2026-12-22
 

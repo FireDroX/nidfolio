@@ -1,13 +1,14 @@
 import { House, LogOut, UserRound } from 'lucide-react'
-import { useEffect, useRef, useState, type MouseEvent } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router'
+import { useEffect, useRef, type MouseEvent, type ReactNode } from 'react'
+import { NavLink, useLocation } from 'react-router'
 import type { Account } from '#api/auth'
-import { ApiError } from '#api/client'
 import { ApiErrorMessage } from '#components/ApiErrorMessage'
 import { Button } from '#components/ui/button'
+import { useSignOut } from '#hooks/useSignOut'
 import { cn } from '#lib/utils'
 import { useSession } from '#session/useSession'
 import { APP_NAME } from '../config'
+import { usePortfolio } from '../portfolio/usePortfolio'
 import { texts } from '../texts'
 
 const LINKS = [
@@ -15,10 +16,10 @@ const LINKS = [
   { to: '/account', label: texts.layout.account, icon: UserRound },
 ]
 
-export function DashboardLayout({ account }: { account: Account }) {
-  const { recheck, signOut } = useSession()
-  const [signingOut, setSigningOut] = useState(false)
-  const [signOutError, setSignOutError] = useState<ApiError>()
+export function DashboardLayout({ account, children }: { account: Account; children: ReactNode }) {
+  const { recheck } = useSession()
+  const { signingOut, signOutError, handleSignOut } = useSignOut()
+  const { portfolio } = usePortfolio()
   const { pathname } = useLocation()
   const previousPathname = useRef(pathname)
   const main = useRef<HTMLElement>(null)
@@ -46,17 +47,6 @@ export function DashboardLayout({ account }: { account: Account }) {
     main.current?.focus()
   }
 
-  const handleSignOut = async () => {
-    setSigningOut(true)
-    setSignOutError(undefined)
-    try {
-      await signOut()
-    } catch (error) {
-      setSignOutError(error instanceof ApiError ? error : new ApiError('unexpected'))
-      setSigningOut(false)
-    }
-  }
-
   return (
     <div className="flex min-h-svh flex-col">
       <a
@@ -82,29 +72,31 @@ export function DashboardLayout({ account }: { account: Account }) {
         </div>
       )}
       <div className="flex flex-1 flex-col md:flex-row">
-        <nav
-          aria-label={texts.layout.navigation}
-          className="flex gap-1 border-b p-2 md:w-56 md:flex-col md:border-r md:border-b-0"
-        >
-          {LINKS.map(({ to, label, icon: Icon }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end
-              className={({ isActive }) =>
-                cn(
-                  'flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium hover:bg-muted hover:text-foreground',
-                  isActive ? 'bg-muted text-foreground' : 'text-muted-foreground',
-                )
-              }
-            >
-              <Icon aria-hidden="true" className="size-4" />
-              {label}
-            </NavLink>
-          ))}
-        </nav>
+        {portfolio && (
+          <nav
+            aria-label={texts.layout.navigation}
+            className="flex gap-1 border-b p-2 md:w-56 md:flex-col md:border-r md:border-b-0"
+          >
+            {LINKS.map(({ to, label, icon: Icon }) => (
+              <NavLink
+                key={to}
+                to={to}
+                end
+                className={({ isActive }) =>
+                  cn(
+                    'flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium hover:bg-muted hover:text-foreground',
+                    isActive ? 'bg-muted text-foreground' : 'text-muted-foreground',
+                  )
+                }
+              >
+                <Icon aria-hidden="true" className="size-4" />
+                {label}
+              </NavLink>
+            ))}
+          </nav>
+        )}
         <main ref={main} id="content" tabIndex={-1} className="min-w-0 flex-1 p-4 md:p-8">
-          <Outlet context={account} />
+          {children}
         </main>
       </div>
     </div>

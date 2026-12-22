@@ -21,6 +21,8 @@ describe('PortfoliosService', () => {
       findByUserId,
       usernameExists,
       create,
+      updateByUserId: vi.fn(),
+      replaceLinks: vi.fn(),
     },
     { getUsable } as unknown as TemplatesService,
   );
