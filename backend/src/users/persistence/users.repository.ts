@@ -1,3 +1,4 @@
+import type { OauthAccount } from '../entities/oauth-account.entity.js';
 import type { User } from '../entities/user.entity.js';
 
 export interface OauthSignIn {
@@ -19,6 +20,7 @@ export interface UsersRepository {
     provider: string,
     providerUserId: string,
   ): Promise<OauthSignIn | null>;
+  findOauthAccounts(userId: number): Promise<OauthAccount[]>;
   emailExists(email: string): Promise<boolean>;
   createWithOauthAccount(account: NewOauthAccount): Promise<User>;
   updateOauthLogin(

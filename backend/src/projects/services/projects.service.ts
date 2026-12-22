@@ -17,6 +17,10 @@ export class ProjectsService {
     private readonly projects: ProjectRepository,
   ) {}
 
+  findAll(portfolioId: number): Promise<Project[]> {
+    return this.projects.findAll(portfolioId);
+  }
+
   findPublished(portfolioId: number): Promise<Project[]> {
     return this.projects.findPublished(portfolioId);
   }

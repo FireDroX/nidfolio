@@ -6,6 +6,7 @@ const PUBLIC_ID = 'abcdefgh12345678';
 describe('ProjectsService', () => {
   const findPublishedByPublicId = vi.fn();
   const service = new ProjectsService({
+    findAll: vi.fn(),
     findPublished: vi.fn(),
     findPublishedByPublicId,
   });

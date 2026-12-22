@@ -2,6 +2,12 @@
 
 Versions follow `0.<n>.<ticket>`: one patch version per Jira ticket.
 
+## 0.2.7 — 2026-12-22
+
+- Export your data through the API: a ZIP holding your account and portfolio as readable JSON, your images and the files of your playable projects. A file that can no longer be found is listed in the archive instead of stopping the export.
+- Delete your account through the API by typing your exact username, or your e-mail address if you have no portfolio. Your data, your files, your public pages and your sessions are removed for good.
+- Security: one export at a time per account, and account deletion has its own limit on how many attempts one address can send.
+
 ## 0.2.6 — 2026-12-22
 
 - Security: the server can check and unpack a ZIP archive holding a static site. It refuses unsafe paths, links, encrypted, hidden or duplicated files, file types a static site does not need and archives without `index.html` at the root, stops as soon as the unpacked size passes the limit, and keeps nothing of a refused or partly stored archive.

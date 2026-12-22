@@ -3,6 +3,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { AccountModule } from './account/account.module.js';
 import { ArchivesModule } from './archives/archives.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import {
@@ -37,6 +38,7 @@ import { TemplatesModule } from './templates/templates.module.js';
     TemplatesModule,
     RenderingModule,
     ArchivesModule,
+    AccountModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ApiThrottlerGuard },

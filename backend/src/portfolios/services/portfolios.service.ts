@@ -48,6 +48,10 @@ export class PortfoliosService {
       : 'available';
   }
 
+  findOwn(userId: number): Promise<Portfolio | null> {
+    return this.portfolios.findByUserId(userId);
+  }
+
   async getOwn(userId: number): Promise<Portfolio> {
     const portfolio = await this.portfolios.findByUserId(userId);
     if (portfolio === null) {

@@ -11,6 +11,13 @@ export class TypeOrmProjectRepository implements ProjectRepository {
     private readonly repository: Repository<Project>,
   ) {}
 
+  findAll(portfolioId: number): Promise<Project[]> {
+    return this.repository.find({
+      where: { portfolioId },
+      order: { position: 'ASC', id: 'ASC' },
+    });
+  }
+
   findPublished(portfolioId: number): Promise<Project[]> {
     return this.repository.find({
       where: { portfolioId, published: true },

@@ -53,6 +53,10 @@ class FakeUsersRepository implements UsersRepository {
     );
   }
 
+  findOauthAccounts() {
+    return Promise.resolve([]);
+  }
+
   emailExists(email: string) {
     return Promise.resolve(this.users.some((user) => user.email === email));
   }
