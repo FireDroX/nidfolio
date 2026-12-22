@@ -22,6 +22,10 @@ export class TypeOrmUsersRepository implements UsersRepository {
     return this.users.findOneBy({ id });
   }
 
+  async revokeSessions(id: number, sessionVersion: number): Promise<void> {
+    await this.users.increment({ id, sessionVersion }, 'sessionVersion', 1);
+  }
+
   async findByOauthAccount(
     provider: string,
     providerUserId: string,

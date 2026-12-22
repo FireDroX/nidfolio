@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
-import type { DataSource } from 'typeorm';
+import { DataSource } from 'typeorm';
 import { DuplicateAccountException } from '../src/common/exceptions/users/duplicate-account.exception.js';
 import type { Origins } from '../src/origins/origins.interface.js';
 import { OauthAccount } from '../src/users/entities/oauth-account.entity.js';
@@ -506,12 +506,18 @@ describe('authentication', () => {
       expect(started.cookie).toContain('Max-Age=600;');
       expect(access).toContain('Max-Age=900;');
       expect(refresh).toContain('Max-Age=604800;');
-      expect(new JwtService().decode(valueOf(access))).toEqual({
-        sub: expect.any(String) as string,
-        type: 'access',
-        iat: expect.any(Number) as number,
-        exp: expect.any(Number) as number,
-      });
+      for (const [header, type] of [
+        [access, 'access'],
+        [refresh, 'refresh'],
+      ]) {
+        expect(new JwtService().decode(valueOf(header))).toEqual({
+          sub: expect.any(String) as string,
+          version: 0,
+          type,
+          iat: expect.any(Number) as number,
+          exp: expect.any(Number) as number,
+        });
+      }
     });
 
     it('reads the account again on every request', async () => {
@@ -541,16 +547,25 @@ describe('authentication', () => {
         jwt.signAsync(payload, { secret, expiresIn: 60 });
       const secret = secretOf('JWT_ACCESS_SECRET');
       const sub = String(id);
+      const version = 0;
       const oauthState = (await start()).cookie;
 
       expect((await api('get', '/api/auth/me')).status).toBe(401);
       for (const token of [
         await jwt.signAsync(
-          { sub, type: 'access', exp: Math.floor(Date.now() / 1000) - 10 },
+          {
+            sub,
+            version,
+            type: 'access',
+            exp: Math.floor(Date.now() / 1000) - 10,
+          },
           { secret },
         ),
-        await sign({ sub, type: 'access' }, 'forged-secret-'.repeat(3)),
-        await sign({ sub, type: 'refresh' }, secret),
+        await sign(
+          { sub, version, type: 'access' },
+          'forged-secret-'.repeat(3),
+        ),
+        await sign({ sub, version, type: 'refresh' }, secret),
         `${valueOf(access)}x`,
         valueOf(refresh),
         valueOf(oauthState),
@@ -615,6 +630,265 @@ describe('authentication', () => {
         }
       },
     );
+  });
+
+  describe('signing out', () => {
+    const ada = profile(1001, 'ada', 'ada@example.org');
+    const bob = profile(2002, 'bob', 'bob@example.org');
+
+    function post(path: string, cookies: string[]): request.Test {
+      return api('post', path, { cookies }).set('Origin', APP);
+    }
+
+    const refresh = (cookie: string) => post('/api/auth/refresh', [cookie]);
+    const logout = (...cookies: string[]) => post('/api/auth/logout', cookies);
+
+    function expectSignedOut(response: request.Response): void {
+      expect(response.status).toBe(204);
+      const cookies = cookiesOf(response);
+      expect(Object.keys(cookies)).toEqual(['accessToken', 'refreshToken']);
+      for (const header of Object.values(cookies)) {
+        expectCookie(header, { secure: false, cleared: true });
+      }
+    }
+
+    async function expectLive(session: { access: string; refresh: string }) {
+      expect((await me(session.access)).status).toBe(200);
+      expect((await refresh(session.refresh)).status).toBe(204);
+    }
+
+    async function expectRevoked(session: { access: string; refresh: string }) {
+      expect((await me(session.access)).status).toBe(401);
+      const renewed = await refresh(session.refresh);
+      expect(renewed.status).toBe(401);
+      expect(Object.values(cookiesOf(renewed)).map(valueOf)).toEqual(['', '']);
+    }
+
+    async function versions(): Promise<number[]> {
+      return (await accounts()).users.map((user) => user.sessionVersion);
+    }
+
+    async function forge(
+      name: 'accessToken' | 'refreshToken',
+      {
+        claims = { version: 0 },
+        secret,
+        lifetime = 60,
+      }: { claims?: object; secret?: string; lifetime?: number } = {},
+    ): Promise<string> {
+      const type = name === 'accessToken' ? 'access' : 'refresh';
+      const [{ id }] = (await accounts()).users;
+      const token = await new JwtService().signAsync(
+        {
+          sub: String(id),
+          ...claims,
+          type,
+          exp: Math.floor(Date.now() / 1000) + lifetime,
+        },
+        { secret: secret ?? secretOf(`JWT_${type.toUpperCase()}_SECRET`) },
+      );
+      return `${name}=${token}`;
+    }
+
+    it('refuses copies of both tokens afterwards', async () => {
+      const session = await signIn(ada);
+      await expectLive(session);
+      expectSignedOut(await logout(session.access, session.refresh));
+      await expectRevoked(session);
+      expect(await versions()).toEqual([1]);
+    });
+
+    it('closes every session of the account', async () => {
+      const here = await signIn(ada);
+      const there = await signIn(ada);
+      expectSignedOut(await logout(here.access, here.refresh));
+      await expectRevoked(there);
+    });
+
+    it('leaves another account signed in', async () => {
+      const mine = await signIn(ada);
+      const other = await signIn(bob);
+      expectSignedOut(await logout(mine.access, mine.refresh));
+      await expectLive(other);
+      expect(await versions()).toEqual([1, 0]);
+    });
+
+    it('opens a working session again, without reviving the old one', async () => {
+      const old = await signIn(ada);
+      expectSignedOut(await logout(old.access, old.refresh));
+      const fresh = await signIn(ada);
+      await expectLive(fresh);
+      await expectRevoked(old);
+    });
+
+    it.each([
+      ['without an access token', () => Promise.resolve([])],
+      [
+        'with an expired access token',
+        async () => [await forge('accessToken', { lifetime: -10 })],
+      ],
+    ])('revokes from the refresh token %s', async (_, expired) => {
+      const session = await signIn(ada);
+      expectSignedOut(await logout(...(await expired()), session.refresh));
+      await expectRevoked(session);
+    });
+
+    it('revokes from the access token alone', async () => {
+      const session = await signIn(ada);
+      expectSignedOut(await logout(session.access));
+      await expectRevoked(session);
+    });
+
+    it.each([
+      ['no token', () => Promise.resolve([])],
+      [
+        'forged tokens',
+        async () => {
+          const secret = 'forged-secret-'.repeat(3);
+          return [
+            await forge('accessToken', { secret }),
+            await forge('refreshToken', { secret }),
+          ];
+        },
+      ],
+      [
+        'expired tokens',
+        async () => [
+          await forge('accessToken', { lifetime: -10 }),
+          await forge('refreshToken', { lifetime: -10 }),
+        ],
+      ],
+      [
+        'tokens without a version',
+        async () => [
+          await forge('accessToken', { claims: {} }),
+          await forge('refreshToken', { claims: {} }),
+        ],
+      ],
+    ])('closes no session with %s', async (_, sent) => {
+      const session = await signIn(ada);
+      expectSignedOut(await logout(...(await sent())));
+      expect(await versions()).toEqual([0]);
+      await expectLive(session);
+    });
+
+    it('closes no session with a cookie already revoked', async () => {
+      const stolen = await signIn(ada);
+      expectSignedOut(await logout(stolen.access, stolen.refresh));
+      const fresh = await signIn(ada);
+      expectSignedOut(await logout(stolen.access, stolen.refresh));
+      expect(await versions()).toEqual([1]);
+      await expectLive(fresh);
+    });
+
+    it('revokes once for two simultaneous sign-outs', async () => {
+      const session = await signIn(ada);
+      for (const response of await Promise.all([
+        logout(session.access, session.refresh),
+        logout(session.access, session.refresh),
+      ])) {
+        expectSignedOut(response);
+      }
+      expect(await versions()).toEqual([1]);
+      await expectRevoked(session);
+    });
+
+    it('closes both accounts when each token belongs to one', async () => {
+      const mine = await signIn(ada);
+      const other = await signIn(bob);
+      expectSignedOut(await logout(mine.access, other.refresh));
+      await expectRevoked(mine);
+      await expectRevoked(other);
+    });
+
+    it('leaves nothing usable after a renewal that overlaps it', async () => {
+      const session = await signIn(ada);
+      const service = app.get(UsersService);
+      const findById = service.findById.bind(service);
+      const spy = vi
+        .spyOn(service, 'findById')
+        .mockImplementationOnce(async (id) => {
+          const stale = await findById(id);
+          expectSignedOut(await logout(session.access, session.refresh));
+          return stale;
+        });
+      const renewed = await refresh(session.refresh);
+      expect(spy).toHaveBeenCalled();
+      expect(renewed.status).toBe(204);
+      expect(await versions()).toEqual([1]);
+      expect((await me(cookiesOf(renewed).accessToken)).status).toBe(401);
+    });
+
+    it('keeps the cookies when the database fails, to try again', async () => {
+      const session = await signIn(ada);
+      vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      vi.spyOn(
+        app.get<UsersRepository>('UsersRepository'),
+        'revokeSessions',
+      ).mockRejectedValueOnce(
+        new Error('UPDATE users SET session_version = session_version + 1'),
+      );
+      const failed = await logout(session.access, session.refresh);
+      expect(failed.status).toBe(500);
+      expect(failed.body).toEqual({ error: 'Internal server error' });
+      expect(failed.headers['set-cookie']).toBeUndefined();
+      await expectLive(session);
+
+      expectSignedOut(await logout(session.access, session.refresh));
+      await expectRevoked(session);
+    });
+
+    it('refuses correctly signed tokens without a version', async () => {
+      await signIn(ada);
+      await expectRevoked({
+        access: await forge('accessToken', { claims: {} }),
+        refresh: await forge('refreshToken', { claims: {} }),
+      });
+      await expectLive({
+        access: await forge('accessToken'),
+        refresh: await forge('refreshToken'),
+      });
+    });
+
+    it('never shows the session version', async () => {
+      const { access } = await signIn(ada);
+      expect(Object.keys((await me(access)).body as object).sort()).toEqual([
+        'email',
+        'id',
+        'plan',
+        'role',
+      ]);
+    });
+
+    it('checks a session with a single SQL query', async () => {
+      const { access, refresh: token } = await signIn(ada);
+      const source = app.get(DataSource);
+      const queries: string[] = [];
+      const createQueryRunner = source.createQueryRunner.bind(source);
+      vi.spyOn(source, 'createQueryRunner').mockImplementation((...args) => {
+        const runner = createQueryRunner(...args);
+        const query = runner.query.bind(runner);
+        vi.spyOn(runner, 'query').mockImplementation((sql, ...rest) => {
+          queries.push(sql);
+          return query(sql, ...rest) as Promise<never>;
+        });
+        return runner;
+      });
+
+      for (const send of [() => me(access), () => refresh(token)]) {
+        queries.length = 0;
+        expect((await send()).status).toBeLessThan(300);
+        expect(queries).toEqual([expect.stringMatching(/^SELECT /)]);
+      }
+
+      queries.length = 0;
+      expectSignedOut(await logout(access));
+      expect(queries).toEqual([
+        expect.stringMatching(
+          /^UPDATE `users` SET `session_version` = `session_version` \+ 1 WHERE .*`id` = \?.* AND .*`session_version` = \?/,
+        ),
+      ]);
+    });
   });
 
   describe('in production', () => {

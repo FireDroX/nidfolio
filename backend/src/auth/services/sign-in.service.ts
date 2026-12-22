@@ -8,7 +8,10 @@ import { UsersService } from '../../users/services/users.service.js';
 import { safeRedirect } from '../safe-redirect.js';
 import { ConsumedStatesService } from './consumed-states.service.js';
 import { GithubClient } from './github-client.service.js';
-import { SessionTokensService } from './session-tokens.service.js';
+import {
+  type Session,
+  SessionTokensService,
+} from './session-tokens.service.js';
 
 const MAX_CODE_LENGTH = 256;
 
@@ -45,7 +48,7 @@ export class SignInService {
   async complete(
     query: Record<string, unknown>,
     stateToken: string | undefined,
-  ): Promise<{ accountId: number; redirectUrl: string }> {
+  ): Promise<{ session: Session; redirectUrl: string }> {
     const pending = await this.sessionTokens.readPendingSignIn(stateToken);
     if (
       !pending ||
@@ -67,6 +70,9 @@ export class SignInService {
     }
     const identity = await this.github.authenticate(code, pending.codeVerifier);
     const account = await this.usersService.signInWithGithub(identity);
-    return { accountId: account.id, redirectUrl: pending.redirectUrl };
+    return {
+      session: { accountId: account.id, version: account.sessionVersion },
+      redirectUrl: pending.redirectUrl,
+    };
   }
 }
