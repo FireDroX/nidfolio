@@ -18,7 +18,7 @@ import {
 } from './support/fake-github.js';
 import { openTestDatabase } from './support/test-database.js';
 
-const APP = 'http://localhost:5173';
+const APP = 'http://app.localhost:5173';
 const PRODUCTION = 'https://app.example.com';
 const CALLBACK = '/api/auth/github/callback';
 
@@ -620,7 +620,7 @@ describe('authentication', () => {
         for (const origin of [
           undefined,
           'null',
-          'http://site.localhost:3000',
+          'http://localhost:3000',
           'https://evil.com',
         ]) {
           const test = api('post', path, { cookies: [access, refresh] });
@@ -1136,7 +1136,7 @@ describe('authentication', () => {
     it('neither limits nor blocks portfolios and projects', async () => {
       await open(0);
       const hosts = [
-        'site.localhost:3000',
+        'localhost:3000',
         'abcdefgh12345678.projects.localhost:3000',
       ];
       for (const host of hosts) {

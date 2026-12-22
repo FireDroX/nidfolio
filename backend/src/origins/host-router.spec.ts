@@ -5,8 +5,8 @@ import type { Origins } from './origins.interface.js';
 const ORIGINS: Origins = {
   appName: 'Example',
   isProduction: false,
-  app: new URL('http://localhost:5173'),
-  site: new URL('http://site.localhost:3000'),
+  app: new URL('http://app.localhost:5173'),
+  site: new URL('http://localhost:3000'),
   projects: new URL('http://projects.localhost:3000'),
 };
 const PUBLIC_ID = 'abcdefgh12345678';
@@ -29,9 +29,9 @@ function route(host: string | undefined, url: string): string | number {
 
 describe('createHostRouter', () => {
   it('sends each host to its own routes', () => {
-    expect(route('localhost:3000', '/api/health')).toBe('/api/health');
-    expect(route('site.localhost:3000', '/demo')).toBe('/_site/demo');
-    expect(route('SITE.localhost', '/demo')).toBe('/_site/demo');
+    expect(route('app.localhost:3000', '/api/health')).toBe('/api/health');
+    expect(route('localhost:3000', '/demo')).toBe('/_site/demo');
+    expect(route('LOCALHOST', '/demo')).toBe('/_site/demo');
     expect(route(`${PUBLIC_ID}.projects.localhost:3000`, '/a.js')).toBe(
       `/_projects/${PUBLIC_ID}/a.js`,
     );
@@ -45,23 +45,19 @@ describe('createHostRouter', () => {
     'projects.localhost:3000',
     'short.projects.localhost:3000',
     `a.${PUBLIC_ID}.projects.localhost:3000`,
-    'evilsite.localhost:3000',
-    'site.localhost.example.org',
+    'evilapp.localhost:3000',
+    'localhost.example.org',
   ])('answers 404 to the unknown host %j', (host) => {
     expect(route(host, '/api/health')).toBe(404);
   });
 
   it('never exposes the internal routes or the API of another role', () => {
-    expect(route('localhost:3000', '/_site/demo')).toBe(404);
-    expect(route('localhost:3000', `/_projects/${PUBLIC_ID}/`)).toBe(404);
-    expect(route('site.localhost:3000', '/api/health')).toBe(
-      '/_site/api/health',
-    );
+    expect(route('app.localhost:3000', '/_site/demo')).toBe(404);
+    expect(route('app.localhost:3000', `/_projects/${PUBLIC_ID}/`)).toBe(404);
+    expect(route('localhost:3000', '/api/health')).toBe('/_site/api/health');
   });
 
   it('refuses a target that is not a path', () => {
-    expect(route('site.localhost:3000', 'http://localhost/api/health')).toBe(
-      404,
-    );
+    expect(route('localhost:3000', 'http://localhost/api/health')).toBe(404);
   });
 });

@@ -21,7 +21,7 @@ describe.each(['signature', 'minimal'])('template %s', (template) => {
     const response = await request(app.getHttpServer())
       .get(url)
       .query({ template })
-      .set('Host', 'site.localhost:3000');
+      .set('Host', 'localhost:3000');
     expect(response.status, url).toBe(200);
     return response.text;
   }

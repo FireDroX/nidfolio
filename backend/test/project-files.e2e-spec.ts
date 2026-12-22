@@ -43,7 +43,7 @@ describe('playable projects', () => {
     expect(response.text).toContain(text);
     expect(response.headers['x-content-type-options']).toBe('nosniff');
     expect(response.headers['content-security-policy']).toBe(
-      'frame-ancestors http://site.localhost:3000',
+      'frame-ancestors http://localhost:3000',
     );
     expect(response.headers['set-cookie']).toBeUndefined();
   });

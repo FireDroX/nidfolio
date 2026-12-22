@@ -31,7 +31,7 @@ One NestJS process serves three origins, chosen from the `Host` header: applicat
 
 ## graphify
 
-Only if `graphify-out/` exists. It is a local knowledge graph, never committed, so CI, worktrees and fresh clones do not have it: work normally there.
+Only if `graphify-out/` exists. It is a local knowledge graph, never committed: ticket worktrees get their own copy, CI and fresh clones do not have it, so work normally there.
 
 - Before searching the code, run `graphify query "<question>"`. Use `graphify path "<A>" "<B>"` for a relation and `graphify explain "<concept>"` for one concept.
 - After changing code, run `graphify update .`.
