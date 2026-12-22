@@ -5,6 +5,7 @@ import { CrashPage } from '#pages/CrashPage'
 import { HomePage } from '#pages/HomePage'
 import { LoginPage } from '#pages/LoginPage'
 import { NotFoundPage } from '#pages/NotFoundPage'
+import { OnboardingPage } from '#pages/OnboardingPage'
 
 export const routes: RouteObject[] = [
   {
@@ -16,6 +17,7 @@ export const routes: RouteObject[] = [
         children: [
           { path: '/', element: <HomePage /> },
           { path: '/account', element: <AccountPage /> },
+          { path: '/onboarding', element: <OnboardingPage /> },
           { path: '*', element: <NotFoundPage /> },
         ],
       },

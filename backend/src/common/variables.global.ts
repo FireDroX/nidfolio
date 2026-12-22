@@ -65,6 +65,11 @@ export const PUBLIC_ID_PATTERN = /^[a-z0-9]{16}$/;
 
 export const SLUG_PATTERN = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/;
 
+export const CONTACT_EMAIL_PATTERN =
+  /^[A-Za-z0-9._+-]+@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z][A-Za-z0-9-]{0,61}[A-Za-z0-9]$/;
+
+export const AVAILABILITY_DATE_PATTERN = /^20\d{2}-\d{2}-\d{2}$/;
+
 export const SITE_ROUTE = '_site';
 
 export const PROJECTS_ROUTE = '_projects';
