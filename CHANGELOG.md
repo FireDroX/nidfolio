@@ -4,7 +4,7 @@ Versions follow `0.<n>.<ticket>`: one patch version per Jira ticket.
 
 ## 0.2.11 — 2026-12-22
 
-- Dashboard: the account page now shows your linked GitHub account and downloads your data as a ZIP, showing how much has been received. If the download fails, you can try again.
+- Dashboard: the account page now shows your linked GitHub account and downloads your data as a ZIP, showing how much has been received. If the download fails or stops moving, you can try again.
 - Dashboard: delete your account from the same page. It lists what will be erased, offers to download your data first and asks you to type your username, or your e-mail address if you have no portfolio.
 - Dashboard: the account page is also open to an account that has not created a portfolio yet.
 

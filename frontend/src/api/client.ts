@@ -43,6 +43,8 @@ export interface Download {
   filename: string
 }
 
+export const DOWNLOAD_STALL_MS = 70_000
+
 const ARCHIVE_TYPE = 'application/zip'
 const ARCHIVE_FALLBACK_NAME = 'export.zip'
 
@@ -88,7 +90,28 @@ export async function apiDownload(
   path: string,
   { signal, onProgress }: DownloadOptions = {},
 ): Promise<Download> {
-  const response = await authorizedSend(path, { signal })
+  const connection = new AbortController()
+  const close = () => connection.abort()
+  signal?.addEventListener('abort', close)
+  if (signal?.aborted) {
+    close()
+  }
+  try {
+    const response = await withStallLimit(
+      authorizedSend(path, { signal: connection.signal }),
+      close,
+    )
+    return await readArchive(response, close, onProgress)
+  } finally {
+    signal?.removeEventListener('abort', close)
+  }
+}
+
+async function readArchive(
+  response: Response,
+  close: () => void,
+  onProgress?: (receivedBytes: number) => void,
+): Promise<Download> {
   const type = response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase()
   if (type !== ARCHIVE_TYPE || !response.body) {
     await response.body?.cancel().catch(() => undefined)
@@ -98,7 +121,8 @@ export async function apiDownload(
   const chunks: Uint8Array<ArrayBuffer>[] = []
   let receivedBytes = 0
   try {
-    for (let part = await reader.read(); !part.done; part = await reader.read()) {
+    const read = () => withStallLimit(reader.read(), close)
+    for (let part = await read(); !part.done; part = await read()) {
       chunks.push(part.value)
       receivedBytes += part.value.byteLength
       onProgress?.(receivedBytes)
@@ -112,6 +136,21 @@ export async function apiDownload(
   return {
     blob: new Blob(chunks, { type: ARCHIVE_TYPE }),
     filename: readFilename(response.headers),
+  }
+}
+
+async function withStallLimit<T>(step: Promise<T>, close: () => void): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const stalled = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new ApiError('network'))
+      close()
+    }, DOWNLOAD_STALL_MS)
+  })
+  try {
+    return await Promise.race([step, stalled])
+  } finally {
+    clearTimeout(timer)
   }
 }
 

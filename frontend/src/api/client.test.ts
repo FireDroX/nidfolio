@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { archive, offline, status, stubApi, zip, type Reply } from '../test/api'
-import { ApiError, apiDownload, apiRequest, onSessionLost } from './client'
+import { ApiError, apiDownload, apiRequest, DOWNLOAD_STALL_MS, onSessionLost } from './client'
 
 const ok: Reply = () => Response.json({ value: 1 })
 const REFRESH = 'POST /api/auth/refresh'
@@ -204,6 +204,8 @@ describe('apiRequest', () => {
 
 describe('apiDownload', () => {
   afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
     vi.unstubAllGlobals()
   })
 
@@ -258,6 +260,61 @@ describe('apiDownload', () => {
     file.send(2)
 
     await expect(download).rejects.toMatchObject({ kind: 'network' })
+  })
+
+  it.each<[string, () => Reply]>([
+    ['before the answer', () => () => new Promise<Response>(() => {})],
+    [
+      'mid-way',
+      () => {
+        const file = archive()
+        file.send(2)
+        return file.reply
+      },
+    ],
+  ])('gives up and closes the connection when it goes silent %s', async (_, silent) => {
+    vi.useFakeTimers()
+    stubApi({ [THING]: silent() })
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+    const failed = vi.fn()
+
+    const download = apiDownload('/api/thing').catch(failed)
+    await vi.advanceTimersByTimeAsync(DOWNLOAD_STALL_MS - 1)
+    expect(failed).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    await download
+
+    expect(failed).toHaveBeenCalledWith(expect.objectContaining({ kind: 'network' }))
+    expect(fetchMock.mock.calls[0][1]?.signal?.aborted).toBe(true)
+  })
+
+  it('has no time limit while data keeps arriving', async () => {
+    vi.useFakeTimers()
+    const file = archive()
+    stubApi({ [THING]: file.reply })
+
+    const download = apiDownload('/api/thing')
+    for (let part = 0; part < 3; part += 1) {
+      await vi.advanceTimersByTimeAsync(DOWNLOAD_STALL_MS - 1)
+      file.send(2)
+    }
+    await vi.advanceTimersByTimeAsync(DOWNLOAD_STALL_MS - 1)
+    file.end()
+
+    expect((await download).blob.size).toBe(6)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('passes the abort of the caller on to the request', async () => {
+    stubApi({ [THING]: zip() })
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+    const caller = new AbortController()
+
+    const download = apiDownload('/api/thing', { signal: caller.signal })
+    caller.abort()
+    await download.catch(() => undefined)
+
+    expect(fetchMock.mock.calls[0][1]?.signal?.aborted).toBe(true)
   })
 
   it('does not report an abort as an error of the API', async () => {
