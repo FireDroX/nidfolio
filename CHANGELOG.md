@@ -2,6 +2,13 @@
 
 Versions follow `0.<n>.<ticket>`: one patch version per Jira ticket.
 
+## 0.2.9 — 2026-12-22
+
+- Manage your projects through the API: add a project with a link to it, then change, reorder, feature, hide or delete it. Each one gets a readable address made from its name, which you can change.
+- The number of projects follows your plan: five on the free plan, hidden ones included.
+- Security: project addresses must use `https`, and nobody can read or change the projects of another account.
+- Hiding a project now hides its image at once. It used to stay visible for up to five minutes.
+
 ## 0.2.8 — 2026-12-22
 
 - Dashboard: after your first sign-in, two steps create your portfolio. Choose a username, checked while you type and shown in your future address, then a template from its preview. It works with the keyboard, a screen reader and on a phone.
