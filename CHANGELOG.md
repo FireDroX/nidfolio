@@ -2,6 +2,13 @@
 
 Versions follow `0.<n>.<ticket>`: one patch version per Jira ticket.
 
+## 0.2.7 — 2026-12-22
+
+- Fill in your profile through the API: your name, headline, short bio, about text, location, public e-mail address and default language. Texts exist in French and English, the English ones being optional, and a change only touches what you send.
+- Say what you are looking for (internship, apprenticeship, job or freelance work), from when and for how long, or remove it from your portfolio.
+- Choose up to 10 links and the order they are shown in.
+- Security: links must use `https` and cannot carry a user name or password, and the public e-mail address cannot add a subject or other recipients to the message a visitor writes.
+
 ## 0.2.6 — 2026-12-22
 
 - Security: the server can check and unpack a ZIP archive holding a static site. It refuses unsafe paths, links, encrypted, hidden or duplicated files, file types a static site does not need and archives without `index.html` at the root, stops as soon as the unpacked size passes the limit, and keeps nothing of a refused or partly stored archive.

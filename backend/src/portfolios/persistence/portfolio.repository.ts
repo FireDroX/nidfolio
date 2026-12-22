@@ -21,10 +21,33 @@ export type NewPortfolio = Pick<
   | 'config'
 >;
 
+export type ProfileChanges = Partial<
+  Pick<
+    Portfolio,
+    | 'displayName'
+    | 'headline'
+    | 'bio'
+    | 'about'
+    | 'location'
+    | 'contactEmail'
+    | 'defaultLocale'
+    | 'lookingFor'
+    | 'availableFrom'
+    | 'durationMonths'
+  >
+>;
+
+export type NewLink = Pick<Link, 'kind' | 'label' | 'url'>;
+
 export interface PortfolioRepository {
   findPublishedByUsername(username: string): Promise<Portfolio | null>;
   findContent(portfolioId: number): Promise<PortfolioContent>;
   findByUserId(userId: number): Promise<Portfolio | null>;
   usernameExists(username: string): Promise<boolean>;
   create(portfolio: NewPortfolio): Promise<void>;
+  updateByUserId(
+    userId: number,
+    change: (portfolio: Portfolio) => ProfileChanges,
+  ): Promise<Portfolio | null>;
+  replaceLinks(userId: number, links: NewLink[]): Promise<Portfolio | null>;
 }
