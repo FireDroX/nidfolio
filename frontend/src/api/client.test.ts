@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { offline, status, stubApi, type Reply } from '../test/api'
-import { apiRequest, onSessionLost } from './client'
+import { ApiError, apiRequest, onSessionLost } from './client'
 
 const ok: Reply = () => Response.json({ value: 1 })
 const REFRESH = 'POST /api/auth/refresh'
@@ -68,12 +68,47 @@ describe('apiRequest', () => {
   it.each<[Record<string, string>, number | undefined]>([
     [{ 'Retry-After': '30' }, 30],
     [{ 'Retry-After-signIn': '12' }, 12],
+    [{ 'Retry-After-usernameCheck': '41' }, 41],
     [{ 'Retry-After': 'later' }, undefined],
     [{}, undefined],
   ])('reads the delay of a 429 from %o', async (headers, retryAfterSeconds) => {
     stubApi({ [THING]: status(429, headers) })
 
     await expect(apiRequest('/api/thing')).rejects.toMatchObject({ retryAfterSeconds })
+  })
+
+  it.each([400, 409])('reads the field of a %i', async (code) => {
+    stubApi({ [THING]: () => Response.json({ error: 'no', field: 'username' }, { status: code }) })
+
+    await expect(apiRequest('/api/thing')).rejects.toMatchObject({
+      status: code,
+      field: 'username',
+    })
+  })
+
+  it.each<[string, Reply]>([
+    ['no body', status(409)],
+    ['a body that is not JSON', () => new Response('<html>', { status: 409 })],
+    ['a null body', () => Response.json(null, { status: 409 })],
+    ['no field', () => Response.json({ error: 'no' }, { status: 409 })],
+    ['a field that is not text', () => Response.json({ field: 4 }, { status: 400 })],
+    ['another status', () => Response.json({ field: 'username' }, { status: 500 })],
+  ])('has no field with %s', async (_, reply) => {
+    stubApi({ [THING]: reply })
+
+    const error = await apiRequest('/api/thing').catch((caught: unknown) => caught)
+
+    expect(error).toBeInstanceOf(ApiError)
+    expect((error as ApiError).field).toBeUndefined()
+  })
+
+  it('rethrows an abort met while reading the error body', async () => {
+    const abort = new DOMException('aborted', 'AbortError')
+    const response = new Response(null, { status: 409 })
+    vi.spyOn(response, 'json').mockRejectedValue(abort)
+    stubApi({ [THING]: () => response })
+
+    await expect(apiRequest('/api/thing')).rejects.toBe(abort)
   })
 
   it('reports a network failure', async () => {
