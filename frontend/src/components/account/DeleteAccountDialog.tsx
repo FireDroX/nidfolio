@@ -96,7 +96,7 @@ export function DeleteAccountDialog({
         <form noValidate onSubmit={submit} className="flex flex-col gap-3">
           <label htmlFor={inputId} className="text-sm font-medium">
             {portfolio ? labels.confirmUsername : labels.confirmEmail}{' '}
-            <span className="font-mono break-all">{expected}</span>
+            <span className="inline-block max-w-full font-mono wrap-anywhere">{expected}</span>
           </label>
           <Input
             ref={input}

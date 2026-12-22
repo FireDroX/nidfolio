@@ -27,7 +27,7 @@ pnpm run back:dev
 | Same content, other template (outside production) | http://localhost:3000/firedrox?template=minimal |
 | API health | http://app.localhost:3000/api/health |
 
-`pnpm run front:dev` starts the React application on http://app.localhost:5173. It is the dashboard: sign in with GitHub, create your portfolio by choosing a username and a template, see your account and sign out.
+`pnpm run front:dev` starts the React application on http://app.localhost:5173. It is the dashboard: sign in with GitHub, create your portfolio by choosing a username and a template, see your account, download your data, delete your account and sign out.
 
 `*.localhost` resolves to the local machine in Chrome, Edge and Firefox without any setup.
 
