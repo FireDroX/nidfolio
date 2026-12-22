@@ -75,6 +75,20 @@ export const FR: Messages = {
   until: (date) => `Jusqu’à ${date}`,
   now: 'Dès maintenant',
   months: (count) => `${count} mois`,
+  achievements_label: 'Achievements',
+  achievements_title: 'Secrets',
+  achievements_text:
+    'Des détails sont cachés un peu partout dans le portfolio. Explore, expérimente et garde l’œil ouvert.',
+  achievements_progress: 'Progression des achievements',
+  achievements_in_progress: 'Collection en cours',
+  achievements_complete: 'Collection terminée',
+  achievements_list_title: 'À toi de les trouver',
+  achievements_list_text:
+    'Les cartes verrouillées révèlent un indice, jamais la solution.',
+  achievement_hint: 'Indice',
+  achievement_locked: 'Verrouillé',
+  achievement_unlocked: 'Débloqué',
+  achievement_found: 'Easter egg trouvé !',
   not_found_title: 'Page introuvable',
   not_found_text:
     'Cette adresse ne mène à aucune page. Vérifiez-la, ou demandez le bon lien à la personne qui vous l’a donnée.',

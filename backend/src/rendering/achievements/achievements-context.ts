@@ -1,7 +1,11 @@
 import type { Locale } from '../../portfolios/entities/localized-text.js';
 import type { Portfolio } from '../../portfolios/entities/portfolio.entity.js';
 import type { Project } from '../../projects/entities/project.entity.js';
-import type { PageKey } from '../interfaces/site-context.interface.js';
+import type {
+  AchievementsPageContext,
+  PageKey,
+  SitePageKey,
+} from '../interfaces/site-context.interface.js';
 import { SiteContextMapper } from '../mappers/site-context.mapper.js';
 import { MESSAGES } from '../messages/messages.js';
 import type { PortfolioConfig, ThemeMode } from '../theme/theme.interface.js';
@@ -23,11 +27,12 @@ export interface AchievementItem {
 
 export interface AchievementsContext {
   portfolio: string;
-  page: PageKey | 'project' | 'not_found';
+  page: SitePageKey | 'not_found';
   project: string | null;
   pages: PageKey[];
   projects: string[];
   first_name: string | null;
+  notification_label: string;
   items: AchievementItem[];
 }
 
@@ -66,6 +71,7 @@ export function toAchievementsContext({
     pages,
     projects: slugs,
     first_name: firstName,
+    notification_label: MESSAGES[locale].achievement_found,
     items: listAvailableAchievements({
       mode,
       pageCount: pages.length,
@@ -78,4 +84,20 @@ export function toAchievementsContext({
       description: texts[key].description,
     })),
   };
+}
+
+export function toAchievementsPageContext(
+  { items }: AchievementsContext,
+  locale: Locale,
+): AchievementsPageContext {
+  const texts = MESSAGES[locale].achievements;
+  const cards = items
+    .filter(({ key }) => key !== 'cheater')
+    .map(({ key, emoji, name }) => ({
+      key,
+      emoji,
+      name,
+      hint: texts[key].hint,
+    }));
+  return { total: cards.length, items: cards };
 }

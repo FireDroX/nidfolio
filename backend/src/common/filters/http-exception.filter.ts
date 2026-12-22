@@ -39,6 +39,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
     }
     const body: ErrorResponseDto = {
       error: HttpExceptionFilter.extractMessage(exception),
+      field: HttpExceptionFilter.extractField(exception),
     };
     response.status(status).json(body);
   }
@@ -69,6 +70,18 @@ export class HttpExceptionFilter implements ExceptionFilter {
       status >= 400 &&
       status < 500
     );
+  }
+
+  private static extractField(exception: unknown): string | undefined {
+    if (!(exception instanceof HttpException)) {
+      return undefined;
+    }
+    const exceptionResponse = exception.getResponse();
+    if (typeof exceptionResponse !== 'object') {
+      return undefined;
+    }
+    const { field } = exceptionResponse as Record<string, unknown>;
+    return typeof field === 'string' ? field : undefined;
   }
 
   private static extractMessage(exception: unknown): string {

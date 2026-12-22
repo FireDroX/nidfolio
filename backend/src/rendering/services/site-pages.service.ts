@@ -10,8 +10,9 @@ import { ProjectsService } from '../../projects/services/projects.service.js';
 import {
   type AchievementsContext,
   toAchievementsContext,
+  toAchievementsPageContext,
 } from '../achievements/achievements-context.js';
-import type { PageKey } from '../interfaces/site-context.interface.js';
+import type { SitePageKey } from '../interfaces/site-context.interface.js';
 import { SiteContextMapper } from '../mappers/site-context.mapper.js';
 import { applyConfig, listThemeColors, writeThemeCss } from '../theme/theme.js';
 import type { PortfolioConfig, Theme } from '../theme/theme.interface.js';
@@ -21,7 +22,7 @@ import { TemplateRegistryService } from './template-registry.service.js';
 
 export interface PageRequest {
   username: string;
-  pageKey: PageKey | 'project';
+  pageKey: SitePageKey;
   projectSlug: string | null;
   locale: string | null;
   template: string | null;
@@ -71,20 +72,31 @@ export class SitePagesService {
     const slug = templateOverride ?? portfolio.template.slug;
     const theme = this.readTheme(slug, config);
     const nonce = randomBytes(16).toString('base64');
-    const html = await this.renderer.renderPage(slug, context, {
-      nonce,
-      theme_css: writeThemeCss(theme),
-      theme_colors: listThemeColors(theme),
-      achievements: toAchievementsContext({
-        portfolio,
-        config,
-        mode: theme.mode,
-        projects,
-        locale: context.locale,
-        page: request.pageKey,
-        projectSlug: request.projectSlug,
-      }),
+    const achievements = toAchievementsContext({
+      portfolio,
+      config,
+      mode: theme.mode,
+      projects,
+      locale: context.locale,
+      page: request.pageKey,
+      projectSlug: request.projectSlug,
     });
+    const html = await this.renderer.renderPage(
+      slug,
+      {
+        ...context,
+        achievements:
+          request.pageKey === 'achievements' && achievements
+            ? toAchievementsPageContext(achievements, context.locale)
+            : null,
+      },
+      {
+        nonce,
+        theme_css: writeThemeCss(theme),
+        theme_colors: listThemeColors(theme),
+        achievements,
+      },
+    );
     const playerUrl = context.project?.player_url ?? null;
     return {
       html,

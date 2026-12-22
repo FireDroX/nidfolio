@@ -1,0 +1,11 @@
+<ul class="pl-cards" data-pl-achievements data-pl-label-locked="{{ t.achievement_locked }}" data-pl-label-unlocked="{{ t.achievement_unlocked }}">
+  {% for item in achievements.items -%}
+  <li class="pl-card" data-pl-achievement="{{ item.key }}">
+    <span class="pl-card__emoji" data-pl-emoji aria-hidden="true">{{ item.emoji }}</span>
+    <h3 class="pl-card__name" data-pl-name>{{ item.name }}</h3>
+    <p class="pl-card__text" data-pl-text>{{ t.achievement_hint }}{% if locale == 'fr' %}&nbsp;{% endif %}: {{ item.hint }}</p>
+    <p class="pl-card__state" data-pl-state>{{ t.achievement_locked }}</p>
+  </li>
+  {% endfor %}
+</ul>
+<script type="module" src="{{ 'achievements-page.js' | platform_url }}"></script>

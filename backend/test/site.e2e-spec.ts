@@ -282,6 +282,9 @@ describe('portfolio pages', () => {
   it.each([
     ['/assets/platform/terminal.js', 200],
     ['/assets/platform/achievements.js', 200],
+    ['/assets/platform/achievement-toasts.js', 200],
+    ['/assets/platform/achievements-page.js', 200],
+    ['/assets/platform/achievements.css', 200],
     ['/assets/platform/fonts/inter-latin-wght-normal.woff2', 200],
     ['/assets/templates/signature/style.css', 200],
     ['/assets/templates/signature/assets/file.txt', 200],
@@ -324,8 +327,65 @@ describe('portfolio pages', () => {
       });
     });
 
+    it('have a page of their own, in noindex and out of every menu', async () => {
+      const page = await visit('/firedrox/achievements');
+      expect(page.status).toBe(200);
+      expect(page.text).toContain('<meta name="robots" content="noindex">');
+      expect(page.text).toContain('class="pl-achievements-page"');
+      expect(page.text).toContain('<nav><a href="/firedrox"');
+      expect(page.text).toMatch(ACHIEVEMENTS_SCRIPT);
+      expect(readAchievements(page.text)).toMatchObject({
+        page: 'achievements',
+      });
+      for (const url of [
+        '/firedrox',
+        '/firedrox/about',
+        '/firedrox/projects',
+        '/firedrox/projects/orbite',
+        '/firedrox/contact',
+      ]) {
+        const { text } = await visit(url);
+        expect(text, url).not.toContain('href="/firedrox/achievements');
+        expect(text, url).not.toContain('noindex');
+      }
+    });
+
+    it('keep the requested language on their page', async () => {
+      const { headers, text } = await visit('/firedrox/achievements?lang=en');
+      expect(headers['content-language']).toBe('en');
+      expect(text).toContain('Find them all');
+      expect(text).toContain('Hint: The first cheat code in history.');
+      expect(text).toContain('href="/firedrox/about?lang=en"');
+      expect(text).toContain(
+        'hreflang="fr" href="http://site.localhost:3000/firedrox/achievements"',
+      );
+      expect(text).toContain(
+        'hreflang="en" href="http://site.localhost:3000/firedrox/achievements?lang=en"',
+      );
+    });
+
+    it('show hints on the locked cards, never a description', async () => {
+      const { text } = await visit('/firedrox/achievements');
+      const { items } = readAchievements(text) as {
+        items: { key: string; description: string }[];
+      };
+      const body = text.slice(text.indexOf('<body>'));
+      for (const { key, description } of items) {
+        expect(body, key).not.toContain(description);
+        expect(
+          body.includes(`data-pl-achievement="${key}"`),
+          `card of ${key}`,
+        ).toBe(key !== 'cheater');
+      }
+    });
+
     it('loads nothing when they are off', async () => {
-      for (const url of ['/demo', '/demo/projects/paires', '/demo/unknown']) {
+      for (const url of [
+        '/demo',
+        '/demo/projects/paires',
+        '/demo/unknown',
+        '/demo/achievements',
+      ]) {
         const { text } = await visit(url);
         expect(text, url).not.toContain('achievements');
       }
@@ -365,7 +425,13 @@ describe('portfolio pages', () => {
           return { code, headers: { ...headers, date: undefined }, text };
         };
         await changeDemo({ status, config: on });
-        for (const path of ['', '/unknown', '/about', '/projects/unknown']) {
+        for (const path of [
+          '',
+          '/unknown',
+          '/about',
+          '/achievements',
+          '/projects/unknown',
+        ]) {
           const hidden = await answer(`/demo${path}`);
           expect(hidden.code).toBe(404);
           expect(hidden.text).not.toContain('achievements');

@@ -22,10 +22,13 @@ Les limites viennent de la table `plans`, jamais du code.
 | `/<pseudo>/projects` | liste des projets publiés | oui |
 | `/<pseudo>/projects/<slug>` | projet jouable, description, stack, contributeurs | avec `projects` |
 | `/<pseudo>/contact` | e-mail public et liens | oui |
+| `/<pseudo>/achievements` | page cachée : progression et cartes des achievements ; en `noindex`, absente du menu | 404 tant que le réglage `achievements` est désactivé |
 
 Langue : `default_locale`, ou `?lang=en` si la traduction existe. Un texte absent dans la langue demandée retombe sur la langue par défaut.
 
-Une page cachée facultative, `/<pseudo>/achievements`, est prévue pour la bêta : déclencheurs, réglage, confidentialité et suite Pro sont décrits dans [achievements.md](achievements.md).
+Les déclencheurs, le réglage, la confidentialité et la suite Pro de la page cachée sont décrits dans [achievements.md](achievements.md). Elle garde la langue demandée, comme les autres pages.
+
+Un pseudo compte 3 à 30 caractères parmi `a-z`, `0-9` et `-`, sans trait d'union au début ni à la fin ; une majuscule est refusée, jamais convertie. La base, le rendu et l'API appliquent la même règle.
 
 Les pseudos réservés sont refusés dans le code : `admin`, `api`, `app`, `assets`, `about`, `contact`, `login`, `logout`, `projects`, `settings`, `static`, `support`, `www`, etc.
 
@@ -46,6 +49,27 @@ Trois origines, choisies selon l'en-tête `Host` et configurées par `APP_ORIGIN
 
 Un hôte inconnu répond 404. En production, les projets jouables sont sur **un autre nom de domaine**, pas un sous-domaine du premier.
 
+## API du portfolio
+
+Toutes ces routes exigent une session, sinon 401. Un compte a au plus un portfolio, toujours retrouvé par la session : aucune route n'accepte d'identifiant.
+
+| Route | Réponse |
+|---|---|
+| `GET /api/portfolio/username-availability?username=…` | `{status}` : `available`, `invalid`, `reserved` ou `taken` (brouillons compris) |
+| `GET /api/templates` | `[{slug, name}]` : les seuls modèles que l'offre du compte permet de choisir |
+| `POST /api/portfolio` avec `{username, template}` (`template` = slug) | 201 et la description du portfolio |
+| `GET /api/portfolio` | la description du portfolio, ou 404 s'il n'existe pas |
+
+La description contient `username`, `status`, `displayName`, `headline`, `defaultLocale`, `url` (adresse publique) et `template` (`slug`, `name`).
+
+Un modèle est au choix s'il est `available` et que son `min_plan` vaut `free` ou l'offre du compte.
+
+Un portfolio naît en `draft`, donc invisible, avec le pseudo comme nom, la langue `fr`, la seule accroche française « Bienvenue sur mon portfolio » et les réglages `{"version": 1}`.
+
+Une erreur a le corps `{error}`, avec `field` quand un champ est en cause :
+- 400 : champ inconnu, absent, trop long ou de mauvais type ; pseudo invalide ou réservé (`username`) ; modèle inconnu, retiré ou réservé à une autre offre (`template`, même message dans les trois cas).
+- 409 : pseudo déjà pris (`username`) ; compte qui a déjà un portfolio (sans `field`).
+
 ## Modèles
 
 ```
@@ -53,6 +77,7 @@ templates/signature/
   theme.json        nom, couleurs claires et sombres, polices, mode par défaut
   layout.liquid     <head>, menu, pied de page
   home.liquid  about.liquid  projects.liquid  project.liquid  contact.liquid
+  achievements.liquid   facultatif : page des achievements
   style.css
   assets/           polices et images du modèle
 ```
@@ -65,9 +90,15 @@ Les parties interactives sont des composants de la plateforme, avec leur script 
 {% render 'platform/project-player', project: project %}
 {% render 'platform/terminal', projects: projects, base_url: base_url %}
 {% render 'platform/hero-effect', name: 'painterly-landscape' %}
+{% render 'platform/achievements-progress', achievements: achievements %}
+{% render 'platform/achievements-list', achievements: achievements %}
 ```
 
+Les deux derniers ne servent qu'à la page des achievements. Un modèle qui fournit `achievements.liquid` les affiche tous les deux ; sinon la plateforme affiche sa page par défaut dans le `layout.liquid` du modèle.
+
 Les couleurs et polices sont des variables CSS communes à tous les modèles : `--bg`, `--surface`, `--ink`, `--muted`, `--accent`, `--font-display`, `--font-text`. La plateforme les écrit à partir de `theme.json`, puis des réglages de `portfolios.config`, validés par `portfolio-config.schema.json`.
+
+Un modèle peut aussi ajuster `--pl-radius` (arrondi des composants) et `--pl-gutter` (marge latérale de la page des achievements par défaut, `1.25rem` sinon ; `0` si le modèle a déjà ses marges).
 
 ### Contrat : les variables d'un modèle
 
@@ -79,7 +110,7 @@ Tout modèle reçoit exactement ces données, déjà traduites dans la langue af
 | `locale`, `locales` | langue affichée ; langues disponibles : `code`, `label`, `url`, `canonical_url`, `current` |
 | `t` | textes de l'interface (« Voir mes projets »…) |
 | `nav` | pages visibles : `key`, `label`, `url`, `current` |
-| `page` | `key`, `title`, `description`, `canonical_url`, `image_url` |
+| `page` | `key` (`home`, `about`, `projects`, `project`, `contact` ou `achievements`), `title`, `description`, `canonical_url`, `image_url` |
 | `profile` | `name`, `headline`, `bio`, `about`, `avatar_url`, `location`, `email` |
 | `availability` | `null`, ou `looking_for`, `label`, `type_label`, `from`, `from_label`, `duration_months`, `duration_label` |
 | `links` | `kind`, `label`, `url`, `display_url`, `icon` |
@@ -87,6 +118,7 @@ Tout modèle reçoit exactement ces données, déjà traduites dans la langue af
 | `skills` | groupes : `category`, `items` |
 | `projects` | `slug`, `url`, `name`, `description`, `type`, `type_label`, `stack`, `image_url`, `featured`, `source`, `playable`, `created_on`, `date_label`, `short_date_label` ; liste vide si la page `projects` est masquée |
 | `project` | page projet : les champs ci-dessus, plus `player_url`, `player_title`, `repo_url`, `demo_url`, `contributors` (`name`, `url` ou `null`) |
+| `achievements` | `null`, sauf sur la page des achievements : `total` et `items` (`key`, `emoji`, `name`, `hint`), sans Cheater |
 
 Un texte facultatif absent vaut `null`, jamais une chaîne vide. Les adresses de `nav`, `locales` et `projects` gardent déjà la langue : un modèle les reprend telles quelles, sans les reconstruire à partir de `base_url`.
 
@@ -107,12 +139,13 @@ Quand il est activé, la page reçoit une balise `<meta name="pl-achievements">`
 | Champ | Contenu |
 |---|---|
 | `portfolio` | pseudo |
-| `page` | `home`, `about`, `projects`, `project`, `contact` ou `not_found` |
+| `page` | `home`, `about`, `projects`, `project`, `contact`, `achievements` ou `not_found` |
 | `project` | slug du projet affiché, ou `null` |
 | `pages` | pages visibles |
 | `projects` | slugs des projets publiés ; liste vide si la page `projects` est masquée |
 | `first_name` | prénom à taper : premier mot du nom, en minuscules, sans accents, traits d'union ni apostrophes ; `null` s'il ne reste pas au moins deux caractères, tous dans `a-z0-9` |
-| `items` | achievements possibles sur ce portfolio, Cheater compris : `key`, `emoji`, `name`, `description`, dans la langue de la page. Les indices ne sont pas envoyés |
+| `notification_label` | titre de la notification, dans la langue de la page |
+| `items` | achievements possibles sur ce portfolio, Cheater compris : `key`, `emoji`, `name`, `description`, dans la langue de la page. Les indices ne sont pas dans la balise : seules les cartes de la page cachée les portent |
 
 Le script ne fait aucun appel au serveur et ne pose aucun cookie. La progression reste dans le navigateur du visiteur :
 
@@ -123,6 +156,10 @@ Il échange deux évènements sur `window` :
 
 - `portfolio:achievement`, émis une fois par achievement débloqué, avec `detail` : `key`, `emoji`, `name`, `description`, `unlocked`, `total`. Les deux compteurs n'incluent Cheater qu'une fois débloqué.
 - `portfolio:cheater`, à déclencher à la main : efface la progression et ne laisse que Cheater.
+
+**Notification.** `platform/achievement-toasts.js`, chargé avec le moteur, affiche chaque déblocage en bas à droite : une notification à la fois pendant 5 secondes, les autres attendent ; aucune dans les 3 premières secondes, ni tant que l'onglet est masqué. Elle ne bloque pas la page, ne prend jamais le focus, est annoncée par une zone `aria-live="polite"` et n'est pas animée avec `prefers-reduced-motion`. `portfolio:cheater` vide la file d'attente, sauf la notification de Cheater si elle attend encore.
+
+**Page.** Les cartes verrouillées, écrites par le serveur, montrent l'emoji, le nom et l'indice, jamais la description : c'est ce qui s'affiche sans JavaScript. `platform/achievements-page.js` les met ensuite à jour depuis le `localStorage`, et ajoute la carte Cheater une fois débloquée. `platform/achievements.css`, lié seulement quand le réglage est activé et avant le `style.css` du modèle, habille la notification et la page.
 
 **Lost Page.** La 404 d'une adresse située sous un portfolio publié, réglage activé, charge le script avec `page` à `not_found`. Un brouillon, un portfolio suspendu et un pseudo inconnu répondent exactement la même 404, sans script.
 
@@ -153,7 +190,7 @@ Le nonce ne sert qu'au bloc de variables CSS écrit par la plateforme. Aucun coo
 - `GET /api/auth/me` décrit le compte (`id`, `email`, `role`, `plan`), `POST /api/auth/refresh` renouvelle l'accès, `POST /api/auth/logout` ferme toutes les sessions du compte, sur tous les appareils : le numéro `users.session_version` augmente et il est comparé à chaque requête, sans requête SQL en plus. Un jeton déjà révoqué, falsifié ou expiré ne ferme rien. Le compte est relu en base à chaque requête : supprimé, il reçoit 401 ; un changement de rôle s'applique aussitôt. Une panne de la base répond 500 : la session reste ouverte et les cookies sont gardés, à la déconnexion aussi, pour pouvoir réessayer.
 - Limite connue : pas de rotation du jeton de rafraîchissement ni de détection de réutilisation. Un jeton volé sans déconnexion sert au plus 7 jours après la connexion, durée jamais prolongée.
 - Toute requête d'écriture sur `/api` exige un en-tête `Origin` exactement égal à `APP_ORIGIN` : absent, `null` ou différent, y compris depuis un autre sous-domaine, elle reçoit 403. Aucune route `GET` ne modifie de données, sauf le retour de GitHub, protégé par `state`.
-- Débit limité par adresse IP : 300 requêtes par minute sur l'ensemble de `/api`, 20 pour la connexion, puis 429. L'IP reste en mémoire. `TRUST_PROXY_HOPS` donne le nombre de proxys devant le serveur (0 par défaut, 1 derrière un Cloudflare Tunnel) : seule l'adresse écrite par le proxy compte.
+- Débit limité par adresse IP : 300 requêtes par minute sur l'ensemble de `/api`, 20 pour la connexion, 60 pour la vérification d'un pseudo, puis 429. L'IP reste en mémoire. `TRUST_PROXY_HOPS` donne le nombre de proxys devant le serveur (0 par défaut, 1 derrière un Cloudflare Tunnel) : seule l'adresse écrite par le proxy compte.
 - Dashboard : `/login` est la seule page publique ; `/`, `/account` et la page 404 du dashboard, affichée pour toute autre adresse, demandent une session.
 - Sans session, une page du dashboard mène à `/login?redirect=<chemin>`, validé comme par le serveur ; `/login` y est en plus refusé, pour éviter une boucle. Après une déconnexion volontaire, l'adresse est `/login` seule.
 - Sur un 401, le dashboard renouvelle l'accès une fois puis rejoue la requête. Si la session est finie, il revient à `/login?redirect=<chemin>` avec un message ; une panne pendant le renouvellement ne déconnecte pas. Pendant une déconnexion, aucun renouvellement n'est lancé.

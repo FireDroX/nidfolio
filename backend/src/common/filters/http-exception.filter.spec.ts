@@ -67,4 +67,29 @@ describe('HttpExceptionFilter', () => {
     ]);
     expect(logged).toEqual([]);
   });
+
+  it('names the field of an HTTP exception that has one', () => {
+    const exception = new BadRequestException({
+      message: 'Invalid field',
+      field: 'username',
+    });
+    expect(answer(exception)).toEqual([
+      400,
+      { error: 'Invalid field', field: 'username' },
+    ]);
+  });
+
+  it.each([
+    new BadRequestException({ message: 'Invalid field', field: 42 }),
+    Object.assign(new Error('Invalid field'), {
+      status: 400,
+      expose: true,
+      field: 'username',
+    }),
+  ])('adds no field otherwise', (exception) => {
+    const [, body] = answer(exception);
+    expect(JSON.parse(JSON.stringify(body))).toEqual({
+      error: 'Invalid field',
+    });
+  });
 });

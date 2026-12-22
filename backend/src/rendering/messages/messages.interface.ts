@@ -48,6 +48,17 @@ export const TEMPLATE_MESSAGE_KEYS = [
   'terminal_hint',
   'terminal_required',
   'terminal_not_found',
+  'achievements_label',
+  'achievements_title',
+  'achievements_text',
+  'achievements_progress',
+  'achievements_in_progress',
+  'achievements_complete',
+  'achievements_list_title',
+  'achievements_list_text',
+  'achievement_hint',
+  'achievement_locked',
+  'achievement_unlocked',
 ] as const;
 
 type TemplateMessages = Record<(typeof TEMPLATE_MESSAGE_KEYS)[number], string>;
@@ -62,6 +73,7 @@ export type AchievementMessages = Record<AchievementKey, AchievementText>;
 
 export interface Messages extends TemplateMessages {
   achievements: AchievementMessages;
+  achievement_found: string;
   nav_home: string;
   nav_about: string;
   nav_projects: string;
