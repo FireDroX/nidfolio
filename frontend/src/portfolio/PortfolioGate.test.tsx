@@ -17,6 +17,7 @@ import { texts } from '../texts'
 const ME = 'GET /api/auth/me'
 const PORTFOLIO_CALL = 'GET /api/portfolio'
 const TEMPLATES = 'GET /api/templates'
+const LOGOUT = 'POST /api/auth/logout'
 
 const none = status(404)
 const templates: Reply = () => Response.json([{ slug: 'minimal', name: 'Minimal' }])
@@ -114,6 +115,27 @@ describe('PortfolioGate', () => {
     await userEvent.click(screen.getByRole('button', { name: texts.common.retry }))
 
     await heading(texts.account.title)
+  })
+
+  it('can sign out when the portfolio cannot be read', async () => {
+    const { replies } = stubApi({
+      [ME]: account,
+      [PORTFOLIO_CALL]: status(500),
+      [LOGOUT]: status(500),
+    })
+    const { address } = renderApp('/account')
+    const signOut = await screen.findByRole('button', { name: texts.layout.signOut })
+
+    await userEvent.click(signOut)
+
+    expect(await screen.findByText(texts.layout.signOutFailed, { exact: false })).toBeVisible()
+    expect(signOut).toBeEnabled()
+
+    replies[LOGOUT] = status(204)
+    await userEvent.click(signOut)
+
+    await screen.findByRole('link', { name: texts.login.signIn })
+    expect(address()).toBe('/login')
   })
 
   it('leaves the onboarding when the portfolio was created in another tab', async () => {

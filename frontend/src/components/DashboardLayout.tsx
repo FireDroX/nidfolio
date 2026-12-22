@@ -1,10 +1,10 @@
 import { House, LogOut, UserRound } from 'lucide-react'
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { useEffect, useRef, type MouseEvent, type ReactNode } from 'react'
 import { NavLink, useLocation } from 'react-router'
 import type { Account } from '#api/auth'
-import { ApiError } from '#api/client'
 import { ApiErrorMessage } from '#components/ApiErrorMessage'
 import { Button } from '#components/ui/button'
+import { useSignOut } from '#hooks/useSignOut'
 import { cn } from '#lib/utils'
 import { useSession } from '#session/useSession'
 import { APP_NAME } from '../config'
@@ -17,10 +17,9 @@ const LINKS = [
 ]
 
 export function DashboardLayout({ account, children }: { account: Account; children: ReactNode }) {
-  const { recheck, signOut } = useSession()
+  const { recheck } = useSession()
+  const { signingOut, signOutError, handleSignOut } = useSignOut()
   const { portfolio } = usePortfolio()
-  const [signingOut, setSigningOut] = useState(false)
-  const [signOutError, setSignOutError] = useState<ApiError>()
   const { pathname } = useLocation()
   const previousPathname = useRef(pathname)
   const main = useRef<HTMLElement>(null)
@@ -46,17 +45,6 @@ export function DashboardLayout({ account, children }: { account: Account; child
   const skipToContent = (event: MouseEvent) => {
     event.preventDefault()
     main.current?.focus()
-  }
-
-  const handleSignOut = async () => {
-    setSigningOut(true)
-    setSignOutError(undefined)
-    try {
-      await signOut()
-    } catch (error) {
-      setSignOutError(error instanceof ApiError ? error : new ApiError('unexpected'))
-      setSigningOut(false)
-    }
   }
 
   return (

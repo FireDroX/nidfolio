@@ -3,14 +3,32 @@ import { Navigate, Outlet, useMatch } from 'react-router'
 import type { Account } from '#api/auth'
 import { asApiError, type ApiError } from '#api/client'
 import { getPortfolio, type Portfolio } from '#api/portfolio'
+import { ApiErrorMessage } from '#components/ApiErrorMessage'
 import { DashboardLayout } from '#components/DashboardLayout'
 import { FullScreenState } from '#components/FullScreenState'
+import { Button } from '#components/ui/button'
+import { useSignOut } from '#hooks/useSignOut'
+import { texts } from '../texts'
 import { PortfolioContext } from './portfolio-context'
 
 type State =
   | { status: 'loading' }
   | { status: 'ready'; portfolio: Portfolio | null }
   | { status: 'error'; error: ApiError }
+
+function SignOutAction() {
+  const { signingOut, signOutError, handleSignOut } = useSignOut()
+  return (
+    <>
+      <Button variant="ghost" className="h-10" onClick={handleSignOut} disabled={signingOut}>
+        {texts.layout.signOut}
+      </Button>
+      {signOutError && (
+        <ApiErrorMessage error={signOutError} prefix={texts.layout.signOutFailed} />
+      )}
+    </>
+  )
+}
 
 export function PortfolioGate({ account }: { account: Account }) {
   const [state, setState] = useState<State>({ status: 'loading' })
@@ -74,7 +92,9 @@ export function PortfolioGate({ account }: { account: Account }) {
           setState({ status: 'loading' })
           setAttempt((previous) => previous + 1)
         }}
-      />
+      >
+        <SignOutAction />
+      </FullScreenState>
     )
   }
 
