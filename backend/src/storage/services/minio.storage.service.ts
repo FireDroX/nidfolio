@@ -1,4 +1,6 @@
 import { Inject, Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { createReadStream, type ReadStream } from 'node:fs';
+import { stat } from 'node:fs/promises';
 import type { Readable } from 'node:stream';
 import { Client } from 'minio';
 import { StorageObjectNotFoundException } from '../../common/exceptions/storage/storage-object-not-found.exception.js';
@@ -32,15 +34,18 @@ export class MinioStorageService implements StorageService, OnModuleInit {
     filePath: string,
     contentType: string,
   ): Promise<void> {
+    let stream: ReadStream | undefined;
     try {
-      await this.client.fPutObject(this.bucket, key, filePath, {
+      const { size } = await stat(filePath);
+      stream = createReadStream(filePath);
+      await this.client.putObject(this.bucket, key, stream, size, {
         'Content-Type': contentType,
       });
     } catch (error) {
-      await this.client
-        .removeIncompleteUpload(this.bucket, key)
-        .catch(() => undefined);
+      await this.removeIncompleteUpload(key);
       throw this.toStorageException(error);
+    } finally {
+      stream?.destroy();
     }
   }
 
@@ -97,13 +102,25 @@ export class MinioStorageService implements StorageService, OnModuleInit {
     }
   }
 
+  private async removeIncompleteUpload(key: string): Promise<void> {
+    try {
+      await this.client.removeIncompleteUpload(this.bucket, key);
+    } catch (error) {
+      this.logger.error(`Incomplete upload not removed: ${this.reason(error)}`);
+    }
+  }
+
   private toStorageException(error: unknown): Error {
     if (this.isNotFoundError(error)) {
       return new StorageObjectNotFoundException();
     }
-    const { code, name } = error as { code?: string; name?: string };
-    this.logger.error(`Storage request failed: ${code ?? name ?? 'unknown'}`);
+    this.logger.error(`Storage request failed: ${this.reason(error)}`);
     return new StorageUnavailableException();
+  }
+
+  private reason(error: unknown): string {
+    const { code, name } = error as { code?: string; name?: string };
+    return code ?? name ?? 'unknown';
   }
 
   private isNotFoundError(error: unknown): boolean {

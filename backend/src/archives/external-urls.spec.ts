@@ -30,6 +30,12 @@ describe('findExternalUrls', () => {
     `<script>await import ( "${URL_A}" )</script>`,
     `<script type="importmap">{"imports":{"lib":"${URL_A}"}}</script>`,
     `<!-- <img src="x"> --><img src="${URL_A}">`,
+    `<img alt="a > b" src="${URL_A}">`,
+    `<img alt = '>' data-x="<b>" src="${URL_A}">`,
+    `<link title="a>b" rel="stylesheet" href="${URL_A}">`,
+    `<script data-x=">" type="importmap">{"imports":{"lib":"${URL_A}"}}</script>`,
+    `<img alt=it's src="${URL_A}">`,
+    `<img alt="never closed><img src=${URL_A}>`,
   ])('finds the address in %j', (html) => {
     expect(findExternalUrls(html, 'html')).toEqual([URL_A]);
   });
@@ -98,6 +104,11 @@ describe('findExternalUrls', () => {
     ['spaces after an attribute', `<img a${fill(' ')}`],
     ['many import maps', fill('<script type=importmap>')],
     ['many attributes', `<img ${fill('a ')}>`],
+    ['many equal signs', `<img ${fill('=')}`],
+    ['spaces after an equal sign', `<img a=${fill(' ')}`],
+    ['many unclosed values', `<img ${fill('a="')}`],
+    ['tags inside quoted values', fill('<img a="')],
+    ['tags inside quoted values ending in >', fill(`<img a=">" b='<img c="`)],
   ])(
     'reads %s in a bounded time',
     (_, content) => {

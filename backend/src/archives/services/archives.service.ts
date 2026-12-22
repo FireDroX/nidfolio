@@ -88,7 +88,18 @@ export class ArchivesService {
       const bytes = files.reduce((sum, file) => sum + file.bytes, 0);
       return { key, bytes, warnings };
     } finally {
+      await this.removeDirectory(directory);
+    }
+  }
+
+  private async removeDirectory(directory: string): Promise<void> {
+    try {
       await rm(directory, { recursive: true, force: true });
+    } catch (error) {
+      const { code } = error as NodeJS.ErrnoException;
+      this.logger.error(
+        `The temporary folder of an archive could not be removed: ${code ?? 'unknown'}`,
+      );
     }
   }
 

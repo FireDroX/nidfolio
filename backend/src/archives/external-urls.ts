@@ -1,6 +1,7 @@
 const MAX_URL_LENGTH = 500;
 const EXTERNAL = /^(?:https?:)?\/\//i;
-const TAG = /<(script|img|image|source|video|audio|link)(?=[\s/>])([^<>]*)/gi;
+const TAG = /<(script|img|image|source|video|audio|link)(?=[\s/>])/gi;
+const TAG_PART = /[^<>=]+|=(?:\s*(?:"[^"]*"|'[^']*'))?/y;
 const ATTRIBUTE =
   /([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'<>`]+)))?/g;
 const CSS_URL =
@@ -34,6 +35,15 @@ function captures(text: string, pattern: RegExp): string[] {
   ).filter((value) => value !== undefined);
 }
 
+function tagEnd(html: string, start: number): number {
+  let end = start;
+  TAG_PART.lastIndex = start;
+  while (TAG_PART.test(html)) {
+    end = TAG_PART.lastIndex;
+  }
+  return end;
+}
+
 function readAttributes(body: string): Map<string, string> {
   return new Map(
     Array.from(body.matchAll(ATTRIBUTE), ([, name, ...values]) => [
@@ -62,15 +72,21 @@ function tagAddresses(tag: string, attributes: Map<string, string>): string[] {
 function htmlAddresses(html: string): string[] {
   const found: string[][] = [];
   let importMapEnd = 0;
+  let previousEnd = 0;
   for (const match of html.matchAll(TAG)) {
+    if (match.index < previousEnd) {
+      continue;
+    }
+    const bodyStart = match.index + match[0].length;
+    previousEnd = tagEnd(html, bodyStart);
     const tag = match[1].toLowerCase();
-    const attributes = readAttributes(match[2]);
+    const attributes = readAttributes(html.slice(bodyStart, previousEnd));
     found.push(tagAddresses(tag, attributes));
     const isImportMap =
       tag === 'script' &&
       attributes.get('type')?.trim().toLowerCase() === 'importmap';
     if (isImportMap && match.index >= importMapEnd) {
-      const start = match.index + match[0].length;
+      const start = previousEnd;
       SCRIPT_END.lastIndex = start;
       importMapEnd = SCRIPT_END.exec(html)?.index ?? html.length;
       found.push(captures(html.slice(start, importMapEnd), QUOTED_ADDRESS));

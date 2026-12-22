@@ -19,13 +19,24 @@ import { ArchivePaths } from './archive-paths.js';
 import type { ArchiveLimits, ExtractedFile } from './archives.interface.js';
 
 const ENTRIES_PER_ALLOWED_FILE = 4;
+const MAX_EXTRA_FIELD_BYTES = 1024;
+const MAX_COMMENT_BYTES = 1024;
 const CHUNK_BYTES = 64 * 1024;
 const STORED = 0;
 const DEFLATED = 8;
 
+type ArchiveEntry = Pick<
+  Entry,
+  | 'compressionMethod'
+  | 'compressedSize'
+  | 'uncompressedSize'
+  | 'crc32'
+  | 'relativeOffsetOfLocalHeader'
+>;
+
 interface ArchiveFile {
   path: string;
-  entry: Entry;
+  entry: ArchiveEntry;
 }
 
 class BoundedReader extends RandomAccessReader {
@@ -62,6 +73,16 @@ class BoundedReader extends RandomAccessReader {
   }
 }
 
+function keepForExtraction(entry: Entry): ArchiveEntry {
+  return {
+    compressionMethod: entry.compressionMethod,
+    compressedSize: entry.compressedSize,
+    uncompressedSize: entry.uncompressedSize,
+    crc32: entry.crc32,
+    relativeOffsetOfLocalHeader: entry.relativeOffsetOfLocalHeader,
+  };
+}
+
 async function listFiles(
   zip: ZipFile,
   size: number,
@@ -75,11 +96,18 @@ async function listFiles(
   let compressedBytes = 0;
   for await (const entry of zip.eachEntry()) {
     compressedBytes += entry.compressedSize;
-    if (compressedBytes > size) {
+    if (
+      compressedBytes > size ||
+      entry.extraFieldLength > MAX_EXTRA_FIELD_BYTES ||
+      entry.fileCommentLength > MAX_COMMENT_BYTES
+    ) {
       throw new InvalidArchiveException();
     }
     const path = paths.accept(entry);
-    if (path !== null && files.push({ path, entry }) > limits.files) {
+    if (path === null) {
+      continue;
+    }
+    if (files.push({ path, entry: keepForExtraction(entry) }) > limits.files) {
       throw new TooManyFilesException();
     }
   }
@@ -107,7 +135,7 @@ async function* readRange(
 async function extractEntry(
   handle: FileHandle,
   zip: ZipFile,
-  entry: Entry,
+  entry: ArchiveEntry,
   target: string,
   budget: number,
 ): Promise<number> {
@@ -115,9 +143,10 @@ async function extractEntry(
   if (compressionMethod !== STORED && compressionMethod !== DEFLATED) {
     throw new InvalidArchiveException();
   }
-  const { fileDataStart } = await zip.readLocalFileHeaderPromise(entry, {
-    minimal: true,
-  });
+  const { fileDataStart } = await zip.readLocalFileHeaderPromise(
+    entry as Entry,
+    { minimal: true },
+  );
   let bytes = 0;
   let checksum = 0;
   const meter = new Transform({

@@ -1,8 +1,12 @@
 import { Logger } from '@nestjs/common';
-import { mkdir, readdir, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { setImmediate } from 'node:timers/promises';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import { crc32 } from 'node:zlib';
+import { type Entry, ZipFile } from 'yauzl';
 import {
   type ArchiveWorkspace,
   openArchiveWorkspace,
@@ -17,9 +21,12 @@ import {
 import { ArchiveException } from '../../common/exceptions/archives/archive.exception.js';
 import { StorageUnavailableException } from '../../common/exceptions/storage/storage-unavailable.exception.js';
 import { ALLOWED_EXTENSIONS } from '../allowed-extensions.js';
+import { ArchivePaths } from '../archive-paths.js';
 import { extractArchive } from '../archive-reader.js';
 import type { ArchiveLimits } from '../archives.interface.js';
 import { ArchivesService } from './archives.service.js';
+
+vi.mock('node:fs/promises', { spy: true });
 
 const LIMITS: ArchiveLimits = {
   archiveBytes: 5 * 1024 * 1024,
@@ -303,7 +310,7 @@ describe('ArchivesService', () => {
       const field = Buffer.alloc(5);
       field.writeUInt8(1, 0);
       field.writeUInt32LE(crc32(raw), 1);
-      const long = '\u0301'.repeat(20000);
+      const long = '\u0301'.repeat(400);
       await expectRefused(
         withIndex({
           name: raw,
@@ -662,6 +669,133 @@ describe('ArchivesService', () => {
       expect(outcomes.refused).toBeGreaterThan(300);
       expect(await workspace.leftovers()).toEqual([]);
     }, 20000);
+  });
+
+  describe('entry metadata', () => {
+    function fields(bytes: number): Buffer {
+      return Buffer.concat(
+        Array.from({ length: bytes / 4 }, () =>
+          extraField(0x9999, Buffer.alloc(0)),
+        ),
+      );
+    }
+
+    it.each([
+      ['extra field', { extra: fields(65532) }],
+      ['extra field one field too long', { extra: fields(1028) }],
+      ['comment', { comment: Buffer.alloc(1025, 'c') }],
+    ])('refuses an oversized %s', async (_, metadata) => {
+      await expectRefused(
+        withIndex({ name: 'a.txt', ...metadata }),
+        'invalid_archive',
+      );
+    });
+
+    it('accepts metadata up to the limit', async () => {
+      const zip = withIndex({
+        name: 'a.txt',
+        extra: fields(1024),
+        comment: Buffer.alloc(1024, 'c'),
+      });
+      await expect(store(zip)).resolves.toMatchObject({ warnings: [] });
+    });
+
+    it.each([
+      [
+        'zip(1) and macOS',
+        [
+          extraField(0x5455, Buffer.alloc(5)),
+          extraField(0x7875, Buffer.alloc(11)),
+        ],
+      ],
+      ['Windows and 7-Zip', [extraField(0x000a, Buffer.alloc(32))]],
+    ])('accepts the metadata written by %s', async (_, extras) => {
+      const zip = withIndex({ name: 'a.txt', extra: Buffer.concat(extras) });
+      await expect(store(zip)).resolves.toMatchObject({ warnings: [] });
+    });
+
+    it('releases the parsed entries before extracting', async () => {
+      setFlagsFromString('--expose-gc');
+      const collect = runInNewContext('gc') as () => void;
+      const parsed: WeakRef<object>[] = [];
+      const original = Object.getOwnPropertyDescriptor(
+        ArchivePaths.prototype,
+        'accept',
+      )!;
+      const accept = original.value as ArchivePaths['accept'];
+      ArchivePaths.prototype.accept = function (entry: Entry) {
+        parsed.push(
+          new WeakRef(entry),
+          new WeakRef(entry.extraFields),
+          new WeakRef(entry.fileNameRaw),
+        );
+        return accept.call(this, entry);
+      };
+      let alive: number | null = null;
+      const read = Object.getOwnPropertyDescriptor(
+        ZipFile.prototype,
+        'readLocalFileHeaderPromise',
+      )!.value as ZipFile['readLocalFileHeaderPromise'];
+      vi.spyOn(
+        ZipFile.prototype,
+        'readLocalFileHeaderPromise',
+      ).mockImplementation(async function (this: ZipFile, entry, options) {
+        if (alive === null) {
+          await setImmediate();
+          collect();
+          alive = parsed.filter((ref) => ref.deref() !== undefined).length;
+        }
+        return read.call(this, entry, options);
+      });
+      const entries = Array.from({ length: 20 }, (_, index) => ({
+        name: `${index}.txt`,
+        content: 'x',
+        extra: fields(1024),
+      }));
+      try {
+        await store(withIndex(...entries));
+      } finally {
+        Object.defineProperty(ArchivePaths.prototype, 'accept', original);
+      }
+      expect(parsed).toHaveLength(63);
+      expect(alive).toBe(0);
+    });
+  });
+
+  describe('a temporary folder that cannot be removed', () => {
+    const failure = Object.assign(new Error('EBUSY: /secret/name'), {
+      code: 'EBUSY',
+    });
+
+    function logged() {
+      return vi
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => undefined);
+    }
+
+    it('keeps the result of a stored archive and logs it', async () => {
+      const log = logged();
+      vi.mocked(rm).mockRejectedValueOnce(failure);
+      const { key } = await store(buildZip([INDEX]));
+      expect(storedNames(key)).toEqual(['index.html']);
+      expect(log.mock.calls).toEqual([
+        ['The temporary folder of an archive could not be removed: EBUSY'],
+      ]);
+    });
+
+    it('keeps the error of a failed upload and logs it', async () => {
+      const log = logged();
+      vi.mocked(rm).mockRejectedValueOnce(failure);
+      vi.spyOn(storage, 'uploadFile').mockRejectedValue(
+        new StorageUnavailableException(),
+      );
+      await expect(store(buildZip([INDEX]))).rejects.toThrow(
+        StorageUnavailableException,
+      );
+      expect(log).toHaveBeenCalledWith(
+        'The temporary folder of an archive could not be removed: EBUSY',
+      );
+    });
   });
 
   describe('zip bombs', () => {

@@ -15,6 +15,7 @@ export interface ZipEntrySpec {
   offset?: number;
   zip64Offset?: bigint;
   extra?: Buffer;
+  comment?: Buffer;
 }
 
 export interface ZipEndSpec {
@@ -57,6 +58,7 @@ function encode(spec: ZipEntrySpec, offset: number) {
           record(8, (buffer) => buffer.writeBigUInt64LE(spec.zip64Offset!)),
         );
   const extra = Buffer.concat([zip64, spec.extra ?? Buffer.alloc(0)]);
+  const comment = spec.comment ?? Buffer.alloc(0);
 
   const local = record(30, (buffer) => {
     buffer.writeUInt32LE(0x04034b50, 0);
@@ -79,6 +81,7 @@ function encode(spec: ZipEntrySpec, offset: number) {
     buffer.writeUInt32LE(uncompressedSize, 24);
     buffer.writeUInt16LE(name.length, 28);
     buffer.writeUInt16LE(extra.length, 30);
+    buffer.writeUInt16LE(comment.length, 32);
     buffer.writeUInt32LE((mode << 16) >>> 0, 38);
     buffer.writeUInt32LE(
       spec.zip64Offset === undefined ? (spec.offset ?? offset) : 0xffffffff,
@@ -87,7 +90,7 @@ function encode(spec: ZipEntrySpec, offset: number) {
   });
   return {
     local: Buffer.concat([local, name, data]),
-    central: Buffer.concat([central, name, extra]),
+    central: Buffer.concat([central, name, extra, comment]),
   };
 }
 
