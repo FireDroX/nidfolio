@@ -1,7 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { InvalidConfigException } from '../../common/exceptions/portfolios/invalid-config.exception.js';
 import { InvalidUsernameException } from '../../common/exceptions/portfolios/invalid-username.exception.js';
 import { PortfolioNotFoundException } from '../../common/exceptions/portfolios/portfolio-not-found.exception.js';
 import { ReservedUsernameException } from '../../common/exceptions/portfolios/reserved-username.exception.js';
+import { InvalidPortfolioConfigException } from '../../common/exceptions/rendering/invalid-portfolio-config.exception.js';
+import { parsePortfolioConfig } from '../../rendering/theme/theme.validator.js';
+import type { Template } from '../../templates/entities/template.entity.js';
 import { TemplatesService } from '../../templates/services/templates.service.js';
 import type { User } from '../../users/entities/user.entity.js';
 import type { UsernameStatus } from '../dto/username-availability-response.dto.js';
@@ -18,6 +22,27 @@ const NEW_PORTFOLIO = {
   headline: { fr: 'Bienvenue sur mon portfolio' },
   config: { version: 1 },
 } as const;
+
+export interface AppearanceRequest {
+  template?: string;
+  config?: Record<string, unknown>;
+}
+
+export interface Appearance {
+  template: Template | null;
+  config: Record<string, unknown> | null;
+}
+
+function assertValidConfig(config: Record<string, unknown>): void {
+  try {
+    parsePortfolioConfig(config);
+  } catch (error) {
+    if (error instanceof InvalidPortfolioConfigException) {
+      throw new InvalidConfigException();
+    }
+    throw error;
+  }
+}
 
 @Injectable()
 export class PortfoliosService {
@@ -81,6 +106,22 @@ export class PortfoliosService {
       templateId: template.id,
     });
     return this.getOwn(id);
+  }
+
+  async checkAppearance(
+    plan: string,
+    { template, config }: AppearanceRequest,
+  ): Promise<Appearance> {
+    if (config !== undefined) {
+      assertValidConfig(config);
+    }
+    return {
+      template:
+        template === undefined
+          ? null
+          : await this.templates.getUsable(template, plan),
+      config: config ?? null,
+    };
   }
 
   getContent(portfolioId: number): Promise<PortfolioContent> {

@@ -1,4 +1,11 @@
 import type { Response } from 'express';
+import { ROBOTS_POLICY } from '../common/variables.global.js';
+
+export const PREVIEW_HEADERS = {
+  'Cache-Control': 'no-store',
+  'Referrer-Policy': 'no-referrer',
+  'X-Robots-Tag': ROBOTS_POLICY,
+};
 
 interface PagePolicy {
   appOrigin: string;

@@ -1,3 +1,4 @@
+import { InvalidConfigException } from '../../common/exceptions/portfolios/invalid-config.exception.js';
 import { InvalidUsernameException } from '../../common/exceptions/portfolios/invalid-username.exception.js';
 import { PortfolioNotFoundException } from '../../common/exceptions/portfolios/portfolio-not-found.exception.js';
 import { ReservedUsernameException } from '../../common/exceptions/portfolios/reserved-username.exception.js';
@@ -113,5 +114,64 @@ describe('PortfoliosService', () => {
       UnavailableTemplateException,
     );
     expect(create).not.toHaveBeenCalled();
+  });
+
+  describe('checkAppearance', () => {
+    const complete = {
+      version: 1,
+      mode: 'dark',
+      colors: { dark: { accent: '#12ab34' }, light: { bg: '#ffffff' } },
+      fonts: { display: 'inter', text: 'dm-mono' },
+      pages: { about: false, projects: true, contact: true },
+      achievements: true,
+    };
+
+    it('keeps the stored appearance when nothing is sent', async () => {
+      await expect(service.checkAppearance('free', {})).resolves.toEqual({
+        template: null,
+        config: null,
+      });
+      expect(getUsable).not.toHaveBeenCalled();
+    });
+
+    it('accepts a usable template and a complete config', async () => {
+      const template = { id: 3, slug: 'minimal' };
+      getUsable.mockResolvedValue(template);
+      await expect(
+        service.checkAppearance('free', {
+          template: 'minimal',
+          config: complete,
+        }),
+      ).resolves.toEqual({ template, config: complete });
+      expect(getUsable).toHaveBeenCalledWith('minimal', 'free');
+    });
+
+    it('refuses a template the plan cannot use', async () => {
+      getUsable.mockRejectedValue(new UnavailableTemplateException());
+      await expect(
+        service.checkAppearance('free', { template: 'other' }),
+      ).rejects.toThrow(UnavailableTemplateException);
+    });
+
+    it.each([
+      {},
+      { version: 2 },
+      { version: 1, unknown: true },
+      { version: 1, mode: 'sepia' },
+      { version: 1, colors: { dark: { accent: 'red;}' } } },
+      { version: 1, colors: { dark: { accent: `#${'a'.repeat(20_000)}` } } },
+      { version: 1, fonts: { display: 'comic' } },
+      { version: 1, pages: { home: false } },
+      { version: 1, achievements: 'yes' },
+    ])('refuses invalid settings without echoing them', async (config) => {
+      const error = await service
+        .checkAppearance('free', { config })
+        .catch((reason: unknown) => reason);
+      expect(error).toBeInstanceOf(InvalidConfigException);
+      expect((error as InvalidConfigException).getResponse()).toEqual({
+        message: 'Invalid field',
+        field: 'config',
+      });
+    });
   });
 });

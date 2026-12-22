@@ -23,4 +23,4 @@
 {% endif -%}
 <style nonce="{{ platform.nonce }}">{{ platform.theme_css }}</style>
 <link rel="stylesheet" href="{{ 'style.css' | asset_url }}">
-{% render 'platform/achievements' -%}
+{% unless platform.preview %}{% render 'platform/achievements' %}{% endunless -%}

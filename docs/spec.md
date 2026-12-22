@@ -46,6 +46,8 @@ Trois origines, choisies selon l'en-tête `Host` et configurées par `APP_ORIGIN
 | Application et API | `app.localhost:3000` (API), `app.localhost:5173` (React) | `app.<domaine>` |
 | Portfolios | `localhost:3000/<pseudo>` | `<domaine>/<pseudo>` |
 | Projets jouables | `<public_id>.projects.localhost:3000` | `<public_id>.<autre domaine>` |
+| Aperçu privé | `localhost:3000/_preview/<jeton>` | `<domaine>/_preview/<jeton>` |
+| Projets d'un aperçu | `<identifiant temporaire>.projects.localhost:3000` | `<identifiant temporaire>.<autre domaine>` |
 
 Un hôte inconnu répond 404. En production, les projets jouables sont sur **un autre nom de domaine**, pas un sous-domaine du premier.
 
@@ -107,6 +109,23 @@ Ces cinq routes répondent 200 avec le même profil complet, et 404 si le compte
 | `label`, `url` d'un lien | 60 et 500 caractères |
 
 Les longueurs se comptent avant le retrait des espaces. Un refus répond 400 avec, dans `field`, le champ de premier niveau (`bio` pour un texte anglais trop long, `links` pour une adresse refusée), ou le nom de la clé inconnue ou absente. Un corps vide ou qui n'est pas un objet n'a pas de `field`.
+
+## Aperçu privé
+
+`POST /api/portfolio/preview` montre le portfolio du compte, publié ou non, tel qu'il serait une fois publié. La route exige une session (401) et l'en-tête `Origin` (403). Le corps est facultatif et strict :
+
+| Champ | Contenu |
+|---|---|
+| `template` | slug d'un modèle au choix, comme à la création |
+| `config` | réglages complets (`portfolio-config.schema.json`), qui remplacent ceux enregistrés, sans fusion |
+
+La réponse est 201 avec `{url, expiresAt}` : l'adresse `<SITE_ORIGIN>/_preview/<jeton>` et sa date de fin, au format ISO 8601. Un champ inconnu, un modèle indisponible (`template`) ou des réglages invalides (`config`) reçoivent 400, et aucun aperçu n'est créé. Un compte sans portfolio, ou dont le portfolio est suspendu, reçoit 404. Rien n'est écrit en base.
+
+L'aperçu a les mêmes pages que le portfolio public, sous `/_preview/<jeton>` au lieu de `/<pseudo>`, dans les deux langues. `?template=` y est toujours ignoré. Il suit le contenu enregistré au moment de chaque visite ; seuls le modèle et les réglages envoyés sont figés. Les projets masqués restent masqués. Les adresses canoniques, `hreflang`, `og:url` et `og:image` restent les adresses publiques.
+
+Images du brouillon : `/_preview/<jeton>/assets/avatar` et `/_preview/<jeton>/assets/projects/<publicId>/image`. Chaque projet jouable est servi sous un identifiant temporaire, au format d'un `public_id`, propre à l'aperçu : son `localStorage` est donc distinct de celui de la version publique. Les adresses publiques d'un brouillon répondent toujours 404.
+
+Les achievements sont inactifs : la page des achievements garde son contenu et son style, sans balise `pl-achievements` ni script du moteur, et rien n'est enregistré dans le navigateur.
 
 ## API des projets
 
@@ -194,7 +213,7 @@ Les parties interactives sont des composants de la plateforme, avec leur script 
 
 ```liquid
 {% render 'platform/project-player', project: project %}
-{% render 'platform/terminal', projects: projects, base_url: base_url %}
+{% render 'platform/terminal', projects: projects %}
 {% render 'platform/hero-effect', name: 'painterly-landscape' %}
 {% render 'platform/achievements-progress', achievements: achievements %}
 {% render 'platform/achievements-list', achievements: achievements %}
@@ -212,7 +231,8 @@ Tout modèle reçoit exactement ces données, déjà traduites dans la langue af
 
 | Variable | Contenu |
 |---|---|
-| `base_url` | préfixe de tous les liens internes : `/<pseudo>`, ou vide avec un domaine personnel |
+| `base_url` | préfixe de tous les liens internes : `/<pseudo>`, vide avec un domaine personnel, ou `/_preview/<jeton>` dans un aperçu |
+| `username` | pseudo ; à utiliser pour l'afficher, jamais le déduire de `base_url` |
 | `locale`, `locales` | langue affichée ; langues disponibles : `code`, `label`, `url`, `canonical_url`, `current` |
 | `t` | textes de l'interface (« Voir mes projets »…) |
 | `nav` | pages visibles : `key`, `label`, `url`, `current` |
@@ -240,7 +260,7 @@ Changer ce contrat casse des modèles. Toute évolution ajoute un champ, sans en
 
 Réglage `achievements` de `portfolios.config` : booléen facultatif, `false` s'il est absent. Les achievements, leurs déclencheurs et les cas impossibles sont décrits dans [achievements.md](achievements.md).
 
-Quand il est activé, la page reçoit une balise `<meta name="pl-achievements">` et le script `platform/achievements.js`. La balise contient `platform.achievements` en JSON, échappé comme tout attribut ; la variable vaut `null` quand le réglage est désactivé, et la page ne charge alors rien.
+Quand il est activé, la page publique reçoit une balise `<meta name="pl-achievements">` et le script `platform/achievements.js` (jamais dans un [aperçu](#aperçu-privé)). La balise contient `platform.achievements` en JSON, échappé comme tout attribut ; la variable vaut `null` quand le réglage est désactivé, et la page ne charge alors rien.
 
 | Champ | Contenu |
 |---|---|
@@ -287,6 +307,13 @@ frame-ancestors <origine de l'application>
 ```
 Le nonce ne sert qu'au bloc de variables CSS écrit par la plateforme. Aucun cookie de session sur cette origine.
 
+**Aperçu privé** : un contenu non publié, montré à qui détient son adresse.
+- Le jeton est tiré au hasard sur 256 bits. Il est valable 15 minutes à partir de sa création, sans prolongation, et gardé en mémoire : un redémarrage le fait disparaître.
+- 5 aperçus par compte et 1 000 en tout : au-delà, le plus ancien est supprimé.
+- Le portfolio est relu en base à chaque requête. Jeton mal formé, inconnu ou expiré, compte supprimé ou portfolio suspendu : la même 404, sans le jeton dans la page. Un aperçu d'un portfolio suspendu est supprimé et ne revient pas si la suspension est levée.
+- Toutes les réponses sous `/_preview` portent `Cache-Control: no-store`, `Referrer-Policy: no-referrer` et `X-Robots-Tag: noindex, nofollow`, sauf le 400 d'une adresse mal encodée (`%` invalide), refusée avant d'atteindre l'aperçu et sans contenu privé. La CSP des pages est celle des pages publiques.
+- Un identifiant temporaire de projet ne donne accès qu'aux fichiers de ce projet, tant que l'aperçu vit, et ne révèle pas le jeton. Pour lui seul, `frame-ancestors` ajoute l'origine de l'application à celle du site, avec `Cache-Control: no-store` et `X-Robots-Tag: noindex, nofollow`. La politique des projets publiés ne change pas.
+
 **Connexion et session**
 - Connexion par GitHub uniquement (`user:email`). `GET /api/auth/github?redirect=<chemin>` envoie vers GitHub avec un `state` à usage unique et PKCE (S256), gardés 10 minutes dans un cookie signé. L'adresse de retour de l'application OAuth est `<APP_ORIGIN>/api/auth/github/callback`.
 - Le compte est retrouvé par l'identifiant numérique GitHub. À la première connexion, il est créé avec l'e-mail principal et vérifié. Un e-mail déjà pris est refusé, jamais rattaché automatiquement.
@@ -307,7 +334,7 @@ Le nonce ne sert qu'au bloc de variables CSS écrit par la plateforme. Aucun coo
 **Projets jouables**
 - Une origine par projet, donc sans accès au site, à l'application ni aux autres projets.
 - `sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-pointer-lock allow-popups allow-downloads"`. `allow-same-origin` n'est sûr que parce que l'origine est différente : il garde `localStorage`. Jamais `allow-top-navigation`.
-- Fichiers servis en flux depuis le S3 par le backend, avec `X-Content-Type-Options: nosniff` et `frame-ancestors` limité au site des portfolios.
+- Fichiers servis en flux depuis le S3 par le backend, avec `X-Content-Type-Options: nosniff` et `frame-ancestors` limité au site des portfolios (voir l'aperçu privé pour ses identifiants temporaires).
 
 **ZIP (bêta)** : l'archive d'un site statique est vérifiée et décompressée en entier avant le premier envoi vers le S3. Voir `services/projectArchive.js` de `dynamic-portfolio`.
 - **Chemins refusés** : absolus, lettre de lecteur, `..`, `.`, segment vide, antislash, caractère de contrôle ou non-caractère Unicode. Les noms sont lus en UTF-8 (sinon CP437), puis normalisés en NFC.

@@ -9,12 +9,10 @@ import {
   UseFilters,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
-import { PageNotFoundException } from '../common/exceptions/rendering/page-not-found.exception.js';
 import { SITE_ROUTE } from '../common/variables.global.js';
 import type { Origins } from '../origins/origins.interface.js';
 import { PortfoliosService } from '../portfolios/services/portfolios.service.js';
 import { ProjectsService } from '../projects/services/projects.service.js';
-import { StoredFileResponder } from '../storage/services/stored-file.responder.js';
 import { SiteExceptionFilter } from './filters/site-exception.filter.js';
 import {
   ASSET_CACHE_CONTROL,
@@ -23,9 +21,8 @@ import {
   VERSIONED_ASSET_CACHE_CONTROL,
 } from './rendering.constants.js';
 import { SiteAssetsService } from './services/site-assets.service.js';
+import { SiteImagesService } from './services/site-images.service.js';
 import { setSiteHeaders } from './site-security.js';
-
-const IMAGE_KEY = /\.(avif|gif|jpe?g|png|webp)$/;
 
 @Controller(`${SITE_ROUTE}/assets`)
 @UseFilters(SiteExceptionFilter)
@@ -35,7 +32,7 @@ export class SiteAssetsController {
     private readonly assets: SiteAssetsService,
     private readonly portfolios: PortfoliosService,
     private readonly projects: ProjectsService,
-    private readonly files: StoredFileResponder,
+    private readonly images: SiteImagesService,
   ) {}
 
   @Get('platform/*path')
@@ -72,7 +69,7 @@ export class SiteAssetsController {
     @Res() response: Response,
   ): Promise<void> {
     const { avatarKey } = await this.portfolios.getPublished(username);
-    await this.sendImage(request, response, avatarKey, MEDIA_CACHE_CONTROL);
+    await this.images.send(request, response, avatarKey, MEDIA_CACHE_CONTROL);
   }
 
   @Get('projects/:publicId/image')
@@ -82,7 +79,7 @@ export class SiteAssetsController {
     @Res() response: Response,
   ): Promise<void> {
     const { imageKey } = await this.projects.getPublishedByPublicId(publicId);
-    await this.sendImage(request, response, imageKey, PAGE_CACHE_CONTROL);
+    await this.images.send(request, response, imageKey, PAGE_CACHE_CONTROL);
   }
 
   private sendFile(response: Response, file: string, version: unknown): void {
@@ -96,18 +93,5 @@ export class SiteAssetsController {
       this.origins.isProduction ? versionedCache : PAGE_CACHE_CONTROL,
     );
     response.sendFile(file, { cacheControl: false, dotfiles: 'allow' });
-  }
-
-  private async sendImage(
-    request: Request,
-    response: Response,
-    key: string | null,
-    cacheControl: string,
-  ): Promise<void> {
-    if (key === null || !IMAGE_KEY.test(key)) {
-      throw new PageNotFoundException();
-    }
-    setSiteHeaders(response, { appOrigin: this.origins.app.origin });
-    await this.files.send(request, response, key, cacheControl);
   }
 }

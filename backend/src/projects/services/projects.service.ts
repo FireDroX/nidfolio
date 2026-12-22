@@ -10,6 +10,16 @@ function isServablePart(part: string, index: number, all: string[]): boolean {
   return isTrailingSlash || isSafeSegment(part);
 }
 
+function toFileKey(bundleKey: string | null, segments: string[]): string {
+  if (bundleKey === null || !segments.every(isServablePart)) {
+    throw new ProjectNotFoundException();
+  }
+  const file = segments.join('/');
+  return file === '' || file.endsWith('/')
+    ? `${bundleKey}/${file}index.html`
+    : `${bundleKey}/${file}`;
+}
+
 @Injectable()
 export class ProjectsService {
   constructor(
@@ -40,12 +50,15 @@ export class ProjectsService {
     segments: string[],
   ): Promise<string> {
     const { bundleKey } = await this.getPublishedByPublicId(publicId);
-    if (bundleKey === null || !segments.every(isServablePart)) {
-      throw new ProjectNotFoundException();
-    }
-    const file = segments.join('/');
-    return file === '' || file.endsWith('/')
-      ? `${bundleKey}/${file}index.html`
-      : `${bundleKey}/${file}`;
+    return toFileKey(bundleKey, segments);
+  }
+
+  async getPreviewFileKey(
+    portfolioId: number,
+    publicId: string,
+    segments: string[],
+  ): Promise<string> {
+    const project = await this.projects.findOne(portfolioId, publicId);
+    return toFileKey(project?.published ? project.bundleKey : null, segments);
   }
 }

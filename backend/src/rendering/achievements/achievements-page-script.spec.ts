@@ -98,6 +98,7 @@ beforeAll(async () => {
     theme_css: '',
     theme_colors: [],
     achievements: null,
+    preview: false,
   });
 });
 

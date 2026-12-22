@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { noStore } from '../auth/no-store.middleware.js';
 import { Plan } from '../plans/entities/plan.entity.js';
 import { PortfoliosModule } from '../portfolios/portfolios.module.js';
+import { PreviewsModule } from '../previews/previews.module.js';
 import { StorageModule } from '../storage/storage.module.js';
 import { Project } from './entities/project.entity.js';
 import { TypeOrmProjectRepository } from './persistence/typeorm.project.repository.js';
@@ -15,6 +16,7 @@ import { ProjectsService } from './services/projects.service.js';
   imports: [
     TypeOrmModule.forFeature([Project, Plan]),
     PortfoliosModule,
+    PreviewsModule,
     StorageModule,
   ],
   controllers: [ProjectFilesController, ProjectsController],
