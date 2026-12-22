@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { offline, status, stubApi, type Reply } from '../test/api'
-import { ApiError, apiRequest, onSessionLost } from './client'
+import { archive, offline, status, stubApi, zip, type Reply } from '../test/api'
+import { ApiError, apiDownload, apiRequest, DOWNLOAD_STALL_MS, onSessionLost } from './client'
 
 const ok: Reply = () => Response.json({ value: 1 })
 const REFRESH = 'POST /api/auth/refresh'
@@ -69,6 +69,7 @@ describe('apiRequest', () => {
     [{ 'Retry-After': '30' }, 30],
     [{ 'Retry-After-signIn': '12' }, 12],
     [{ 'Retry-After-usernameCheck': '41' }, 41],
+    [{ 'Retry-After-accountDeletion': '55' }, 55],
     [{ 'Retry-After': 'later' }, undefined],
     [{}, undefined],
   ])('reads the delay of a 429 from %o', async (headers, retryAfterSeconds) => {
@@ -198,5 +199,151 @@ describe('apiRequest', () => {
 
     await expect(apiRequest('/api/thing')).rejects.toMatchObject({ kind: 'unauthorized' })
     expect(lost).not.toHaveBeenCalled()
+  })
+})
+
+describe('apiDownload', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  it('returns the archive with its name, telling how much has arrived', async () => {
+    const file = archive()
+    stubApi({ [THING]: file.reply })
+    const received: number[] = []
+
+    const download = apiDownload('/api/thing', { onProgress: (bytes) => received.push(bytes) })
+    file.send(2)
+    file.send(3)
+    file.end()
+
+    await expect(download).resolves.toMatchObject({ filename: 'export-2026-12-22.zip' })
+    expect((await download).blob.size).toBe(5)
+    expect(received).toEqual([2, 5])
+  })
+
+  it.each(['', '../secret.zip', '.hidden.zip', 'page.html'])(
+    'replaces the unsafe name %j',
+    async (name) => {
+      const file = archive(name)
+      file.end()
+      stubApi({ [THING]: file.reply })
+
+      await expect(apiDownload('/api/thing')).resolves.toMatchObject({ filename: 'export.zip' })
+    },
+  )
+
+  it('falls back to a default name without a Content-Disposition', async () => {
+    stubApi({
+      [THING]: () => new Response('zip', { headers: { 'Content-Type': 'application/zip' } }),
+    })
+
+    await expect(apiDownload('/api/thing')).resolves.toMatchObject({ filename: 'export.zip' })
+  })
+
+  it('refuses an answer that is not an archive', async () => {
+    stubApi({ [THING]: ok })
+
+    await expect(apiDownload('/api/thing')).rejects.toMatchObject({
+      kind: 'unexpected',
+      status: 200,
+    })
+  })
+
+  it('turns a body cut mid-way into a network error', async () => {
+    const file = archive()
+    stubApi({ [THING]: file.reply })
+
+    const download = apiDownload('/api/thing', { onProgress: () => file.cut() })
+    file.send(2)
+
+    await expect(download).rejects.toMatchObject({ kind: 'network' })
+  })
+
+  it.each<[string, () => Reply]>([
+    ['before the answer', () => () => new Promise<Response>(() => {})],
+    [
+      'mid-way',
+      () => {
+        const file = archive()
+        file.send(2)
+        return file.reply
+      },
+    ],
+  ])('gives up and closes the connection when it goes silent %s', async (_, silent) => {
+    vi.useFakeTimers()
+    stubApi({ [THING]: silent() })
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+    const failed = vi.fn()
+
+    const download = apiDownload('/api/thing').catch(failed)
+    await vi.advanceTimersByTimeAsync(DOWNLOAD_STALL_MS - 1)
+    expect(failed).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    await download
+
+    expect(failed).toHaveBeenCalledWith(expect.objectContaining({ kind: 'network' }))
+    expect(fetchMock.mock.calls[0][1]?.signal?.aborted).toBe(true)
+  })
+
+  it('has no time limit while data keeps arriving', async () => {
+    vi.useFakeTimers()
+    const file = archive()
+    stubApi({ [THING]: file.reply })
+
+    const download = apiDownload('/api/thing')
+    for (let part = 0; part < 3; part += 1) {
+      await vi.advanceTimersByTimeAsync(DOWNLOAD_STALL_MS - 1)
+      file.send(2)
+    }
+    await vi.advanceTimersByTimeAsync(DOWNLOAD_STALL_MS - 1)
+    file.end()
+
+    expect((await download).blob.size).toBe(6)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('passes the abort of the caller on to the request', async () => {
+    stubApi({ [THING]: zip() })
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+    const caller = new AbortController()
+
+    const download = apiDownload('/api/thing', { signal: caller.signal })
+    caller.abort()
+    await download.catch(() => undefined)
+
+    expect(fetchMock.mock.calls[0][1]?.signal?.aborted).toBe(true)
+  })
+
+  it('does not report an abort as an error of the API', async () => {
+    const abort = new DOMException('aborted', 'AbortError')
+    stubApi({
+      [THING]: () =>
+        new Response(new ReadableStream({ start: (body) => body.error(abort) }), {
+          headers: { 'Content-Type': 'application/zip' },
+        }),
+    })
+
+    await expect(apiDownload('/api/thing')).rejects.toBe(abort)
+  })
+
+  it('maps a failure like any request', async () => {
+    stubApi({ [THING]: status(500) })
+
+    await expect(apiDownload('/api/thing')).rejects.toMatchObject({ kind: 'server' })
+  })
+
+  it('renews the access then asks again', async () => {
+    const { calls } = stubApi({
+      [THING]: once(status(401), zip()),
+      [REFRESH]: status(204),
+    })
+
+    await expect(apiDownload('/api/thing')).resolves.toMatchObject({
+      filename: 'export-2026-12-22.zip',
+    })
+    expect(calls).toEqual([THING, REFRESH, THING])
   })
 })

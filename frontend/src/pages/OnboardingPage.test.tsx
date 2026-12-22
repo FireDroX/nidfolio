@@ -368,6 +368,8 @@ describe('OnboardingPage', () => {
       await user.tab()
       await user.tab()
       await user.tab()
+      await user.tab()
+      await user.tab()
       expect(input()).toHaveFocus()
       await user.keyboard('ada{Enter}')
       const templateHeading = await heading(templateLabels.heading)

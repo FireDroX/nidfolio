@@ -138,9 +138,14 @@ export class AuthController {
 
   @Get('me')
   @UseGuards(SessionGuard)
-  me(@CurrentAccount() account: User): AccountResponseDto {
+  async me(@CurrentAccount() account: User): Promise<AccountResponseDto> {
     const { id, email, role, plan } = account;
-    return { id, email, role, plan };
+    const oauthAccounts = await this.usersService.findOauthAccounts(id);
+    const signInMethods = oauthAccounts.map(({ provider, login }) => ({
+      provider,
+      login,
+    }));
+    return { id, email, role, plan, signInMethods };
   }
 
   private async openSession(
