@@ -59,6 +59,11 @@ Toutes ces routes exigent une session, sinon 401. Un compte a au plus un portfol
 | `GET /api/templates` | `[{slug, name}]` : les seuls modèles que l'offre du compte permet de choisir |
 | `POST /api/portfolio` avec `{username, template}` (`template` = slug) | 201 et la description du portfolio |
 | `GET /api/portfolio` | la description du portfolio, ou 404 s'il n'existe pas |
+| `GET /api/portfolio/profile` | le profil |
+| `PATCH /api/portfolio/profile` avec les seuls champs à changer | le profil à jour |
+| `PUT /api/portfolio/availability` avec `{lookingFor, availableFrom, durationMonths}` | le profil à jour |
+| `DELETE /api/portfolio/availability` | le profil, sans disponibilité |
+| `PUT /api/portfolio/links` avec `{links}` | le profil à jour |
 
 La description contient `username`, `status`, `displayName`, `headline`, `defaultLocale`, `url` (adresse publique) et `template` (`slug`, `name`).
 
@@ -69,6 +74,39 @@ Un portfolio naît en `draft`, donc invisible, avec le pseudo comme nom, la lang
 Une erreur a le corps `{error}`, avec `field` quand un champ est en cause :
 - 400 : champ inconnu, absent, trop long ou de mauvais type ; pseudo invalide ou réservé (`username`) ; modèle inconnu, retiré ou réservé à une autre offre (`template`, même message dans les trois cas).
 - 409 : pseudo déjà pris (`username`) ; compte qui a déjà un portfolio (sans `field`).
+
+### Profil, disponibilité et liens
+
+Ces cinq routes répondent 200 avec le même profil complet, et 404 si le compte n'a pas de portfolio. Aucune réponse ne contient d'identifiant ni de position.
+
+| Champ du profil | Contenu |
+|---|---|
+| `displayName` | nom affiché |
+| `headline`, `bio`, `about` | accroche, présentation courte et « à propos » : `{fr, en}`, toujours avec les deux clés, `null` pour un texte absent |
+| `location`, `contactEmail` | lieu et e-mail public, ou `null` |
+| `defaultLocale` | `fr` ou `en` |
+| `availability` | `null`, ou `{lookingFor, availableFrom, durationMonths}` |
+| `links` | `[{kind, label, url}]`, dans l'ordre d'affichage |
+
+**`PATCH` du profil.** Un champ absent reste inchangé, comme une langue absente d'un texte traduit : `{"bio": {"fr": "…"}}` garde la présentation anglaise. `null` ou un texte blanc l'efface. Le corps et chaque texte traduit doivent contenir au moins une clé. `displayName` n'est pas effaçable.
+
+**Textes.** Les espaces de début et de fin sont retirés, et un texte vide devient `null`, jamais une chaîne vide. L'accroche est obligatoire dans la langue par défaut (`headline`) : l'effacer, ou passer à une langue sans accroche, est refusé. Changer de langue en envoyant son accroche dans la même requête est accepté. Les textes anglais sont facultatifs.
+
+**Disponibilité.** `PUT` remplace le tout : `lookingFor` est obligatoire (`internship`, `apprenticeship`, `job` ou `freelance`), une date ou une durée absente vaut `null`. `availableFrom` est une date réelle `AAAA-MM-JJ`, de 2000 à 2099 ; une date passée est acceptée et s'affiche comme disponible dès maintenant. `durationMonths` est un entier de 1 à 60. `DELETE` efface le type, la date et la durée, même s'il n'y a déjà plus rien.
+
+**Liens.** `PUT` remplace toute la liste, dans l'ordre envoyé, en une transaction ; une liste vide les retire tous. Chaque lien a un `kind` (`github`, `linkedin`, `website` ou `other`), un `label` non blanc et une `url` en `https`, sans nom d'utilisateur ni mot de passe. L'adresse est enregistrée sous sa forme normalisée, qui doit tenir dans la limite.
+
+**E-mail public.** Partie locale parmi `A-Za-z0-9._+-`, puis un domaine avec au moins un point, dont la dernière partie commence par une lettre. La liste est volontairement stricte : les modèles placent l'adresse telle quelle dans `mailto:`.
+
+| Limite | Valeur |
+|---|---|
+| `displayName`, `location` | 80 caractères |
+| `headline`, `bio`, `about`, par langue | 160, 600 et 5 000 caractères |
+| `contactEmail` | 254 caractères |
+| `links` | 10 liens |
+| `label`, `url` d'un lien | 60 et 500 caractères |
+
+Les longueurs se comptent avant le retrait des espaces. Un refus répond 400 avec, dans `field`, le champ de premier niveau (`bio` pour un texte anglais trop long, `links` pour une adresse refusée), ou le nom de la clé inconnue ou absente. Un corps vide ou qui n'est pas un objet n'a pas de `field`.
 
 ## Modèles
 
