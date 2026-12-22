@@ -393,6 +393,12 @@ dt,
   --pl-radius: 0px;
 }
 
+.pl-achievements-page,
+.pl-toasts {
+  --pl-gutter: 0px;
+  --pl-radius: 0px;
+}
+
 .bottom {
   display: flex;
   flex-wrap: wrap;
