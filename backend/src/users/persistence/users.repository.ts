@@ -14,6 +14,7 @@ export interface NewOauthAccount {
 
 export interface UsersRepository {
   findById(id: number): Promise<User | null>;
+  revokeSessions(id: number, sessionVersion: number): Promise<void>;
   findByOauthAccount(
     provider: string,
     providerUserId: string,

@@ -2,6 +2,11 @@
 
 Versions follow `0.<n>.<ticket>`: one patch version per Jira ticket.
 
+## 0.2.2 — 2026-12-22
+
+- Security: signing out now closes every session of your account, on all your devices. A copy of your session cookies, even taken before you signed out, no longer works.
+- ⚠️ When updating, run `pnpm --filter backend migration:run`. Everyone has to sign in again once.
+
 ## 0.2.1 — 2026-12-22
 
 - Sign in with GitHub: the account is created on the first sign-in with your primary, verified e-mail address, and found again afterwards even if your GitHub name or address has changed.
