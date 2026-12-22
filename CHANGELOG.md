@@ -2,6 +2,13 @@
 
 Versions follow `0.<n>.<ticket>`: one patch version per Jira ticket.
 
+## 0.2.7 — 2026-12-22
+
+- Manage your projects through the API: add a project with a link to it, then change, reorder, feature, hide or delete it. Each one gets a readable address made from its name, which you can change.
+- The number of projects follows your plan: five on the free plan, hidden ones included.
+- Security: project addresses must use `https`, and nobody can read or change the projects of another account.
+- Hiding a project now hides its image at once. It used to stay visible for up to five minutes.
+
 ## 0.2.6 — 2026-12-22
 
 - Security: the server can check and unpack a ZIP archive holding a static site. It refuses unsafe paths, links, encrypted, hidden or duplicated files, file types a static site does not need and archives without `index.html` at the root, stops as soon as the unpacked size passes the limit, and keeps nothing of a refused or partly stored archive.

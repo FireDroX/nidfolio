@@ -51,7 +51,7 @@ Un hôte inconnu répond 404. En production, les projets jouables sont sur **un 
 
 ## API du portfolio
 
-Toutes ces routes exigent une session, sinon 401. Un compte a au plus un portfolio, toujours retrouvé par la session : aucune route n'accepte d'identifiant.
+Toutes ces routes exigent une session, sinon 401. Un compte a au plus un portfolio, toujours retrouvé par la session : aucune route n'accepte d'identifiant de portfolio.
 
 | Route | Réponse |
 |---|---|
@@ -69,6 +69,53 @@ Un portfolio naît en `draft`, donc invisible, avec le pseudo comme nom, la lang
 Une erreur a le corps `{error}`, avec `field` quand un champ est en cause :
 - 400 : champ inconnu, absent, trop long ou de mauvais type ; pseudo invalide ou réservé (`username`) ; modèle inconnu, retiré ou réservé à une autre offre (`template`, même message dans les trois cas).
 - 409 : pseudo déjà pris (`username`) ; compte qui a déjà un portfolio (sans `field`).
+
+## API des projets
+
+Toutes ces routes exigent une session, sinon 401. Le portfolio est toujours celui de la session, et un compte qui n'en a pas reçoit 404. Un projet est désigné par son `publicId`, tiré au hasard par le serveur : un identifiant mal formé, inconnu ou appartenant à un autre compte donne la même 404.
+
+| Route | Réponse |
+|---|---|
+| `GET /api/portfolio/projects` | tous ses projets, masqués compris, dans l'ordre d'affichage |
+| `GET /api/portfolio/projects/<publicId>` | un projet |
+| `POST /api/portfolio/projects` | 201 et le projet, placé à la fin |
+| `PATCH /api/portfolio/projects/<publicId>` | le projet modifié |
+| `PUT /api/portfolio/projects/order` avec `{projects: [<publicId>, …]}` | la liste dans le nouvel ordre |
+| `DELETE /api/portfolio/projects/<publicId>` | 204 |
+
+Un projet contient `publicId`, `slug`, `name`, `description`, `type`, `source`, `stack`, `contributors`, `repoUrl`, `demoUrl`, `url` (adresse de sa page), `playable` (il a des fichiers jouables), `published`, `featured`, `createdAt` et `updatedAt`.
+
+| Champ | Règle |
+|---|---|
+| `source` | obligatoire à la création, `link` seul ; non modifiable |
+| `name` | obligatoire à la création ; 1 à 120 caractères, pas seulement des espaces, sans caractère de contrôle |
+| `demoUrl` | adresse ; obligatoire à la création |
+| `repoUrl` | adresse, ou `null` |
+| `slug` | 1 à 60 caractères parmi `a-z`, `0-9` et `-`, sans trait d'union au début ni à la fin ; une majuscule est refusée |
+| `description` | `{fr, en}`, 5 000 caractères par langue, retours à la ligne permis ; `{}` par défaut |
+| `type` | `game`, `webapp`, `tool` ou `null` (défaut) |
+| `stack` | 20 éléments de 1 à 40 caractères au plus, mêmes caractères que `name` |
+| `contributors` | 20 éléments de 1 à 80 caractères au plus, mêmes caractères que `name` |
+| `published`, `featured` | booléens ; `true` et `false` par défaut |
+
+Les espaces autour de `name` et des éléments de `stack` et `contributors` sont retirés. Une adresse compte 500 caractères au plus, commence par `https://`, ne contient ni espace ni antislash, et n'a ni identifiant ni mot de passe.
+
+`PATCH` accepte les champs ci-dessus sauf `source`, au moins un ; un champ fourni remplace l'ancien en entier. `null` efface une adresse, sauf `demoUrl` d'un projet `link` et `repoUrl` d'un projet `github`.
+
+**Slug.** S'il n'est pas fourni, il vient du nom : minuscules, sans accents, `œ`, `æ`, `ß`, `ø`, `đ` et `ł` transcrits, tout le reste remplacé par des traits d'union. Un nom sans lettre latine ni chiffre donne `project-` suivi des 8 premiers caractères du `publicId`. Il est unique dans le portfolio ; renommer un projet ne le change pas.
+
+**Ordre.** La liste contient chacun des projets du compte, une fois. Sinon la réponse est 400 (`projects`), la même dans tous les cas, et l'ordre ne change pas.
+
+**Limite de l'offre.** Elle est lue dans `plans.max_projects` (`NULL` = illimité) et compte aussi les projets masqués. Des ajouts simultanés ne peuvent pas la dépasser.
+
+**Projet masqué.** Sa page, son image et ses fichiers répondent 404 dès la requête suivante : l'image est servie avec `Cache-Control: no-cache`.
+
+**Suppression.** La ligne est supprimée, puis les fichiers du projet sur le S3. Si le stockage est en panne, la réponse reste 204 et l'échec est journalisé.
+
+Une erreur a le corps `{error}`, avec `field` quand un champ est en cause :
+- 400 : champ inconnu, absent, trop long, de mauvais type ou de valeur refusée ; ordre incomplet ou étranger (`projects`).
+- 404 : projet introuvable ; compte sans portfolio.
+- 409 : limite de projets atteinte (sans `field`) ; slug déjà utilisé, choisi ou tiré du nom (`slug`).
 
 ## Modèles
 

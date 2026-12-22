@@ -63,7 +63,7 @@ export const USERNAME_PATTERN = /^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$/;
 
 export const PUBLIC_ID_PATTERN = /^[a-z0-9]{16}$/;
 
-export const TEMPLATE_SLUG_PATTERN = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/;
+export const SLUG_PATTERN = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/;
 
 export const SITE_ROUTE = '_site';
 

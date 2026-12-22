@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { InvalidTemplateException } from '../../common/exceptions/rendering/invalid-template.exception.js';
-import { TEMPLATE_SLUG_PATTERN } from '../../common/variables.global.js';
+import { SLUG_PATTERN } from '../../common/variables.global.js';
 import type { Origins } from '../../origins/origins.interface.js';
 import type { Theme } from '../theme/theme.interface.js';
 import { parseTheme } from '../theme/theme.validator.js';
@@ -17,7 +17,7 @@ export class TemplateRegistryService {
   ) {}
 
   exists(slug: string): boolean {
-    return TEMPLATE_SLUG_PATTERN.test(slug) && existsSync(this.themeFile(slug));
+    return SLUG_PATTERN.test(slug) && existsSync(this.themeFile(slug));
   }
 
   getTheme(slug: string): Theme {

@@ -72,7 +72,7 @@ export class SiteAssetsController {
     @Res() response: Response,
   ): Promise<void> {
     const { avatarKey } = await this.portfolios.getPublished(username);
-    await this.sendImage(request, response, avatarKey);
+    await this.sendImage(request, response, avatarKey, MEDIA_CACHE_CONTROL);
   }
 
   @Get('projects/:publicId/image')
@@ -82,7 +82,7 @@ export class SiteAssetsController {
     @Res() response: Response,
   ): Promise<void> {
     const { imageKey } = await this.projects.getPublishedByPublicId(publicId);
-    await this.sendImage(request, response, imageKey);
+    await this.sendImage(request, response, imageKey, PAGE_CACHE_CONTROL);
   }
 
   private sendFile(response: Response, file: string, version: unknown): void {
@@ -102,11 +102,12 @@ export class SiteAssetsController {
     request: Request,
     response: Response,
     key: string | null,
+    cacheControl: string,
   ): Promise<void> {
     if (key === null || !IMAGE_KEY.test(key)) {
       throw new PageNotFoundException();
     }
     setSiteHeaders(response, { appOrigin: this.origins.app.origin });
-    await this.files.send(request, response, key, MEDIA_CACHE_CONTROL);
+    await this.files.send(request, response, key, cacheControl);
   }
 }
