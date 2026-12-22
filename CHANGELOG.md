@@ -2,6 +2,12 @@
 
 Versions follow `0.<n>.<ticket>`: one patch version per Jira ticket.
 
+## 0.2.10 — 2026-12-22
+
+- Export your data through the API: a ZIP holding your account and portfolio as readable JSON, your images and the files of your playable projects. A file that can no longer be found is listed in the archive instead of stopping the export.
+- Delete your account through the API by typing your exact username, or your e-mail address if you have no portfolio. Your data, your files, your public pages and your sessions are removed for good.
+- Security: one export at a time per account, and account deletion has its own limit on how many attempts one address can send.
+
 ## 0.2.9 — 2026-12-22
 
 - Manage your projects through the API: add a project with a link to it, then change, reorder, feature, hide or delete it. Each one gets a readable address made from its name, which you can change.

@@ -38,6 +38,13 @@ export class TypeOrmUsersRepository implements UsersRepository {
     return user ? { user, login: account.login } : null;
   }
 
+  findOauthAccounts(userId: number): Promise<OauthAccount[]> {
+    return this.oauthAccounts.find({
+      where: { userId },
+      order: { provider: 'ASC' },
+    });
+  }
+
   emailExists(email: string): Promise<boolean> {
     return this.users.existsBy({ email });
   }

@@ -1,6 +1,6 @@
 {
   "name": "backend",
-  "version": "0.2.9",
+  "version": "0.2.10",
   "description": "API and portfolio rendering: NestJS, TypeORM (MariaDB), LiquidJS and object storage.",
   "private": true,
   "license": "UNLICENSED",
@@ -40,7 +40,8 @@
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
     "typeorm": "^1.1.4",
-    "yauzl": "^3.4.0"
+    "yauzl": "^3.4.0",
+    "yazl": "^3.3.1"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -52,6 +53,7 @@
     "@types/node": "^26.6.12",
     "@types/supertest": "^7.2.1",
     "@types/yauzl": "^3.4.0",
+    "@types/yazl": "^3.3.1",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-prettier": "^5.5.7",

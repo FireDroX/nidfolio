@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { EmailTakenException } from '../../common/exceptions/auth/email-taken.exception.js';
 import { EmailUnverifiedException } from '../../common/exceptions/auth/email-unverified.exception.js';
 import { DuplicateAccountException } from '../../common/exceptions/users/duplicate-account.exception.js';
+import type { OauthAccount } from '../entities/oauth-account.entity.js';
 import type { User } from '../entities/user.entity.js';
 import type { GithubIdentity } from '../interfaces/github-identity.interface.js';
 import type { UsersRepository } from '../persistence/users.repository.js';
@@ -28,6 +29,10 @@ export class UsersService {
 
   revokeSessions(id: number, sessionVersion: number): Promise<void> {
     return this.repository.revokeSessions(id, sessionVersion);
+  }
+
+  findOauthAccounts(userId: number): Promise<OauthAccount[]> {
+    return this.repository.findOauthAccounts(userId);
   }
 
   async signInWithGithub({

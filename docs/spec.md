@@ -155,6 +155,27 @@ Une erreur a le corps `{error}`, avec `field` quand un champ est en cause :
 - 404 : projet introuvable ; compte sans portfolio.
 - 409 : limite de projets atteinte (sans `field`) ; slug déjà utilisé, choisi ou tiré du nom (`slug`).
 
+## API du compte
+
+Les deux routes exigent une session, sinon 401, et portent toujours sur le compte de la session : aucune n'accepte d'identifiant.
+
+| Route | Réponse |
+|---|---|
+| `GET /api/account/export` | 200, un ZIP envoyé en flux, nommé `export-AAAA-MM-JJ.zip`, sans `Content-Length` |
+| `DELETE /api/account` avec `{confirmation}` | 204 : le compte et ses fichiers sont effacés, les cookies de session aussi |
+
+**Archive**, dans cet ordre :
+- `data.json`, indenté : `exportedAt` ; `account` (`email`, `plan`, `role`, `createdAt`, `signInMethods` : `provider`, `providerUserId`, `login`) ; `portfolio`, `null` sans portfolio, sinon le profil, `template` (slug), `config`, `links`, `pathSteps`, `skills` et `projects`, non publiés compris. `avatar`, `image` et `files` donnent un chemin dans l'archive, ou `null`.
+- `images/avatar.<ext>` et `images/projects/<publicId>.<ext>`.
+- `projects/<publicId>/…` : les fichiers des projets jouables.
+- `missing-files.json`, seulement si un fichier manque dans le stockage : la liste des chemins attendus dans l'archive. Un projet jouable sans aucun fichier y figure comme `projects/<publicId>/`.
+
+L'archive ne contient ni clé de stockage, ni identifiant numérique interne. Les signalements, qui peuvent contenir les données d'autres personnes, et les statistiques de vues ne sont pas exportés.
+
+Un seul export à la fois par compte : un second reçoit 409. Une panne avant le début de l'envoi répond par une erreur ; pendant l'envoi, la connexion est coupée et le téléchargement échoue : une archive tronquée n'est jamais terminée comme si elle était complète. Le stockage a 60 secondes pour répondre à chaque demande (liste de fichiers, ouverture d'un fichier), au-delà c'est une panne. Pendant l'envoi, une connexion inactive pendant 60 secondes est coupée ; un téléchargement qui avance n'a pas de durée maximale. Un client qui s'en va libère l'export du compte, même avant le début de l'envoi.
+
+**Suppression** : `confirmation` est le pseudo exact, ou l'e-mail du compte s'il n'a pas de portfolio, casse comprise. Sinon 400 avec `field: "confirmation"`, et rien n'est effacé. Un champ absent, vide, de plus de 254 caractères ou inconnu reçoit 400 aussi. Comme toute écriture, la route exige l'en-tête `Origin` (403).
+
 ## Modèles
 
 ```
@@ -275,7 +296,7 @@ Le nonce ne sert qu'au bloc de variables CSS écrit par la plateforme. Aucun coo
 - `GET /api/auth/me` décrit le compte (`id`, `email`, `role`, `plan`), `POST /api/auth/refresh` renouvelle l'accès, `POST /api/auth/logout` ferme toutes les sessions du compte, sur tous les appareils : le numéro `users.session_version` augmente et il est comparé à chaque requête, sans requête SQL en plus. Un jeton déjà révoqué, falsifié ou expiré ne ferme rien. Le compte est relu en base à chaque requête : supprimé, il reçoit 401 ; un changement de rôle s'applique aussitôt. Une panne de la base répond 500 : la session reste ouverte et les cookies sont gardés, à la déconnexion aussi, pour pouvoir réessayer.
 - Limite connue : pas de rotation du jeton de rafraîchissement ni de détection de réutilisation. Un jeton volé sans déconnexion sert au plus 7 jours après la connexion, durée jamais prolongée.
 - Toute requête d'écriture sur `/api` exige un en-tête `Origin` exactement égal à `APP_ORIGIN` : absent, `null` ou différent, y compris depuis un autre sous-domaine, elle reçoit 403. Aucune route `GET` ne modifie de données, sauf le retour de GitHub, protégé par `state`.
-- Débit limité par adresse IP : 300 requêtes par minute sur l'ensemble de `/api`, 20 pour la connexion, 60 pour la vérification d'un pseudo, puis 429. L'IP reste en mémoire. `TRUST_PROXY_HOPS` donne le nombre de proxys devant le serveur (0 par défaut, 1 derrière un Cloudflare Tunnel) : seule l'adresse écrite par le proxy compte.
+- Débit limité par adresse IP : 300 requêtes par minute sur l'ensemble de `/api`, 20 pour la connexion, 60 pour la vérification d'un pseudo, 5 pour la suppression du compte, puis 429. L'IP reste en mémoire. `TRUST_PROXY_HOPS` donne le nombre de proxys devant le serveur (0 par défaut, 1 derrière un Cloudflare Tunnel) : seule l'adresse écrite par le proxy compte.
 - Dashboard : `/login` est la seule page publique ; `/`, `/account` et la page 404 du dashboard, affichée pour toute autre adresse, demandent une session.
 - Dashboard : `/onboarding` (choix du pseudo, puis du modèle) demande une session. Sans portfolio, toute page du dashboard y mène ; avec un portfolio, elle n'est plus accessible et mène à `/`.
 - Sans session, une page du dashboard mène à `/login?redirect=<chemin>`, validé comme par le serveur ; `/login` y est en plus refusé, pour éviter une boucle. Après une déconnexion volontaire, l'adresse est `/login` seule.
@@ -299,7 +320,7 @@ Le nonce ne sert qu'au bloc de variables CSS écrit par la plateforme. Aucun coo
 
 **Quotas** : la base ne les bloque pas. Dans une transaction, verrouiller la ligne du portfolio (`SELECT … FOR UPDATE`), puis compter, puis insérer.
 
-**Vie privée** : pas d'IP, de user-agent ni de cookie dans les statistiques. Supprimer un compte efface ses lignes en cascade ; ses fichiers S3 sont à effacer par le code.
+**Vie privée** : pas d'IP, de user-agent ni de cookie dans les statistiques. Supprimer un compte efface ses lignes en cascade puis, une fois cette suppression validée en base, tous les fichiers S3 sous `portfolios/<id>/`. Si le stockage est en panne, le compte est supprimé quand même et l'échec est journalisé sans donnée personnelle ; les fichiers restants, qu'aucune ligne ne désigne plus, seront effacés par le nettoyage périodique à venir. Les images publiques peuvent rester jusqu'à 5 minutes dans le cache des navigateurs.
 
 ## Schéma de base
 

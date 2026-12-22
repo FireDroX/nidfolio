@@ -18,6 +18,15 @@ export async function signIn(
   account: FakeProfile,
   ip: string,
 ): Promise<string> {
+  return (await openSession(app, github, account, ip)).access;
+}
+
+export async function openSession(
+  app: NestExpressApplication,
+  github: FakeGithub,
+  account: FakeProfile,
+  ip: string,
+): Promise<{ access: string; refresh: string }> {
   const get = (path: string) =>
     request(app.getHttpServer())
       .get(path)
@@ -30,5 +39,8 @@ export async function signIn(
   const finished = await get('/api/auth/github/callback')
     .set('Cookie', cookiePair(started, 'oauthState'))
     .query({ state: searchParams.get('state')!, code });
-  return cookiePair(finished, 'accessToken');
+  return {
+    access: cookiePair(finished, 'accessToken'),
+    refresh: cookiePair(finished, 'refreshToken'),
+  };
 }
