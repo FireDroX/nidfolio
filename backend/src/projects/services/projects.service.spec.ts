@@ -1,3 +1,4 @@
+import type { ProjectRepository } from '../persistence/project.repository.js';
 import { createPublicId } from '../public-id.js';
 import { ProjectsService } from './projects.service.js';
 
@@ -6,10 +7,8 @@ const PUBLIC_ID = 'abcdefgh12345678';
 describe('ProjectsService', () => {
   const findPublishedByPublicId = vi.fn();
   const service = new ProjectsService({
-    findAll: vi.fn(),
-    findPublished: vi.fn(),
     findPublishedByPublicId,
-  });
+  } as Partial<ProjectRepository> as ProjectRepository);
 
   beforeEach(() => {
     findPublishedByPublicId.mockReset();

@@ -10,6 +10,7 @@ import { PathStep } from '../../portfolios/entities/path-step.entity.js';
 import { Portfolio } from '../../portfolios/entities/portfolio.entity.js';
 import { Skill } from '../../portfolios/entities/skill.entity.js';
 import { Project } from '../../projects/entities/project.entity.js';
+import { projectFolder } from '../../projects/project-folder.js';
 import { createPublicId } from '../../projects/public-id.js';
 import type { StorageService } from '../../storage/services/storage.service.js';
 import { Template } from '../../templates/entities/template.entity.js';
@@ -117,7 +118,7 @@ export class DemoSeeder {
         slug: project.slug,
       });
       const publicId = existing?.publicId ?? createPublicId();
-      const folder = `portfolios/${portfolioId}/projects/${publicId}`;
+      const folder = projectFolder(portfolioId, publicId);
       await manager.save(Project, {
         id: existing?.id,
         portfolioId,
