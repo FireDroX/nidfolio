@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const PAGES = ["layout", "home", "about", "projects", "project", "contact"];
+const OPTIONAL_PAGES = ["achievements"];
 const ALLOWED_FILES = /\.(liquid|css|json|svg|webp|avif|png|jpg|woff2|md)$/;
 
 const slugs = readdirSync(ROOT, { withFileTypes: true })
@@ -39,7 +40,29 @@ describe.each(slugs)("template %s", (slug) => {
     for (const file of listFiles(slug)) {
       expect(path.basename(file)).toMatch(ALLOWED_FILES);
     }
+    for (const file of readdirSync(path.join(ROOT, slug))) {
+      if (file.endsWith(".liquid")) {
+        expect([...PAGES, ...OPTIONAL_PAGES]).toContain(
+          path.basename(file, ".liquid"),
+        );
+      }
+    }
   });
+
+  it.runIf(existsSync(path.join(ROOT, slug, "achievements.liquid")))(
+    "renders both platform components on its achievements page",
+    () => {
+      const source = readFileSync(
+        path.join(ROOT, slug, "achievements.liquid"),
+        "utf8",
+      );
+      for (const name of ["achievements-progress", "achievements-list"]) {
+        expect(source).toContain(
+          `{% render 'platform/${name}', achievements: achievements %}`,
+        );
+      }
+    },
+  );
 
   it("marks its copyright once for the platform", () => {
     const layout = readFileSync(path.join(ROOT, slug, "layout.liquid"), "utf8");

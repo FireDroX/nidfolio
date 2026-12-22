@@ -1,3 +1,4 @@
+import type { AchievementKey } from '../achievements/achievement-catalog.js';
 import type { LinkKind } from '../../portfolios/entities/link.entity.js';
 import type { Locale } from '../../portfolios/entities/localized-text.js';
 import type { PathStepKind } from '../../portfolios/entities/path-step.entity.js';
@@ -10,6 +11,8 @@ import type {
 export const PAGE_KEYS = ['home', 'about', 'projects', 'contact'] as const;
 
 export type PageKey = (typeof PAGE_KEYS)[number];
+
+export type SitePageKey = PageKey | 'project' | 'achievements';
 
 export interface LocaleOption {
   code: Locale;
@@ -27,7 +30,7 @@ export interface NavItem {
 }
 
 export interface PageInfo {
-  key: PageKey | 'project';
+  key: SitePageKey;
   title: string;
   description: string;
   canonical_url: string;
@@ -109,6 +112,16 @@ export interface ProjectContext extends ProjectSummaryContext {
   contributors: ContributorContext[];
 }
 
+export interface AchievementsPageContext {
+  total: number;
+  items: {
+    key: AchievementKey;
+    emoji: string;
+    name: string;
+    hint: string;
+  }[];
+}
+
 export interface SiteContext {
   base_url: string;
   locale: Locale;
@@ -123,4 +136,5 @@ export interface SiteContext {
   skills: SkillGroupContext[];
   projects: ProjectSummaryContext[];
   project: ProjectContext | null;
+  achievements: AchievementsPageContext | null;
 }

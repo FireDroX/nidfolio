@@ -79,6 +79,25 @@ describe.each(['signature', 'minimal'])('template %s', (template) => {
     }
   });
 
+  it('renders the achievements page in its layout', async () => {
+    const html = await visit('/firedrox/achievements');
+    for (const text of [
+      template === 'signature' ? 'nav nav--centre' : 'class="top-name"',
+      template === 'signature'
+        ? 'class="hero achievements-hero"'
+        : 'class="pl-achievements-page"',
+      'data-pl-copyright',
+      'data-pl-progress',
+      'data-pl-achievement="konami-code"',
+      'Le premier code de triche de l’histoire.',
+      '/assets/platform/achievements.css',
+      '/assets/platform/achievements-page.js',
+    ]) {
+      expect(html).toContain(text);
+    }
+    expect(html).toMatch(/href="\/firedrox\/achievements\?lang=en/);
+  });
+
   it('displays hostile content as text', async () => {
     const { manager } = content.database;
     const text = { fr: HOSTILE };
@@ -92,6 +111,7 @@ describe.each(['signature', 'minimal'])('template %s', (template) => {
         about: text,
         location: HOSTILE,
         contactEmail: HOSTILE,
+        config: { version: 1, achievements: true },
       },
     );
     const { id } = await manager.findOneByOrFail(Portfolio, {
@@ -126,6 +146,7 @@ describe.each(['signature', 'minimal'])('template %s', (template) => {
       '/projects',
       '/projects/paires',
       '/contact',
+      '/achievements',
     ]) {
       const html = await visit(`/demo${page}`);
       expect(html).toContain(ESCAPED);
@@ -147,11 +168,18 @@ describe.each(['signature', 'minimal'])('template %s', (template) => {
       lookingFor: null,
       availableFrom: null,
       durationMonths: null,
+      config: { version: 1, achievements: true },
     });
     for (const entity of [Link, PathStep, Skill, Project]) {
       await manager.delete(entity, { portfolioId: id });
     }
-    for (const page of ['', '/about', '/projects', '/contact']) {
+    for (const page of [
+      '',
+      '/about',
+      '/projects',
+      '/contact',
+      '/achievements',
+    ]) {
       const html = await visit(`/demo${page}`);
       expect(html).toContain('Léa Moreau');
       expect(html).not.toMatch(/href=""|src=""|mailto:"/);

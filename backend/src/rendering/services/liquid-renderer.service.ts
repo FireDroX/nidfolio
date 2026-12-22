@@ -62,7 +62,10 @@ export class LiquidRendererService {
   private templateEngine(slug: string): Liquid {
     let engine = this.engines.get(slug);
     if (engine === undefined) {
-      engine = this.createEngine(path.join(this.templatesRoot, slug));
+      engine = this.createEngine(
+        path.join(this.templatesRoot, slug),
+        path.join(PLATFORM_ROOT, 'pages'),
+      );
       engine.registerFilter('asset_url', (file: string) =>
         this.assets.templateUrl(slug, file),
       );
@@ -71,9 +74,9 @@ export class LiquidRendererService {
     return engine;
   }
 
-  private createEngine(root: string): Liquid {
+  private createEngine(root: string, ...fallbackPages: string[]): Liquid {
     const engine = new Liquid({
-      root,
+      root: [root, ...fallbackPages],
       layouts: root,
       partials: [path.join(PLATFORM_ROOT, 'partials'), root],
       extname: '.liquid',

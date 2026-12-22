@@ -9,6 +9,7 @@ import {
   type AchievementsContext,
   type AchievementsSource,
   toAchievementsContext,
+  toAchievementsPageContext,
 } from './achievements-context.js';
 
 interface JsdomModule {
@@ -67,6 +68,7 @@ describe('achievements data of a page', () => {
       pages: ['home', 'about', 'projects', 'contact'],
       projects: ['one', 'two', 'three'],
       first_name: 'adrien',
+      notification_label: 'Easter egg found!',
     });
     expect(data?.items).toHaveLength(16);
     expect(data?.items[0]).toEqual({
@@ -78,6 +80,29 @@ describe('achievements data of a page', () => {
     expect(
       toAchievementsContext({ ...SOURCE, locale: 'fr' })?.items[0].name,
     ).toBe('Page cachée');
+  });
+
+  it('gives the page hints in its language, without Cheater', () => {
+    const data = toAchievementsContext({
+      ...SOURCE,
+      mode: 'dark',
+      locale: 'fr',
+    })!;
+
+    const page = toAchievementsPageContext(data, 'fr');
+
+    expect(page.total).toBe(page.items.length);
+    expect(page.items.map(({ key }) => key)).toEqual(
+      data.items.map(({ key }) => key).filter((key) => key !== 'cheater'),
+    );
+    expect(page.items.map(({ key }) => key)).not.toContain('burning-eyes');
+    expect(page.items.map(({ key }) => key)).not.toContain('the-curator');
+    expect(page.items.find(({ key }) => key === 'konami-code')).toEqual({
+      key: 'konami-code',
+      emoji: '🎮',
+      name: 'Code Konami',
+      hint: 'Le premier code de triche de l’histoire.',
+    });
   });
 
   it('counts no project when their page is hidden', () => {

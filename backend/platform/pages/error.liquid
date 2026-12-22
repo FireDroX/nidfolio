@@ -8,6 +8,8 @@
 <link rel="icon" type="image/svg+xml" href="{{ 'favicon.svg' | platform_url }}">
 <link rel="stylesheet" href="{{ 'fonts.css' | platform_url }}">
 <link rel="stylesheet" href="{{ 'error.css' | platform_url }}">
+{% if platform.achievements %}<link rel="stylesheet" href="{{ 'achievements.css' | platform_url }}">
+{% endif -%}
 {% render 'platform/achievements' -%}
 </head>
 <body>
