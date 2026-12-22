@@ -154,6 +154,10 @@ Le nonce ne sert qu'au bloc de variables CSS écrit par la plateforme. Aucun coo
 - Limite connue : pas de rotation du jeton de rafraîchissement ni de détection de réutilisation. Un jeton volé sans déconnexion sert au plus 7 jours après la connexion, durée jamais prolongée.
 - Toute requête d'écriture sur `/api` exige un en-tête `Origin` exactement égal à `APP_ORIGIN` : absent, `null` ou différent, y compris depuis un autre sous-domaine, elle reçoit 403. Aucune route `GET` ne modifie de données, sauf le retour de GitHub, protégé par `state`.
 - Débit limité par adresse IP : 300 requêtes par minute sur l'ensemble de `/api`, 20 pour la connexion, puis 429. L'IP reste en mémoire. `TRUST_PROXY_HOPS` donne le nombre de proxys devant le serveur (0 par défaut, 1 derrière un Cloudflare Tunnel) : seule l'adresse écrite par le proxy compte.
+- Dashboard : `/login` est la seule page publique ; `/`, `/account` et la page 404 du dashboard, affichée pour toute autre adresse, demandent une session.
+- Sans session, une page du dashboard mène à `/login?redirect=<chemin>`, validé comme par le serveur ; `/login` y est en plus refusé, pour éviter une boucle. Après une déconnexion volontaire, l'adresse est `/login` seule.
+- Sur un 401, le dashboard renouvelle l'accès une fois puis rejoue la requête. Si la session est finie, il revient à `/login?redirect=<chemin>` avec un message ; une panne pendant le renouvellement ne déconnecte pas. Pendant une déconnexion, aucun renouvellement n'est lancé.
+- À chaque changement de page et au retour sur l'onglet, le dashboard revérifie le compte sans masquer la page ; une panne pendant cette vérification est ignorée.
 
 **Projets jouables**
 - Une origine par projet, donc sans accès au site, à l'application ni aux autres projets.
