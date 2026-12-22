@@ -2,6 +2,11 @@
 
 Versions follow `0.<n>.<ticket>`: one patch version per Jira ticket.
 
+## 0.2.6 — 2026-12-22
+
+- Security: the server can check and unpack a ZIP archive holding a static site. It refuses unsafe paths, links, encrypted, hidden or duplicated files, file types a static site does not need and archives without `index.html` at the root, stops as soon as the unpacked size passes the limit, and keeps nothing of a refused or partly stored archive.
+- External scripts, styles, images, fonts and media loaded by the pages of an archive are reported as warnings.
+
 ## 0.2.5 — 2026-12-22
 
 - Create your portfolio through the API by choosing a username and a template. It starts as a draft: nobody can see its public address until it is published.

@@ -201,7 +201,15 @@ Le nonce ne sert qu'au bloc de variables CSS écrit par la plateforme. Aucun coo
 - `sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-pointer-lock allow-popups allow-downloads"`. `allow-same-origin` n'est sûr que parce que l'origine est différente : il garde `localStorage`. Jamais `allow-top-navigation`.
 - Fichiers servis en flux depuis le S3 par le backend, avec `X-Content-Type-Options: nosniff` et `frame-ancestors` limité au site des portfolios.
 
-**ZIP (bêta)** : refuser chemins absolus, `..`, liens symboliques et archives sans `index.html` à la racine. Limiter le nombre de fichiers et la taille **réellement décompressée**, comptée pendant l'extraction. Voir `services/projectArchive.js` de `dynamic-portfolio`.
+**ZIP (bêta)** : l'archive d'un site statique est vérifiée et décompressée en entier avant le premier envoi vers le S3. Voir `services/projectArchive.js` de `dynamic-portfolio`.
+- **Chemins refusés** : absolus, lettre de lecteur, `..`, `.`, segment vide, antislash, caractère de contrôle ou non-caractère Unicode. Les noms sont lus en UTF-8 (sinon CP437), puis normalisés en NFC.
+- **Entrées refusées** : liens symboliques et fichiers spéciaux, entrées chiffrées, noms en double (casse et forme Unicode comprises), dossier et fichier du même nom, fichiers cachés (même règle que le service des fichiers). `__MACOSX` et `.DS_Store` sont ignorés.
+- **Extensions acceptées** (liste fermée, sans tenir compte de la casse) : `html htm css js mjs map` ; `png jpg jpeg gif webp avif apng svg ico bmp` ; `mp3 ogg oga opus wav m4a aac flac weba mid` ; `mp4 m4v webm ogv mov` ; `woff woff2 ttf otf eot` ; `json geojson webmanifest xml txt md csv tsv yaml yml vtt srt` ; `wasm` ; `bin data mem pck unityweb glb gltf obj mtl hdr ktx2 fnt atlas tmx tmj tsj glsl vert frag wgsl`. Tout autre fichier est refusé avec son nom. Le type MIME est déduit de l'extension par le serveur.
+- **`index.html`** est obligatoire à la racine. Si tout est dans un seul dossier, l'erreur le nomme et demande de compresser son contenu.
+- **Limites**, fournies par l'appelant : taille de l'archive, taille **réellement décompressée** (comptée pendant l'extraction, arrêt au premier dépassement, sans croire les tailles annoncées), nombre de fichiers (et quatre fois plus d'entrées au total), longueur des chemins en octets, 32 dossiers de profondeur au plus.
+- **Archive invalide** : illisible, tronquée, compression autre que « stocké » ou « deflate », taille ou CRC-32 différents de ceux annoncés, entrées dont les tailles compressées additionnées dépassent la taille de l'archive, champ supplémentaire ou commentaire d'une entrée de plus de 1 024 octets.
+- **Avertissements**, jamais de refus : les adresses externes chargées par les fichiers HTML et CSS (script, style, image, police, média), bloquées à l'exécution. Seuls les 2 premiers Mio de chaque fichier sont lus, 100 avertissements au plus.
+- **Écriture** : uniquement dans un dossier temporaire, sous des noms générés, effacé même en cas d'erreur. Rien n'est exécuté. Chaque envoi va dans un nouveau dossier `bundle-<aléatoire>` ; si un fichier échoue, tous ceux de l'archive sont supprimés du S3.
 
 **Quotas** : la base ne les bloque pas. Dans une transaction, verrouiller la ligne du portfolio (`SELECT … FOR UPDATE`), puis compter, puis insérer.
 

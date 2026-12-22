@@ -1,19 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ProjectNotFoundException } from '../../common/exceptions/projects/project-not-found.exception.js';
+import { isSafeSegment } from '../../common/safe-segment.js';
 import { PUBLIC_ID_PATTERN } from '../../common/variables.global.js';
 import type { Project } from '../entities/project.entity.js';
 import type { ProjectRepository } from '../persistence/project.repository.js';
 
-const UNSAFE_CHARACTERS = /[/\\\p{Cc}]/u;
-
-function isSafeSegment(segment: string, index: number, all: string[]): boolean {
-  const isTrailingSlash = segment === '' && index === all.length - 1;
-  return (
-    isTrailingSlash ||
-    (segment !== '' &&
-      !segment.startsWith('.') &&
-      !UNSAFE_CHARACTERS.test(segment))
-  );
+function isServablePart(part: string, index: number, all: string[]): boolean {
+  const isTrailingSlash = part === '' && index === all.length - 1;
+  return isTrailingSlash || isSafeSegment(part);
 }
 
 @Injectable()
@@ -42,7 +36,7 @@ export class ProjectsService {
     segments: string[],
   ): Promise<string> {
     const { bundleKey } = await this.getPublishedByPublicId(publicId);
-    if (bundleKey === null || !segments.every(isSafeSegment)) {
+    if (bundleKey === null || !segments.every(isServablePart)) {
       throw new ProjectNotFoundException();
     }
     const file = segments.join('/');

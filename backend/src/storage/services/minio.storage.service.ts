@@ -1,4 +1,7 @@
 import { Inject, Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { once } from 'node:events';
+import { createReadStream, type ReadStream } from 'node:fs';
+import { stat } from 'node:fs/promises';
 import type { Readable } from 'node:stream';
 import { Client } from 'minio';
 import { StorageObjectNotFoundException } from '../../common/exceptions/storage/storage-object-not-found.exception.js';
@@ -25,6 +28,31 @@ export class MinioStorageService implements StorageService, OnModuleInit {
     await this.client.putObject(this.bucket, key, file, file.length, {
       'Content-Type': contentType,
     });
+  }
+
+  async uploadFile(
+    key: string,
+    filePath: string,
+    contentType: string,
+  ): Promise<void> {
+    let stream: ReadStream | undefined;
+    try {
+      const { size } = await stat(filePath);
+      stream = createReadStream(filePath);
+      const readFailure = this.readFailure(stream);
+      await Promise.race([once(stream, 'open'), readFailure]);
+      await Promise.race([
+        this.client.putObject(this.bucket, key, stream, size, {
+          'Content-Type': contentType,
+        }),
+        readFailure,
+      ]);
+    } catch (error) {
+      await this.removeIncompleteUpload(key);
+      throw this.toStorageException(error);
+    } finally {
+      stream?.destroy();
+    }
   }
 
   async stat(key: string): Promise<StoredObjectStat> {
@@ -63,8 +91,41 @@ export class MinioStorageService implements StorageService, OnModuleInit {
   }
 
   async deleteMany(keys: string[]): Promise<void> {
-    if (keys.length > 0) {
-      await this.client.removeObjects(this.bucket, keys);
+    if (keys.length === 0) {
+      return;
+    }
+    let failures: unknown[];
+    try {
+      failures = await this.client.removeObjects(this.bucket, keys);
+    } catch (error) {
+      throw this.toStorageException(error);
+    }
+    if (failures.length > 0) {
+      this.logger.error(
+        `Storage request failed: ${failures.length} objects not deleted`,
+      );
+      throw new StorageUnavailableException();
+    }
+  }
+
+  private readFailure(stream: ReadStream): Promise<never> {
+    return new Promise((_, reject) => {
+      stream.on('error', (error) => {
+        if (!stream.readableEnded) {
+          reject(error);
+        }
+      });
+    });
+  }
+
+  private async removeIncompleteUpload(key: string): Promise<void> {
+    try {
+      await this.client.removeIncompleteUpload(this.bucket, key);
+    } catch (error) {
+      const reason = this.reason(error);
+      if (reason !== 'NoSuchUpload') {
+        this.logger.error(`Incomplete upload not removed: ${reason}`);
+      }
     }
   }
 
@@ -72,9 +133,13 @@ export class MinioStorageService implements StorageService, OnModuleInit {
     if (this.isNotFoundError(error)) {
       return new StorageObjectNotFoundException();
     }
-    const { code, name } = error as { code?: string; name?: string };
-    this.logger.error(`Storage request failed: ${code ?? name ?? 'unknown'}`);
+    this.logger.error(`Storage request failed: ${this.reason(error)}`);
     return new StorageUnavailableException();
+  }
+
+  private reason(error: unknown): string {
+    const { code, name } = error as { code?: string; name?: string };
+    return code ?? name ?? 'unknown';
   }
 
   private isNotFoundError(error: unknown): boolean {
