@@ -2,11 +2,22 @@
 
 Versions follow `0.<n>.<ticket>`: one patch version per Jira ticket.
 
-## 0.2.3 — 2026-12-22
+## 0.2.4 — 2026-12-22
 
 - Achievements: a portfolio that turned them on now has a hidden page at `/<username>/achievements`, with the visitor's progress and one card per secret. Locked cards only give a hint. The page is in no menu and asks search engines to ignore it.
 - Achievements: a small notification announces each secret found, one at a time, without blocking the page or moving the keyboard focus. It follows the reduced motion setting.
 - Templates can give the achievements page their own design with an optional `achievements.liquid`. Signature has one; other templates show the default page in their layout.
+
+## 0.2.3 — 2026-12-22
+
+- Security: signing out now closes every session of your account, on all your devices. A copy of your session cookies, even taken before you signed out, no longer works.
+- ⚠️ When updating, run `pnpm --filter backend migration:run`. Everyone has to sign in again once.
+
+## 0.2.2 — 2026-12-22
+
+- Dashboard: you can now sign in with GitHub from the application, see your e-mail address and plan, and sign out. It is in French, follows your light or dark theme, and works with the keyboard and on a phone.
+- Opening a dashboard page while signed out asks you to sign in, then takes you back to that page.
+- A failed sign-in, an expired session or an unreachable server is explained in plain words, with what to do next.
 
 ## 0.2.1 — 2026-12-22
 

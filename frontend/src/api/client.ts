@@ -1,0 +1,140 @@
+export type ApiErrorKind =
+  | 'network'
+  | 'unauthorized'
+  | 'forbidden'
+  | 'notFound'
+  | 'rateLimited'
+  | 'server'
+  | 'unexpected'
+
+export class ApiError extends Error {
+  readonly kind: ApiErrorKind
+  readonly status?: number
+  readonly retryAfterSeconds?: number
+
+  constructor(kind: ApiErrorKind, status?: number, retryAfterSeconds?: number) {
+    super(`API request failed: ${kind}`)
+    this.name = 'ApiError'
+    this.kind = kind
+    this.status = status
+    this.retryAfterSeconds = retryAfterSeconds
+  }
+}
+
+export interface RequestOptions {
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+  body?: unknown
+  signal?: AbortSignal
+}
+
+let sessionLostListener: (() => void) | undefined
+let pendingRefresh: Promise<void> | undefined
+let refreshHolds = 0
+
+export function onSessionLost(listener: () => void): () => void {
+  sessionLostListener = listener
+  return () => {
+    if (sessionLostListener === listener) {
+      sessionLostListener = undefined
+    }
+  }
+}
+
+export async function withoutRefresh<T>(task: () => Promise<T>): Promise<T> {
+  refreshHolds += 1
+  try {
+    await pendingRefresh?.catch(() => undefined)
+    return await task()
+  } finally {
+    refreshHolds -= 1
+  }
+}
+
+export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  let response = await send(path, options)
+  if (response.status === 401 && refreshHolds === 0) {
+    response = await replayAfterRefresh(path, options)
+  }
+  if (!response.ok) {
+    throw toApiError(response)
+  }
+  if (response.status === 204) {
+    return undefined as T
+  }
+  try {
+    return (await response.json()) as T
+  } catch (error) {
+    if (isAbortError(error)) {
+      throw error
+    }
+    throw new ApiError('unexpected', response.status)
+  }
+}
+
+async function send(path: string, { method = 'GET', body, signal }: RequestOptions) {
+  try {
+    return await fetch(path, {
+      method,
+      signal,
+      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+  } catch (error) {
+    if (isAbortError(error)) {
+      throw error
+    }
+    throw new ApiError('network')
+  }
+}
+
+async function replayAfterRefresh(path: string, options: RequestOptions) {
+  try {
+    await refreshSession()
+  } catch (error) {
+    if (error instanceof ApiError && error.kind === 'unauthorized') {
+      sessionLostListener?.()
+    }
+    throw error
+  }
+  const response = await send(path, options)
+  if (response.status === 401) {
+    sessionLostListener?.()
+  }
+  return response
+}
+
+function refreshSession(): Promise<void> {
+  pendingRefresh ??= requestRefresh().finally(() => {
+    pendingRefresh = undefined
+  })
+  return pendingRefresh
+}
+
+async function requestRefresh() {
+  const response = await send('/api/auth/refresh', { method: 'POST' })
+  if (!response.ok) {
+    throw toApiError(response)
+  }
+}
+
+function toApiError(response: Response): ApiError {
+  const { status, headers } = response
+  if (status === 401) {
+    return new ApiError('unauthorized', status)
+  }
+  if (status === 403) {
+    return new ApiError('forbidden', status)
+  }
+  if (status === 404) {
+    return new ApiError('notFound', status)
+  }
+  if (status === 429) {
+    const seconds = Number(headers.get('Retry-After') ?? headers.get('Retry-After-signIn'))
+    return new ApiError('rateLimited', status, seconds > 0 ? Math.ceil(seconds) : undefined)
+  }
+  return new ApiError(status >= 500 ? 'server' : 'unexpected', status)
+}
+
+function isAbortError(error: unknown) {
+  return typeof error === 'object' && error !== null && 'name' in error && error.name === 'AbortError'
+}

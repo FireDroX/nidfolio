@@ -16,7 +16,11 @@ class FakeUsersRepository implements UsersRepository {
   beforeCreate: () => void = () => undefined;
 
   add(email: string, providerUserId: string, login: string): User {
-    const user = { id: this.users.length + 1, email } as User;
+    const user = {
+      id: this.users.length + 1,
+      email,
+      sessionVersion: 0,
+    } as User;
     this.users.push(user);
     this.accounts.push({ email, provider: 'github', providerUserId, login });
     this.owners.set(providerUserId, user);
@@ -25,6 +29,16 @@ class FakeUsersRepository implements UsersRepository {
 
   findById(id: number) {
     return Promise.resolve(this.users.find((user) => user.id === id) ?? null);
+  }
+
+  revokeSessions(id: number, sessionVersion: number) {
+    const account = this.users.find(
+      (user) => user.id === id && user.sessionVersion === sessionVersion,
+    );
+    if (account) {
+      account.sessionVersion += 1;
+    }
+    return Promise.resolve();
   }
 
   findByOauthAccount(provider: string, providerUserId: string) {
@@ -151,5 +165,38 @@ describe('UsersService.signInWithGithub', () => {
     await expect(service.signInWithGithub(identity)).rejects.toThrow(
       'connection lost',
     );
+  });
+});
+
+describe('UsersService sessions', () => {
+  let repository: FakeUsersRepository;
+  let service: UsersService;
+  let account: User;
+
+  beforeEach(() => {
+    repository = new FakeUsersRepository();
+    service = new UsersService(repository);
+    account = repository.add('ada@example.org', '7', 'ada');
+  });
+
+  it('returns the account of a current session', async () => {
+    expect(await service.findBySession(account.id, 0)).toBe(account);
+  });
+
+  it('returns nothing for another version or a missing account', async () => {
+    expect(await service.findBySession(account.id, 1)).toBeNull();
+    expect(await service.findBySession(account.id + 1, 0)).toBeNull();
+  });
+
+  it('refuses a revoked version', async () => {
+    await service.revokeSessions(account.id, 0);
+    expect(await service.findBySession(account.id, 0)).toBeNull();
+    expect(await service.findBySession(account.id, 1)).toBe(account);
+  });
+
+  it('does not turn a database failure into a revoked session', async () => {
+    const failure = new Error('connection lost');
+    repository.findById = () => Promise.reject(failure);
+    await expect(service.findBySession(account.id, 0)).rejects.toBe(failure);
   });
 });

@@ -18,6 +18,18 @@ export class UsersService {
     return this.repository.findById(id);
   }
 
+  async findBySession(
+    id: number,
+    sessionVersion: number,
+  ): Promise<User | null> {
+    const account = await this.findById(id);
+    return account?.sessionVersion === sessionVersion ? account : null;
+  }
+
+  revokeSessions(id: number, sessionVersion: number): Promise<void> {
+    return this.repository.revokeSessions(id, sessionVersion);
+  }
+
   async signInWithGithub({
     id,
     login,
