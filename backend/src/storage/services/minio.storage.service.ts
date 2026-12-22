@@ -27,6 +27,23 @@ export class MinioStorageService implements StorageService, OnModuleInit {
     });
   }
 
+  async uploadFile(
+    key: string,
+    filePath: string,
+    contentType: string,
+  ): Promise<void> {
+    try {
+      await this.client.fPutObject(this.bucket, key, filePath, {
+        'Content-Type': contentType,
+      });
+    } catch (error) {
+      await this.client
+        .removeIncompleteUpload(this.bucket, key)
+        .catch(() => undefined);
+      throw this.toStorageException(error);
+    }
+  }
+
   async stat(key: string): Promise<StoredObjectStat> {
     try {
       const { size, etag, lastModified } = await this.client.statObject(
@@ -63,8 +80,20 @@ export class MinioStorageService implements StorageService, OnModuleInit {
   }
 
   async deleteMany(keys: string[]): Promise<void> {
-    if (keys.length > 0) {
-      await this.client.removeObjects(this.bucket, keys);
+    if (keys.length === 0) {
+      return;
+    }
+    let failures: unknown[];
+    try {
+      failures = await this.client.removeObjects(this.bucket, keys);
+    } catch (error) {
+      throw this.toStorageException(error);
+    }
+    if (failures.length > 0) {
+      this.logger.error(
+        `Storage request failed: ${failures.length} objects not deleted`,
+      );
+      throw new StorageUnavailableException();
     }
   }
 

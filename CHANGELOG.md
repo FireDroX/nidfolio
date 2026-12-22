@@ -2,6 +2,11 @@
 
 Versions follow `0.<n>.<ticket>`: one patch version per Jira ticket.
 
+## 0.2.2 — 2026-12-22
+
+- Security: the server can check and unpack a ZIP archive holding a static site. It refuses unsafe paths, links, encrypted, hidden or duplicated files, file types a static site does not need and archives without `index.html` at the root, stops as soon as the unpacked size passes the limit, and keeps nothing of a refused or partly stored archive.
+- External scripts, styles, images, fonts and media loaded by the pages of an archive are reported as warnings.
+
 ## 0.2.1 — 2026-12-22
 
 - Sign in with GitHub: the account is created on the first sign-in with your primary, verified e-mail address, and found again afterwards even if your GitHub name or address has changed.
