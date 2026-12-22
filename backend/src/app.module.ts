@@ -13,7 +13,9 @@ import { validateEnvironment } from './config/env.validation.js';
 import { typeOrmConfig } from './config/typeorm.config.js';
 import { HealthModule } from './health/health.module.js';
 import { OriginsModule } from './origins/origins.module.js';
+import { PortfoliosModule } from './portfolios/portfolios.module.js';
 import { RenderingModule } from './rendering/rendering.module.js';
+import { TemplatesModule } from './templates/templates.module.js';
 
 @Module({
   imports: [
@@ -30,6 +32,8 @@ import { RenderingModule } from './rendering/rendering.module.js';
     OriginsModule,
     AuthModule,
     HealthModule,
+    PortfoliosModule,
+    TemplatesModule,
     RenderingModule,
   ],
   providers: [

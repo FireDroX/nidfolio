@@ -1,0 +1,13 @@
+import type { TemplateResponseDto } from '../../templates/dto/template-response.dto.js';
+import type { Locale, LocalizedText } from '../entities/localized-text.js';
+import type { PortfolioStatus } from '../entities/portfolio.entity.js';
+
+export class PortfolioResponseDto {
+  username: string;
+  status: PortfolioStatus;
+  displayName: string;
+  headline: LocalizedText;
+  defaultLocale: Locale;
+  url: string;
+  template: TemplateResponseDto;
+}

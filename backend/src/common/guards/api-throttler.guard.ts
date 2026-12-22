@@ -6,6 +6,7 @@ import {
 } from '@nestjs/throttler';
 import type { Request } from 'express';
 import { SIGN_IN_RATE_LIMIT } from '../decorators/sign-in-rate-limit.decorator.js';
+import { USERNAME_CHECK_RATE_LIMIT } from '../decorators/username-check-rate-limit.decorator.js';
 import { isApiRequest } from '../is-api-request.js';
 
 export const RATE_LIMITS: ThrottlerModuleOptions = {
@@ -13,6 +14,7 @@ export const RATE_LIMITS: ThrottlerModuleOptions = {
   throttlers: [
     { name: 'default', ttl: 60_000, limit: 300 },
     { name: SIGN_IN_RATE_LIMIT, ttl: 60_000, limit: 20 },
+    { name: USERNAME_CHECK_RATE_LIMIT, ttl: 60_000, limit: 60 },
   ],
 };
 
@@ -24,12 +26,10 @@ export class ApiThrottlerGuard extends ThrottlerGuard {
   }
 
   protected handleRequest(props: ThrottlerRequest): Promise<boolean> {
+    const { name = 'default' } = props.throttler;
     const skipped =
-      props.throttler.name === SIGN_IN_RATE_LIMIT &&
-      !this.reflector.get<boolean>(
-        SIGN_IN_RATE_LIMIT,
-        props.context.getHandler(),
-      );
+      name !== 'default' &&
+      !this.reflector.get<boolean>(name, props.context.getHandler());
     return skipped ? Promise.resolve(true) : super.handleRequest(props);
   }
 

@@ -28,6 +28,8 @@ Langue : `default_locale`, ou `?lang=en` si la traduction existe. Un texte absen
 
 Les déclencheurs, le réglage, la confidentialité et la suite Pro de la page cachée sont décrits dans [achievements.md](achievements.md). Elle garde la langue demandée, comme les autres pages.
 
+Un pseudo compte 3 à 30 caractères parmi `a-z`, `0-9` et `-`, sans trait d'union au début ni à la fin ; une majuscule est refusée, jamais convertie. La base, le rendu et l'API appliquent la même règle.
+
 Les pseudos réservés sont refusés dans le code : `admin`, `api`, `app`, `assets`, `about`, `contact`, `login`, `logout`, `projects`, `settings`, `static`, `support`, `www`, etc.
 
 ## Architecture
@@ -46,6 +48,27 @@ Trois origines, choisies selon l'en-tête `Host` et configurées par `APP_ORIGIN
 | Projets jouables | `<public_id>.projects.localhost:3000` | `<public_id>.<autre domaine>` |
 
 Un hôte inconnu répond 404. En production, les projets jouables sont sur **un autre nom de domaine**, pas un sous-domaine du premier.
+
+## API du portfolio
+
+Toutes ces routes exigent une session, sinon 401. Un compte a au plus un portfolio, toujours retrouvé par la session : aucune route n'accepte d'identifiant.
+
+| Route | Réponse |
+|---|---|
+| `GET /api/portfolio/username-availability?username=…` | `{status}` : `available`, `invalid`, `reserved` ou `taken` (brouillons compris) |
+| `GET /api/templates` | `[{slug, name}]` : les seuls modèles que l'offre du compte permet de choisir |
+| `POST /api/portfolio` avec `{username, template}` (`template` = slug) | 201 et la description du portfolio |
+| `GET /api/portfolio` | la description du portfolio, ou 404 s'il n'existe pas |
+
+La description contient `username`, `status`, `displayName`, `headline`, `defaultLocale`, `url` (adresse publique) et `template` (`slug`, `name`).
+
+Un modèle est au choix s'il est `available` et que son `min_plan` vaut `free` ou l'offre du compte.
+
+Un portfolio naît en `draft`, donc invisible, avec le pseudo comme nom, la langue `fr`, la seule accroche française « Bienvenue sur mon portfolio » et les réglages `{"version": 1}`.
+
+Une erreur a le corps `{error}`, avec `field` quand un champ est en cause :
+- 400 : champ inconnu, absent, trop long ou de mauvais type ; pseudo invalide ou réservé (`username`) ; modèle inconnu, retiré ou réservé à une autre offre (`template`, même message dans les trois cas).
+- 409 : pseudo déjà pris (`username`) ; compte qui a déjà un portfolio (sans `field`).
 
 ## Modèles
 
@@ -167,7 +190,7 @@ Le nonce ne sert qu'au bloc de variables CSS écrit par la plateforme. Aucun coo
 - `GET /api/auth/me` décrit le compte (`id`, `email`, `role`, `plan`), `POST /api/auth/refresh` renouvelle l'accès, `POST /api/auth/logout` ferme toutes les sessions du compte, sur tous les appareils : le numéro `users.session_version` augmente et il est comparé à chaque requête, sans requête SQL en plus. Un jeton déjà révoqué, falsifié ou expiré ne ferme rien. Le compte est relu en base à chaque requête : supprimé, il reçoit 401 ; un changement de rôle s'applique aussitôt. Une panne de la base répond 500 : la session reste ouverte et les cookies sont gardés, à la déconnexion aussi, pour pouvoir réessayer.
 - Limite connue : pas de rotation du jeton de rafraîchissement ni de détection de réutilisation. Un jeton volé sans déconnexion sert au plus 7 jours après la connexion, durée jamais prolongée.
 - Toute requête d'écriture sur `/api` exige un en-tête `Origin` exactement égal à `APP_ORIGIN` : absent, `null` ou différent, y compris depuis un autre sous-domaine, elle reçoit 403. Aucune route `GET` ne modifie de données, sauf le retour de GitHub, protégé par `state`.
-- Débit limité par adresse IP : 300 requêtes par minute sur l'ensemble de `/api`, 20 pour la connexion, puis 429. L'IP reste en mémoire. `TRUST_PROXY_HOPS` donne le nombre de proxys devant le serveur (0 par défaut, 1 derrière un Cloudflare Tunnel) : seule l'adresse écrite par le proxy compte.
+- Débit limité par adresse IP : 300 requêtes par minute sur l'ensemble de `/api`, 20 pour la connexion, 60 pour la vérification d'un pseudo, puis 429. L'IP reste en mémoire. `TRUST_PROXY_HOPS` donne le nombre de proxys devant le serveur (0 par défaut, 1 derrière un Cloudflare Tunnel) : seule l'adresse écrite par le proxy compte.
 - Dashboard : `/login` est la seule page publique ; `/`, `/account` et la page 404 du dashboard, affichée pour toute autre adresse, demandent une session.
 - Sans session, une page du dashboard mène à `/login?redirect=<chemin>`, validé comme par le serveur ; `/login` y est en plus refusé, pour éviter une boucle. Après une déconnexion volontaire, l'adresse est `/login` seule.
 - Sur un 401, le dashboard renouvelle l'accès une fois puis rejoue la requête. Si la session est finie, il revient à `/login?redirect=<chemin>` avec un message ; une panne pendant le renouvellement ne déconnecte pas. Pendant une déconnexion, aucun renouvellement n'est lancé.

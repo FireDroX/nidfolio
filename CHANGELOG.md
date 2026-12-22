@@ -2,6 +2,12 @@
 
 Versions follow `0.<n>.<ticket>`: one patch version per Jira ticket.
 
+## 0.2.5 — 2026-12-22
+
+- Create your portfolio through the API by choosing a username and a template. It starts as a draft: nobody can see its public address until it is published.
+- The API says whether a username is available, invalid, reserved or already taken, lists the templates your plan can use, and describes your portfolio.
+- Security: username checks have their own limit on how many one address can send.
+
 ## 0.2.4 — 2026-12-22
 
 - Achievements: a portfolio that turned them on now has a hidden page at `/<username>/achievements`, with the visitor's progress and one card per secret. Locked cards only give a hint. The page is in no menu and asks search engines to ignore it.
