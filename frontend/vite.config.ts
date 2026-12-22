@@ -11,7 +11,9 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 5173,
       strictPort: true,
-      proxy: { '/api': `http://localhost:${env.PORT ?? '3000'}` },
+      proxy: {
+        '/api': { target: `http://localhost:${env.PORT ?? '3000'}`, changeOrigin: false },
+      },
     },
   }
 })

@@ -30,8 +30,8 @@ export async function createTestApp({
     builder.overrideProvider('Origins').useValue({
       appName: 'Example',
       isProduction: false,
-      app: new URL('http://localhost:5173'),
-      site: new URL('http://site.localhost:3000'),
+      app: new URL('http://app.localhost:5173'),
+      site: new URL('http://localhost:3000'),
       projects: new URL('http://projects.localhost:3000'),
       ...origins,
     } satisfies Origins);

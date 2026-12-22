@@ -35,7 +35,7 @@ describe('portfolio pages', () => {
   function visit(url: string, target = app) {
     return request(target.getHttpServer())
       .get(url)
-      .set('Host', 'site.localhost:3000');
+      .set('Host', 'localhost:3000');
   }
 
   async function changeDemo(
@@ -236,7 +236,7 @@ describe('portfolio pages', () => {
     const origin = `http://${publicId}.projects.localhost:3000`;
     expect(policy).toContain("default-src 'none'; script-src 'self';");
     expect(policy).toContain(`frame-src ${origin};`);
-    expect(policy).toContain('frame-ancestors http://localhost:5173');
+    expect(policy).toContain('frame-ancestors http://app.localhost:5173');
     expect(text.split(`nonce="${nonce}"`)).toHaveLength(2);
     expect(text).toContain(`<iframe src="${origin}/"`);
     expect(text).toContain(
@@ -357,10 +357,10 @@ describe('portfolio pages', () => {
       expect(text).toContain('Hint: The first cheat code in history.');
       expect(text).toContain('href="/firedrox/about?lang=en"');
       expect(text).toContain(
-        'hreflang="fr" href="http://site.localhost:3000/firedrox/achievements"',
+        'hreflang="fr" href="http://localhost:3000/firedrox/achievements"',
       );
       expect(text).toContain(
-        'hreflang="en" href="http://site.localhost:3000/firedrox/achievements?lang=en"',
+        'hreflang="en" href="http://localhost:3000/firedrox/achievements?lang=en"',
       );
     });
 

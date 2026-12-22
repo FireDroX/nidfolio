@@ -43,8 +43,8 @@ Trois origines, choisies selon l'en-tête `Host` et configurées par `APP_ORIGIN
 
 | Rôle | Développement | Production |
 |---|---|---|
-| Application et API | `localhost:3000` (API), `localhost:5173` (React) | `app.<domaine>` |
-| Portfolios | `site.localhost:3000/<pseudo>` | `<domaine>/<pseudo>` |
+| Application et API | `app.localhost:3000` (API), `app.localhost:5173` (React) | `app.<domaine>` |
+| Portfolios | `localhost:3000/<pseudo>` | `<domaine>/<pseudo>` |
 | Projets jouables | `<public_id>.projects.localhost:3000` | `<public_id>.<autre domaine>` |
 
 Un hôte inconnu répond 404. En production, les projets jouables sont sur **un autre nom de domaine**, pas un sous-domaine du premier.

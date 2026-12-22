@@ -19,8 +19,8 @@ concurrency:
 env:
   NODE_VERSION: '24'
   APP_NAME: Nidfolio
-  APP_ORIGIN: http://localhost:5173
-  SITE_ORIGIN: http://site.localhost:3000
+  APP_ORIGIN: http://app.localhost:5173
+  SITE_ORIGIN: http://localhost:3000
   PROJECTS_ORIGIN: http://projects.localhost:3000
   PORT: '3000'
   DB_HOST: 127.0.0.1

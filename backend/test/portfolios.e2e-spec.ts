@@ -13,7 +13,7 @@ import { FakeGithub, profile } from './support/fake-github.js';
 import { signIn } from './support/sign-in.js';
 import { openTestDatabase } from './support/test-database.js';
 
-const APP = 'http://localhost:5173';
+const APP = 'http://app.localhost:5173';
 const PARALLEL = 10;
 const ROUNDS = 5;
 
@@ -47,7 +47,7 @@ describe('creating a portfolio', () => {
     visitors += 1;
     const test = request(app.getHttpServer())
       [method](path)
-      .set('Host', 'localhost:5173')
+      .set('Host', 'app.localhost:5173')
       .set('Origin', APP)
       .set(
         'X-Forwarded-For',
@@ -68,9 +68,7 @@ describe('creating a portfolio', () => {
   }
 
   function visit(url: string): request.Test {
-    return request(app.getHttpServer())
-      .get(url)
-      .set('Host', 'site.localhost:3000');
+    return request(app.getHttpServer()).get(url).set('Host', 'localhost:3000');
   }
 
   async function createAccount(plan?: string): Promise<Account> {
@@ -304,7 +302,7 @@ describe('creating a portfolio', () => {
       displayName: 'ada',
       headline: { fr: 'Bienvenue sur mon portfolio' },
       defaultLocale: 'fr',
-      url: 'http://site.localhost:3000/ada',
+      url: 'http://localhost:3000/ada',
       template: { slug: 'minimal', name: 'Minimal' },
     };
 
