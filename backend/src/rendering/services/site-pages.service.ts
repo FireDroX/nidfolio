@@ -5,7 +5,11 @@ import { PageNotFoundException } from '../../common/exceptions/rendering/page-no
 import type { Origins } from '../../origins/origins.interface.js';
 import type { Locale } from '../../portfolios/entities/localized-text.js';
 import type { Portfolio } from '../../portfolios/entities/portfolio.entity.js';
+import type { PortfolioContent } from '../../portfolios/persistence/portfolio.repository.js';
 import { PortfoliosService } from '../../portfolios/services/portfolios.service.js';
+import { PreviewStore } from '../../previews/services/preview-store.service.js';
+import type { PreviewedPortfolio } from '../../previews/services/previews.service.js';
+import type { Project } from '../../projects/entities/project.entity.js';
 import { ProjectsService } from '../../projects/services/projects.service.js';
 import {
   type AchievementsContext,
@@ -13,6 +17,11 @@ import {
   toAchievementsPageContext,
 } from '../achievements/achievements-context.js';
 import type { SitePageKey } from '../interfaces/site-context.interface.js';
+import {
+  previewAddresses,
+  publicAddresses,
+  type SiteAddresses,
+} from '../mappers/site-addresses.js';
 import { SiteContextMapper } from '../mappers/site-context.mapper.js';
 import { applyConfig, listThemeColors, writeThemeCss } from '../theme/theme.js';
 import type { PortfolioConfig, Theme } from '../theme/theme.interface.js';
@@ -20,11 +29,14 @@ import { parsePortfolioConfig } from '../theme/theme.validator.js';
 import { LiquidRendererService } from './liquid-renderer.service.js';
 import { TemplateRegistryService } from './template-registry.service.js';
 
-export interface PageRequest {
-  username: string;
+export interface PreviewPageRequest {
   pageKey: SitePageKey;
   projectSlug: string | null;
   locale: string | null;
+}
+
+export interface PageRequest extends PreviewPageRequest {
+  username: string;
   template: string | null;
 }
 
@@ -35,6 +47,18 @@ export interface RenderedPage {
   frameOrigin: string | null;
 }
 
+interface PublishableContent {
+  content: PortfolioContent;
+  projects: Project[];
+}
+
+interface PageSource extends PreviewPageRequest, PublishableContent {
+  portfolio: Portfolio;
+  templateOverride: string | null;
+  addresses: SiteAddresses;
+  isPreview: boolean;
+}
+
 @Injectable()
 export class SitePagesService {
   constructor(
@@ -43,16 +67,63 @@ export class SitePagesService {
     private readonly projects: ProjectsService,
     private readonly templates: TemplateRegistryService,
     private readonly renderer: LiquidRendererService,
+    private readonly previews: PreviewStore,
   ) {}
 
   async render(request: PageRequest): Promise<RenderedPage> {
     const portfolio = await this.portfolios.getPublished(request.username);
+    return this.renderPortfolio({
+      ...request,
+      ...(await this.load(portfolio)),
+      portfolio,
+      templateOverride: this.readTemplateOverride(request.template),
+      addresses: publicAddresses(portfolio.username),
+      isPreview: false,
+    });
+  }
+
+  async renderPreview(
+    { token, portfolio }: PreviewedPortfolio,
+    request: PreviewPageRequest,
+  ): Promise<RenderedPage> {
+    const loaded = await this.load(portfolio);
+    const playerIds = this.previews.syncProjects(
+      token,
+      loaded.projects
+        .filter(({ bundleKey }) => bundleKey !== null)
+        .map(({ publicId }) => publicId),
+    );
+    if (playerIds === null) {
+      throw new PageNotFoundException();
+    }
+    return this.renderPortfolio({
+      ...request,
+      ...loaded,
+      portfolio,
+      templateOverride: null,
+      addresses: previewAddresses(token, playerIds),
+      isPreview: true,
+    });
+  }
+
+  private async load(portfolio: Portfolio): Promise<PublishableContent> {
     const [content, projects] = await Promise.all([
       this.portfolios.getContent(portfolio.id),
       this.projects.findPublished(portfolio.id),
     ]);
+    return { content, projects };
+  }
+
+  private async renderPortfolio({
+    portfolio,
+    content,
+    projects,
+    templateOverride,
+    addresses,
+    isPreview,
+    ...request
+  }: PageSource): Promise<RenderedPage> {
     const config = parsePortfolioConfig(portfolio.config);
-    const templateOverride = this.readTemplateOverride(request.template);
     const context = SiteContextMapper.toContext({
       portfolio,
       content,
@@ -62,6 +133,7 @@ export class SitePagesService {
       projectSlug: request.projectSlug,
       requestedLocale: request.locale,
       templateOverride,
+      addresses,
       origins: this.origins,
       today: new Date().toISOString().slice(0, 10),
     });
@@ -95,6 +167,7 @@ export class SitePagesService {
         theme_css: writeThemeCss(theme),
         theme_colors: listThemeColors(theme),
         achievements,
+        preview: isPreview,
       },
     );
     const playerUrl = context.project?.player_url ?? null;

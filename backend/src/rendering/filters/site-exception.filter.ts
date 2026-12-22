@@ -12,13 +12,16 @@ import { PortfolioNotFoundException } from '../../common/exceptions/portfolios/p
 import { ProjectNotFoundException } from '../../common/exceptions/projects/project-not-found.exception.js';
 import { PageNotFoundException } from '../../common/exceptions/rendering/page-not-found.exception.js';
 import { StorageObjectNotFoundException } from '../../common/exceptions/storage/storage-object-not-found.exception.js';
+import { PREVIEW_ROUTE, SITE_ROUTE } from '../../common/variables.global.js';
 import type { Origins } from '../../origins/origins.interface.js';
 import type { Locale } from '../../portfolios/entities/localized-text.js';
 import type { AchievementsContext } from '../achievements/achievements-context.js';
 import { MESSAGES } from '../messages/messages.js';
 import { LiquidRendererService } from '../services/liquid-renderer.service.js';
 import { SitePagesService } from '../services/site-pages.service.js';
-import { setSiteHeaders } from '../site-security.js';
+import { PREVIEW_HEADERS, setSiteHeaders } from '../site-security.js';
+
+const PREVIEW_PATH = new RegExp(`^/${SITE_ROUTE}/${PREVIEW_ROUTE}(/|$)`, 'i');
 
 const NOT_FOUND_EXCEPTIONS = [
   PageNotFoundException,
@@ -54,8 +57,11 @@ export class SiteExceptionFilter implements ExceptionFilter {
     const locale: Locale =
       request.acceptsLanguages(['fr', 'en']) === 'en' ? 'en' : 'fr';
     const messages = MESSAGES[locale];
+    const isPreview = PREVIEW_PATH.test(request.path);
     const achievements =
-      status === 404 && !(exception instanceof PortfolioNotFoundException)
+      status === 404 &&
+      !isPreview &&
+      !(exception instanceof PortfolioNotFoundException)
         ? await this.findAchievements(request.path, locale)
         : null;
     const html = await this.renderer.renderError(
@@ -75,7 +81,11 @@ export class SiteExceptionFilter implements ExceptionFilter {
     setSiteHeaders(response, { appOrigin: this.origins.app.origin });
     response
       .status(status)
-      .set({ 'Cache-Control': 'no-store', 'Content-Language': locale })
+      .set({
+        'Cache-Control': 'no-store',
+        'Content-Language': locale,
+        ...(isPreview && PREVIEW_HEADERS),
+      })
       .type('html')
       .send(html);
   }

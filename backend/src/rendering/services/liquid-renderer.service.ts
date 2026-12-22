@@ -15,6 +15,7 @@ export interface PlatformContext {
   theme_css: string;
   theme_colors: ThemeColor[];
   achievements: AchievementsContext | null;
+  preview: boolean;
 }
 
 export interface ErrorPageContext {
@@ -46,7 +47,14 @@ export class LiquidRendererService {
     return (await this.templateEngine(slug).renderFile(
       context.page.key,
       context,
-      { globals: { t: context.t, locale: context.locale, platform } },
+      {
+        globals: {
+          t: context.t,
+          locale: context.locale,
+          username: context.username,
+          platform,
+        },
+      },
     )) as string;
   }
 

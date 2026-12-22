@@ -16,6 +16,7 @@ import { typeOrmConfig } from './config/typeorm.config.js';
 import { HealthModule } from './health/health.module.js';
 import { OriginsModule } from './origins/origins.module.js';
 import { PortfoliosModule } from './portfolios/portfolios.module.js';
+import { PreviewsModule } from './previews/previews.module.js';
 import { ProjectsModule } from './projects/projects.module.js';
 import { RenderingModule } from './rendering/rendering.module.js';
 import { TemplatesModule } from './templates/templates.module.js';
@@ -36,6 +37,7 @@ import { TemplatesModule } from './templates/templates.module.js';
     AuthModule,
     HealthModule,
     PortfoliosModule,
+    PreviewsModule,
     ProjectsModule,
     TemplatesModule,
     RenderingModule,

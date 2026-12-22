@@ -124,6 +124,7 @@ export interface AchievementsPageContext {
 
 export interface SiteContext {
   base_url: string;
+  username: string;
   locale: Locale;
   locales: LocaleOption[];
   t: Record<string, string>;

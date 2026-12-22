@@ -2,6 +2,12 @@
 
 Versions follow `0.<n>.<ticket>`: one patch version per Jira ticket.
 
+## 0.2.11 — 2026-12-22
+
+- Preview your portfolio through the API before publishing it: a private address shows every page, in both languages, with your images and playable projects, and can try a template or settings without saving them. It works for 15 minutes.
+- Security: nobody can guess a preview address, search engines are told not to index it, and links leaving it do not reveal it. The public addresses of a draft stay unavailable.
+- Security: achievements are off in a preview, and each account keeps at most five previews at a time.
+
 ## 0.2.10 — 2026-12-22
 
 - Export your data through the API: a ZIP holding your account and portfolio as readable JSON, your images and the files of your playable projects. A file that can no longer be found is listed in the archive instead of stopping the export.

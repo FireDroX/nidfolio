@@ -22,6 +22,7 @@ describe('findUsernameProblem', () => {
     'a_b',
     'a.b',
     'a/b',
+    '_preview',
     'été',
   ])('finds %j invalid', (username) => {
     expect(findUsernameProblem(username)).toBe('invalid');

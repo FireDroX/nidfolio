@@ -40,6 +40,7 @@ import {
   linkIcon,
   readGithubLogin,
 } from './site-links.js';
+import { publicAddresses, type SiteAddresses } from './site-addresses.js';
 
 const DESCRIPTION_LENGTH = 160;
 
@@ -52,6 +53,7 @@ export interface SiteContextSource {
   projectSlug: string | null;
   requestedLocale: string | null;
   templateOverride: string | null;
+  addresses: SiteAddresses;
   origins: Origins;
   today: string;
 }
@@ -59,7 +61,7 @@ export interface SiteContextSource {
 export class SiteContextMapper {
   private readonly locale: Locale;
   private readonly messages: Messages;
-  private readonly basePath: string;
+  private readonly published: SiteAddresses;
 
   private constructor(private readonly source: SiteContextSource) {
     const { portfolio, requestedLocale } = source;
@@ -68,7 +70,7 @@ export class SiteContextMapper {
       available.find((locale) => locale === requestedLocale) ??
       portfolio.defaultLocale;
     this.messages = MESSAGES[this.locale];
-    this.basePath = `/${portfolio.username}`;
+    this.published = publicAddresses(portfolio.username);
   }
 
   static toContext(source: SiteContextSource): SiteContext | null {
@@ -111,12 +113,13 @@ export class SiteContextMapper {
     const profile = this.toProfile(portfolio);
     const projectContext = project ? this.toProject(project) : null;
     return {
-      base_url: this.basePath,
+      base_url: this.source.addresses.basePath,
+      username: portfolio.username,
       locale: this.locale,
       locales: this.toLocales(),
       t: this.toTexts(projects.length),
       nav: visible.map((key) => this.toNavItem(key)),
-      page: this.toPage(profile, projectContext),
+      page: this.toPage(profile, projectContext, project),
       profile,
       availability: this.toAvailability(portfolio),
       links: content.links.flatMap((link) => this.toLink(link)),
@@ -148,13 +151,16 @@ export class SiteContextMapper {
     return candidates.find((value) => value?.trim()) ?? null;
   }
 
-  private pagePath(key: SitePageKey): string {
+  private pagePath(
+    key: SitePageKey,
+    basePath = this.source.addresses.basePath,
+  ): string {
     if (key === 'home') {
-      return this.basePath;
+      return basePath;
     }
     return key === 'project'
-      ? `${this.basePath}/projects/${this.source.projectSlug}`
-      : `${this.basePath}/${key}`;
+      ? `${basePath}/projects/${this.source.projectSlug}`
+      : `${basePath}/${key}`;
   }
 
   private withQuery(pathname: string, locale: Locale = this.locale): string {
@@ -170,7 +176,7 @@ export class SiteContextMapper {
 
   private canonicalUrl(locale: Locale): string {
     const url = new URL(
-      this.pagePath(this.source.pageKey),
+      this.pagePath(this.source.pageKey, this.published.basePath),
       this.source.origins.site,
     );
     if (locale !== this.source.portfolio.defaultLocale) {
@@ -215,7 +221,9 @@ export class SiteContextMapper {
   private toPage(
     profile: ProfileContext,
     project: ProjectContext | null,
+    shown: Project | undefined,
   ): PageInfo {
+    const image = shown && this.imageUrl(shown, this.published);
     const { pageKey, origins } = this.source;
     const title =
       pageKey === 'home'
@@ -230,9 +238,7 @@ export class SiteContextMapper {
           : project?.description || profile.bio || profile.headline,
       ),
       canonical_url: this.canonicalUrl(this.locale),
-      image_url: project?.image_url
-        ? new URL(project.image_url, origins.site).href
-        : null,
+      image_url: image ? new URL(image, origins.site).href : null,
     };
   }
 
@@ -256,7 +262,7 @@ export class SiteContextMapper {
       bio: this.localize(portfolio.bio),
       about: this.localize(portfolio.about),
       avatar_url: this.mediaUrl(
-        `/assets/portfolios/${portfolio.username}/avatar`,
+        this.source.addresses.avatarPath,
         portfolio.avatarKey,
       ),
       location: portfolio.location,
@@ -268,6 +274,13 @@ export class SiteContextMapper {
     return key === null
       ? null
       : `${pathname}?v=${encodeURIComponent(path.parse(key).name)}`;
+  }
+
+  private imageUrl(
+    { publicId, imageKey }: Project,
+    addresses: SiteAddresses,
+  ): string | null {
+    return this.mediaUrl(addresses.projectImagePath(publicId), imageKey);
   }
 
   private toAvailability(portfolio: Portfolio): AvailabilityContext | null {
@@ -325,7 +338,9 @@ export class SiteContextMapper {
     const createdOn = project.createdAt.toISOString().slice(0, 10);
     return {
       slug: project.slug,
-      url: this.withQuery(`${this.basePath}/projects/${project.slug}`),
+      url: this.withQuery(
+        `${this.source.addresses.basePath}/projects/${project.slug}`,
+      ),
       name: project.name,
       description: this.localize(project.description) ?? '',
       type: project.type,
@@ -334,10 +349,7 @@ export class SiteContextMapper {
           ? null
           : this.messages.project_types[project.type],
       stack: project.stack,
-      image_url: this.mediaUrl(
-        `/assets/projects/${project.publicId}/image`,
-        project.imageKey,
-      ),
+      image_url: this.imageUrl(project, this.source.addresses),
       featured: project.featured,
       source: project.source,
       playable: project.bundleKey !== null,
@@ -353,7 +365,10 @@ export class SiteContextMapper {
       player_url:
         project.bundleKey === null
           ? null
-          : `${projectOrigin(this.source.origins, project.publicId)}/`,
+          : `${projectOrigin(
+              this.source.origins,
+              this.source.addresses.playerId(project.publicId),
+            )}/`,
       player_title: this.messages.player_title(project.name),
       repo_url: httpsUrl(project.repoUrl),
       demo_url: httpsUrl(project.demoUrl),

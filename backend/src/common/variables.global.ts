@@ -63,6 +63,8 @@ export const USERNAME_PATTERN = /^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$/;
 
 export const PUBLIC_ID_PATTERN = /^[a-z0-9]{16}$/;
 
+export const PREVIEW_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
+
 export const SLUG_PATTERN = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/;
 
 export const CONTACT_EMAIL_PATTERN =
@@ -73,3 +75,7 @@ export const AVAILABILITY_DATE_PATTERN = /^20\d{2}-\d{2}-\d{2}$/;
 export const SITE_ROUTE = '_site';
 
 export const PROJECTS_ROUTE = '_projects';
+
+export const PREVIEW_ROUTE = '_preview';
+
+export const ROBOTS_POLICY = 'noindex, nofollow';

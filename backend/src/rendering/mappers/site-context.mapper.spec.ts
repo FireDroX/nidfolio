@@ -1,5 +1,11 @@
 import type { Portfolio } from '../../portfolios/entities/portfolio.entity.js';
+import type { Project } from '../../projects/entities/project.entity.js';
 import type { PortfolioConfig } from '../theme/theme.interface.js';
+import {
+  previewAddresses,
+  publicAddresses,
+  type SiteAddresses,
+} from './site-addresses.js';
 import { SiteContextMapper } from './site-context.mapper.js';
 
 const PORTFOLIO = {
@@ -24,6 +30,7 @@ function toContext(config: PortfolioConfig, requestedLocale: string | null) {
     projectSlug: null,
     requestedLocale,
     templateOverride: null,
+    addresses: publicAddresses('firedrox'),
     origins: {
       appName: 'Example',
       site: new URL('http://site.localhost'),
@@ -66,5 +73,86 @@ describe('achievements page', () => {
       '/firedrox/achievements?lang=en',
     );
     expect(context.nav.some(({ current }) => current)).toBe(false);
+  });
+});
+
+describe('preview addresses', () => {
+  const PROJECT = {
+    publicId: 'abcdefgh12345678',
+    slug: 'game',
+    name: 'Game',
+    description: { fr: 'Jeu' },
+    type: 'game',
+    stack: [],
+    contributors: [],
+    imageKey: 'portfolios/1/image-0a1b2c3d4e5f.webp',
+    bundleKey: 'portfolios/1/bundle-0a1b2c3d4e5f',
+    createdAt: new Date('2026-01-01T00:00:00Z'),
+  } as unknown as Project;
+  const TOKEN = 't'.repeat(43);
+  const origins = {
+    appName: 'Example',
+    site: new URL('http://site.localhost'),
+    projects: new URL('http://projects.localhost'),
+  } as never;
+
+  function toProjectPage(addresses: SiteAddresses) {
+    return SiteContextMapper.toContext({
+      portfolio: { ...PORTFOLIO, avatarKey: 'portfolios/1/avatar-0a.png' },
+      content: { links: [], pathSteps: [], skills: [] },
+      projects: [PROJECT],
+      config: { version: 1 },
+      pageKey: 'project',
+      projectSlug: 'game',
+      requestedLocale: 'en',
+      templateOverride: null,
+      addresses,
+      origins,
+      today: '2026-12-22',
+    })!;
+  }
+
+  const published = toProjectPage(publicAddresses('firedrox'));
+  const preview = toProjectPage(
+    previewAddresses(TOKEN, new Map([[PROJECT.publicId, 'zzzzzzzz00000000']])),
+  );
+
+  it('keeps every link, image and player inside the preview', () => {
+    const base = `/_preview/${TOKEN}`;
+    expect(preview.base_url).toBe(base);
+    expect(preview.username).toBe('firedrox');
+    const links = [...preview.nav, ...preview.locales, ...preview.projects];
+    for (const { url } of links) {
+      expect(url.startsWith(base), url).toBe(true);
+    }
+    expect(preview.project!.url).toBe(`${base}/projects/game?lang=en`);
+    expect(preview.profile.avatar_url).toBe(
+      `${base}/assets/avatar?v=avatar-0a`,
+    );
+    expect(preview.project!.image_url).toBe(
+      `${base}/assets/projects/${PROJECT.publicId}/image?v=image-0a1b2c3d4e5f`,
+    );
+    expect(preview.project!.player_url).toBe(
+      'http://zzzzzzzz00000000.projects.localhost/',
+    );
+  });
+
+  it('keeps the public addresses in the metadata', () => {
+    expect(preview.page).toEqual(published.page);
+    expect(preview.page.image_url).toBe(
+      `http://site.localhost/assets/projects/${PROJECT.publicId}/image?v=image-0a1b2c3d4e5f`,
+    );
+    expect(preview.locales.map(({ canonical_url }) => canonical_url)).toEqual(
+      published.locales.map(({ canonical_url }) => canonical_url),
+    );
+    expect(JSON.stringify(preview.page)).not.toContain(TOKEN);
+  });
+
+  it('leaves the public addresses as they were', () => {
+    expect(published.base_url).toBe('/firedrox');
+    expect(published.project!.url).toBe('/firedrox/projects/game?lang=en');
+    expect(published.project!.player_url).toBe(
+      `http://${PROJECT.publicId}.projects.localhost/`,
+    );
   });
 });
