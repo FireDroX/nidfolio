@@ -2,6 +2,12 @@
 
 Versions follow `0.<n>.<ticket>`: one patch version per Jira ticket.
 
+## 0.2.2 — 2026-12-22
+
+- Create your portfolio through the API by choosing a username and a template. It starts as a draft: nobody can see its public address until it is published.
+- The API says whether a username is available, invalid, reserved or already taken, lists the templates your plan can use, and describes your portfolio.
+- Security: username checks have their own limit on how many one address can send.
+
 ## 0.2.1 — 2026-12-22
 
 - Sign in with GitHub: the account is created on the first sign-in with your primary, verified e-mail address, and found again afterwards even if your GitHub name or address has changed.

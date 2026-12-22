@@ -9,7 +9,22 @@ export interface PortfolioContent {
   skills: Skill[];
 }
 
+export type NewPortfolio = Pick<
+  Portfolio,
+  | 'userId'
+  | 'username'
+  | 'templateId'
+  | 'status'
+  | 'displayName'
+  | 'headline'
+  | 'defaultLocale'
+  | 'config'
+>;
+
 export interface PortfolioRepository {
   findPublishedByUsername(username: string): Promise<Portfolio | null>;
   findContent(portfolioId: number): Promise<PortfolioContent>;
+  findByUserId(userId: number): Promise<Portfolio | null>;
+  usernameExists(username: string): Promise<boolean>;
+  create(portfolio: NewPortfolio): Promise<void>;
 }
