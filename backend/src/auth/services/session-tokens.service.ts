@@ -11,6 +11,11 @@ type SessionTokenType = 'access' | 'refresh';
 
 type TokenType = SessionTokenType | 'oauth-state';
 
+export interface Session {
+  accountId: number;
+  version: number;
+}
+
 export interface PendingSignIn {
   state: string;
   codeVerifier: string;
@@ -41,17 +46,28 @@ export class SessionTokensService {
     };
   }
 
-  signSession(type: SessionTokenType, accountId: number): Promise<string> {
-    return this.sign(type, { sub: String(accountId) });
+  signSession(
+    type: SessionTokenType,
+    { accountId, version }: Session,
+  ): Promise<string> {
+    return this.sign(type, { sub: String(accountId), version });
   }
 
   async readSession(
     type: SessionTokenType,
     token: string | undefined,
-  ): Promise<number | null> {
-    const sub = (await this.verify(type, token))?.sub;
-    return typeof sub === 'string' && /^[1-9]\d{0,9}$/.test(sub)
-      ? Number(sub)
+  ): Promise<Session | null> {
+    const payload = await this.verify(type, token);
+    if (!payload) {
+      return null;
+    }
+    const { sub, version } = payload;
+    return typeof sub === 'string' &&
+      /^[1-9]\d{0,9}$/.test(sub) &&
+      typeof version === 'number' &&
+      Number.isSafeInteger(version) &&
+      version >= 0
+      ? { accountId: Number(sub), version }
       : null;
   }
 

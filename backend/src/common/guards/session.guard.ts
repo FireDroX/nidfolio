@@ -21,12 +21,17 @@ export class SessionGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
-    const accountId = await this.sessionTokens.readSession(
+    const session = await this.sessionTokens.readSession(
       'access',
       this.sessionCookies.read(request, ACCESS_TOKEN_COOKIE),
     );
     const account =
-      accountId === null ? null : await this.usersService.findById(accountId);
+      session === null
+        ? null
+        : await this.usersService.findBySession(
+            session.accountId,
+            session.version,
+          );
     if (!account) {
       throw new InvalidSessionException();
     }

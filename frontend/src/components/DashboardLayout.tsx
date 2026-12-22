@@ -1,0 +1,112 @@
+import { House, LogOut, UserRound } from 'lucide-react'
+import { useEffect, useRef, useState, type MouseEvent } from 'react'
+import { NavLink, Outlet, useLocation } from 'react-router'
+import type { Account } from '#api/auth'
+import { ApiError } from '#api/client'
+import { ApiErrorMessage } from '#components/ApiErrorMessage'
+import { Button } from '#components/ui/button'
+import { cn } from '#lib/utils'
+import { useSession } from '#session/useSession'
+import { APP_NAME } from '../config'
+import { texts } from '../texts'
+
+const LINKS = [
+  { to: '/', label: texts.layout.home, icon: House },
+  { to: '/account', label: texts.layout.account, icon: UserRound },
+]
+
+export function DashboardLayout({ account }: { account: Account }) {
+  const { recheck, signOut } = useSession()
+  const [signingOut, setSigningOut] = useState(false)
+  const [signOutError, setSignOutError] = useState<ApiError>()
+  const { pathname } = useLocation()
+  const previousPathname = useRef(pathname)
+  const main = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    if (previousPathname.current !== pathname) {
+      previousPathname.current = pathname
+      main.current?.focus()
+      recheck()
+    }
+  }, [pathname, recheck])
+
+  useEffect(() => {
+    const recheckWhenVisible = () => {
+      if (document.visibilityState === 'visible') {
+        recheck()
+      }
+    }
+    document.addEventListener('visibilitychange', recheckWhenVisible)
+    return () => document.removeEventListener('visibilitychange', recheckWhenVisible)
+  }, [recheck])
+
+  const skipToContent = (event: MouseEvent) => {
+    event.preventDefault()
+    main.current?.focus()
+  }
+
+  const handleSignOut = async () => {
+    setSigningOut(true)
+    setSignOutError(undefined)
+    try {
+      await signOut()
+    } catch (error) {
+      setSignOutError(error instanceof ApiError ? error : new ApiError('unexpected'))
+      setSigningOut(false)
+    }
+  }
+
+  return (
+    <div className="flex min-h-svh flex-col">
+      <a
+        href="#content"
+        onClick={skipToContent}
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-10 focus:flex focus:h-10 focus:items-center focus:rounded-lg focus:border focus:bg-background focus:px-3"
+      >
+        {texts.layout.skipToContent}
+      </a>
+      <header className="flex items-center justify-between gap-3 border-b px-4 py-2">
+        <span className="max-w-2/5 shrink-0 truncate font-semibold">{APP_NAME}</span>
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="min-w-0 truncate text-sm text-muted-foreground">{account.email}</span>
+          <Button variant="outline" className="h-10" onClick={handleSignOut} disabled={signingOut}>
+            <LogOut aria-hidden="true" />
+            {texts.layout.signOut}
+          </Button>
+        </div>
+      </header>
+      {signOutError && (
+        <div className="px-4 pt-4">
+          <ApiErrorMessage error={signOutError} prefix={texts.layout.signOutFailed} />
+        </div>
+      )}
+      <div className="flex flex-1 flex-col md:flex-row">
+        <nav
+          aria-label={texts.layout.navigation}
+          className="flex gap-1 border-b p-2 md:w-56 md:flex-col md:border-r md:border-b-0"
+        >
+          {LINKS.map(({ to, label, icon: Icon }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end
+              className={({ isActive }) =>
+                cn(
+                  'flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium hover:bg-muted hover:text-foreground',
+                  isActive ? 'bg-muted text-foreground' : 'text-muted-foreground',
+                )
+              }
+            >
+              <Icon aria-hidden="true" className="size-4" />
+              {label}
+            </NavLink>
+          ))}
+        </nav>
+        <main ref={main} id="content" tabIndex={-1} className="min-w-0 flex-1 p-4 md:p-8">
+          <Outlet context={account} />
+        </main>
+      </div>
+    </div>
+  )
+}

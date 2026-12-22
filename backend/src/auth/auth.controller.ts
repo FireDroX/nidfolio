@@ -25,7 +25,10 @@ import { User } from '../users/entities/user.entity.js';
 import { UsersService } from '../users/services/users.service.js';
 import { AccountResponseDto } from './dto/account-response.dto.js';
 import { SessionCookiesService } from './services/session-cookies.service.js';
-import { SessionTokensService } from './services/session-tokens.service.js';
+import {
+  type Session,
+  SessionTokensService,
+} from './services/session-tokens.service.js';
 import { SignInService } from './services/sign-in.service.js';
 import {
   ACCESS_TOKEN_COOKIE,
@@ -65,11 +68,11 @@ export class AuthController {
   ): Promise<void> {
     this.sessionCookies.clear(response, OAUTH_STATE_COOKIE);
     try {
-      const { accountId, redirectUrl } = await this.signInService.complete(
+      const { session, redirectUrl } = await this.signInService.complete(
         request.query,
         this.sessionCookies.read(request, OAUTH_STATE_COOKIE),
       );
-      await this.openSession(response, accountId);
+      await this.openSession(response, session);
       response.redirect(HttpStatus.FOUND, redirectUrl);
     } catch (error) {
       const loginUrl = new URL('/login', this.origins.app);
@@ -84,26 +87,52 @@ export class AuthController {
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ): Promise<void> {
-    const accountId = await this.sessionTokens.readSession(
+    const session = await this.sessionTokens.readSession(
       'refresh',
       this.sessionCookies.read(request, REFRESH_TOKEN_COOKIE),
     );
     const account =
-      accountId === null ? null : await this.usersService.findById(accountId);
-    if (!account) {
+      session === null
+        ? null
+        : await this.usersService.findBySession(
+            session.accountId,
+            session.version,
+          );
+    if (!session || !account) {
       this.closeSession(response);
       throw new InvalidSessionException();
     }
     this.sessionCookies.set(
       response,
       ACCESS_TOKEN_COOKIE,
-      await this.sessionTokens.signSession('access', account.id),
+      await this.sessionTokens.signSession('access', session),
     );
   }
 
   @Post('logout')
   @HttpCode(HttpStatus.NO_CONTENT)
-  logout(@Res({ passthrough: true }) response: Response): void {
+  async logout(
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<void> {
+    const sessions = await Promise.all([
+      this.sessionTokens.readSession(
+        'access',
+        this.sessionCookies.read(request, ACCESS_TOKEN_COOKIE),
+      ),
+      this.sessionTokens.readSession(
+        'refresh',
+        this.sessionCookies.read(request, REFRESH_TOKEN_COOKIE),
+      ),
+    ]);
+    for (const session of sessions) {
+      if (session) {
+        await this.usersService.revokeSessions(
+          session.accountId,
+          session.version,
+        );
+      }
+    }
     this.closeSession(response);
   }
 
@@ -116,11 +145,11 @@ export class AuthController {
 
   private async openSession(
     response: Response,
-    accountId: number,
+    session: Session,
   ): Promise<void> {
     const [accessToken, refreshToken] = await Promise.all([
-      this.sessionTokens.signSession('access', accountId),
-      this.sessionTokens.signSession('refresh', accountId),
+      this.sessionTokens.signSession('access', session),
+      this.sessionTokens.signSession('refresh', session),
     ]);
     this.sessionCookies.set(response, ACCESS_TOKEN_COOKIE, accessToken);
     this.sessionCookies.set(response, REFRESH_TOKEN_COOKIE, refreshToken);

@@ -2,11 +2,22 @@
 
 Versions follow `0.<n>.<ticket>`: one patch version per Jira ticket.
 
-## 0.2.2 — 2026-12-22
+## 0.2.4 — 2026-12-22
 
 - Create your portfolio through the API by choosing a username and a template. It starts as a draft: nobody can see its public address until it is published.
 - The API says whether a username is available, invalid, reserved or already taken, lists the templates your plan can use, and describes your portfolio.
 - Security: username checks have their own limit on how many one address can send.
+
+## 0.2.3 — 2026-12-22
+
+- Security: signing out now closes every session of your account, on all your devices. A copy of your session cookies, even taken before you signed out, no longer works.
+- ⚠️ When updating, run `pnpm --filter backend migration:run`. Everyone has to sign in again once.
+
+## 0.2.2 — 2026-12-22
+
+- Dashboard: you can now sign in with GitHub from the application, see your e-mail address and plan, and sign out. It is in French, follows your light or dark theme, and works with the keyboard and on a phone.
+- Opening a dashboard page while signed out asks you to sign in, then takes you back to that page.
+- A failed sign-in, an expired session or an unreachable server is explained in plain words, with what to do next.
 
 ## 0.2.1 — 2026-12-22
 

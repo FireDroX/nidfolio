@@ -20,6 +20,7 @@ CREATE TABLE users (
   plan        VARCHAR(16)  NOT NULL DEFAULT 'free',
   role        ENUM('user', 'admin') NOT NULL DEFAULT 'user',
   created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  session_version  INT UNSIGNED NOT NULL DEFAULT 0,  -- augmente à chaque déconnexion
   CONSTRAINT fk_users_plan FOREIGN KEY (plan) REFERENCES plans (code)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
