@@ -1,6 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { QueryDeepPartialEntity, QueryFailedError, Repository } from 'typeorm';
+import {
+  EntityManager,
+  QueryDeepPartialEntity,
+  QueryFailedError,
+  Repository,
+} from 'typeorm';
 import { InvalidSessionException } from '../../common/exceptions/auth/invalid-session.exception.js';
 import { PortfolioAlreadyExistsException } from '../../common/exceptions/portfolios/portfolio-already-exists.exception.js';
 import { UsernameTakenException } from '../../common/exceptions/portfolios/username-taken.exception.js';
@@ -10,9 +15,11 @@ import { PathStep } from '../entities/path-step.entity.js';
 import { Portfolio } from '../entities/portfolio.entity.js';
 import { Skill } from '../entities/skill.entity.js';
 import {
+  NewLink,
   NewPortfolio,
   PortfolioContent,
   PortfolioRepository,
+  ProfileChanges,
 } from './portfolio.repository.js';
 
 @Injectable()
@@ -77,6 +84,35 @@ export class TypeOrmPortfolioRepository implements PortfolioRepository {
     }
   }
 
+  updateByUserId(
+    userId: number,
+    change: (portfolio: Portfolio) => ProfileChanges,
+  ): Promise<Portfolio | null> {
+    return this.withLockedPortfolio(userId, async (manager, portfolio) => {
+      const changes = change(portfolio);
+      await manager.update(
+        Portfolio,
+        portfolio.id,
+        changes as QueryDeepPartialEntity<Portfolio>,
+      );
+      return Object.assign(portfolio, changes);
+    });
+  }
+
+  replaceLinks(userId: number, links: NewLink[]): Promise<Portfolio | null> {
+    return this.withLockedPortfolio(userId, async (manager, portfolio) => {
+      const portfolioId = portfolio.id;
+      await manager.delete(Link, { portfolioId });
+      if (links.length > 0) {
+        await manager.insert(
+          Link,
+          links.map((link, position) => ({ ...link, portfolioId, position })),
+        );
+      }
+      return portfolio;
+    });
+  }
+
   async findContent(portfolioId: number): Promise<PortfolioContent> {
     const inOrder = {
       where: { portfolioId },
@@ -88,5 +124,21 @@ export class TypeOrmPortfolioRepository implements PortfolioRepository {
       this.skills.find(inOrder),
     ]);
     return { links, pathSteps, skills };
+  }
+
+  private withLockedPortfolio(
+    userId: number,
+    work: (manager: EntityManager, portfolio: Portfolio) => Promise<Portfolio>,
+  ): Promise<Portfolio | null> {
+    return this.portfolios.manager.transaction(
+      'READ COMMITTED',
+      async (manager) => {
+        const portfolio = await manager.findOne(Portfolio, {
+          where: { userId },
+          lock: { mode: 'pessimistic_write' },
+        });
+        return portfolio && work(manager, portfolio);
+      },
+    );
   }
 }
