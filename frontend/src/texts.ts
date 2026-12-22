@@ -38,6 +38,42 @@ export const texts = {
     title: 'Accueil',
     heading: 'Bienvenue',
     intro: 'Vous êtes connecté. Les informations de votre compte se trouvent dans « Mon compte ».',
+    draft:
+      'Votre portfolio est un brouillon : personne ne peut encore le voir. Sa future adresse est',
+  },
+  onboarding: {
+    step: (step: number) => `Étape ${step} sur 2`,
+    username: {
+      title: 'Choisir votre pseudo',
+      heading: 'Choisissez votre pseudo',
+      label: 'Pseudo',
+      rules:
+        '3 à 30 caractères : lettres minuscules sans accent, chiffres et traits d’union, sauf au début et à la fin.',
+      address: 'Adresse de votre portfolio :',
+      placeholder: 'votre-pseudo',
+      required: 'Saisissez un pseudo.',
+      status: {
+        checking: 'Vérification du pseudo…',
+        available: 'Ce pseudo est disponible.',
+        invalid: 'Ce format n’est pas accepté. Vérifiez la règle ci-dessus.',
+        reserved: 'Ce pseudo est réservé. Choisissez-en un autre.',
+        taken: 'Ce pseudo est déjà pris. Choisissez-en un autre.',
+      },
+      continue: 'Continuer',
+    },
+    template: {
+      title: 'Choisir votre modèle',
+      heading: 'Choisissez votre modèle',
+      legend: 'Modèle',
+      address: 'Votre adresse :',
+      loading: 'Chargement des modèles…',
+      empty: 'Aucun modèle n’est disponible pour le moment.',
+      required: 'Choisissez un modèle.',
+      unavailable: 'Ce modèle n’est plus disponible. Choisissez-en un autre.',
+      back: 'Retour',
+      submit: 'Créer mon portfolio',
+      creating: 'Création de votre portfolio…',
+    },
   },
   account: {
     title: 'Mon compte',

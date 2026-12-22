@@ -11,14 +11,20 @@ export class ApiError extends Error {
   readonly kind: ApiErrorKind
   readonly status?: number
   readonly retryAfterSeconds?: number
+  readonly field?: string
 
-  constructor(kind: ApiErrorKind, status?: number, retryAfterSeconds?: number) {
+  constructor(kind: ApiErrorKind, status?: number, retryAfterSeconds?: number, field?: string) {
     super(`API request failed: ${kind}`)
     this.name = 'ApiError'
     this.kind = kind
     this.status = status
     this.retryAfterSeconds = retryAfterSeconds
+    this.field = field
   }
+}
+
+export function asApiError(error: unknown): ApiError {
+  return error instanceof ApiError ? error : new ApiError('unexpected')
 }
 
 export interface RequestOptions {
@@ -56,7 +62,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     response = await replayAfterRefresh(path, options)
   }
   if (!response.ok) {
-    throw toApiError(response)
+    throw await toApiError(response)
   }
   if (response.status === 204) {
     return undefined as T
@@ -113,11 +119,11 @@ function refreshSession(): Promise<void> {
 async function requestRefresh() {
   const response = await send('/api/auth/refresh', { method: 'POST' })
   if (!response.ok) {
-    throw toApiError(response)
+    throw await toApiError(response)
   }
 }
 
-function toApiError(response: Response): ApiError {
+async function toApiError(response: Response): Promise<ApiError> {
   const { status, headers } = response
   if (status === 401) {
     return new ApiError('unauthorized', status)
@@ -129,10 +135,27 @@ function toApiError(response: Response): ApiError {
     return new ApiError('notFound', status)
   }
   if (status === 429) {
-    const seconds = Number(headers.get('Retry-After') ?? headers.get('Retry-After-signIn'))
+    const seconds = Number(
+      headers.get('Retry-After') ??
+        headers.get('Retry-After-signIn') ??
+        headers.get('Retry-After-usernameCheck'),
+    )
     return new ApiError('rateLimited', status, seconds > 0 ? Math.ceil(seconds) : undefined)
   }
-  return new ApiError(status >= 500 ? 'server' : 'unexpected', status)
+  const field = status === 400 || status === 409 ? await readErrorField(response) : undefined
+  return new ApiError(status >= 500 ? 'server' : 'unexpected', status, undefined, field)
+}
+
+async function readErrorField(response: Response) {
+  try {
+    const body = (await response.json()) as { field?: unknown } | null
+    return typeof body?.field === 'string' ? body.field : undefined
+  } catch (error) {
+    if (isAbortError(error)) {
+      throw error
+    }
+    return undefined
+  }
 }
 
 function isAbortError(error: unknown) {

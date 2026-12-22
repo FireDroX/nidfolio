@@ -2,6 +2,12 @@
 
 Versions follow `0.<n>.<ticket>`: one patch version per Jira ticket.
 
+## 0.2.8 — 2026-12-22
+
+- Dashboard: after your first sign-in, two steps create your portfolio. Choose a username, checked while you type and shown in your future address, then a template from its preview. It works with the keyboard, a screen reader and on a phone.
+- Dashboard: the home page says that your portfolio is still a draft nobody can see, with its future address.
+- ⚠️ Building the dashboard now also reads `SITE_ORIGIN`, to show portfolio addresses. When updating, make sure it is set, in `.env` or in the environment, when you build.
+
 ## 0.2.7 — 2026-12-22
 
 - Fill in your profile through the API: your name, headline, short bio, about text, location, public e-mail address and default language. Texts exist in French and English, the English ones being optional, and a change only touches what you send.
