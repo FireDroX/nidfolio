@@ -1,4 +1,4 @@
-import { House, LogOut, UserRound } from 'lucide-react'
+import { FolderPlus, House, LogOut, UserRound } from 'lucide-react'
 import { useEffect, useRef, type MouseEvent, type ReactNode } from 'react'
 import { NavLink, useLocation } from 'react-router'
 import type { Account } from '#api/auth'
@@ -11,9 +11,13 @@ import { APP_NAME } from '../config'
 import { usePortfolio } from '../portfolio/usePortfolio'
 import { texts } from '../texts'
 
-const LINKS = [
-  { to: '/', label: texts.layout.home, icon: House },
-  { to: '/account', label: texts.layout.account, icon: UserRound },
+const ACCOUNT_LINK = { to: '/account', label: texts.layout.account, icon: UserRound }
+
+const LINKS = [{ to: '/', label: texts.layout.home, icon: House }, ACCOUNT_LINK]
+
+const LINKS_WITHOUT_PORTFOLIO = [
+  { to: '/onboarding', label: texts.layout.onboarding, icon: FolderPlus },
+  ACCOUNT_LINK,
 ]
 
 export function DashboardLayout({ account, children }: { account: Account; children: ReactNode }) {
@@ -72,29 +76,27 @@ export function DashboardLayout({ account, children }: { account: Account; child
         </div>
       )}
       <div className="flex flex-1 flex-col md:flex-row">
-        {portfolio && (
-          <nav
-            aria-label={texts.layout.navigation}
-            className="flex gap-1 border-b p-2 md:w-56 md:flex-col md:border-r md:border-b-0"
-          >
-            {LINKS.map(({ to, label, icon: Icon }) => (
-              <NavLink
-                key={to}
-                to={to}
-                end
-                className={({ isActive }) =>
-                  cn(
-                    'flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium hover:bg-muted hover:text-foreground',
-                    isActive ? 'bg-muted text-foreground' : 'text-muted-foreground',
-                  )
-                }
-              >
-                <Icon aria-hidden="true" className="size-4" />
-                {label}
-              </NavLink>
-            ))}
-          </nav>
-        )}
+        <nav
+          aria-label={texts.layout.navigation}
+          className="flex gap-1 border-b p-2 md:w-56 md:flex-col md:border-r md:border-b-0"
+        >
+          {(portfolio ? LINKS : LINKS_WITHOUT_PORTFOLIO).map(({ to, label, icon: Icon }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end
+              className={({ isActive }) =>
+                cn(
+                  'flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium hover:bg-muted hover:text-foreground',
+                  isActive ? 'bg-muted text-foreground' : 'text-muted-foreground',
+                )
+              }
+            >
+              <Icon aria-hidden="true" className="size-4" />
+              {label}
+            </NavLink>
+          ))}
+        </nav>
         <main ref={main} id="content" tabIndex={-1} className="min-w-0 flex-1 p-4 md:p-8">
           {children}
         </main>

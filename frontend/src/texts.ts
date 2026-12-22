@@ -9,6 +9,7 @@ export const texts = {
     navigation: 'Navigation principale',
     home: 'Accueil',
     account: 'Mon compte',
+    onboarding: 'Créer mon portfolio',
     signOut: 'Se déconnecter',
     signOutFailed: 'La déconnexion a échoué.',
   },
@@ -18,6 +19,7 @@ export const texts = {
     signIn: 'Se connecter avec GitHub',
     expired: 'Votre session a expiré. Reconnectez-vous pour continuer.',
     signedOut: 'Vous êtes déconnecté.',
+    deleted: 'Votre compte et vos données ont été supprimés.',
     unknownError: 'La connexion a échoué. Réessayez.',
     errors: {
       invalid_state:
@@ -77,11 +79,51 @@ export const texts = {
   },
   account: {
     title: 'Mon compte',
+    identity: 'Compte',
+    github: 'Compte GitHub lié',
+    githubUnknown: 'Non renseigné',
     email: 'Adresse e-mail',
     plan: 'Offre',
     plans: {
       free: 'Gratuit',
       pro: 'Pro',
+    },
+    export: {
+      heading: 'Mes données',
+      intro:
+        'Téléchargez une archive ZIP avec les données de votre compte et, si vous en avez un, de votre portfolio et de ses fichiers.',
+      start: 'Télécharger mes données',
+      running: 'Export de vos données en cours…',
+      progress: 'Export de vos données',
+      received: (amount: string) => `${amount} reçus`,
+      done: 'Export terminé : votre navigateur enregistre l’archive.',
+      failed: 'L’export a échoué.',
+      inProgress:
+        'Un export de vos données est déjà en cours. Attendez qu’il se termine, puis réessayez.',
+      units: ['o', 'ko', 'Mo', 'Go'],
+    },
+    deletion: {
+      heading: 'Supprimer mon compte',
+      intro:
+        'La suppression efface définitivement votre compte et ses données. Vous pourrez d’abord les télécharger.',
+      open: 'Supprimer mon compte',
+      title: 'Supprimer votre compte ?',
+      warning: 'La suppression est immédiate et irréversible. Seront effacés :',
+      account: ['votre compte et son lien avec GitHub'],
+      portfolio: [
+        'votre portfolio et sa page publique',
+        'vos projets',
+        'vos images et vos fichiers',
+      ],
+      exportFirst: 'Avant de supprimer votre compte, vous pouvez télécharger vos données.',
+      confirmUsername: 'Pour confirmer, saisissez votre pseudo :',
+      confirmEmail: 'Pour confirmer, saisissez votre adresse e-mail :',
+      cancel: 'Annuler',
+      submit: 'Supprimer définitivement',
+      deleting: 'Suppression de votre compte…',
+      failed: 'La suppression a échoué.',
+      mismatch:
+        'La confirmation ne correspond plus à votre compte. Rechargez la page, puis réessayez.',
     },
   },
   crash: {

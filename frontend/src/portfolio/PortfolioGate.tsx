@@ -34,6 +34,7 @@ export function PortfolioGate({ account }: { account: Account }) {
   const [state, setState] = useState<State>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const onOnboarding = useMatch('/onboarding') !== null
+  const onAccount = useMatch('/account') !== null
   const missing = state.status === 'ready' && state.portfolio === null
 
   useEffect(() => {
@@ -98,7 +99,9 @@ export function PortfolioGate({ account }: { account: Account }) {
     )
   }
 
-  const redirect = missing ? !onOnboarding && '/onboarding' : onOnboarding && '/'
+  const redirect = missing
+    ? !onOnboarding && !onAccount && '/onboarding'
+    : onOnboarding && '/'
 
   return (
     <PortfolioContext value={value}>

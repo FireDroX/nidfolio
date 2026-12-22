@@ -224,6 +224,7 @@ describe('authentication', () => {
         email: 'ada@example.org',
         role: 'user',
         plan: 'free',
+        signInMethods: [{ provider: 'github', login: 'ada' }],
       });
     });
 
@@ -237,6 +238,7 @@ describe('authentication', () => {
       expect((await me(access)).body).toMatchObject({
         id: before.users[0].id,
         email: 'ada@example.org',
+        signInMethods: [{ provider: 'github', login: 'countess' }],
       });
       const after = await accounts();
       expect(after.users).toEqual(before.users);
@@ -526,6 +528,9 @@ describe('authentication', () => {
 
       await database.manager.update(User, id, { role: 'admin' });
       expect((await me(access)).body).toMatchObject({ role: 'admin' });
+
+      await database.manager.delete(OauthAccount, { userId: id });
+      expect((await me(access)).body).toMatchObject({ signInMethods: [] });
 
       await database.manager.delete(User, id);
       const gone = await me(access);
@@ -857,6 +862,7 @@ describe('authentication', () => {
         'id',
         'plan',
         'role',
+        'signInMethods',
       ]);
     });
 
@@ -875,10 +881,19 @@ describe('authentication', () => {
         return runner;
       });
 
-      for (const send of [() => me(access), () => refresh(token)]) {
+      const lookup = expect.stringMatching(
+        /^SELECT .* FROM `users` /,
+      ) as string;
+      const methods = expect.stringMatching(
+        /^SELECT .* FROM `oauth_accounts` /,
+      ) as string;
+      for (const [send, expected] of [
+        [() => me(access), [lookup, methods]],
+        [() => refresh(token), [lookup]],
+      ] as const) {
         queries.length = 0;
         expect((await send()).status).toBeLessThan(300);
-        expect(queries).toEqual([expect.stringMatching(/^SELECT /)]);
+        expect(queries).toEqual(expected);
       }
 
       queries.length = 0;
