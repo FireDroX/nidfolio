@@ -6,6 +6,8 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import request from 'supertest';
 import type { DataSource } from 'typeorm';
 import { StorageUnavailableException } from '../src/common/exceptions/storage/storage-unavailable.exception.js';
@@ -55,6 +57,9 @@ function zip(files: Record<string, string>): Buffer {
 function page(text: string, bytes = 0): Buffer {
   return zip({ 'index.html': text.padEnd(bytes, ' ') });
 }
+
+setFlagsFromString('--expose-gc');
+const collectGarbage = runInNewContext('gc') as () => void;
 
 describe('playable project uploads', () => {
   const previousTemporary = process.env.TMPDIR;
@@ -587,7 +592,6 @@ describe('playable project uploads', () => {
       const send = () => new Promise((resolve) => upload.write(block, resolve));
       const held = () => process.memoryUsage().arrayBuffers;
       const start = held();
-      let peak = start;
       upload.write(partHeader({ name: 'file', filename: 'game.zip' }));
 
       for (let sent = 0; !answered; sent += block.length) {
@@ -599,11 +603,16 @@ describe('playable project uploads', () => {
       await until(async () => (await readdir(temporary)).length === 0);
       for (let sent = 0; sent < 256 * MEGABYTE; sent += block.length) {
         await send();
-        peak = Math.max(peak, held());
       }
-      upload.end();
+      const allowed = start + 32 * MEGABYTE;
+      for (let attempt = 0; attempt < 40 && held() > allowed; attempt += 1) {
+        collectGarbage();
+        await setTimeout(25);
+      }
 
-      expect(peak - start).toBeLessThan(128 * MEGABYTE);
+      expect(upload.destroyed).toBe(false);
+      expect(held()).toBeLessThan(allowed);
+      upload.end();
       expect(await stored(account)).toEqual([]);
     });
   });
