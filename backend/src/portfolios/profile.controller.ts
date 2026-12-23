@@ -11,10 +11,7 @@ import { CurrentAccount } from '../common/decorators/current-account.decorator.j
 import { SessionGuard } from '../common/guards/session.guard.js';
 import { SchemaValidationPipe } from '../common/pipes/schema-validation.pipe.js';
 import { User } from '../users/entities/user.entity.js';
-import type {
-  ProfileResponseDto,
-  TranslatedTextDto,
-} from './dto/profile-response.dto.js';
+import type { ProfileResponseDto } from './dto/profile-response.dto.js';
 import {
   REPLACE_LINKS_SCHEMA,
   ReplaceLinksDto,
@@ -27,8 +24,8 @@ import {
   UPDATE_PROFILE_SCHEMA,
   UpdateProfileDto,
 } from './dto/update-profile.dto.js';
-import type { LocalizedText } from './entities/localized-text.js';
 import { type Profile, ProfileService } from './services/profile.service.js';
+import { toTranslatedText } from './translated-text.js';
 
 @Controller('portfolio')
 @UseGuards(SessionGuard)
@@ -80,9 +77,9 @@ export class ProfileController {
     const { lookingFor, availableFrom, durationMonths } = portfolio;
     return {
       displayName: portfolio.displayName,
-      headline: this.toTranslatedText(portfolio.headline),
-      bio: this.toTranslatedText(portfolio.bio),
-      about: this.toTranslatedText(portfolio.about),
+      headline: toTranslatedText(portfolio.headline),
+      bio: toTranslatedText(portfolio.bio),
+      about: toTranslatedText(portfolio.about),
       location: portfolio.location,
       contactEmail: portfolio.contactEmail,
       defaultLocale: portfolio.defaultLocale,
@@ -92,9 +89,5 @@ export class ProfileController {
           : { lookingFor, availableFrom, durationMonths },
       links: links.map(({ kind, label, url }) => ({ kind, label, url })),
     };
-  }
-
-  private toTranslatedText(text: LocalizedText | null): TranslatedTextDto {
-    return { fr: text?.fr ?? null, en: text?.en ?? null };
   }
 }

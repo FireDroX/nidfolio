@@ -1,0 +1,19 @@
+export const PATH_STEPS_MAX_COUNT = 30;
+
+export const SKILLS_MAX_COUNT = 100;
+
+export const TECHNOLOGIES_MAX_COUNT = 20;
+
+export const ORDERED_ITEMS_MAX_COUNT = 1000;
+
+export const STEP_TITLE_MAX_LENGTH = 120;
+
+export const STEP_PLACE_MAX_LENGTH = 120;
+
+export const STEP_DESCRIPTION_MAX_LENGTH = 2000;
+
+export const TECHNOLOGY_MAX_LENGTH = 40;
+
+export const SKILL_CATEGORY_MAX_LENGTH = 40;
+
+export const SKILL_NAME_MAX_LENGTH = 30;

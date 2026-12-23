@@ -7,6 +7,7 @@ import {
   HEADLINE_MAX_LENGTH,
   LOCATION_MAX_LENGTH,
 } from '../profile.constants.js';
+import { optionalText, translatedText } from './schemas.js';
 
 export type TranslatedTextChanges = Partial<Record<Locale, string | null>>;
 
@@ -18,21 +19,6 @@ export class UpdateProfileDto {
   location?: string | null;
   contactEmail?: string | null;
   defaultLocale?: Locale;
-}
-
-function optionalText(maxLength: number) {
-  return { type: ['string', 'null'], maxLength };
-}
-
-function translatedText(maxLength: number) {
-  return {
-    type: 'object',
-    additionalProperties: false,
-    minProperties: 1,
-    properties: Object.fromEntries(
-      LOCALES.map((locale) => [locale, optionalText(maxLength)]),
-    ),
-  };
 }
 
 export const UPDATE_PROFILE_SCHEMA = {

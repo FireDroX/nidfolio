@@ -9,15 +9,12 @@ import {
   AVAILABILITY_DATE_PATTERN,
   CONTACT_EMAIL_PATTERN,
 } from '../../common/variables.global.js';
+import { isCalendarDate } from '../calendar-date.js';
 import { cleanText } from '../clean-text.js';
 import type { LinkDto } from '../dto/replace-links.dto.js';
 import type { UpdateAvailabilityDto } from '../dto/update-availability.dto.js';
-import type {
-  TranslatedTextChanges,
-  UpdateProfileDto,
-} from '../dto/update-profile.dto.js';
+import type { UpdateProfileDto } from '../dto/update-profile.dto.js';
 import type { Link } from '../entities/link.entity.js';
-import { LOCALES, type LocalizedText } from '../entities/localized-text.js';
 import type { Portfolio } from '../entities/portfolio.entity.js';
 import type {
   NewLink,
@@ -25,6 +22,7 @@ import type {
   ProfileChanges,
 } from '../persistence/portfolio.repository.js';
 import { LINK_URL_MAX_LENGTH } from '../profile.constants.js';
+import { mergeText, nullWhenEmpty } from '../translated-text.js';
 
 export interface Profile {
   portfolio: Portfolio;
@@ -58,7 +56,10 @@ export class ProfileService {
       durationMonths = null,
     }: UpdateAvailabilityDto,
   ): Promise<Profile> {
-    if (availableFrom !== null && !isCalendarDate(availableFrom)) {
+    if (
+      availableFrom !== null &&
+      !isCalendarDate(availableFrom, AVAILABILITY_DATE_PATTERN)
+    ) {
       throw new InvalidAvailabilityDateException();
     }
     return this.withLinks(
@@ -140,44 +141,12 @@ function mergeProfile(
   return changes;
 }
 
-function mergeText(
-  current: LocalizedText | null,
-  changes: TranslatedTextChanges,
-): LocalizedText {
-  const merged: LocalizedText = { ...current };
-  for (const locale of LOCALES) {
-    const value = changes[locale];
-    if (value === undefined) {
-      continue;
-    }
-    const text = cleanText(value);
-    if (text === null) {
-      delete merged[locale];
-    } else {
-      merged[locale] = text;
-    }
-  }
-  return merged;
-}
-
-function nullWhenEmpty(text: LocalizedText): LocalizedText | null {
-  return Object.keys(text).length > 0 ? text : null;
-}
-
 function readContactEmail(value: string | null): string | null {
   const email = cleanText(value);
   if (email !== null && !CONTACT_EMAIL_PATTERN.test(email)) {
     throw new InvalidContactEmailException();
   }
   return email;
-}
-
-function isCalendarDate(value: string): boolean {
-  if (!AVAILABILITY_DATE_PATTERN.test(value)) {
-    return false;
-  }
-  const time = Date.parse(`${value}T00:00:00Z`);
-  return !Number.isNaN(time) && new Date(time).toISOString().startsWith(value);
 }
 
 function toNewLink({ kind, label, url }: LinkDto): NewLink {
