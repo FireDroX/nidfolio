@@ -85,6 +85,21 @@ describe('ProjectBundlesService', () => {
     expect(keys()).toEqual([`${OLD}/index.html`]);
   });
 
+  it('stops writing files once the upload began too long ago', async () => {
+    uploadLasting(MAX_UPLOAD_MS + 1);
+    const site = fileForm(
+      buildZip([
+        { name: 'index.html', content: 'new' },
+        { name: 'a.js', content: 'a' },
+        { name: 'b.js', content: 'b' },
+      ]),
+    );
+    await expect(replace(site)).rejects.toMatchObject({ status: 503 });
+    expect(storage.sources).toHaveLength(1);
+    expect(projects.replaceBundle).not.toHaveBeenCalled();
+    expect(keys()).toEqual([`${OLD}/index.html`]);
+  });
+
   it('saves an upload that is just within the limit', async () => {
     uploadLasting(MAX_UPLOAD_MS);
     await expect(replace()).resolves.toBeDefined();

@@ -178,10 +178,14 @@ describe('storage cleanup', () => {
     expect(await references.findStorageIdentity()).toMatch(/^[0-9a-f]{64}$/);
   });
 
-  it('claims an unmarked bucket first, then cleans it once', async () => {
+  it('claims an unmarked bucket, then cleans its later orphans', async () => {
     const gone = await createPortfolio();
     const kept = await createPortfolio();
-    await database.manager.delete(User, gone.userId);
+    const later = [gone, kept].flatMap(({ unknown, orphans }) => [
+      ...unknown,
+      ...orphans,
+    ]);
+    await storage.deleteMany(later);
     await unmark();
     const before = await keys();
 
@@ -189,6 +193,8 @@ describe('storage cleanup', () => {
     expect(await keys()).toEqual(before);
     expect(await marker()).toBe(await references.findStorageIdentity());
 
+    await put(...later);
+    await database.manager.delete(User, gone.userId);
     const expected = [...kept.used, ...kept.unknown].sort();
     await cleanup();
     expect(await keys()).toEqual(expected);
@@ -206,6 +212,51 @@ describe('storage cleanup', () => {
       `${folder}/bundle-theirs/index.html`,
     );
     await expectNothingDeleted();
+    expect(await marker()).toBeNull();
+  });
+
+  async function createCompleteBucket() {
+    const portfolio = await createPortfolio();
+    await storage.deleteMany([...portfolio.unknown, ...portfolio.orphans]);
+    await unmark();
+    return portfolio;
+  }
+
+  it('does not claim a bucket that also holds the files of another database', async () => {
+    const { id } = await createCompleteBucket();
+    const folder = `portfolios/${id}/projects/${createPublicId()}`;
+    await put(
+      `portfolios/${id}/avatar-theirs.png`,
+      `${folder}/image-theirs.png`,
+      `${folder}/bundle-theirs/index.html`,
+    );
+    const warn = vi.spyOn(Logger.prototype, 'warn');
+    await expectNothingDeleted();
+    expect(await marker()).toBeNull();
+    expect(warn).toHaveBeenCalledWith(
+      'Storage not claimed, nothing deleted: files in it that this database does not reference: 3',
+    );
+  });
+
+  it.each([
+    ['a recent file', 0, (id: number) => `portfolios/${id}/avatar-new.png`],
+    [
+      'a file of an unknown name',
+      DAY_AND_MORE_MS,
+      (id: number) => `portfolios/${id}/notes.txt`,
+    ],
+    [
+      'a file under an unreadable key',
+      DAY_AND_MORE_MS,
+      () => 'portfolios/abc/avatar-odd.png',
+    ],
+  ])('does not claim while %s is unexplained', async (_case, age, key) => {
+    const { id } = await createCompleteBucket();
+    await put(key(id));
+    const before = await keys();
+    await cleanup(age);
+    await cleanup(age);
+    expect(await keys()).toEqual(before);
     expect(await marker()).toBeNull();
   });
 

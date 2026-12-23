@@ -40,6 +40,12 @@ export interface UploadedBundle {
   warnings: ArchiveWarning[];
 }
 
+function assertInTime(startedAt: number): void {
+  if (Date.now() - startedAt > MAX_UPLOAD_MS) {
+    throw new UploadExpiredException();
+  }
+}
+
 const projectPipe = new SchemaValidationPipe<CreateBundleProjectDto>(
   CREATE_BUNDLE_PROJECT_SCHEMA,
 );
@@ -113,6 +119,7 @@ export class ProjectBundlesService {
           received.path,
           projectFolder(id, publicId),
           rules.maxBytes,
+          startedAt,
         );
         const created = await this.commit(stored, startedAt, () =>
           this.projects.createWithBundle(id, project, stored),
@@ -147,6 +154,7 @@ export class ProjectBundlesService {
           path,
           projectFolder(id, publicId),
           rules.maxBytes,
+          startedAt,
         );
         const { project, previousKey } = await this.commit(
           stored,
@@ -193,14 +201,20 @@ export class ProjectBundlesService {
     path: string,
     folder: string,
     maxBytes: number,
+    startedAt: number,
   ): Promise<StoredArchive> {
     try {
-      return await this.archives.store(path, folder, {
-        archiveBytes: maxBytes,
-        extractedBytes: maxBytes,
-        files: MAX_FILES,
-        pathLength: MAX_PATH_BYTES,
-      });
+      return await this.archives.store(
+        path,
+        folder,
+        {
+          archiveBytes: maxBytes,
+          extractedBytes: maxBytes,
+          files: MAX_FILES,
+          pathLength: MAX_PATH_BYTES,
+        },
+        () => assertInTime(startedAt),
+      );
     } catch (error) {
       throw toUploadError(error);
     }
@@ -212,9 +226,7 @@ export class ProjectBundlesService {
     save: () => Promise<T>,
   ): Promise<T> {
     try {
-      if (Date.now() - startedAt > MAX_UPLOAD_MS) {
-        throw new UploadExpiredException();
-      }
+      assertInTime(startedAt);
       return await save();
     } catch (error) {
       if (error instanceof HttpException) {

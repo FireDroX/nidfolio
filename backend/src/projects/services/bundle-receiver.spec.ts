@@ -111,6 +111,7 @@ describe('withReceivedBundle', () => {
 
   it('stops an endless preamble', async () => {
     let sent = 0;
+    let parsed: number | undefined;
     const chunk = Buffer.alloc(16 * 1024, 'x');
     const body = new Readable({
       read() {
@@ -120,8 +121,13 @@ describe('withReceivedBundle', () => {
         });
       },
     });
+    const unpipe = body.unpipe.bind(body);
+    vi.spyOn(body, 'unpipe').mockImplementation((parser) => {
+      parsed = sent;
+      return unpipe(parser);
+    });
     await expect(receive(body)).rejects.toThrow(BundleTooLargeException);
-    expect(sent).toBeLessThan(4 * FORM_OVERHEAD_BYTES);
+    expect(parsed).toBeLessThan(2 * FORM_OVERHEAD_BYTES);
     body.destroy();
   });
 

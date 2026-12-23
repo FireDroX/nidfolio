@@ -76,6 +76,7 @@ export class ArchivesService {
     archivePath: string,
     keyPrefix: string,
     limits: ArchiveLimits,
+    assertInTime: () => void = () => undefined,
   ): Promise<StoredArchive> {
     const directory = await mkdtemp(join(tmpdir(), 'archive-'));
     try {
@@ -85,7 +86,7 @@ export class ArchivesService {
       }
       const warnings = await findWarnings(files);
       const key = `${keyPrefix}/bundle-${randomBytes(16).toString('hex')}`;
-      await this.upload(key, files);
+      await this.upload(key, files, assertInTime);
       const bytes = files.reduce((sum, file) => sum + file.bytes, 0);
       return { key, bytes, warnings };
     } finally {
@@ -111,10 +112,15 @@ export class ArchivesService {
     }
   }
 
-  private async upload(key: string, files: ExtractedFile[]): Promise<void> {
+  private async upload(
+    key: string,
+    files: ExtractedFile[],
+    assertInTime: () => void,
+  ): Promise<void> {
     const attempted: string[] = [];
     try {
       for (const { path, source } of files) {
+        assertInTime();
         const objectKey = `${key}/${path}`;
         attempted.push(objectKey);
         await withTimeLimit(

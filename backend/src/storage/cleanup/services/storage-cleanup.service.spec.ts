@@ -22,11 +22,14 @@ const RECENT = new Date(OLD.getTime() + 1);
 const PROJECT = 'portfolios/1/projects/abcdefgh12345678';
 const IDENTITY = 'a'.repeat(64);
 const FOREIGN_IDENTITY = 'b'.repeat(64);
-const KEPT = [
+const REFERENCED = [
   'portfolios/1/avatar-used.png',
   `${PROJECT}/image-used.png`,
   `${PROJECT}/bundle-used/index.html`,
   `${PROJECT}/bundle-used/js/game.js`,
+];
+const KEPT = [
+  ...REFERENCED,
   'portfolios/1/notes.txt',
   'portfolios/1/projects/abcdefgh12345678/other.bin',
   'portfolios/01/avatar-odd.png',
@@ -80,10 +83,18 @@ describe('StorageCleanupService', () => {
     storage.objects.delete(MARKER_KEY);
   }
 
-  async function fill() {
-    for (const key of [...KEPT, ...ORPHANS]) {
-      await put(key);
+  async function putAll(added: string[], lastModified: Date = OLD) {
+    for (const key of added) {
+      await put(key, lastModified);
     }
+  }
+
+  function fill() {
+    return putAll([...KEPT, ...ORPHANS]);
+  }
+
+  function refusal(unexplained: number): string {
+    return `Storage not claimed, nothing deleted: files in it that this database does not reference: ${unexplained}`;
   }
 
   beforeEach(async () => {
@@ -309,19 +320,91 @@ describe('StorageCleanupService', () => {
     },
   );
 
-  it('claims an unmarked bucket first, and deletes on the next run', async () => {
-    await fill();
+  it('claims an unmarked bucket, then deletes its later orphans', async () => {
+    await putAll([...REFERENCED, 'templates/preview.png']);
     unmark();
     await expectNothingDeleted(1);
     expect(marker()).toBe(IDENTITY);
     expect(logs.log).toHaveBeenCalledExactlyOnceWith(
       'Storage claimed by this database, nothing deleted until the next run',
     );
+    await fill();
     await service.run();
     const cleaned = keys();
     expect(cleaned).toEqual([...KEPT].sort());
     await service.run();
     expect(keys()).toEqual(cleaned);
+  });
+
+  it('does not claim a bucket that also holds the files of another database', async () => {
+    await putAll(REFERENCED);
+    await putAll([
+      'portfolios/1/avatar-theirs.png',
+      'portfolios/1/projects/zyxwvuts87654321/bundle-theirs/index.html',
+      'portfolios/2/avatar-theirs.png',
+    ]);
+    unmark();
+    await expectNothingDeleted();
+    expect(marker()).toBeUndefined();
+    expect(logs.warn.mock.calls).toEqual([[refusal(3)], [refusal(3)]]);
+    expect(logged()).not.toMatch(/aaaa|portfolios/);
+  });
+
+  it.each([
+    ['a recent file', 'portfolios/1/avatar-new.png', RECENT],
+    ['a file of an unknown name', 'portfolios/1/notes.txt', OLD],
+    ['a file under an unreadable key', 'portfolios/abc/avatar-odd.png', OLD],
+    ['a folder of its own bundle name', `${PROJECT}/bundle-used-not/a`, OLD],
+  ])('does not claim while %s is unexplained', async (_case, key, date) => {
+    await putAll(REFERENCED);
+    await put(key, date);
+    unmark();
+    await expectNothingDeleted();
+    expect(marker()).toBeUndefined();
+    expect(logs.warn).toHaveBeenCalledWith(refusal(1));
+    storage.objects.delete(key);
+    await service.run();
+    expect(marker()).toBe(IDENTITY);
+  });
+
+  it('counts every unexplained file, over the cap of one run', async () => {
+    const unexplained = MAX_ORPHANS_PER_RUN + 3;
+    await putAll(REFERENCED);
+    for (let index = 0; index < unexplained; index += 1) {
+      await put(`portfolios/2/file-${index}`);
+    }
+    unmark();
+    await expectNothingDeleted(1);
+    expect(marker()).toBeUndefined();
+    expect(logs.warn).toHaveBeenCalledExactlyOnceWith(refusal(unexplained));
+  });
+
+  it.each([
+    [
+      'the second listing fails',
+      () => Promise.reject<never>(new StorageUnavailableException()),
+    ],
+    [
+      'the service stops during the second listing',
+      () => {
+        void service.onModuleDestroy();
+        return Promise.resolve();
+      },
+    ],
+  ])('does not claim when %s', async (_case, interrupt) => {
+    await putAll(REFERENCED);
+    unmark();
+    const list = storage.listObjects.bind(storage);
+    const listing = vi
+      .spyOn(storage, 'listObjects')
+      .mockImplementationOnce(list)
+      .mockImplementationOnce(async function* (prefix) {
+        await interrupt();
+        yield* list(prefix);
+      });
+    await service.run();
+    expect(listing).toHaveBeenCalledTimes(2);
+    expect(marker()).toBeUndefined();
   });
 
   it('does not claim a foreign bucket with the same portfolio ids', async () => {
@@ -391,7 +474,7 @@ describe('StorageCleanupService', () => {
   });
 
   it('lets one of two databases claiming at once proceed', async () => {
-    await fill();
+    await putAll(REFERENCED);
     unmark();
     const other = new StorageCleanupService(
       {
@@ -402,7 +485,8 @@ describe('StorageCleanupService', () => {
       () => NOW,
     );
     await Promise.all([service.run(), other.run()]);
-    expect(keys()).toEqual([...KEPT, ...ORPHANS].sort());
+    expect(keys()).toEqual([...REFERENCED].sort());
+    await fill();
     const winner = marker() === IDENTITY ? service : other;
     const loser = winner === service ? other : service;
     const remove = vi.spyOn(storage, 'deleteMany');
@@ -470,6 +554,9 @@ describe('StorageCleanupService', () => {
       'the claim',
       () => {
         unmark();
+        [...ORPHANS, ...KEPT.slice(REFERENCED.length)].forEach((key) =>
+          storage.objects.delete(key),
+        );
         return vi.spyOn(storage, 'upload').mockImplementation(unanswered);
       },
     ],
@@ -482,6 +569,7 @@ describe('StorageCleanupService', () => {
     async (_case, silence) => {
       await fill();
       const silenced = silence();
+      const before = keys();
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
       void service.run();
       await vi.waitFor(() => expect(silenced).toHaveBeenCalled());
@@ -491,7 +579,7 @@ describe('StorageCleanupService', () => {
       expect(closed).toBe(false);
       await vi.advanceTimersByTimeAsync(STORAGE_TIMEOUT_MS);
       await closing;
-      expect(keys()).toEqual([...KEPT, ...ORPHANS].sort());
+      expect(keys()).toEqual(before);
     },
   );
 });

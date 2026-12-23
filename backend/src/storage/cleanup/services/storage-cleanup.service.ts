@@ -42,18 +42,16 @@ function parseKey(key: string): StoredFile | null {
     : null;
 }
 
-function isOrphan(
-  { key, name }: StoredFile,
-  references: string[] | undefined,
-): boolean {
-  if (references === undefined) {
-    return true;
-  }
+function isReferenced({ key }: StoredFile, references: string[] = []): boolean {
+  return references.some(
+    (reference) => key === reference || key.startsWith(`${reference}/`),
+  );
+}
+
+function isOrphan(file: StoredFile, references: string[] | undefined): boolean {
   return (
-    KNOWN_NAME.test(name) &&
-    !references.some(
-      (reference) => key === reference || key.startsWith(`${reference}/`),
-    )
+    references === undefined ||
+    (KNOWN_NAME.test(file.name) && !isReferenced(file, references))
   );
 }
 
@@ -187,14 +185,60 @@ export class StorageCleanupService
         'Storage not claimed, nothing deleted: playable bundles of this database are missing from it',
       );
     } else {
-      await withTimeLimit(
-        this.storage.upload(MARKER_KEY, Buffer.from(identity), 'text/plain'),
-      );
-      this.logger.log(
-        'Storage claimed by this database, nothing deleted until the next run',
-      );
+      await this.claim(identity);
     }
     return false;
+  }
+
+  private async claim(identity: string): Promise<void> {
+    const unexplained = await this.countUnexplained();
+    if (unexplained === null) {
+      return;
+    }
+    if (unexplained > 0) {
+      this.logger.warn(
+        `Storage not claimed, nothing deleted: files in it that this database does not reference: ${unexplained}`,
+      );
+      return;
+    }
+    await withTimeLimit(
+      this.storage.upload(MARKER_KEY, Buffer.from(identity), 'text/plain'),
+    );
+    this.logger.log(
+      'Storage claimed by this database, nothing deleted until the next run',
+    );
+  }
+
+  private async countUnexplained(): Promise<number | null> {
+    let unexplained = 0;
+    let batch: StoredFile[] = [];
+    const sort = async () => {
+      if (batch.length > 0) {
+        const references = await this.findReferences(batch);
+        unexplained += batch.filter(
+          (file) => !isReferenced(file, references.get(file.portfolioId)),
+        ).length;
+      }
+      batch = [];
+    };
+
+    const objects = eachWithinTimeLimit(this.storage.listObjects(ROOT));
+    for await (const { key } of objects) {
+      if (this.stopping) {
+        return null;
+      }
+      const file = parseKey(key);
+      if (file === null) {
+        unexplained += 1;
+        continue;
+      }
+      batch.push(file);
+      if (batch.length === CLEANUP_BATCH_SIZE) {
+        await sort();
+      }
+    }
+    await sort();
+    return unexplained;
   }
 
   private async readMarker(): Promise<string | null> {
@@ -265,10 +309,14 @@ export class StorageCleanupService
     return orphans;
   }
 
-  private async keepOrphans(files: StoredFile[]): Promise<StoredFile[]> {
-    const references = await this.references.findReferences([
+  private findReferences(files: StoredFile[]): Promise<Map<number, string[]>> {
+    return this.references.findReferences([
       ...new Set(files.map(({ portfolioId }) => portfolioId)),
     ]);
+  }
+
+  private async keepOrphans(files: StoredFile[]): Promise<StoredFile[]> {
+    const references = await this.findReferences(files);
     return files.filter((file) =>
       isOrphan(file, references.get(file.portfolioId)),
     );
