@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Profile } from '#api/profile'
@@ -226,7 +226,7 @@ describe('ProfilePage profile section', () => {
     expect(writes(calls)).toEqual([PATCH])
     expect(bodies).toEqual([{ headline: { en: 'Developer' }, location: null }])
     expect(input(identity.location)).toHaveValue('')
-    expect(beforeUnload()).toBe(false)
+    await waitFor(() => expect(beforeUnload()).toBe(false))
   })
 
   it('shows what the server kept', async () => {
@@ -795,6 +795,6 @@ describe('ProfilePage unsaved changes', () => {
     await screen.findByRole('link', { name: texts.login.signIn })
     expect(address()).toBe('/login?redirect=%2Fprofile')
     expect(leaveDialog()).not.toBeInTheDocument()
-    expect(beforeUnload()).toBe(false)
+    await waitFor(() => expect(beforeUnload()).toBe(false))
   })
 })
