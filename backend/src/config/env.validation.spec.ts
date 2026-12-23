@@ -7,7 +7,13 @@ function validConfig(): Record<string, unknown> {
     APP_ORIGIN: 'https://app.example.org',
     SITE_ORIGIN: 'https://example.org',
     PROJECTS_ORIGIN: 'https://example-projects.net',
+    DB_HOST: 'database',
+    DB_USERNAME: 'portfolios',
+    DB_DATABASE: 'portfolios',
     DB_PASSWORD: 'db-password-from-a-vault',
+    MINIO_ENDPOINT: 'storage',
+    MINIO_ACCESS_KEY: 'portfolios',
+    MINIO_BUCKET: 'portfolios',
     MINIO_SECRET_KEY: 'storage-secret-from-a-vault',
     JWT_ACCESS_SECRET: 'a'.repeat(32),
     JWT_REFRESH_SECRET: 'b'.repeat(32),
@@ -38,7 +44,13 @@ describe('validateEnvironment', () => {
     'APP_ORIGIN',
     'SITE_ORIGIN',
     'PROJECTS_ORIGIN',
+    'DB_HOST',
+    'DB_USERNAME',
+    'DB_DATABASE',
     'DB_PASSWORD',
+    'MINIO_ENDPOINT',
+    'MINIO_ACCESS_KEY',
+    'MINIO_BUCKET',
     'MINIO_SECRET_KEY',
     'JWT_ACCESS_SECRET',
     'JWT_REFRESH_SECRET',
@@ -61,6 +73,26 @@ describe('validateEnvironment', () => {
       expect(problemsFor({ EXAMPLE_PORTFOLIO: value })).toEqual([
         'EXAMPLE_PORTFOLIO: must be a valid username',
       ]);
+    },
+  );
+
+  it.each(['PORT', 'DB_PORT', 'MINIO_PORT'])(
+    'accepts an absent or valid %s',
+    (key) => {
+      for (const value of [undefined, '', '1', '3000', '65535']) {
+        expect(problemsFor({ [key]: value })).toEqual([]);
+      }
+    },
+  );
+
+  it.each(['PORT', 'DB_PORT', 'MINIO_PORT'])(
+    'refuses an invalid %s without printing it',
+    (key) => {
+      for (const value of ['0', '65536', '-1', '80.5', 'http', '0x50']) {
+        expect(problemsFor({ [key]: value })).toEqual([
+          `${key}: must be an integer from 1 to 65535`,
+        ]);
+      }
     },
   );
 

@@ -60,6 +60,33 @@ pnpm run build
 
 The e2e tests need the Docker Compose services. They use their own `<DB_DATABASE>_test` database and `<MINIO_BUCKET>-test` bucket.
 
+## Docker images
+
+Two images, built from the repository root:
+
+- `backend/Dockerfile`: the server (API, portfolios and playable projects), with the templates and the platform files. It listens on port 3000 and runs as `node`.
+- `frontend/Dockerfile`: the dashboard, served by nginx on port 8080 as a non-root user. `/api/` is forwarded to the server at `BACKEND_URL` (default `http://backend:3000`). `APP_NAME` and `SITE_ORIGIN` are built into it and are required as build arguments.
+
+```bash
+docker build -f backend/Dockerfile -t nidfolio-backend .
+docker build -f frontend/Dockerfile -t nidfolio-frontend \
+  --build-arg APP_NAME=Nidfolio --build-arg SITE_ORIGIN=https://example.org .
+```
+
+The server requires `APP_NAME`, `APP_ORIGIN`, `SITE_ORIGIN`, `PROJECTS_ORIGIN`, `DB_HOST`, `DB_USERNAME`, `DB_PASSWORD`, `DB_DATABASE`, `MINIO_ENDPOINT`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `MINIO_BUCKET`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`. `PORT`, `DB_PORT`, `MINIO_PORT`, `MINIO_USE_SSL` and `TRUST_PROXY_HOPS` are optional. See `.env.example`. The images run in production mode, where `PROJECTS_ORIGIN` must be on another domain name.
+
+The server applies the pending migrations before it listens. If one fails, or if a variable is missing, the container stops with an error.
+
+Behind the dashboard image, API requests cross one more proxy: add `1` to `TRUST_PROXY_HOPS` (`2` behind a Cloudflare Tunnel and this image).
+
+To test both images against a throwaway database and storage (needs Docker, Node, `pnpm install`, `curl` and `openssl`):
+
+```bash
+.github/scripts/smoke-images.sh nidfolio-backend nidfolio-frontend
+```
+
+CI builds and tests the images on every pull request and push. Only a push to `main` publishes them, once every job has passed, as `ghcr.io/<owner>/<repository>-backend` and `-frontend` (`linux/amd64`), tagged `sha-<commit>` and `<version>`. A published version tag is never overwritten. The publication needs the repository variables `APP_NAME` and `SITE_ORIGIN`.
+
 ## Structure
 
 - `backend/`: NestJS API, portfolio rendering and playable projects.

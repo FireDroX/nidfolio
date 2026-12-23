@@ -8,6 +8,17 @@ const MIN_SIGNING_SECRET_LENGTH = 32;
 
 const ORIGIN_KEYS = ['APP_ORIGIN', 'SITE_ORIGIN', 'PROJECTS_ORIGIN'] as const;
 
+const CONNECTION_KEYS = [
+  'DB_HOST',
+  'DB_USERNAME',
+  'DB_DATABASE',
+  'MINIO_ENDPOINT',
+  'MINIO_ACCESS_KEY',
+  'MINIO_BUCKET',
+] as const;
+
+const PORT_KEYS = ['PORT', 'DB_PORT', 'MINIO_PORT'] as const;
+
 function readValue(config: RawEnvironment, key: string): string | undefined {
   const value = config[key];
   return typeof value === 'string' && value.trim() !== ''
@@ -59,6 +70,14 @@ function examplePortfolioProblems(config: RawEnvironment): string[] {
     : ['EXAMPLE_PORTFOLIO: must be a valid username'];
 }
 
+function portProblems(config: RawEnvironment, key: string): string[] {
+  const value = readValue(config, key);
+  return value === undefined ||
+    (/^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= 65535)
+    ? []
+    : [`${key}: must be an integer from 1 to 65535`];
+}
+
 function originProblems(config: RawEnvironment, key: string): string[] {
   const value = readValue(config, key);
   if (value === undefined) {
@@ -102,6 +121,8 @@ export function validateEnvironment(config: RawEnvironment): RawEnvironment {
     ...requiredValue(config, 'APP_NAME'),
     ...invalidOrigins,
     ...(invalidOrigins.length === 0 ? originSeparationProblems(config) : []),
+    ...CONNECTION_KEYS.flatMap((key) => requiredValue(config, key)),
+    ...PORT_KEYS.flatMap((key) => portProblems(config, key)),
     ...requiredSecret(config, 'DB_PASSWORD'),
     ...requiredSecret(config, 'MINIO_SECRET_KEY'),
     ...signingSecretProblems(config, 'JWT_ACCESS_SECRET'),
