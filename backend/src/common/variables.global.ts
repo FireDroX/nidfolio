@@ -72,6 +72,10 @@ export const CONTACT_EMAIL_PATTERN =
 
 export const AVAILABILITY_DATE_PATTERN = /^20\d{2}-\d{2}-\d{2}$/;
 
+export const PATH_DATE_PATTERN = /^(?:19|20)\d{2}-\d{2}-\d{2}$/;
+
+export const ITEM_ID_PATTERN = /^[1-9]\d{0,9}$/;
+
 export const SITE_ROUTE = '_site';
 
 export const PROJECTS_ROUTE = '_projects';

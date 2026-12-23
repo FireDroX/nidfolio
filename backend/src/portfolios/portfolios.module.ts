@@ -6,27 +6,49 @@ import { Link } from './entities/link.entity.js';
 import { PathStep } from './entities/path-step.entity.js';
 import { Portfolio } from './entities/portfolio.entity.js';
 import { Skill } from './entities/skill.entity.js';
+import { PathStepsController } from './path-steps.controller.js';
+import { TypeOrmPathStepRepository } from './persistence/typeorm.path-step.repository.js';
 import { TypeOrmPortfolioRepository } from './persistence/typeorm.portfolio.repository.js';
+import { TypeOrmSkillRepository } from './persistence/typeorm.skill.repository.js';
 import { PortfoliosController } from './portfolios.controller.js';
 import { ProfileController } from './profile.controller.js';
+import { PathStepsService } from './services/path-steps.service.js';
 import { PortfoliosService } from './services/portfolios.service.js';
 import { ProfileService } from './services/profile.service.js';
+import { SkillsService } from './services/skills.service.js';
+import { SkillsController } from './skills.controller.js';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([Portfolio, Link, PathStep, Skill]),
     TemplatesModule,
   ],
-  controllers: [PortfoliosController, ProfileController],
+  controllers: [
+    PortfoliosController,
+    ProfileController,
+    PathStepsController,
+    SkillsController,
+  ],
   providers: [
     PortfoliosService,
     ProfileService,
+    PathStepsService,
+    SkillsService,
     { provide: 'PortfoliosRepository', useClass: TypeOrmPortfolioRepository },
+    { provide: 'PathStepsRepository', useClass: TypeOrmPathStepRepository },
+    { provide: 'SkillsRepository', useClass: TypeOrmSkillRepository },
   ],
   exports: [PortfoliosService],
 })
 export class PortfoliosModule implements NestModule {
   configure(consumer: MiddlewareConsumer): void {
-    consumer.apply(noStore).forRoutes(PortfoliosController, ProfileController);
+    consumer
+      .apply(noStore)
+      .forRoutes(
+        PortfoliosController,
+        ProfileController,
+        PathStepsController,
+        SkillsController,
+      );
   }
 }
