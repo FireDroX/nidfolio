@@ -35,12 +35,12 @@ export class StoredFileResponder {
       response.status(304).end();
       return;
     }
-    response.set('Content-Length', String(size));
     if (request.method === 'HEAD') {
-      response.end();
+      response.set('Content-Length', String(size)).end();
       return;
     }
     const stream = await this.storage.openStream(key);
+    response.set('Content-Length', String(size));
     await pipeline(stream, response).catch(() => response.destroy());
   }
 }

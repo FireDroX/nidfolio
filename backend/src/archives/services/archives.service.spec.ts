@@ -929,4 +929,30 @@ describe('ArchivesService', () => {
       expect(await workspace.leftovers()).toEqual([]);
     });
   });
+
+  describe('removal of a bundle', () => {
+    async function put(...keys: string[]) {
+      for (const key of keys) {
+        await storage.upload(key, Buffer.from('x'), 'text/plain');
+      }
+    }
+
+    it('deletes the files of this bundle only', async () => {
+      await put('a/bundle-1/index.html', 'a/bundle-1/js/a.js', 'a/bundle-10/b');
+      await service.remove('a/bundle-1');
+      expect([...storage.objects.keys()]).toEqual(['a/bundle-10/b']);
+    });
+
+    it('tries again, then logs without any name', async () => {
+      const listing = vi
+        .spyOn(storage, 'listKeys')
+        .mockRejectedValue(new Error('secret-name'));
+      const log = vi.spyOn(Logger.prototype, 'error').mockReturnValue();
+      await expect(service.remove('secret/bundle')).resolves.toBeUndefined();
+      expect(listing).toHaveBeenCalledTimes(3);
+      expect(log).toHaveBeenCalledExactlyOnceWith(
+        'The files of a discarded bundle could not be deleted',
+      );
+    });
+  });
 });

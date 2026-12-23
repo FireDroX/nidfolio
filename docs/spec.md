@@ -139,14 +139,17 @@ Toutes ces routes exigent une session, sinon 401. Le portfolio est toujours celu
 | `PATCH /api/portfolio/projects/<publicId>` | le projet modifié |
 | `PUT /api/portfolio/projects/order` avec `{projects: [<publicId>, …]}` | la liste dans le nouvel ordre |
 | `DELETE /api/portfolio/projects/<publicId>` | 204 |
+| `POST /api/portfolio/projects/bundle` (formulaire) | 201 et `{project, warnings}` : un projet jouable créé à partir d'un ZIP |
+| `PUT /api/portfolio/projects/<publicId>/bundle` (formulaire) | 200 et `{project, warnings}` : les fichiers jouables ajoutés ou remplacés |
+| `DELETE /api/portfolio/projects/<publicId>/bundle` | 204 : les fichiers jouables retirés |
 
 Un projet contient `publicId`, `slug`, `name`, `description`, `type`, `source`, `stack`, `contributors`, `repoUrl`, `demoUrl`, `url` (adresse de sa page), `playable` (il a des fichiers jouables), `published`, `featured`, `createdAt` et `updatedAt`.
 
 | Champ | Règle |
 |---|---|
-| `source` | obligatoire à la création, `link` seul ; non modifiable |
+| `source` | obligatoire sur `POST /api/portfolio/projects`, `link` seul ; `static` pour un projet créé à partir d'un ZIP ; ne change qu'au retrait des fichiers d'un projet `static` |
 | `name` | obligatoire à la création ; 1 à 120 caractères, pas seulement des espaces, sans caractère de contrôle |
-| `demoUrl` | adresse ; obligatoire à la création |
+| `demoUrl` | adresse ; obligatoire à la création d'un projet `link`, facultative avec un ZIP |
 | `repoUrl` | adresse, ou `null` |
 | `slug` | 1 à 60 caractères parmi `a-z`, `0-9` et `-`, sans trait d'union au début ni à la fin ; une majuscule est refusée |
 | `description` | `{fr, en}`, 5 000 caractères par langue, retours à la ligne permis ; `{}` par défaut |
@@ -169,10 +172,30 @@ Les espaces autour de `name` et des éléments de `stack` et `contributors` sont
 
 **Suppression.** La ligne est supprimée, puis les fichiers du projet sur le S3. Si le stockage est en panne, la réponse reste 204 et l'échec est journalisé.
 
+### Fichiers jouables
+
+**Formulaire.** `multipart/form-data`, avec une partie fichier `file`, l'archive ZIP (voir [ZIP](#sécurité)). Son nom et son type MIME annoncés sont ignorés. À la création, une partie texte `project` l'accompagne : un objet JSON de 64 Kio au plus, avec les champs et les règles du tableau ci-dessus sauf `source`, `name` obligatoire. Toute autre partie est refusée. `PUT` n'accepte que `file`.
+
+`warnings` est la liste `[{file, url}]` des adresses externes trouvées dans les fichiers : elles seront bloquées à l'exécution.
+
+**Source.** Un projet créé à partir d'un ZIP est `static`. Ajouter ou remplacer les fichiers d'un projet `link` ou `github` ne change pas sa source.
+
+**Retrait.** Un projet `static` avec une `demoUrl` devient `link`. Sans `demoUrl`, il n'aurait plus rien à montrer : le retrait est refusé (409) avec une explication. Retirer les fichiers d'un projet qui n'en a pas répond 204.
+
+**Quotas.** `plans.max_bundle_bytes` limite l'archive et sa taille décompressée. `plans.max_storage_bytes` limite la somme des tailles décompressées des projets du portfolio, masqués compris ; les images ne comptent pas. Un remplacement compte la nouvelle taille à la place de l'ancienne. Une archive trop grande est refusée pendant la réception, sans attendre la fin de l'envoi ; au-delà de la limite, le corps entier a 128 Kio de marge pour le reste du formulaire.
+
+**Un envoi à la fois** par compte : un second reçoit 409 tant que le premier n'est pas terminé. Un client qui s'en va pendant la réception libère la place.
+
+**Remplacement.** Les nouveaux fichiers vont sous une nouvelle clé, le projet bascule dessus en base, puis les anciens sont effacés. Une requête qui arrive pendant cette bascule reçoit la nouvelle version, jamais une 404. En cas de refus ou de panne, l'ancienne version reste jouable, et sa taille inchangée. Si la base ne confirme pas l'enregistrement, les nouveaux fichiers sont gardés : le nettoyage périodique effacera ceux qui ne servent pas.
+
+**Nettoyage périodique.** Il efface du S3, sous `portfolios/`, les fichiers qu'aucune ligne ne désigne : ceux des portfolios supprimés, et les avatars, images et dossiers de fichiers jouables remplacés. Il passe 10 minutes après le démarrage, puis toutes les 6 heures, un seul à la fois par base, 10 000 fichiers au plus par passage. Il ne touche ni aux fichiers de moins de 24 heures, ni à un fichier de nom inconnu d'un portfolio existant. Il ne supprime rien si le stockage contient un portfolio que la base n'a jamais créé, et s'arrête à la première erreur de la base ou du stockage.
+
 Une erreur a le corps `{error}`, avec `field` quand un champ est en cause :
-- 400 : champ inconnu, absent, trop long, de mauvais type ou de valeur refusée ; ordre incomplet ou étranger (`projects`).
+- 400 : champ inconnu, absent, trop long, de mauvais type ou de valeur refusée ; ordre incomplet ou étranger (`projects`) ; formulaire absent, incomplet ou mal formé ; archive refusée (`file`).
 - 404 : projet introuvable ; compte sans portfolio.
-- 409 : limite de projets atteinte (sans `field`) ; slug déjà utilisé, choisi ou tiré du nom (`slug`).
+- 409 : limite de projets atteinte, stockage plein, envoi déjà en cours, ou retrait des seuls fichiers d'un projet (sans `field`) ; slug déjà utilisé, choisi ou tiré du nom (`slug`).
+- 413 : archive, ou fichiers décompressés, au-delà de la limite de l'offre (`file`).
+- 429 : plus de 10 envois par minute depuis la même adresse.
 
 ## API du compte
 
@@ -323,7 +346,7 @@ Le nonce ne sert qu'au bloc de variables CSS écrit par la plateforme. Aucun coo
 - `GET /api/auth/me` décrit le compte (`id`, `email`, `role`, `plan`, `signInMethods` : `provider` et `login` de chaque connexion liée, sans l'identifiant numérique du fournisseur), `POST /api/auth/refresh` renouvelle l'accès, `POST /api/auth/logout` ferme toutes les sessions du compte, sur tous les appareils : le numéro `users.session_version` augmente et il est comparé à chaque requête, sans requête SQL en plus. Un jeton déjà révoqué, falsifié ou expiré ne ferme rien. Le compte est relu en base à chaque requête : supprimé, il reçoit 401 ; un changement de rôle s'applique aussitôt. Une panne de la base répond 500 : la session reste ouverte et les cookies sont gardés, à la déconnexion aussi, pour pouvoir réessayer.
 - Limite connue : pas de rotation du jeton de rafraîchissement ni de détection de réutilisation. Un jeton volé sans déconnexion sert au plus 7 jours après la connexion, durée jamais prolongée.
 - Toute requête d'écriture sur `/api` exige un en-tête `Origin` exactement égal à `APP_ORIGIN` : absent, `null` ou différent, y compris depuis un autre sous-domaine, elle reçoit 403. Aucune route `GET` ne modifie de données, sauf le retour de GitHub, protégé par `state`.
-- Débit limité par adresse IP : 300 requêtes par minute sur l'ensemble de `/api`, 20 pour la connexion, 60 pour la vérification d'un pseudo, 5 pour la suppression du compte, puis 429. L'IP reste en mémoire. `TRUST_PROXY_HOPS` donne le nombre de proxys devant le serveur (0 par défaut, 1 derrière un Cloudflare Tunnel) : seule l'adresse écrite par le proxy compte.
+- Débit limité par adresse IP : 300 requêtes par minute sur l'ensemble de `/api`, 20 pour la connexion, 60 pour la vérification d'un pseudo, 5 pour la suppression du compte, 10 pour l'envoi d'un projet (création et remplacement ensemble), puis 429. L'IP reste en mémoire. `TRUST_PROXY_HOPS` donne le nombre de proxys devant le serveur (0 par défaut, 1 derrière un Cloudflare Tunnel) : seule l'adresse écrite par le proxy compte.
 - Dashboard : `/login` est la seule page publique ; `/`, `/account` et la page 404 du dashboard, affichée pour toute autre adresse, demandent une session.
 - Dashboard : `/onboarding` (choix du pseudo, puis du modèle) demande une session. Sans portfolio, toute page du dashboard y mène, sauf la page du compte `/account`, et la navigation ne propose que ces deux pages ; avec un portfolio, elle n'est plus accessible et mène à `/`.
 - Sans session, une page du dashboard mène à `/login?redirect=<chemin>`, validé comme par le serveur ; `/login` y est en plus refusé, pour éviter une boucle. Après une déconnexion volontaire, l'adresse est `/login` seule.
@@ -341,14 +364,14 @@ Le nonce ne sert qu'au bloc de variables CSS écrit par la plateforme. Aucun coo
 - **Entrées refusées** : liens symboliques et fichiers spéciaux, entrées chiffrées, noms en double (casse et forme Unicode comprises), dossier et fichier du même nom, fichiers cachés (même règle que le service des fichiers). `__MACOSX` et `.DS_Store` sont ignorés.
 - **Extensions acceptées** (liste fermée, sans tenir compte de la casse) : `html htm css js mjs map` ; `png jpg jpeg gif webp avif apng svg ico bmp` ; `mp3 ogg oga opus wav m4a aac flac weba mid` ; `mp4 m4v webm ogv mov` ; `woff woff2 ttf otf eot` ; `json geojson webmanifest xml txt md csv tsv yaml yml vtt srt` ; `wasm` ; `bin data mem pck unityweb glb gltf obj mtl hdr ktx2 fnt atlas tmx tmj tsj glsl vert frag wgsl`. Tout autre fichier est refusé avec son nom. Le type MIME est déduit de l'extension par le serveur.
 - **`index.html`** est obligatoire à la racine. Si tout est dans un seul dossier, l'erreur le nomme et demande de compresser son contenu.
-- **Limites**, fournies par l'appelant : taille de l'archive, taille **réellement décompressée** (comptée pendant l'extraction, arrêt au premier dépassement, sans croire les tailles annoncées), nombre de fichiers (et quatre fois plus d'entrées au total), longueur des chemins en octets, 32 dossiers de profondeur au plus.
+- **Limites** : taille de l'archive et taille **réellement décompressée** (comptée pendant l'extraction, arrêt au premier dépassement, sans croire les tailles annoncées), toutes deux égales à `plans.max_bundle_bytes` ; 2 000 fichiers (et quatre fois plus d'entrées au total) ; chemins de 255 octets au plus ; 32 dossiers de profondeur au plus.
 - **Archive invalide** : illisible, tronquée, compression autre que « stocké » ou « deflate », taille ou CRC-32 différents de ceux annoncés, entrées dont les tailles compressées additionnées dépassent la taille de l'archive, champ supplémentaire ou commentaire d'une entrée de plus de 1 024 octets.
 - **Avertissements**, jamais de refus : les adresses externes chargées par les fichiers HTML et CSS (script, style, image, police, média), bloquées à l'exécution. Seuls les 2 premiers Mio de chaque fichier sont lus, 100 avertissements au plus.
 - **Écriture** : uniquement dans un dossier temporaire, sous des noms générés, effacé même en cas d'erreur. Rien n'est exécuté. Chaque envoi va dans un nouveau dossier `bundle-<aléatoire>` ; si un fichier échoue, tous ceux de l'archive sont supprimés du S3.
 
-**Quotas** : la base ne les bloque pas. Dans une transaction, verrouiller la ligne du portfolio (`SELECT … FOR UPDATE`), puis compter, puis insérer.
+**Quotas** : la base ne les bloque pas. Dans une transaction, verrouiller la ligne du portfolio (`SELECT … FOR UPDATE`), puis compter, puis insérer ou remplacer. Une vérification faite avant la réception d'un fichier n'est qu'un confort.
 
-**Vie privée** : pas d'IP, de user-agent ni de cookie dans les statistiques. Supprimer un compte efface ses lignes en cascade puis, une fois cette suppression validée en base, tous les fichiers S3 sous `portfolios/<id>/`. Si le stockage est en panne, le compte est supprimé quand même et l'échec est journalisé sans donnée personnelle ; les fichiers restants, qu'aucune ligne ne désigne plus, seront effacés par le nettoyage périodique à venir. Les images publiques peuvent rester jusqu'à 5 minutes dans le cache des navigateurs.
+**Vie privée** : pas d'IP, de user-agent ni de cookie dans les statistiques. Supprimer un compte efface ses lignes en cascade puis, une fois cette suppression validée en base, tous les fichiers S3 sous `portfolios/<id>/`. Si le stockage est en panne, le compte est supprimé quand même et l'échec est journalisé sans donnée personnelle ; les fichiers restants, qu'aucune ligne ne désigne plus, sont effacés par le [nettoyage périodique](#fichiers-jouables). Les images publiques peuvent rester jusqu'à 5 minutes dans le cache des navigateurs.
 
 ## Schéma de base
 

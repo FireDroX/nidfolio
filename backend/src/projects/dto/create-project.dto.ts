@@ -85,3 +85,15 @@ export const CREATE_PROJECT_SCHEMA = {
   required: ['source', 'name', 'demoUrl'],
   properties: { source: { enum: ['link'] }, ...PROJECT_PROPERTIES },
 };
+
+export type CreateBundleProjectDto = Omit<
+  CreateProjectDto,
+  'source' | 'demoUrl'
+> & { demoUrl?: string };
+
+export const CREATE_BUNDLE_PROJECT_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['name'],
+  properties: PROJECT_PROPERTIES,
+};

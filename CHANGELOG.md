@@ -2,6 +2,14 @@
 
 Versions follow `0.<n>.<ticket>`: one patch version per Jira ticket.
 
+## 0.2.13 — 2026-12-23
+
+- Upload a playable project through the API: send a ZIP of your static site to create a project, or add it to a project you already have. You are told which external addresses in your files will be blocked.
+- Replace a project's files at any time: visitors get the new version without a broken moment, and the old one stays online if anything goes wrong. You can also remove the files, unless they are all the project has to show.
+- Uploads follow your plan: 25 MB per project and 100 MB in total on the free plan.
+- Security: nobody can upload to or remove files from another account's project, and each account sends one upload at a time, at a limited rate.
+- Files that nothing uses any more, such as those of deleted accounts, are now cleared from storage automatically.
+
 ## 0.2.12 — 2026-12-23
 
 - Preview your portfolio through the API before publishing it: a private address shows every page, in both languages, with your images and playable projects, and can try a template or settings without saving them. It works for 15 minutes.

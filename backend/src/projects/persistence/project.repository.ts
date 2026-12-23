@@ -1,4 +1,5 @@
-import type { Project } from '../entities/project.entity.js';
+import type { Plan } from '../../plans/entities/plan.entity.js';
+import type { Project, ProjectSource } from '../entities/project.entity.js';
 
 export type NewProject = Pick<
   Project,
@@ -18,6 +19,16 @@ export type NewProject = Pick<
 
 export type ProjectChanges = Partial<Omit<NewProject, 'publicId' | 'source'>>;
 
+export interface Bundle {
+  key: string;
+  bytes: number;
+}
+
+export interface ReplacedBundle {
+  project: Project;
+  previousKey: string | null;
+}
+
 export interface ProjectRepository {
   findPublished(portfolioId: number): Promise<Project[]>;
   findPublishedByPublicId(publicId: string): Promise<Project | null>;
@@ -32,4 +43,20 @@ export interface ProjectRepository {
   ): Promise<Project>;
   reorder(portfolioId: number, publicIds: string[]): Promise<Project[]>;
   delete(portfolioId: number, publicId: string): Promise<void>;
+  findPlan(userId: number): Promise<Plan>;
+  createWithBundle(
+    portfolioId: number,
+    project: NewProject,
+    bundle: Bundle,
+  ): Promise<Project>;
+  replaceBundle(
+    portfolioId: number,
+    publicId: string,
+    bundle: Bundle,
+  ): Promise<ReplacedBundle>;
+  removeBundle(
+    portfolioId: number,
+    publicId: string,
+    sourceWithout: (current: Project) => ProjectSource,
+  ): Promise<string | null>;
 }

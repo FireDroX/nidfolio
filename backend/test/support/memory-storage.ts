@@ -3,12 +3,14 @@ import { Readable } from 'node:stream';
 import { StorageObjectNotFoundException } from '../../src/common/exceptions/storage/storage-object-not-found.exception.js';
 import type {
   StorageService,
+  StoredObjectEntry,
   StoredObjectStat,
 } from '../../src/storage/services/storage.service.js';
 
 export interface MemoryObject {
   content: Buffer;
   contentType: string;
+  lastModified?: Date;
 }
 
 export class MemoryStorage implements StorageService {
@@ -16,7 +18,11 @@ export class MemoryStorage implements StorageService {
   readonly sources: string[] = [];
 
   upload(key: string, file: Buffer, contentType: string): Promise<void> {
-    this.objects.set(key, { content: file, contentType });
+    this.objects.set(key, {
+      content: file,
+      contentType,
+      lastModified: new Date(),
+    });
     return Promise.resolve();
   }
 
@@ -51,6 +57,12 @@ export class MemoryStorage implements StorageService {
     return Promise.resolve(
       [...this.objects.keys()].filter((key) => key.startsWith(prefix)),
     );
+  }
+
+  async *listObjects(prefix: string): AsyncGenerator<StoredObjectEntry> {
+    for (const key of await this.listKeys(prefix)) {
+      yield { key, lastModified: this.objects.get(key)?.lastModified };
+    }
   }
 
   deleteMany(keys: string[]): Promise<void> {

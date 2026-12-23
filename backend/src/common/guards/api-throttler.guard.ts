@@ -6,6 +6,7 @@ import {
 } from '@nestjs/throttler';
 import type { Request } from 'express';
 import { ACCOUNT_DELETION_RATE_LIMIT } from '../decorators/account-deletion-rate-limit.decorator.js';
+import { PROJECT_UPLOAD_RATE_LIMIT } from '../decorators/project-upload-rate-limit.decorator.js';
 import { SIGN_IN_RATE_LIMIT } from '../decorators/sign-in-rate-limit.decorator.js';
 import { USERNAME_CHECK_RATE_LIMIT } from '../decorators/username-check-rate-limit.decorator.js';
 import { isApiRequest } from '../is-api-request.js';
@@ -17,6 +18,7 @@ export const RATE_LIMITS: ThrottlerModuleOptions = {
     { name: SIGN_IN_RATE_LIMIT, ttl: 60_000, limit: 20 },
     { name: USERNAME_CHECK_RATE_LIMIT, ttl: 60_000, limit: 60 },
     { name: ACCOUNT_DELETION_RATE_LIMIT, ttl: 60_000, limit: 5 },
+    { name: PROJECT_UPLOAD_RATE_LIMIT, ttl: 60_000, limit: 10 },
   ],
 };
 

@@ -7,18 +7,21 @@ import {
   Repository,
 } from 'typeorm';
 import { PortfolioNotFoundException } from '../../common/exceptions/portfolios/portfolio-not-found.exception.js';
-import { ProjectLimitReachedException } from '../../common/exceptions/projects/project-limit-reached.exception.js';
+import { BundleTooLargeException } from '../../common/exceptions/projects/bundle-too-large.exception.js';
 import { ProjectNotFoundException } from '../../common/exceptions/projects/project-not-found.exception.js';
 import { ProjectSlugTakenException } from '../../common/exceptions/projects/project-slug-taken.exception.js';
 import { InvalidRequestException } from '../../common/exceptions/validation/invalid-request.exception.js';
 import { Plan } from '../../plans/entities/plan.entity.js';
 import { Portfolio } from '../../portfolios/entities/portfolio.entity.js';
 import { User } from '../../users/entities/user.entity.js';
-import { Project } from '../entities/project.entity.js';
+import { Project, ProjectSource } from '../entities/project.entity.js';
+import { assertProjectPlace, assertStorageFits } from '../plan-limits.js';
 import {
+  Bundle,
   NewProject,
   ProjectChanges,
   ProjectRepository,
+  ReplacedBundle,
 } from './project.repository.js';
 
 const IN_ORDER = { position: 'ASC', id: 'ASC' } as const;
@@ -63,23 +66,8 @@ export class TypeOrmProjectRepository implements ProjectRepository {
 
   create(portfolioId: number, project: NewProject): Promise<Project> {
     return this.write(portfolioId, async (manager, { userId }) => {
-      const { plan } = await manager.findOneByOrFail(User, { id: userId });
-      const { maxProjects } = await manager.findOneByOrFail(Plan, {
-        code: plan,
-      });
-      const count = await manager.countBy(Project, { portfolioId });
-      if (maxProjects !== null && count >= maxProjects) {
-        throw new ProjectLimitReachedException();
-      }
-      const last = await manager.maximum(Project, 'position', { portfolioId });
-      const { identifiers } = await manager.insert(Project, {
-        ...project,
-        portfolioId,
-        position: last === null ? 0 : last + 1,
-      });
-      return manager.findOneByOrFail(Project, {
-        id: identifiers[0].id as number,
-      });
+      const plan = await this.findPlanWith(manager, userId);
+      return this.insert(manager, plan, { ...project, portfolioId });
     });
   }
 
@@ -124,6 +112,110 @@ export class TypeOrmProjectRepository implements ProjectRepository {
       const { id } = await this.findOwned(manager, portfolioId, publicId);
       await manager.delete(Project, id);
     });
+  }
+
+  findPlan(userId: number): Promise<Plan> {
+    return this.findPlanWith(this.repository.manager, userId);
+  }
+
+  createWithBundle(
+    portfolioId: number,
+    project: NewProject,
+    bundle: Bundle,
+  ): Promise<Project> {
+    return this.write(portfolioId, async (manager, { userId }) => {
+      const plan = await this.findPlanWith(manager, userId);
+      const others = await manager.findBy(Project, { portfolioId });
+      this.assertBundleFits(plan, others, bundle);
+      return this.insert(manager, plan, {
+        ...project,
+        portfolioId,
+        bundleKey: bundle.key,
+        bundleBytes: String(bundle.bytes),
+      });
+    });
+  }
+
+  replaceBundle(
+    portfolioId: number,
+    publicId: string,
+    bundle: Bundle,
+  ): Promise<ReplacedBundle> {
+    return this.write(portfolioId, async (manager, { userId }) => {
+      const plan = await this.findPlanWith(manager, userId);
+      const { id, bundleKey } = await this.findOwned(
+        manager,
+        portfolioId,
+        publicId,
+      );
+      const projects = await manager.findBy(Project, { portfolioId });
+      const others = projects.filter((other) => other.id !== id);
+      this.assertBundleFits(plan, others, bundle);
+      await manager.update(Project, id, {
+        bundleKey: bundle.key,
+        bundleBytes: String(bundle.bytes),
+      });
+      return {
+        project: await manager.findOneByOrFail(Project, { id }),
+        previousKey: bundleKey,
+      };
+    });
+  }
+
+  removeBundle(
+    portfolioId: number,
+    publicId: string,
+    sourceWithout: (current: Project) => ProjectSource,
+  ): Promise<string | null> {
+    return this.write(portfolioId, async (manager) => {
+      const project = await this.findOwned(manager, portfolioId, publicId);
+      if (project.bundleKey !== null) {
+        await manager.update(Project, project.id, {
+          source: sourceWithout(project),
+          bundleKey: null,
+          bundleBytes: '0',
+        });
+      }
+      return project.bundleKey;
+    });
+  }
+
+  private async findPlanWith(
+    manager: EntityManager,
+    userId: number,
+  ): Promise<Plan> {
+    const { plan } = await manager.findOneByOrFail(User, { id: userId });
+    return manager.findOneByOrFail(Plan, { code: plan });
+  }
+
+  private async insert(
+    manager: EntityManager,
+    plan: Plan,
+    project: NewProject &
+      Pick<Project, 'portfolioId'> &
+      Partial<Pick<Project, 'bundleKey' | 'bundleBytes'>>,
+  ): Promise<Project> {
+    const { portfolioId } = project;
+    assertProjectPlace(plan, await manager.countBy(Project, { portfolioId }));
+    const last = await manager.maximum(Project, 'position', { portfolioId });
+    const { identifiers } = await manager.insert(Project, {
+      ...project,
+      position: last === null ? 0 : last + 1,
+    });
+    return manager.findOneByOrFail(Project, {
+      id: identifiers[0].id as number,
+    });
+  }
+
+  private assertBundleFits(
+    plan: Plan,
+    others: Project[],
+    { bytes }: Bundle,
+  ): void {
+    if (bytes > Number(plan.maxBundleBytes)) {
+      throw new BundleTooLargeException();
+    }
+    assertStorageFits(plan, others, bytes);
   }
 
   private async findOwned(

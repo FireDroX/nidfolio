@@ -92,6 +92,13 @@ export class ArchivesService {
     }
   }
 
+  remove(key: string): Promise<void> {
+    return this.discard(
+      () => this.storage.listKeys(`${key}/`),
+      'The files of a discarded bundle could not be deleted',
+    );
+  }
+
   private async removeDirectory(directory: string): Promise<void> {
     try {
       await rm(directory, { recursive: true, force: true });
@@ -116,15 +123,21 @@ export class ArchivesService {
         );
       }
     } catch (error) {
-      await this.discard(attempted);
+      await this.discard(
+        () => attempted,
+        'The files of a failed upload could not be deleted',
+      );
       throw error;
     }
   }
 
-  private async discard(keys: string[]): Promise<void> {
+  private async discard(
+    findKeys: () => string[] | Promise<string[]>,
+    failure: string,
+  ): Promise<void> {
     for (let attempt = 1; attempt <= DELETE_ATTEMPTS; attempt += 1) {
       try {
-        await this.storage.deleteMany(keys);
+        await this.storage.deleteMany(await findKeys());
         return;
       } catch {
         if (attempt < DELETE_ATTEMPTS) {
@@ -132,6 +145,6 @@ export class ArchivesService {
         }
       }
     }
-    this.logger.error('The files of a failed upload could not be deleted');
+    this.logger.error(failure);
   }
 }
