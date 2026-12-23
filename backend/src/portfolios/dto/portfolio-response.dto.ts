@@ -10,4 +10,6 @@ export class PortfolioResponseDto {
   defaultLocale: Locale;
   url: string;
   template: TemplateResponseDto;
+  config: Record<string, unknown>;
+  firstPublishedAt: string | null;
 }

@@ -16,7 +16,6 @@ import { ProjectsService } from '../projects/services/projects.service.js';
 import { SiteExceptionFilter } from './filters/site-exception.filter.js';
 import {
   ASSET_CACHE_CONTROL,
-  MEDIA_CACHE_CONTROL,
   PAGE_CACHE_CONTROL,
   VERSIONED_ASSET_CACHE_CONTROL,
 } from './rendering.constants.js';
@@ -69,7 +68,7 @@ export class SiteAssetsController {
     @Res() response: Response,
   ): Promise<void> {
     const { avatarKey } = await this.portfolios.getPublished(username);
-    await this.images.send(request, response, avatarKey, MEDIA_CACHE_CONTROL);
+    await this.images.send(request, response, avatarKey, PAGE_CACHE_CONTROL);
   }
 
   @Get('projects/:publicId/image')

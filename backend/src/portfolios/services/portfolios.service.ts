@@ -1,16 +1,23 @@
 import { Inject, Injectable } from '@nestjs/common';
+import {
+  IncompletePortfolioException,
+  type MissingToPublish,
+} from '../../common/exceptions/portfolios/incomplete-portfolio.exception.js';
 import { InvalidConfigException } from '../../common/exceptions/portfolios/invalid-config.exception.js';
 import { InvalidUsernameException } from '../../common/exceptions/portfolios/invalid-username.exception.js';
 import { PortfolioNotFoundException } from '../../common/exceptions/portfolios/portfolio-not-found.exception.js';
+import { PortfolioSuspendedException } from '../../common/exceptions/portfolios/portfolio-suspended.exception.js';
 import { ReservedUsernameException } from '../../common/exceptions/portfolios/reserved-username.exception.js';
 import { InvalidPortfolioConfigException } from '../../common/exceptions/rendering/invalid-portfolio-config.exception.js';
 import { parsePortfolioConfig } from '../../rendering/theme/theme.validator.js';
 import type { Template } from '../../templates/entities/template.entity.js';
 import { TemplatesService } from '../../templates/services/templates.service.js';
 import type { User } from '../../users/entities/user.entity.js';
+import { CONFIG_MAX_LENGTH } from '../appearance.constants.js';
 import type { UsernameStatus } from '../dto/username-availability-response.dto.js';
 import type { Portfolio } from '../entities/portfolio.entity.js';
 import type {
+  PortfolioChanges,
   PortfolioContent,
   PortfolioRepository,
 } from '../persistence/portfolio.repository.js';
@@ -33,7 +40,21 @@ export interface Appearance {
   config: Record<string, unknown> | null;
 }
 
+function isTooLong(config: Record<string, unknown>): boolean {
+  try {
+    return JSON.stringify(config).length > CONFIG_MAX_LENGTH;
+  } catch (error) {
+    if (error instanceof RangeError) {
+      return true;
+    }
+    throw error;
+  }
+}
+
 function assertValidConfig(config: Record<string, unknown>): void {
+  if (isTooLong(config)) {
+    throw new InvalidConfigException();
+  }
   try {
     parsePortfolioConfig(config);
   } catch (error) {
@@ -42,6 +63,21 @@ function assertValidConfig(config: Record<string, unknown>): void {
     }
     throw error;
   }
+}
+
+function findMissing({
+  displayName,
+  headline,
+  defaultLocale,
+}: Portfolio): MissingToPublish[] {
+  const missing: MissingToPublish[] = [];
+  if (!displayName.trim()) {
+    missing.push('displayName');
+  }
+  if (!headline[defaultLocale]?.trim()) {
+    missing.push('headline');
+  }
+  return missing;
 }
 
 @Injectable()
@@ -111,6 +147,7 @@ export class PortfoliosService {
   async checkAppearance(
     plan: string,
     { template, config }: AppearanceRequest,
+    current: Template,
   ): Promise<Appearance> {
     if (config !== undefined) {
       assertValidConfig(config);
@@ -119,12 +156,73 @@ export class PortfoliosService {
       template:
         template === undefined
           ? null
-          : await this.templates.getUsable(template, plan),
+          : template === current.slug
+            ? current
+            : await this.templates.getUsable(template, plan),
       config: config ?? null,
     };
   }
 
+  async updateAppearance(
+    { id, plan }: User,
+    request: AppearanceRequest,
+  ): Promise<Portfolio> {
+    const portfolio = await this.getOwn(id);
+    const { template, config } = await this.checkAppearance(
+      plan,
+      request,
+      portfolio.template,
+    );
+    await this.portfolios.updateByUserId(id, () => ({
+      ...(config !== null && { config }),
+      ...(template !== null &&
+        template.id !== portfolio.template.id && { templateId: template.id }),
+    }));
+    return this.getOwn(id);
+  }
+
+  publish(userId: number): Promise<Portfolio> {
+    return this.changeStatus(userId, (current) => {
+      if (current.status === 'published') {
+        return {};
+      }
+      const missing = findMissing(current);
+      if (missing.length > 0) {
+        throw new IncompletePortfolioException(missing);
+      }
+      return {
+        status: 'published',
+        firstPublishedAt: current.firstPublishedAt ?? new Date(),
+      };
+    });
+  }
+
+  unpublish(userId: number): Promise<Portfolio> {
+    return this.changeStatus(userId, ({ status }) =>
+      status === 'draft' ? {} : { status: 'draft' },
+    );
+  }
+
   getContent(portfolioId: number): Promise<PortfolioContent> {
     return this.portfolios.findContent(portfolioId);
+  }
+
+  private async changeStatus(
+    userId: number,
+    decide: (current: Portfolio) => PortfolioChanges,
+  ): Promise<Portfolio> {
+    const portfolio = await this.portfolios.updateByUserId(
+      userId,
+      (current) => {
+        if (current.status === 'suspended') {
+          throw new PortfolioSuspendedException();
+        }
+        return decide(current);
+      },
+    );
+    if (portfolio === null) {
+      throw new PortfolioNotFoundException();
+    }
+    return this.getOwn(userId);
   }
 }

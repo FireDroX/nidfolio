@@ -94,6 +94,9 @@ export class Portfolio {
   @Column({ type: 'json' })
   config: Record<string, unknown>;
 
+  @Column({ name: 'first_published_at', type: 'datetime', nullable: true })
+  firstPublishedAt: Date | null;
+
   @CreateDateColumn({ name: 'created_at', type: 'datetime' })
   createdAt: Date;
 

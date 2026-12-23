@@ -13,6 +13,6 @@ export class TemplatesController {
   @Get()
   async list(@CurrentAccount() account: User): Promise<TemplateResponseDto[]> {
     const templates = await this.templates.findUsable(account.plan);
-    return templates.map(({ slug, name }) => ({ slug, name }));
+    return templates.map((template) => this.templates.describe(template));
   }
 }

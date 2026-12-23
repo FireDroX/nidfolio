@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   InternalServerErrorException,
   Logger,
 } from '@nestjs/common';
@@ -78,6 +79,27 @@ describe('HttpExceptionFilter', () => {
       { error: 'Invalid field', field: 'username' },
     ]);
   });
+
+  it('lists what is missing', () => {
+    const exception = new ConflictException({
+      message: 'Not ready',
+      missing: ['headline'],
+    });
+    expect(answer(exception)).toEqual([
+      409,
+      { error: 'Not ready', missing: ['headline'] },
+    ]);
+  });
+
+  it.each(['headline', ['headline', 42]])(
+    'drops %j as a list of what is missing',
+    (missing) => {
+      const [, body] = answer(
+        new ConflictException({ message: 'Not ready', missing }),
+      );
+      expect(JSON.parse(JSON.stringify(body))).toEqual({ error: 'Not ready' });
+    },
+  );
 
   it.each([
     new BadRequestException({ message: 'Invalid field', field: 42 }),

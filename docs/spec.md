@@ -58,16 +58,21 @@ Toutes ces routes exigent une session, sinon 401. Un compte a au plus un portfol
 | Route | Réponse |
 |---|---|
 | `GET /api/portfolio/username-availability?username=…` | `{status}` : `available`, `invalid`, `reserved` ou `taken` (brouillons compris) |
-| `GET /api/templates` | `[{slug, name}]` : les seuls modèles que l'offre du compte permet de choisir |
+| `GET /api/templates` | `[{slug, name, defaults}]` : les seuls modèles que l'offre du compte permet de choisir |
 | `POST /api/portfolio` avec `{username, template}` (`template` = slug) | 201 et la description du portfolio |
 | `GET /api/portfolio` | la description du portfolio, ou 404 s'il n'existe pas |
+| `PATCH /api/portfolio/appearance` avec `{template, config}`, au moins l'un des deux | la description à jour |
+| `PUT /api/portfolio/publication` | publie, et donne la description à jour |
+| `DELETE /api/portfolio/publication` | repasse en brouillon, et donne la description à jour |
 | `GET /api/portfolio/profile` | le profil |
 | `PATCH /api/portfolio/profile` avec les seuls champs à changer | le profil à jour |
 | `PUT /api/portfolio/availability` avec `{lookingFor, availableFrom, durationMonths}` | le profil à jour |
 | `DELETE /api/portfolio/availability` | le profil, sans disponibilité |
 | `PUT /api/portfolio/links` avec `{links}` | le profil à jour |
 
-La description contient `username`, `status`, `displayName`, `headline`, `defaultLocale`, `url` (adresse publique) et `template` (`slug`, `name`).
+La description contient `username`, `status`, `displayName`, `headline`, `defaultLocale`, `url` (adresse publique), `template` (`slug`, `name`, `defaults`), `config` (les réglages enregistrés) et `firstPublishedAt` (date ISO 8601 de la première publication, ou `null`).
+
+`defaults` vaut `{mode, colors, fonts}`, lus dans le `theme.json` du modèle : les valeurs qui s'appliquent quand `config` ne les remplace pas. Il est aussi donné pour le modèle retiré d'un portfolio qui l'utilise déjà.
 
 Un modèle est au choix s'il est `available` et que son `min_plan` vaut `free` ou l'offre du compte.
 
@@ -76,6 +81,16 @@ Un portfolio naît en `draft`, donc invisible, avec le pseudo comme nom, la lang
 Une erreur a le corps `{error}`, avec `field` quand un champ est en cause :
 - 400 : champ inconnu, absent, trop long ou de mauvais type ; pseudo invalide ou réservé (`username`) ; modèle inconnu, retiré ou réservé à une autre offre (`template`, même message dans les trois cas).
 - 409 : pseudo déjà pris (`username`) ; compte qui a déjà un portfolio (sans `field`).
+
+### Apparence et publication
+
+Ces trois routes répondent 200 avec la description du portfolio, et 404 si le compte n'a pas de portfolio. Les deux routes de publication n'ont pas de corps.
+
+**Apparence.** `config` est le réglage complet, au format de `portfolio-config.schema.json` : il **remplace** celui enregistré, sans fusion, et `{"version": 1}` revient aux valeurs du modèle. Sans `config`, les réglages ne changent pas ; sans `template`, le modèle non plus. Changer de modèle ne modifie ni le contenu ni les réglages. Le modèle actuel est toujours accepté, même retiré ou réservé depuis à une autre offre ; une fois quitté, il n'est plus au choix. Des réglages invalides, ou de plus de 4 000 caractères une fois écrits en JSON compact, reçoivent 400 (`config`), un modèle indisponible 400 (`template`), et rien n'est enregistré, pas même la partie valide. Un portfolio suspendu garde le droit de changer d'apparence, comme de profil.
+
+**Publication.** Publier demande un nom et une accroche dans la langue par défaut, sinon 409 avec `{error, missing}`, où `missing` liste `displayName` et `headline`. Publier un portfolio déjà publié, ou dépublier un brouillon, ne change rien. Un portfolio suspendu ne peut ni être publié ni repasser en brouillon : 403 avec `{error: "This portfolio is suspended"}`. Dès la requête suivant la dépublication, ses pages, ses images et ses projets jouables répondent 404.
+
+**Date de première publication.** Elle est écrite à la première publication faite par l'API, puis jamais modifiée : dépublier et republier la garde. Elle n'est pas reconstituée : un portfolio déjà publié avant son ajout la garde vide tant qu'il reste publié.
 
 ### Profil, disponibilité et liens
 
@@ -154,7 +169,7 @@ Les autres refus répondent 400 avec le champ en cause dans `field`, et un champ
 
 | Champ | Contenu |
 |---|---|
-| `template` | slug d'un modèle au choix, comme à la création |
+| `template` | slug d'un modèle au choix, comme à la création ; le modèle actuel est toujours accepté |
 | `config` | réglages complets (`portfolio-config.schema.json`), qui remplacent ceux enregistrés, sans fusion |
 
 La réponse est 201 avec `{url, expiresAt}` : l'adresse `<SITE_ORIGIN>/_preview/<jeton>` et sa date de fin, au format ISO 8601. Un champ inconnu, un modèle indisponible (`template`) ou des réglages invalides (`config`) reçoivent 400, et aucun aperçu n'est créé. Un compte sans portfolio, ou dont le portfolio est suspendu, reçoit 404. Rien n'est écrit en base.
@@ -254,7 +269,7 @@ Les deux routes exigent une session, sinon 401, et portent toujours sur le compt
 | `DELETE /api/account` avec `{confirmation}` | 204 : le compte et ses fichiers sont effacés, les cookies de session aussi |
 
 **Archive**, dans cet ordre :
-- `data.json`, indenté : `exportedAt` ; `account` (`email`, `plan`, `role`, `createdAt`, `signInMethods` : `provider`, `providerUserId`, `login`) ; `portfolio`, `null` sans portfolio, sinon le profil, `template` (slug), `config`, `links`, `pathSteps`, `skills` et `projects`, non publiés compris. `avatar`, `image` et `files` donnent un chemin dans l'archive, ou `null`.
+- `data.json`, indenté : `exportedAt` ; `account` (`email`, `plan`, `role`, `createdAt`, `signInMethods` : `provider`, `providerUserId`, `login`) ; `portfolio`, `null` sans portfolio, sinon le profil, `template` (slug), `config`, `firstPublishedAt`, `links`, `pathSteps`, `skills` et `projects`, non publiés compris. `avatar`, `image` et `files` donnent un chemin dans l'archive, ou `null`.
 - `images/avatar.<ext>` et `images/projects/<publicId>.<ext>`.
 - `projects/<publicId>/…` : les fichiers des projets jouables.
 - `missing-files.json`, seulement si un fichier manque dans le stockage : la liste des chemins attendus dans l'archive. Un projet jouable sans aucun fichier y figure comme `projects/<publicId>/`.
@@ -291,7 +306,7 @@ Les parties interactives sont des composants de la plateforme, avec leur script 
 
 Les deux derniers ne servent qu'à la page des achievements. Un modèle qui fournit `achievements.liquid` les affiche tous les deux ; sinon la plateforme affiche sa page par défaut dans le `layout.liquid` du modèle.
 
-Les couleurs et polices sont des variables CSS communes à tous les modèles : `--bg`, `--surface`, `--ink`, `--muted`, `--accent`, `--font-display`, `--font-text`. La plateforme les écrit à partir de `theme.json`, puis des réglages de `portfolios.config`, validés par `portfolio-config.schema.json`.
+Les couleurs et polices sont des variables CSS communes à tous les modèles : `--bg`, `--surface`, `--ink`, `--muted`, `--accent`, `--font-display`, `--font-text`. La plateforme les écrit à partir de `theme.json`, puis des réglages de `portfolios.config`, validés par `portfolio-config.schema.json`. Le schéma n'accepte que des couleurs `#rrggbb` en minuscules et des valeurs prises dans des listes fermées : aucun réglage ne peut sortir de ce bloc de variables.
 
 Un modèle peut aussi ajuster `--pl-radius` (arrondi des composants) et `--pl-gutter` (marge latérale de la page des achievements par défaut, `1.25rem` sinon ; `0` si le modèle a déjà ses marges).
 
@@ -419,7 +434,7 @@ Le nonce ne sert qu'au bloc de variables CSS écrit par la plateforme. Aucun coo
 
 **Quotas** : la base ne les bloque pas. Dans une transaction, verrouiller la ligne du portfolio (`SELECT … FOR UPDATE`), puis compter, puis insérer ou remplacer. Une vérification faite avant la réception d'un fichier n'est qu'un confort.
 
-**Vie privée** : pas d'IP, de user-agent ni de cookie dans les statistiques. Supprimer un compte efface ses lignes en cascade puis, une fois cette suppression validée en base, tous les fichiers S3 sous `portfolios/<id>/`. Si le stockage est en panne, le compte est supprimé quand même et l'échec est journalisé sans donnée personnelle ; les fichiers restants, qu'aucune ligne ne désigne plus, sont effacés par le [nettoyage périodique](#fichiers-jouables). Les images publiques peuvent rester jusqu'à 5 minutes dans le cache des navigateurs.
+**Vie privée** : pas d'IP, de user-agent ni de cookie dans les statistiques. Supprimer un compte efface ses lignes en cascade puis, une fois cette suppression validée en base, tous les fichiers S3 sous `portfolios/<id>/`. Si le stockage est en panne, le compte est supprimé quand même et l'échec est journalisé sans donnée personnelle ; les fichiers restants, qu'aucune ligne ne désigne plus, sont effacés par le [nettoyage périodique](#fichiers-jouables). Les images d'un portfolio sont servies avec `Cache-Control: no-cache` : le navigateur les revalide à chaque affichage.
 
 ## Schéma de base
 

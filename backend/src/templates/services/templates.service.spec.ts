@@ -1,5 +1,7 @@
+import { InvalidTemplateException } from '../../common/exceptions/rendering/invalid-template.exception.js';
 import { UnavailableTemplateException } from '../../common/exceptions/templates/unavailable-template.exception.js';
 import type { Template } from '../entities/template.entity.js';
+import type { TemplateRegistryService } from './template-registry.service.js';
 import { TemplatesService } from './templates.service.js';
 
 function template(slug: string, minPlan = 'free', available = true): Template {
@@ -7,14 +9,45 @@ function template(slug: string, minPlan = 'free', available = true): Template {
 }
 
 describe('TemplatesService', () => {
-  const service = new TemplatesService({
-    findAll: () =>
-      Promise.resolve([
-        template('open'),
-        template('withdrawn', 'free', false),
-        template('paid', 'pro'),
-        template('withdrawn-paid', 'pro', false),
-      ]),
+  const getTheme = vi.fn();
+  const service = new TemplatesService(
+    {
+      findAll: () =>
+        Promise.resolve([
+          template('open'),
+          template('withdrawn', 'free', false),
+          template('paid', 'pro'),
+          template('withdrawn-paid', 'pro', false),
+        ]),
+    },
+    { getTheme } as unknown as TemplateRegistryService,
+  );
+
+  it('describes a template with the defaults of its theme', () => {
+    const defaults = {
+      mode: 'auto',
+      colors: { dark: { bg: '#000000' }, light: { bg: '#ffffff' } },
+      fonts: { display: 'inter', text: 'dm-mono' },
+    };
+    getTheme.mockReturnValue({ name: 'Theme name', ...defaults });
+    expect(
+      service.describe({
+        id: 3,
+        slug: 'withdrawn',
+        name: 'Withdrawn',
+        available: false,
+      } as Template),
+    ).toEqual({ slug: 'withdrawn', name: 'Withdrawn', defaults });
+    expect(getTheme).toHaveBeenCalledWith('withdrawn');
+  });
+
+  it('does not hide a template whose theme cannot be read', () => {
+    getTheme.mockImplementation(() => {
+      throw new InvalidTemplateException('open', 'theme.json is missing');
+    });
+    expect(() => service.describe(template('open'))).toThrow(
+      InvalidTemplateException,
+    );
   });
 
   it.each([
