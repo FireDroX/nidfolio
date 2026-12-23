@@ -2,12 +2,19 @@
 
 Versions follow `0.<n>.<ticket>`: one patch version per Jira ticket.
 
-## 0.2.13 — 2026-12-23
+## 0.2.14 — 2026-12-23
 
 - Dashboard: a new Profile page to edit your name, headline, introduction, location and public e-mail address, in French and, if you wish, in English. It says what visitors see when an English text is missing, shows the length limits and, on a published portfolio, reminds you that saving changes the site at once.
 - Dashboard: set what you are looking for, from when and for how long, or remove your availability.
 - Dashboard: add, remove and reorder your links with the mouse or the keyboard. Only `https` addresses are accepted, and the page explains why an address is refused.
 - Dashboard: a failed save keeps what you typed, and leaving the page or signing out with unsaved changes asks for confirmation first.
+
+## 0.2.13 — 2026-12-23
+
+- Manage your study and work path through the API: add the steps of your school, your jobs and what comes next, in French with an optional English version, then change, reorder or delete them. A step with no end date is shown as ongoing.
+- Manage your skills through the API, grouped by category and in the order you choose. The same skill cannot appear twice in a category.
+- A portfolio holds up to 30 steps, 100 skills and 20 technologies per step.
+- Security: nobody can read or change the steps and skills of another account.
 
 ## 0.2.12 — 2026-12-23
 

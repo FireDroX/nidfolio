@@ -110,6 +110,44 @@ Ces cinq routes répondent 200 avec le même profil complet, et 404 si le compte
 
 Les longueurs se comptent avant le retrait des espaces. Un refus répond 400 avec, dans `field`, le champ de premier niveau (`bio` pour un texte anglais trop long, `links` pour une adresse refusée), ou le nom de la clé inconnue ou absente. Un corps vide ou qui n'est pas un objet n'a pas de `field`.
 
+### Parcours et compétences
+
+Les étapes du parcours sont sous `/api/portfolio/path-steps`, les compétences sous `/api/portfolio/skills`. Les deux ont les mêmes six routes, qui répondent 404 si le compte n'a pas de portfolio.
+
+| Route | Réponse |
+|---|---|
+| `GET /api/portfolio/path-steps` | les étapes, dans l'ordre d'affichage |
+| `GET /api/portfolio/path-steps/:id` | une étape |
+| `POST /api/portfolio/path-steps` | 201 et l'étape, placée en dernier |
+| `PATCH /api/portfolio/path-steps/:id` avec les seuls champs à changer | l'étape à jour |
+| `PUT /api/portfolio/path-steps/order` avec `{pathSteps: [id, …]}` | la liste dans le nouvel ordre |
+| `DELETE /api/portfolio/path-steps/:id` | 204 |
+
+Pour les compétences, le corps de l'ordre est `{skills: [id, …]}`. Un élément est désigné par son `id` entier, toujours cherché dans le portfolio de la session : un identifiant mal formé, inconnu ou appartenant à un autre compte donne la même 404.
+
+**Étape.** La réponse est `{id, kind, title, place, startedOn, endedOn, description, stack}` ; `title` et `description` ont toujours les deux clés `fr` et `en`, `null` pour un texte absent.
+
+| Champ | Contenu |
+|---|---|
+| `kind` | `education`, `experience` ou `next` ; obligatoire |
+| `title` | `{fr, en}` avec au moins une clé, 120 caractères par langue, sans caractère de contrôle ; obligatoire, et non blanc dans la langue par défaut |
+| `place` | 1 à 120 caractères, non blanc, sans caractère de contrôle ; obligatoire |
+| `startedOn`, `endedOn` | date réelle `AAAA-MM-JJ`, de 1900 à 2099, ou `null` ; `endedOn` à `null` veut dire « en cours » |
+| `description` | `{fr, en}`, 2 000 caractères par langue, retours à la ligne acceptés ; `null` efface les deux |
+| `stack` | 20 technologies au plus, chacune de 1 à 40 caractères, non blanche, sans caractère de contrôle ; vide par défaut, remplacée en entier |
+
+Les textes suivent les règles du profil : espaces de début et de fin retirés, texte blanc ou `null` effacé, langue absente d'un `PATCH` inchangée. La date de fin ne peut pas précéder la date de début (`endedOn`), elles peuvent être égales ; un `PATCH` d'une seule date est comparé à l'autre date enregistrée.
+
+**Changement de langue par défaut.** La règle du titre ne s'applique qu'à la création et quand `title` est envoyé, sur le titre après fusion. Une étape sans titre dans la nouvelle langue par défaut reste donc modifiable, et la page affiche le titre de l'autre langue.
+
+**Compétence.** La réponse est `{id, category, name}`. Les deux textes sont obligatoires à la création, non blancs, sans caractère de contrôle, de 40 caractères au plus pour la catégorie et 30 pour le nom. Un nom ne figure qu'une fois par catégorie, sans distinction de casse ni d'accents (règle de la base) : 409 sur `name`, à la création comme à la modification.
+
+**Ordre.** La liste des compétences est plate : sur la page, les catégories apparaissent dans l'ordre de leur première compétence, et un seul ordre règle donc les catégories et leur contenu. Un nouvel élément va en dernier, et changer de catégorie garde la position. Un nouvel ordre doit contenir exactement les éléments du compte : un élément manquant, en double ou étranger donne 400 (`pathSteps` ou `skills`) et l'ordre ne change pas. Il est enregistré en une transaction, jamais à moitié.
+
+**Limites.** 30 étapes, 100 compétences et 20 technologies par étape. Ce sont des garde-fous, les mêmes pour toutes les offres ; au-delà, 400 avec la limite dans le message, et `field: "stack"` pour les technologies.
+
+Les autres refus répondent 400 avec le champ en cause dans `field`, et un champ inconnu est refusé. Un `PATCH` doit contenir au moins un champ.
+
 ## Aperçu privé
 
 `POST /api/portfolio/preview` montre le portfolio du compte, publié ou non, tel qu'il serait une fois publié. La route exige une session (401) et l'en-tête `Origin` (403). Le corps est facultatif et strict :

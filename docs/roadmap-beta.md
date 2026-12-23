@@ -38,8 +38,8 @@ Point de départ : la v1 (EPIC-1) affiche deux portfolios de démo, avec deux mo
 
 ## EPIC-7 : Mise en ligne et bêta
 - Images Docker sur GHCR, déploiement, trois origines derrière Cloudflare Tunnel, second domaine pour les projets avec sous-domaines génériques.
-- Sauvegarde automatique de la base et du S3 **hors du serveur**, avec un test de restauration.
-- Suivi des erreurs et de la disponibilité.
+- Sauvegarde de la base et du S3 par le serveur, pas par le projet, avec un test de restauration avant d'inviter les étudiants.
+- Suivi des erreurs du serveur, alertes sur Discord.
 - Inscription sur invitation, bouton de retour, mesure des étapes : inscrit, publié, lien partagé.
 
 ## Hors bêta : aucun ticket
