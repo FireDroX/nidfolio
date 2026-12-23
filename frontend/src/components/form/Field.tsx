@@ -1,0 +1,53 @@
+import { useId, type ReactNode } from 'react'
+import { Label } from '#components/ui/label'
+import { lengthError } from '#lib/length-error'
+import { texts } from '../../texts'
+
+export interface FieldControl {
+  id: string
+  'aria-describedby': string | undefined
+  'aria-invalid': boolean
+}
+
+interface FieldProps {
+  label: string
+  limit?: { value: string; max: number }
+  hint?: string
+  error?: string
+  children: (control: FieldControl) => ReactNode
+}
+
+export function Field({ label, limit, hint, error, children }: FieldProps) {
+  const id = useId()
+  const message = (limit && lengthError(limit.value, limit.max)) ?? error
+  const hintId = hint && `${id}-hint`
+  const counterId = limit && `${id}-counter`
+  const errorId = message && `${id}-error`
+  const describedBy = [hintId, counterId, errorId].filter(Boolean).join(' ')
+
+  return (
+    <div className="flex min-w-0 flex-col gap-1">
+      <Label htmlFor={id}>{label}</Label>
+      {children({
+        id,
+        'aria-describedby': describedBy || undefined,
+        'aria-invalid': Boolean(message),
+      })}
+      {hint && (
+        <p id={hintId} className="text-sm text-muted-foreground">
+          {hint}
+        </p>
+      )}
+      {limit && (
+        <p id={counterId} className="text-xs text-muted-foreground">
+          {texts.form.counter([...limit.value].length, limit.max)}
+        </p>
+      )}
+      {message && (
+        <p id={errorId} className="text-sm text-destructive">
+          {message}
+        </p>
+      )}
+    </div>
+  )
+}
