@@ -110,6 +110,44 @@ Ces cinq routes répondent 200 avec le même profil complet, et 404 si le compte
 
 Les longueurs se comptent avant le retrait des espaces. Un refus répond 400 avec, dans `field`, le champ de premier niveau (`bio` pour un texte anglais trop long, `links` pour une adresse refusée), ou le nom de la clé inconnue ou absente. Un corps vide ou qui n'est pas un objet n'a pas de `field`.
 
+### Parcours et compétences
+
+Les étapes du parcours sont sous `/api/portfolio/path-steps`, les compétences sous `/api/portfolio/skills`. Les deux ont les mêmes six routes, qui répondent 404 si le compte n'a pas de portfolio.
+
+| Route | Réponse |
+|---|---|
+| `GET /api/portfolio/path-steps` | les étapes, dans l'ordre d'affichage |
+| `GET /api/portfolio/path-steps/:id` | une étape |
+| `POST /api/portfolio/path-steps` | 201 et l'étape, placée en dernier |
+| `PATCH /api/portfolio/path-steps/:id` avec les seuls champs à changer | l'étape à jour |
+| `PUT /api/portfolio/path-steps/order` avec `{pathSteps: [id, …]}` | la liste dans le nouvel ordre |
+| `DELETE /api/portfolio/path-steps/:id` | 204 |
+
+Pour les compétences, le corps de l'ordre est `{skills: [id, …]}`. Un élément est désigné par son `id` entier, toujours cherché dans le portfolio de la session : un identifiant mal formé, inconnu ou appartenant à un autre compte donne la même 404.
+
+**Étape.** La réponse est `{id, kind, title, place, startedOn, endedOn, description, stack}` ; `title` et `description` ont toujours les deux clés `fr` et `en`, `null` pour un texte absent.
+
+| Champ | Contenu |
+|---|---|
+| `kind` | `education`, `experience` ou `next` ; obligatoire |
+| `title` | `{fr, en}` avec au moins une clé, 120 caractères par langue, sans caractère de contrôle ; obligatoire, et non blanc dans la langue par défaut |
+| `place` | 1 à 120 caractères, non blanc, sans caractère de contrôle ; obligatoire |
+| `startedOn`, `endedOn` | date réelle `AAAA-MM-JJ`, de 1900 à 2099, ou `null` ; `endedOn` à `null` veut dire « en cours » |
+| `description` | `{fr, en}`, 2 000 caractères par langue, retours à la ligne acceptés ; `null` efface les deux |
+| `stack` | 20 technologies au plus, chacune de 1 à 40 caractères, non blanche, sans caractère de contrôle ; vide par défaut, remplacée en entier |
+
+Les textes suivent les règles du profil : espaces de début et de fin retirés, texte blanc ou `null` effacé, langue absente d'un `PATCH` inchangée. La date de fin ne peut pas précéder la date de début (`endedOn`), elles peuvent être égales ; un `PATCH` d'une seule date est comparé à l'autre date enregistrée.
+
+**Changement de langue par défaut.** La règle du titre ne s'applique qu'à la création et quand `title` est envoyé, sur le titre après fusion. Une étape sans titre dans la nouvelle langue par défaut reste donc modifiable, et la page affiche le titre de l'autre langue.
+
+**Compétence.** La réponse est `{id, category, name}`. Les deux textes sont obligatoires à la création, non blancs, sans caractère de contrôle, de 40 caractères au plus pour la catégorie et 30 pour le nom. Un nom ne figure qu'une fois par catégorie, sans distinction de casse ni d'accents (règle de la base) : 409 sur `name`, à la création comme à la modification.
+
+**Ordre.** La liste des compétences est plate : sur la page, les catégories apparaissent dans l'ordre de leur première compétence, et un seul ordre règle donc les catégories et leur contenu. Un nouvel élément va en dernier, et changer de catégorie garde la position. Un nouvel ordre doit contenir exactement les éléments du compte : un élément manquant, en double ou étranger donne 400 (`pathSteps` ou `skills`) et l'ordre ne change pas. Il est enregistré en une transaction, jamais à moitié.
+
+**Limites.** 30 étapes, 100 compétences et 20 technologies par étape. Ce sont des garde-fous, les mêmes pour toutes les offres ; au-delà, 400 avec la limite dans le message, et `field: "stack"` pour les technologies.
+
+Les autres refus répondent 400 avec le champ en cause dans `field`, et un champ inconnu est refusé. Un `PATCH` doit contenir au moins un champ.
+
 ## Aperçu privé
 
 `POST /api/portfolio/preview` montre le portfolio du compte, publié ou non, tel qu'il serait une fois publié. La route exige une session (401) et l'en-tête `Origin` (403). Le corps est facultatif et strict :
@@ -356,12 +394,13 @@ Le nonce ne sert qu'au bloc de variables CSS écrit par la plateforme. Aucun coo
 - Limite connue : pas de rotation du jeton de rafraîchissement ni de détection de réutilisation. Un jeton volé sans déconnexion sert au plus 7 jours après la connexion, durée jamais prolongée.
 - Toute requête d'écriture sur `/api` exige un en-tête `Origin` exactement égal à `APP_ORIGIN` : absent, `null` ou différent, y compris depuis un autre sous-domaine, elle reçoit 403. Aucune route `GET` ne modifie de données, sauf le retour de GitHub, protégé par `state`.
 - Débit limité par adresse IP : 300 requêtes par minute sur l'ensemble de `/api`, 20 pour la connexion, 60 pour la vérification d'un pseudo, 5 pour la suppression du compte, 10 pour l'envoi d'un projet (création et remplacement ensemble), puis 429. L'IP reste en mémoire. `TRUST_PROXY_HOPS` donne le nombre de proxys devant le serveur (0 par défaut, 1 derrière un Cloudflare Tunnel) : seule l'adresse écrite par le proxy compte.
-- Dashboard : `/login` est la seule page publique ; `/`, `/account` et la page 404 du dashboard, affichée pour toute autre adresse, demandent une session.
+- Dashboard : `/login` est la seule page publique ; `/`, `/profile`, `/account` et la page 404 du dashboard, affichée pour toute autre adresse, demandent une session.
 - Dashboard : `/onboarding` (choix du pseudo, puis du modèle) demande une session. Sans portfolio, toute page du dashboard y mène, sauf la page du compte `/account`, et la navigation ne propose que ces deux pages ; avec un portfolio, elle n'est plus accessible et mène à `/`.
 - Sans session, une page du dashboard mène à `/login?redirect=<chemin>`, validé comme par le serveur ; `/login` y est en plus refusé, pour éviter une boucle. Après une déconnexion volontaire, l'adresse est `/login` seule.
 - Sur un 401, le dashboard renouvelle l'accès une fois puis rejoue la requête. Si la session est finie, il revient à `/login?redirect=<chemin>` avec un message ; une panne pendant le renouvellement ne déconnecte pas. Pendant une déconnexion, aucun renouvellement n'est lancé.
 - À chaque changement de page et au retour sur l'onglet, le dashboard revérifie le compte sans masquer la page ; une panne pendant cette vérification est ignorée.
 - Page du compte : elle affiche l'e-mail, l'offre et le compte GitHub lié, permet de télécharger ses données (quantité reçue affichée, sans pourcentage ; après un échec, ou 70 secondes sans rien recevoir, nouvel essai) et de supprimer le compte. La suppression se fait dans une boîte de dialogue qui liste ce qui sera effacé, propose d'abord l'export et n'active le bouton que si la confirmation est exacte. Après la suppression, le dashboard revient à `/login` avec un message final, et le bouton « retour » ne montre aucune donnée.
+- Page du profil `/profile` (avec un portfolio) : le profil, la disponibilité et les liens s'enregistrent séparément, avec les seuls champs modifiés pour le profil. Les champs français et anglais sont séparés, l'anglais étant annoncé comme facultatif quand la langue par défaut est le français. Les longueurs sont affichées et vérifiées avant l'envoi, les refus du serveur apparaissent sur leur champ, et après une panne la saisie reste en place. Les liens s'ajoutent, se suppriment et se réordonnent avec des boutons, et seules les adresses `https` sont acceptées. Quitter la page, fermer l'onglet ou se déconnecter avec des modifications non enregistrées demande confirmation ; une session finie redirige sans attendre. Sur un portfolio publié, la page rappelle que chaque enregistrement change le site tout de suite.
 
 **Projets jouables**
 - Une origine par projet, donc sans accès au site, à l'application ni aux autres projets.

@@ -2,7 +2,7 @@
 
 Versions follow `0.<n>.<ticket>`: one patch version per Jira ticket.
 
-## 0.2.13 — 2026-12-23
+## 0.2.15 — 2026-12-23
 
 - Upload a playable project through the API: send a ZIP of your static site to create a project, or add it to a project you already have. You are told which external addresses in your files will be blocked.
 - Replace a project's files at any time: visitors get the new version without a broken moment, and the old one stays online if anything goes wrong. You can also remove the files, unless they are all the project has to show.
@@ -10,6 +10,20 @@ Versions follow `0.<n>.<ticket>`: one patch version per Jira ticket.
 - Security: nobody can upload to or remove files from another account's project, and each account sends one upload at a time, at a limited rate.
 - Files that nothing uses any more, such as those of deleted accounts, are now cleared from storage automatically. Run the database migrations: the cleanup only deletes from a storage bucket that the database has first claimed as its own. A bucket holding files the database does not know is not claimed automatically (see `docs/spec.md`).
 - An upload is given up when a storage call gets no answer for a minute, or when its files are still not saved an hour after it began. The previous version stays online.
+
+## 0.2.14 — 2026-12-23
+
+- Dashboard: a new Profile page to edit your name, headline, introduction, location and public e-mail address, in French and, if you wish, in English. It says what visitors see when an English text is missing, shows the length limits and, on a published portfolio, reminds you that saving changes the site at once.
+- Dashboard: set what you are looking for, from when and for how long, or remove your availability.
+- Dashboard: add, remove and reorder your links with the mouse or the keyboard. Only `https` addresses are accepted, and the page explains why an address is refused.
+- Dashboard: a failed save keeps what you typed, and leaving the page or signing out with unsaved changes asks for confirmation first.
+
+## 0.2.13 — 2026-12-23
+
+- Manage your study and work path through the API: add the steps of your school, your jobs and what comes next, in French with an optional English version, then change, reorder or delete them. A step with no end date is shown as ongoing.
+- Manage your skills through the API, grouped by category and in the order you choose. The same skill cannot appear twice in a category.
+- A portfolio holds up to 30 steps, 100 skills and 20 technologies per step.
+- Security: nobody can read or change the steps and skills of another account.
 
 ## 0.2.12 — 2026-12-23
 
