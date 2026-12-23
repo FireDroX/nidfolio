@@ -184,11 +184,15 @@ Les espaces autour de `name` et des éléments de `stack` et `contributors` sont
 
 **Quotas.** `plans.max_bundle_bytes` limite l'archive et sa taille décompressée. `plans.max_storage_bytes` limite la somme des tailles décompressées des projets du portfolio, masqués compris ; les images ne comptent pas. Un remplacement compte la nouvelle taille à la place de l'ancienne. Une archive trop grande est refusée pendant la réception, sans attendre la fin de l'envoi ; au-delà de la limite, le corps entier a 128 Kio de marge pour le reste du formulaire.
 
-**Un envoi à la fois** par compte : un second reçoit 409 tant que le premier n'est pas terminé. Un client qui s'en va pendant la réception libère la place.
+**Un envoi à la fois** par compte et par processus serveur : un second reçoit 409 tant que le premier n'est pas terminé. La place est tenue en mémoire, donc plusieurs processus ne la partagent pas. Un client qui s'en va pendant la réception libère la place.
+
+**Délais.** Chaque appel au stockage d'un envoi est abandonné après 60 secondes sans réponse : la place est libérée, l'ancienne version reste, et un fichier qui arriverait ensuite est effacé. Un envoi commencé depuis plus d'une heure n'est pas enregistré (503) : ses fichiers sont effacés avant que le nettoyage périodique ne puisse les prendre pour des restes.
 
 **Remplacement.** Les nouveaux fichiers vont sous une nouvelle clé, le projet bascule dessus en base, puis les anciens sont effacés. Une requête qui arrive pendant cette bascule reçoit la nouvelle version, jamais une 404. En cas de refus ou de panne, l'ancienne version reste jouable, et sa taille inchangée. Si la base ne confirme pas l'enregistrement, les nouveaux fichiers sont gardés : le nettoyage périodique effacera ceux qui ne servent pas.
 
-**Nettoyage périodique.** Il efface du S3, sous `portfolios/`, les fichiers qu'aucune ligne ne désigne : ceux des portfolios supprimés, et les avatars, images et dossiers de fichiers jouables remplacés. Il passe 10 minutes après le démarrage, puis toutes les 6 heures, un seul à la fois par base, 10 000 fichiers au plus par passage. Il ne touche ni aux fichiers de moins de 24 heures, ni à un fichier de nom inconnu d'un portfolio existant. Il ne supprime rien si le stockage contient un portfolio que la base n'a jamais créé, et s'arrête à la première erreur de la base ou du stockage.
+**Nettoyage périodique.** Il efface du S3, sous `portfolios/`, les fichiers qu'aucune ligne ne désigne : ceux des portfolios supprimés, et les avatars, images et dossiers de fichiers jouables remplacés. Il passe 10 minutes après le démarrage, puis toutes les 6 heures, un seul à la fois par base, 10 000 fichiers au plus par passage. Il ne touche ni aux fichiers de moins de 24 heures, ni à un fichier de nom inconnu d'un portfolio existant. Il ne supprime rien si le stockage contient un portfolio que la base n'a jamais créé, et s'arrête à la première erreur de la base ou du stockage, un appel au stockage sans réponse après 60 secondes compris.
+
+**Preuve que le bucket est celui de la base.** La base porte une identité tirée au hasard (table `storage_identity`) ; le bucket porte la même dans l'objet `cleanup/database-identity`, hors de `portfolios/`, que rien ne sert et que le nettoyage n'efface jamais. Le nettoyage ne supprime que si les deux sont égales. Si elles diffèrent, ou si l'objet est mal formé ou illisible, il ne supprime rien et le journalise. Si l'objet est absent, il ne supprime rien à ce passage, et la base ne revendique le bucket (elle y écrit son identité) que si elle désigne au moins un dossier de fichiers jouables et que chacun de ceux qu'elle désigne a son `index.html` dans la liste complète du bucket. Un bucket vide ne prouve rien. L'identité est relue à chaque passage : après deux revendications simultanées, une seule base peut supprimer. Après avoir recréé une base en gardant son bucket, supprimer l'objet à la main pour permettre une nouvelle revendication. Une base copiée garde son identité : ne pas brancher une copie sur le bucket de l'original.
 
 Une erreur a le corps `{error}`, avec `field` quand un champ est en cause :
 - 400 : champ inconnu, absent, trop long, de mauvais type ou de valeur refusée ; ordre incomplet ou étranger (`projects`) ; formulaire absent, incomplet ou mal formé ; archive refusée (`file`).
@@ -196,6 +200,7 @@ Une erreur a le corps `{error}`, avec `field` quand un champ est en cause :
 - 409 : limite de projets atteinte, stockage plein, envoi déjà en cours, ou retrait des seuls fichiers d'un projet (sans `field`) ; slug déjà utilisé, choisi ou tiré du nom (`slug`).
 - 413 : archive, ou fichiers décompressés, au-delà de la limite de l'offre (`file`).
 - 429 : plus de 10 envois par minute depuis la même adresse.
+- 503 : envoi commencé depuis plus d'une heure.
 
 ## API du compte
 

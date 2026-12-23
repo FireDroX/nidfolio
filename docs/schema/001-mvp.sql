@@ -194,6 +194,13 @@ CREATE TABLE reports (
   CONSTRAINT fk_reports_project   FOREIGN KEY (project_id)   REFERENCES projects (id)   ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- Identité de cette base : une seule ligne, tirée au hasard par la migration.
+-- La même valeur, écrite dans le bucket, autorise le nettoyage à y supprimer.
+CREATE TABLE storage_identity (
+  id        TINYINT UNSIGNED NOT NULL PRIMARY KEY,
+  identity  CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 -- Données de départ. Les tailles sont des propositions à ajuster.
 INSERT INTO plans (code, max_projects, max_bundle_bytes, max_storage_bytes) VALUES
   ('free', 5,    26214400,  104857600),   --  25 Mo par projet, 100 Mo au total

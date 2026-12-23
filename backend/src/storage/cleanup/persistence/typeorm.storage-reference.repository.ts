@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { In, IsNull, Not, Repository } from 'typeorm';
 import { Portfolio } from '../../../portfolios/entities/portfolio.entity.js';
 import { Project } from '../../../projects/entities/project.entity.js';
+import { StorageIdentity } from '../entities/storage-identity.entity.js';
 import { StorageReferenceRepository } from './storage-reference.repository.js';
 
 const LOCK_NAME = String.raw`CONCAT('storage-cleanup:', DATABASE())`;
@@ -14,6 +15,8 @@ export class TypeOrmStorageReferenceRepository implements StorageReferenceReposi
     private readonly portfolios: Repository<Portfolio>,
     @InjectRepository(Project)
     private readonly projects: Repository<Project>,
+    @InjectRepository(StorageIdentity)
+    private readonly identities: Repository<StorageIdentity>,
   ) {}
 
   async withLock(operation: () => Promise<void>): Promise<boolean> {
@@ -68,5 +71,18 @@ export class TypeOrmStorageReferenceRepository implements StorageReferenceReposi
         ?.push(...[imageKey, bundleKey].filter((key) => key !== null));
     }
     return references;
+  }
+
+  async findStorageIdentity(): Promise<string | null> {
+    const row = await this.identities.findOneBy({ id: 1 });
+    return row?.identity ?? null;
+  }
+
+  async findBundleKeys(): Promise<string[]> {
+    const projects = await this.projects.find({
+      where: { bundleKey: Not(IsNull()) },
+      select: { id: true, bundleKey: true },
+    });
+    return projects.flatMap(({ bundleKey }) => bundleKey ?? []);
   }
 }

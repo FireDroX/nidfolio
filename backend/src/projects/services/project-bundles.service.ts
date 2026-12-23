@@ -13,6 +13,7 @@ import { BundleTooLargeException } from '../../common/exceptions/projects/bundle
 import { InvalidBundleException } from '../../common/exceptions/projects/invalid-bundle.exception.js';
 import { LastProjectContentException } from '../../common/exceptions/projects/last-project-content.exception.js';
 import { ProjectNotFoundException } from '../../common/exceptions/projects/project-not-found.exception.js';
+import { UploadExpiredException } from '../../common/exceptions/projects/upload-expired.exception.js';
 import { UploadInProgressException } from '../../common/exceptions/projects/upload-in-progress.exception.js';
 import { InvalidRequestException } from '../../common/exceptions/validation/invalid-request.exception.js';
 import { SchemaValidationPipe } from '../../common/pipes/schema-validation.pipe.js';
@@ -31,6 +32,7 @@ import { assertPublicId, toNewProject } from './owned-projects.service.js';
 
 const MAX_FILES = 2000;
 const MAX_PATH_BYTES = 255;
+export const MAX_UPLOAD_MS = 60 * 60 * 1000;
 
 export interface UploadedBundle {
   project: Project;
@@ -90,7 +92,7 @@ export class ProjectBundlesService {
   ) {}
 
   create(userId: number, request: Request): Promise<UploadedBundle> {
-    return this.oneAtATime(userId, async () => {
+    return this.oneAtATime(userId, async (startedAt) => {
       const { id, username } = await this.portfolios.getOwn(userId);
       const projects = await this.projects.findAll(id);
       const plan = await this.projects.findPlan(userId);
@@ -112,7 +114,7 @@ export class ProjectBundlesService {
           projectFolder(id, publicId),
           rules.maxBytes,
         );
-        const created = await this.commit(stored, () =>
+        const created = await this.commit(stored, startedAt, () =>
           this.projects.createWithBundle(id, project, stored),
         );
         return { project: created, username, warnings: stored.warnings };
@@ -125,7 +127,7 @@ export class ProjectBundlesService {
     publicId: string,
     request: Request,
   ): Promise<UploadedBundle> {
-    return this.oneAtATime(userId, async () => {
+    return this.oneAtATime(userId, async (startedAt) => {
       const { id, username } = await this.portfolios.getOwn(userId);
       const projects = await this.projects.findAll(id);
       if (!projects.some((project) => project.publicId === publicId)) {
@@ -146,8 +148,10 @@ export class ProjectBundlesService {
           projectFolder(id, publicId),
           rules.maxBytes,
         );
-        const { project, previousKey } = await this.commit(stored, () =>
-          this.projects.replaceBundle(id, publicId, stored),
+        const { project, previousKey } = await this.commit(
+          stored,
+          startedAt,
+          () => this.projects.replaceBundle(id, publicId, stored),
         );
         if (previousKey !== null) {
           await this.archives.remove(previousKey);
@@ -172,14 +176,14 @@ export class ProjectBundlesService {
 
   private async oneAtATime<T>(
     userId: number,
-    upload: () => Promise<T>,
+    upload: (startedAt: number) => Promise<T>,
   ): Promise<T> {
     if (this.uploading.has(userId)) {
       throw new UploadInProgressException();
     }
     this.uploading.add(userId);
     try {
-      return await upload();
+      return await upload(Date.now());
     } finally {
       this.uploading.delete(userId);
     }
@@ -204,9 +208,13 @@ export class ProjectBundlesService {
 
   private async commit<T>(
     { key }: StoredArchive,
+    startedAt: number,
     save: () => Promise<T>,
   ): Promise<T> {
     try {
+      if (Date.now() - startedAt > MAX_UPLOAD_MS) {
+        throw new UploadExpiredException();
+      }
       return await save();
     } catch (error) {
       if (error instanceof HttpException) {

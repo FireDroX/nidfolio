@@ -5,8 +5,11 @@ import {
   OnApplicationBootstrap,
   OnModuleDestroy,
 } from '@nestjs/common';
+import type { Readable } from 'node:stream';
 import { errorReason } from '../../../common/error-reason.js';
+import { StorageObjectNotFoundException } from '../../../common/exceptions/storage/storage-object-not-found.exception.js';
 import type { StorageService } from '../../services/storage.service.js';
+import { withTimeLimit } from '../../with-time-limit.js';
 import type { StorageReferenceRepository } from '../persistence/storage-reference.repository.js';
 
 export const FIRST_CLEANUP_DELAY_MS = 10 * 60 * 1000;
@@ -14,6 +17,11 @@ export const CLEANUP_INTERVAL_MS = 6 * 60 * 60 * 1000;
 export const GRACE_PERIOD_MS = 24 * 60 * 60 * 1000;
 export const CLEANUP_BATCH_SIZE = 500;
 export const MAX_ORPHANS_PER_RUN = 10_000;
+export const MARKER_KEY = 'cleanup/database-identity';
+
+const IDENTITY_LENGTH = 64;
+const IDENTITY = /^[0-9a-f]{64}$/;
+const BUNDLE_INDEX = '/index.html';
 
 const ROOT = 'portfolios/';
 const PORTFOLIO_KEY = /^portfolios\/([1-9]\d*)\/(.+)$/s;
@@ -47,6 +55,32 @@ function isOrphan(
       (reference) => key === reference || key.startsWith(`${reference}/`),
     )
   );
+}
+
+async function* eachWithinTimeLimit<T>(
+  items: AsyncIterable<T>,
+): AsyncGenerator<T> {
+  const iterator = items[Symbol.asyncIterator]();
+  for (
+    let next = await withTimeLimit(iterator.next());
+    !next.done;
+    next = await withTimeLimit(iterator.next())
+  ) {
+    yield next.value;
+  }
+}
+
+async function readStart(stream: Readable): Promise<string> {
+  const chunks: Buffer[] = [];
+  let length = 0;
+  for await (const chunk of stream as AsyncIterable<Buffer>) {
+    chunks.push(chunk);
+    length += chunk.length;
+    if (length > IDENTITY_LENGTH) {
+      break;
+    }
+  }
+  return Buffer.concat(chunks).toString();
 }
 
 @Injectable()
@@ -100,7 +134,16 @@ export class StorageCleanupService
   }
 
   private async deleteOrphans(): Promise<void> {
-    const orphans = await this.findOrphans();
+    const identity = await this.references.findStorageIdentity();
+    const bundles = await this.references.findBundleKeys();
+    const unseen = new Set(bundles);
+    const orphans = await this.findOrphans(unseen);
+    if (
+      orphans === null ||
+      !(await this.proveOwnership(identity, bundles.length, unseen.size))
+    ) {
+      return;
+    }
     let deleted = 0;
     for (
       let start = 0;
@@ -110,13 +153,74 @@ export class StorageCleanupService
       const batch = await this.keepOrphans(
         orphans.slice(start, start + CLEANUP_BATCH_SIZE),
       );
-      await this.storage.deleteMany(batch.map(({ key }) => key));
+      await withTimeLimit(this.storage.deleteMany(batch.map(({ key }) => key)));
       deleted += batch.length;
     }
     this.logger.log(`Storage cleanup: ${deleted} files deleted`);
   }
 
-  private async findOrphans(): Promise<StoredFile[]> {
+  private async proveOwnership(
+    identity: string | null,
+    referenced: number,
+    missing: number,
+  ): Promise<boolean> {
+    if (identity === null || !IDENTITY.test(identity)) {
+      this.logger.warn(
+        'Storage cleanup aborted: this database has no valid identity',
+      );
+      return false;
+    }
+    const marker = await this.readMarker();
+    if (marker === identity) {
+      return true;
+    }
+    if (marker !== null) {
+      this.logger.warn(
+        'Storage cleanup aborted: the storage does not belong to this database',
+      );
+    } else if (referenced === 0) {
+      this.logger.log(
+        'Storage not claimed, nothing deleted: this database references no playable bundle',
+      );
+    } else if (missing > 0) {
+      this.logger.warn(
+        'Storage not claimed, nothing deleted: playable bundles of this database are missing from it',
+      );
+    } else {
+      await withTimeLimit(
+        this.storage.upload(MARKER_KEY, Buffer.from(identity), 'text/plain'),
+      );
+      this.logger.log(
+        'Storage claimed by this database, nothing deleted until the next run',
+      );
+    }
+    return false;
+  }
+
+  private async readMarker(): Promise<string | null> {
+    let stream: Readable;
+    try {
+      stream = await withTimeLimit(
+        this.storage.openStream(MARKER_KEY),
+        undefined,
+        (late) => late.destroy(),
+      );
+    } catch (error) {
+      if (error instanceof StorageObjectNotFoundException) {
+        return null;
+      }
+      throw error;
+    }
+    try {
+      return await withTimeLimit(readStart(stream));
+    } finally {
+      stream.destroy();
+    }
+  }
+
+  private async findOrphans(
+    unseenBundles: Set<string>,
+  ): Promise<StoredFile[] | null> {
     const latest = this.now().getTime() - GRACE_PERIOD_MS;
     const orphans: StoredFile[] = [];
     let batch: StoredFile[] = [];
@@ -129,9 +233,13 @@ export class StorageCleanupService
       batch = [];
     };
 
-    for await (const { key, lastModified } of this.storage.listObjects(ROOT)) {
+    const objects = eachWithinTimeLimit(this.storage.listObjects(ROOT));
+    for await (const { key, lastModified } of objects) {
       if (this.stopping) {
-        return [];
+        return null;
+      }
+      if (key.endsWith(BUNDLE_INDEX)) {
+        unseenBundles.delete(key.slice(0, -BUNDLE_INDEX.length));
       }
       const file = parseKey(key);
       if (file === null) {
@@ -152,7 +260,7 @@ export class StorageCleanupService
       this.logger.warn(
         'Storage cleanup aborted: the storage does not match this database',
       );
-      return [];
+      return null;
     }
     return orphans;
   }

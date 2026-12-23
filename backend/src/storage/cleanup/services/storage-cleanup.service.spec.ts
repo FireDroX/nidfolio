@@ -1,12 +1,17 @@
 import { Logger } from '@nestjs/common';
+import { Readable } from 'node:stream';
+import { setImmediate } from 'node:timers/promises';
 import type { MockInstance } from 'vitest';
 import { MemoryStorage } from '../../../../test/support/memory-storage.js';
+import { StorageUnavailableException } from '../../../common/exceptions/storage/storage-unavailable.exception.js';
+import { STORAGE_TIMEOUT_MS } from '../../with-time-limit.js';
 import type { StorageReferenceRepository } from '../persistence/storage-reference.repository.js';
 import {
   CLEANUP_BATCH_SIZE,
   CLEANUP_INTERVAL_MS,
   FIRST_CLEANUP_DELAY_MS,
   GRACE_PERIOD_MS,
+  MARKER_KEY,
   MAX_ORPHANS_PER_RUN,
   StorageCleanupService,
 } from './storage-cleanup.service.js';
@@ -15,6 +20,8 @@ const NOW = new Date('2026-06-01T12:00:00Z');
 const OLD = new Date(NOW.getTime() - GRACE_PERIOD_MS);
 const RECENT = new Date(OLD.getTime() + 1);
 const PROJECT = 'portfolios/1/projects/abcdefgh12345678';
+const IDENTITY = 'a'.repeat(64);
+const FOREIGN_IDENTITY = 'b'.repeat(64);
 const KEPT = [
   'portfolios/1/avatar-used.png',
   `${PROJECT}/image-used.png`,
@@ -39,18 +46,38 @@ describe('StorageCleanupService', () => {
     withLock: vi.fn(),
     findNextPortfolioId: vi.fn(),
     findReferences: vi.fn(),
+    findStorageIdentity: vi.fn(),
+    findBundleKeys: vi.fn(),
   } satisfies StorageReferenceRepository;
   let storage: MemoryStorage;
   let service: StorageCleanupService;
   let logs: Record<'log' | 'warn' | 'error', MockInstance>;
 
-  async function put(key: string, lastModified: Date | undefined = OLD) {
-    await storage.upload(key, Buffer.from('x'), 'text/plain');
+  async function put(
+    key: string,
+    lastModified: Date | undefined = OLD,
+    content = 'x',
+  ) {
+    await storage.upload(key, Buffer.from(content), 'text/plain');
     storage.objects.get(key)!.lastModified = lastModified;
   }
 
   function keys(): string[] {
-    return [...storage.objects.keys()].sort();
+    return [...storage.objects.keys()]
+      .filter((key) => key !== MARKER_KEY)
+      .sort();
+  }
+
+  function marker(): string | undefined {
+    return storage.objects.get(MARKER_KEY)?.content.toString();
+  }
+
+  function mark(content: string): Promise<void> {
+    return put(MARKER_KEY, OLD, content);
+  }
+
+  function unmark(): void {
+    storage.objects.delete(MARKER_KEY);
   }
 
   async function fill() {
@@ -59,7 +86,7 @@ describe('StorageCleanupService', () => {
     }
   }
 
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.resetAllMocks();
     logs = {
       log: vi.spyOn(Logger.prototype, 'log').mockReturnValue(),
@@ -73,6 +100,8 @@ describe('StorageCleanupService', () => {
       },
     );
     references.findNextPortfolioId.mockResolvedValue(3);
+    references.findStorageIdentity.mockResolvedValue(IDENTITY);
+    references.findBundleKeys.mockResolvedValue([`${PROJECT}/bundle-used`]);
     references.findReferences.mockImplementation((ids: number[]) =>
       Promise.resolve(
         new Map(
@@ -93,9 +122,13 @@ describe('StorageCleanupService', () => {
     );
     storage = new MemoryStorage();
     service = new StorageCleanupService(references, storage, () => NOW);
+    await mark(IDENTITY);
   });
 
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
 
   it('deletes old orphans and nothing else, twice over', async () => {
     await fill();
@@ -110,6 +143,7 @@ describe('StorageCleanupService', () => {
     );
     await service.run();
     expect(keys()).toEqual([...kept].sort());
+    expect(marker()).toBe(IDENTITY);
   });
 
   it.each([3, null])(
@@ -177,12 +211,12 @@ describe('StorageCleanupService', () => {
     }
     const remove = vi.spyOn(storage, 'deleteMany');
     await service.run();
-    expect(storage.objects.size).toBe(surplus);
+    expect(keys()).toHaveLength(surplus);
     expect(Math.max(...remove.mock.calls.map(([batch]) => batch.length))).toBe(
       CLEANUP_BATCH_SIZE,
     );
     await service.run();
-    expect(storage.objects.size).toBe(0);
+    expect(keys()).toEqual([]);
   });
 
   it('stops between batches and is awaited on shutdown', async () => {
@@ -200,11 +234,11 @@ describe('StorageCleanupService', () => {
     await reached.promise;
     let closed = false;
     const closing = service.onModuleDestroy().then(() => (closed = true));
-    await new Promise((resolve) => setImmediate(resolve));
+    await setImmediate();
     expect(closed).toBe(false);
     gate.resolve();
     await closing;
-    expect(storage.objects.size).toBe(CLEANUP_BATCH_SIZE);
+    expect(keys()).toHaveLength(CLEANUP_BATCH_SIZE);
   });
 
   it('runs after the start, then regularly, without overlap', async () => {
@@ -228,4 +262,236 @@ describe('StorageCleanupService', () => {
       vi.useRealTimers();
     }
   });
+
+  async function expectNothingDeleted(runs = 2) {
+    const before = keys();
+    const remove = vi.spyOn(storage, 'deleteMany');
+    for (let run = 0; run < runs; run += 1) {
+      await service.run();
+    }
+    expect(remove).not.toHaveBeenCalled();
+    expect(keys()).toEqual(before);
+  }
+
+  function logged(): string {
+    return JSON.stringify(
+      [logs.log, logs.warn, logs.error].map(({ mock }) => mock.calls),
+    );
+  }
+
+  it.each([
+    ['of another database', FOREIGN_IDENTITY],
+    ['empty', ''],
+    ['followed by a line break', `${IDENTITY}\n`],
+    ['in another case', IDENTITY.toUpperCase()],
+    ['too long', IDENTITY.repeat(1000)],
+  ])('deletes nothing when the marker is %s', async (_case, content) => {
+    await fill();
+    await mark(content);
+    await expectNothingDeleted();
+    expect(marker()).toBe(content);
+    expect(logs.warn).toHaveBeenCalledWith(
+      'Storage cleanup aborted: the storage does not belong to this database',
+    );
+    expect(logged()).not.toMatch(/aaaa|bbbb|AAAA|portfolios/);
+  });
+
+  it.each([null, '', 'not-an-identity'])(
+    'neither deletes nor claims when the database identity is %j',
+    async (identity) => {
+      await fill();
+      references.findStorageIdentity.mockResolvedValue(identity);
+      await expectNothingDeleted();
+      expect(marker()).toBe(IDENTITY);
+      unmark();
+      await expectNothingDeleted();
+      expect(marker()).toBeUndefined();
+    },
+  );
+
+  it('claims an unmarked bucket first, and deletes on the next run', async () => {
+    await fill();
+    unmark();
+    await expectNothingDeleted(1);
+    expect(marker()).toBe(IDENTITY);
+    expect(logs.log).toHaveBeenCalledExactlyOnceWith(
+      'Storage claimed by this database, nothing deleted until the next run',
+    );
+    await service.run();
+    const cleaned = keys();
+    expect(cleaned).toEqual([...KEPT].sort());
+    await service.run();
+    expect(keys()).toEqual(cleaned);
+  });
+
+  it('does not claim a foreign bucket with the same portfolio ids', async () => {
+    await put('portfolios/1/avatar-theirs.png');
+    await put('portfolios/1/projects/zyxwvuts87654321/bundle-used/index.html');
+    await put('portfolios/2/avatar-theirs.png');
+    unmark();
+    await expectNothingDeleted();
+    expect(marker()).toBeUndefined();
+    expect(logs.warn).toHaveBeenCalledWith(
+      'Storage not claimed, nothing deleted: playable bundles of this database are missing from it',
+    );
+    expect(logged()).not.toMatch(/aaaa|portfolios/);
+  });
+
+  it.each([
+    ['one of two bundles is missing', [`${PROJECT}/bundle-gone`]],
+    ['a bundle has no index of its own', [`${PROJECT}/bundle-half`]],
+  ])('does not claim when %s', async (_case, missing) => {
+    await fill();
+    await put(`${PROJECT}/bundle-half/js/index.html`);
+    references.findBundleKeys.mockResolvedValue([
+      `${PROJECT}/bundle-used`,
+      ...missing,
+    ]);
+    unmark();
+    await expectNothingDeleted();
+    expect(marker()).toBeUndefined();
+  });
+
+  it.each([
+    ['a filled bucket', fill],
+    ['an empty bucket', () => Promise.resolve()],
+  ])(
+    'does not claim %s without a referenced bundle',
+    async (_case, prepare) => {
+      await prepare();
+      references.findBundleKeys.mockResolvedValue([]);
+      unmark();
+      await expectNothingDeleted();
+      expect(marker()).toBeUndefined();
+      expect(logs.log).toHaveBeenCalledWith(
+        'Storage not claimed, nothing deleted: this database references no playable bundle',
+      );
+    },
+  );
+
+  it('does not claim an empty bucket', async () => {
+    unmark();
+    await expectNothingDeleted();
+    expect(marker()).toBeUndefined();
+  });
+
+  it('does not claim a bucket holding a portfolio never issued', async () => {
+    await fill();
+    await put('portfolios/3/unknown');
+    unmark();
+    await expectNothingDeleted();
+    expect(marker()).toBeUndefined();
+  });
+
+  it('claims with a bundle that was uploaded recently', async () => {
+    await put(`${PROJECT}/bundle-used/index.html`, RECENT);
+    unmark();
+    await service.run();
+    expect(marker()).toBe(IDENTITY);
+  });
+
+  it('lets one of two databases claiming at once proceed', async () => {
+    await fill();
+    unmark();
+    const other = new StorageCleanupService(
+      {
+        ...references,
+        findStorageIdentity: () => Promise.resolve(FOREIGN_IDENTITY),
+      },
+      storage,
+      () => NOW,
+    );
+    await Promise.all([service.run(), other.run()]);
+    expect(keys()).toEqual([...KEPT, ...ORPHANS].sort());
+    const winner = marker() === IDENTITY ? service : other;
+    const loser = winner === service ? other : service;
+    const remove = vi.spyOn(storage, 'deleteMany');
+    await loser.run();
+    expect(remove).not.toHaveBeenCalled();
+    await winner.run();
+    expect(remove).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    [
+      'opening it fails',
+      () =>
+        vi
+          .spyOn(storage, 'openStream')
+          .mockRejectedValue(new StorageUnavailableException()),
+    ],
+    [
+      'reading it fails',
+      () =>
+        vi.spyOn(storage, 'openStream').mockResolvedValue(
+          new Readable({
+            read() {
+              this.destroy(new StorageUnavailableException());
+            },
+          }),
+        ),
+    ],
+  ])(
+    'stops without claiming when %s on the marker',
+    async (_case, breakRead) => {
+      await fill();
+      unmark();
+      breakRead();
+      await expectNothingDeleted(1);
+      expect(marker()).toBeUndefined();
+      expect(logs.error).toHaveBeenCalledExactlyOnceWith(
+        'Storage cleanup stopped: StorageUnavailableException',
+      );
+    },
+  );
+
+  const unanswered = () => new Promise<never>(() => undefined);
+
+  it.each([
+    [
+      'the listing',
+      () =>
+        vi.spyOn(storage, 'listObjects').mockReturnValue({
+          [Symbol.asyncIterator]: () => ({ next: unanswered }),
+        } as unknown as AsyncGenerator<never>),
+    ],
+    [
+      'the opening of the marker',
+      () => vi.spyOn(storage, 'openStream').mockImplementation(unanswered),
+    ],
+    [
+      'the reading of the marker',
+      () =>
+        vi
+          .spyOn(storage, 'openStream')
+          .mockResolvedValue(new Readable({ read: () => undefined })),
+    ],
+    [
+      'the claim',
+      () => {
+        unmark();
+        return vi.spyOn(storage, 'upload').mockImplementation(unanswered);
+      },
+    ],
+    [
+      'a deletion',
+      () => vi.spyOn(storage, 'deleteMany').mockImplementation(unanswered),
+    ],
+  ])(
+    'gives up when the storage never answers %s, without blocking the shutdown',
+    async (_case, silence) => {
+      await fill();
+      const silenced = silence();
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      void service.run();
+      await vi.waitFor(() => expect(silenced).toHaveBeenCalled());
+      let closed = false;
+      const closing = service.onModuleDestroy().then(() => (closed = true));
+      await setImmediate();
+      expect(closed).toBe(false);
+      await vi.advanceTimersByTimeAsync(STORAGE_TIMEOUT_MS);
+      await closing;
+      expect(keys()).toEqual([...KEPT, ...ORPHANS].sort());
+    },
+  );
 });

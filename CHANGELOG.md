@@ -8,7 +8,8 @@ Versions follow `0.<n>.<ticket>`: one patch version per Jira ticket.
 - Replace a project's files at any time: visitors get the new version without a broken moment, and the old one stays online if anything goes wrong. You can also remove the files, unless they are all the project has to show.
 - Uploads follow your plan: 25 MB per project and 100 MB in total on the free plan.
 - Security: nobody can upload to or remove files from another account's project, and each account sends one upload at a time, at a limited rate.
-- Files that nothing uses any more, such as those of deleted accounts, are now cleared from storage automatically.
+- Files that nothing uses any more, such as those of deleted accounts, are now cleared from storage automatically. Run the database migrations: the cleanup only deletes from a storage bucket that the database has first claimed as its own.
+- An upload is given up when the storage stops answering or when it takes more than an hour, and the previous version stays online.
 
 ## 0.2.12 — 2026-12-23
 

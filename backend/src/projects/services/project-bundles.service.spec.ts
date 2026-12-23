@@ -4,11 +4,17 @@ import { MemoryStorage } from '../../../test/support/memory-storage.js';
 import { buildZip } from '../../../test/support/zip-builder.js';
 import { ArchivesService } from '../../archives/services/archives.service.js';
 import { StorageLimitReachedException } from '../../common/exceptions/projects/storage-limit-reached.exception.js';
+import { UploadExpiredException } from '../../common/exceptions/projects/upload-expired.exception.js';
 import { UploadInProgressException } from '../../common/exceptions/projects/upload-in-progress.exception.js';
+import { StorageUnavailableException } from '../../common/exceptions/storage/storage-unavailable.exception.js';
 import type { PortfoliosService } from '../../portfolios/services/portfolios.service.js';
+import { STORAGE_TIMEOUT_MS } from '../../storage/with-time-limit.js';
 import type { Project } from '../entities/project.entity.js';
 import type { ProjectRepository } from '../persistence/project.repository.js';
-import { ProjectBundlesService } from './project-bundles.service.js';
+import {
+  MAX_UPLOAD_MS,
+  ProjectBundlesService,
+} from './project-bundles.service.js';
 
 const PUBLIC_ID = 'abcdefgh12345678';
 const OLD = `portfolios/1/projects/${PUBLIC_ID}/bundle-old`;
@@ -58,7 +64,81 @@ describe('ProjectBundlesService', () => {
     );
   });
 
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  function uploadLasting(milliseconds: number) {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const upload = storage.uploadFile.bind(storage);
+    vi.spyOn(storage, 'uploadFile').mockImplementation(async (...file) => {
+      await upload(...file);
+      vi.setSystemTime(Date.now() + milliseconds);
+    });
+  }
+
+  it('refuses to save an upload that began too long ago', async () => {
+    uploadLasting(MAX_UPLOAD_MS + 1);
+    await expect(replace()).rejects.toThrow(UploadExpiredException);
+    expect(projects.replaceBundle).not.toHaveBeenCalled();
+    expect(keys()).toEqual([`${OLD}/index.html`]);
+  });
+
+  it('saves an upload that is just within the limit', async () => {
+    uploadLasting(MAX_UPLOAD_MS);
+    await expect(replace()).resolves.toBeDefined();
+    expect(projects.replaceBundle).toHaveBeenCalledOnce();
+  });
+
+  it('frees the place when the storage never answers an upload', async () => {
+    const late = Promise.withResolvers<void>();
+    const written: string[] = [];
+    const silenced = vi
+      .spyOn(storage, 'uploadFile')
+      .mockImplementationOnce(async (key) => {
+        await late.promise;
+        await storage.upload(key, Buffer.from('new'), 'text/html');
+        written.push(key);
+      });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const failed = expect(replace()).rejects.toThrow(
+      StorageUnavailableException,
+    );
+    await vi.waitFor(() => expect(silenced).toHaveBeenCalled());
+    await expect(replace()).rejects.toThrow(UploadInProgressException);
+    await vi.advanceTimersByTimeAsync(STORAGE_TIMEOUT_MS);
+    await failed;
+    expect(projects.replaceBundle).not.toHaveBeenCalled();
+    expect(keys()).toEqual([`${OLD}/index.html`]);
+
+    late.resolve();
+    await vi.waitFor(() => {
+      expect(written).toHaveLength(1);
+      expect(keys()).toEqual([`${OLD}/index.html`]);
+    });
+
+    await expect(replace()).resolves.toBeDefined();
+  });
+
+  it('frees the place when the storage never answers the removal of the old files', async () => {
+    const listing = vi
+      .spyOn(storage, 'listKeys')
+      .mockImplementation(() => new Promise<never>(() => undefined));
+    const log = vi.spyOn(Logger.prototype, 'error').mockReturnValue();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const done = expect(replace()).resolves.toBeDefined();
+    for (let attempt = 1; attempt <= 3; attempt += 1) {
+      await vi.waitFor(() => expect(listing).toHaveBeenCalledTimes(attempt));
+      await vi.advanceTimersByTimeAsync(STORAGE_TIMEOUT_MS);
+    }
+    await done;
+    expect(log).toHaveBeenCalledExactlyOnceWith(
+      'The files of a discarded bundle could not be deleted',
+    );
+    listing.mockRestore();
+    await expect(replace()).resolves.toBeDefined();
+  });
 
   it('deletes the previous files once the new ones are confirmed', async () => {
     projects.replaceBundle.mockImplementation(() => {

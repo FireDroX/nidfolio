@@ -1,11 +1,17 @@
 import { Logger } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import { text } from 'node:stream/consumers';
 import type { DataSource } from 'typeorm';
+import { StorageUnavailableException } from '../src/common/exceptions/storage/storage-unavailable.exception.js';
 import { Portfolio } from '../src/portfolios/entities/portfolio.entity.js';
 import { Project } from '../src/projects/entities/project.entity.js';
 import { createPublicId } from '../src/projects/public-id.js';
+import { StorageIdentity } from '../src/storage/cleanup/entities/storage-identity.entity.js';
 import { TypeOrmStorageReferenceRepository } from '../src/storage/cleanup/persistence/typeorm.storage-reference.repository.js';
-import { StorageCleanupService } from '../src/storage/cleanup/services/storage-cleanup.service.js';
+import {
+  MARKER_KEY,
+  StorageCleanupService,
+} from '../src/storage/cleanup/services/storage-cleanup.service.js';
 import type { StorageService } from '../src/storage/services/storage.service.js';
 import { Template } from '../src/templates/entities/template.entity.js';
 import { User } from '../src/users/entities/user.entity.js';
@@ -32,7 +38,33 @@ describe('storage cleanup', () => {
   }
 
   async function keys(): Promise<string[]> {
-    return (await storage.listKeys('')).sort();
+    return (await storage.listKeys(''))
+      .filter((key) => key !== MARKER_KEY)
+      .sort();
+  }
+
+  async function marker(): Promise<string | null> {
+    if ((await storage.listKeys(MARKER_KEY)).length === 0) {
+      return null;
+    }
+    const stream = await storage.openStream(MARKER_KEY);
+    return text(stream);
+  }
+
+  async function mark(content?: string): Promise<void> {
+    const identity = content ?? (await references.findStorageIdentity())!;
+    await storage.upload(MARKER_KEY, Buffer.from(identity), 'text/plain');
+  }
+
+  function unmark(): Promise<void> {
+    return storage.deleteMany([MARKER_KEY]);
+  }
+
+  async function expectNothingDeleted(): Promise<void> {
+    const before = await keys();
+    await cleanup();
+    await cleanup();
+    expect(await keys()).toEqual(before);
   }
 
   async function put(...added: string[]): Promise<void> {
@@ -97,6 +129,7 @@ describe('storage cleanup', () => {
     references = new TypeOrmStorageReferenceRepository(
       database.getRepository(Portfolio),
       database.getRepository(Project),
+      database.getRepository(StorageIdentity),
     );
     app = await createTestApp({ origins: {} });
   });
@@ -104,6 +137,7 @@ describe('storage cleanup', () => {
   beforeEach(async () => {
     await database.manager.deleteAll(User);
     await emptyBucket();
+    await mark();
   });
 
   afterEach(() => vi.restoreAllMocks());
@@ -140,6 +174,69 @@ describe('storage cleanup', () => {
     expect(await keys()).toEqual(before);
   });
 
+  it('has a random identity from the migrations', async () => {
+    expect(await references.findStorageIdentity()).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it('claims an unmarked bucket first, then cleans it once', async () => {
+    const gone = await createPortfolio();
+    const kept = await createPortfolio();
+    await database.manager.delete(User, gone.userId);
+    await unmark();
+    const before = await keys();
+
+    await cleanup();
+    expect(await keys()).toEqual(before);
+    expect(await marker()).toBe(await references.findStorageIdentity());
+
+    const expected = [...kept.used, ...kept.unknown].sort();
+    await cleanup();
+    expect(await keys()).toEqual(expected);
+    await cleanup();
+    expect(await keys()).toEqual(expected);
+  });
+
+  it('deletes nothing from a foreign bucket with the same portfolio ids', async () => {
+    const { id } = await createPortfolio();
+    await emptyBucket();
+    const folder = `portfolios/${id}/projects/${createPublicId()}`;
+    await put(
+      `portfolios/${id}/avatar-theirs.png`,
+      `${folder}/image-theirs.png`,
+      `${folder}/bundle-theirs/index.html`,
+    );
+    await expectNothingDeleted();
+    expect(await marker()).toBeNull();
+  });
+
+  it('does not claim a bucket without a referenced bundle', async () => {
+    const { userId } = await createPortfolio();
+    await database.manager.delete(User, userId);
+    await unmark();
+    await expectNothingDeleted();
+    expect(await marker()).toBeNull();
+  });
+
+  it('deletes nothing when the marker is of another database', async () => {
+    await createPortfolio();
+    const foreign = 'f'.repeat(64);
+    await mark(foreign);
+    const warn = vi.spyOn(Logger.prototype, 'warn');
+    await expectNothingDeleted();
+    expect(await marker()).toBe(foreign);
+    expect(warn).toHaveBeenCalledTimes(2);
+  });
+
+  it('deletes nothing when the marker cannot be read', async () => {
+    await createPortfolio();
+    await unmark();
+    vi.spyOn(storage, 'openStream').mockRejectedValue(
+      new StorageUnavailableException(),
+    );
+    await expectNothingDeleted();
+    expect(await storage.listKeys(MARKER_KEY)).toEqual([]);
+  });
+
   it('deletes nothing from a bucket of another database', async () => {
     const gone = await createPortfolio();
     await database.manager.delete(User, gone.userId);
@@ -151,7 +248,12 @@ describe('storage cleanup', () => {
     expect(warn).toHaveBeenCalledOnce();
   });
 
-  it.each(['findNextPortfolioId', 'findReferences'] as const)(
+  it.each([
+    'findNextPortfolioId',
+    'findReferences',
+    'findStorageIdentity',
+    'findBundleKeys',
+  ] as const)(
     'deletes nothing when the database fails at %s',
     async (method) => {
       const { userId } = await createPortfolio();
@@ -189,5 +291,6 @@ describe('storage cleanup', () => {
     expect(ran).toBe(true);
     await cleanup();
     expect(await keys()).toEqual([]);
+    expect(await marker()).not.toBeNull();
   });
 });
