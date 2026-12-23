@@ -101,7 +101,7 @@ afterEach(() => {
 })
 
 describe('ProfilePage loading', () => {
-  it('is reached from the navigation, between home and account', async () => {
+  it('is reached from the navigation, after home', async () => {
     stubApi({ [ME]: account, [READ]: answer() })
     const { address } = renderApp('/')
     const navigation = await screen.findByRole('navigation')
@@ -109,7 +109,13 @@ describe('ProfilePage loading', () => {
       within(navigation)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual([texts.layout.home, texts.layout.profile, texts.layout.account])
+    ).toEqual([
+      texts.layout.home,
+      texts.layout.profile,
+      texts.layout.path,
+      texts.layout.skills,
+      texts.layout.account,
+    ])
 
     await userEvent.click(screen.getByRole('link', { name: texts.layout.profile }))
 

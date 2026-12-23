@@ -1,0 +1,389 @@
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
+import { ApiErrorMessage } from '#components/ApiErrorMessage'
+import { focusMoveButton, listAction, swap } from '#components/form/list-moves'
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogTitle,
+} from '#components/ui/alert-dialog'
+import { Alert } from '#components/ui/alert'
+import { Button } from '#components/ui/button'
+import type { Collection } from '#hooks/useCollection'
+import { texts } from '../../texts'
+
+export interface ItemFormProps<T> {
+  item?: T
+  onSaved: (item: T) => void
+  onCancel: () => void
+}
+
+interface CollectionListProps<T extends { id: number }, Input, Patch> {
+  collection: Collection<T, Input, Patch>
+  labels: { add: string; max: string; empty: string; example: string }
+  itemName: (item: T) => string
+  groupOf?: (item: T) => string
+  renderSummary: (item: T) => ReactNode
+  renderForm: (props: ItemFormProps<T>) => ReactNode
+}
+
+interface Group<T> {
+  name: string
+  items: T[]
+}
+
+function toGroups<T>(items: T[], groupOf: (item: T) => string): Group<T>[] {
+  const groups = new Map<string, T[]>()
+  for (const item of items) {
+    const name = groupOf(item)
+    groups.set(name, [...(groups.get(name) ?? []), item])
+  }
+  return [...groups].map(([name, members]) => ({ name, items: members }))
+}
+
+const withId = (ids: ReadonlySet<number>, id: number) => new Set(ids).add(id)
+
+const without = (ids: ReadonlySet<number>, id: number) =>
+  new Set([...ids].filter((other) => other !== id))
+
+export function CollectionList<T extends { id: number }, Input, Patch>({
+  collection,
+  labels,
+  itemName,
+  groupOf,
+  renderSummary,
+  renderForm,
+}: CollectionListProps<T, Input, Patch>) {
+  const { state, retry, items, notice, max } = collection
+  const [editing, setEditing] = useState<ReadonlySet<number>>(new Set<number>())
+  const [creating, setCreating] = useState(false)
+  const [target, setTarget] = useState<T>()
+  const [confirming, setConfirming] = useState(false)
+  const [deleting, setDeleting] = useState<ReadonlySet<number>>(new Set<number>())
+  const [announcement, setAnnouncement] = useState('')
+  const [root, setRoot] = useState<HTMLDivElement | null>(null)
+  const rendered = useRef(items)
+  const dialogItem = useRef<number>(undefined)
+  const afterDialog = useRef<() => void>(undefined)
+  const id = useId()
+
+  const groups = groupOf ? toGroups(items, groupOf) : [{ name: '', items }]
+  const ordered = groups.flatMap((group) => group.items)
+  const full = items.length >= max
+
+  useEffect(() => {
+    const editorVanished = rendered.current.some(
+      (before) => editing.has(before.id) && !items.some((item) => item.id === before.id),
+    )
+    rendered.current = items
+    if (editorVanished && document.activeElement === document.body) {
+      root?.querySelector<HTMLElement>('[data-add]')?.focus()
+    }
+  }, [items, editing, root])
+
+  if (state.status === 'loading') {
+    return (
+      <p role="status" className="text-muted-foreground">
+        {texts.common.loading}
+      </p>
+    )
+  }
+  if (state.status === 'error') {
+    return (
+      <>
+        <ApiErrorMessage error={state.error} />
+        <Button variant="outline" className="h-10 self-start" onClick={retry}>
+          {texts.common.retry}
+        </Button>
+      </>
+    )
+  }
+
+  const find = (selector: string) => root?.querySelector<HTMLElement>(selector)
+  const focusAddButton = () => find('[data-add]')?.focus()
+  const itemPart = (itemId: number, part: string) => find(`[data-item="${itemId}"] > ${part}`)
+  const focusAction = (itemId: number, action: 'edit' | 'remove') =>
+    itemPart(itemId, `[data-actions] > [data-action="${action}"]`)?.focus()
+  const focusFirstField = (container: Element | null | undefined) =>
+    container?.querySelector<HTMLElement>('input, select, textarea')?.focus()
+
+  const announce = (message: string) => flushSync(() => setAnnouncement(message))
+
+  const reorder = (next: Group<T>[]) => collection.reorder(next.flatMap((group) => group.items))
+
+  const move = (group: Group<T>, index: number, offset: -1 | 1) => {
+    if (!group.items[index + offset]) {
+      return
+    }
+    const item = group.items[index]
+    reorder(
+      groups.map((other) =>
+        other === group ? { ...group, items: swap(group.items, index, offset) } : other,
+      ),
+    )
+    announce(texts.list.moved(itemName(item), index + offset + 1, group.items.length))
+    focusMoveButton(itemPart(item.id, '[data-actions]'), offset)
+  }
+
+  const moveGroup = (index: number, offset: -1 | 1) => {
+    if (!groups[index + offset]) {
+      return
+    }
+    reorder(swap(groups, index, offset))
+    announce(
+      texts.collection.groupMoved(groups[index].name, index + offset + 1, groups.length),
+    )
+    focusMoveButton(find(`[data-group="${index + offset}"] > div > [data-actions]`), offset)
+  }
+
+  const edit = (item: T) => {
+    flushSync(() => setEditing((previous) => withId(previous, item.id)))
+    focusFirstField(itemPart(item.id, '[data-editor]'))
+  }
+
+  const cancelEdit = (item: T) => {
+    flushSync(() => setEditing((previous) => without(previous, item.id)))
+    focusAction(item.id, 'edit')
+  }
+
+  const saved = (item: T) => {
+    flushSync(() => {
+      setEditing((previous) => without(previous, item.id))
+      setAnnouncement(texts.collection.saved(itemName(item)))
+    })
+    focusAction(item.id, 'edit')
+  }
+
+  const add = () => {
+    if (!creating && full) {
+      return
+    }
+    flushSync(() => setCreating(true))
+    focusFirstField(find('[data-new]'))
+  }
+
+  const cancelCreation = () => {
+    flushSync(() => setCreating(false))
+    focusAddButton()
+  }
+
+  const created = (item: T) => {
+    flushSync(() => {
+      setCreating(false)
+      setAnnouncement(texts.collection.added(itemName(item)))
+    })
+    focusAction(item.id, 'edit')
+  }
+
+  const askDeletion = (item: T) => {
+    dialogItem.current = item.id
+    afterDialog.current = () => focusAction(item.id, 'remove')
+    setTarget(item)
+    setConfirming(true)
+  }
+
+  const closeDialog = () => {
+    dialogItem.current = undefined
+    setConfirming(false)
+  }
+
+  const remove = async (item: T) => {
+    if (deleting.has(item.id)) {
+      return
+    }
+    const index = ordered.findIndex((other) => other.id === item.id)
+    const neighbours = [...ordered.slice(index + 1), ...ordered.slice(0, index).reverse()]
+    setDeleting((previous) => withId(previous, item.id))
+    const result = await collection.remove(item.id, itemName(item))
+    setDeleting((previous) => without(previous, item.id))
+    const open = dialogItem.current === item.id
+    if (result === 'failed') {
+      if (open) {
+        closeDialog()
+      }
+      return
+    }
+    const settle = () => {
+      const neighbour = neighbours.find((other) => find(`[data-item="${other.id}"]`))
+      if (neighbour) {
+        focusAction(neighbour.id, 'remove')
+      } else {
+        focusAddButton()
+      }
+    }
+    const report = () => {
+      if (result === 'removed') {
+        const remaining = root?.querySelectorAll('[data-item]').length ?? 0
+        announce(texts.list.removed(itemName(item), remaining))
+      }
+    }
+    if (open) {
+      afterDialog.current = () => {
+        settle()
+        report()
+      }
+      closeDialog()
+    } else {
+      if (document.activeElement === document.body) {
+        settle()
+      }
+      report()
+    }
+  }
+
+  const renderList = (group: Group<T>, labelledBy?: string) => (
+    <ol aria-labelledby={labelledBy} className="flex flex-col gap-3">
+      {group.items.map((item, index) => {
+        const name = itemName(item)
+        return (
+          <li
+            key={item.id}
+            data-item={item.id}
+            className="flex min-w-0 flex-col gap-3 rounded-lg border p-3"
+          >
+            <div className="min-w-0 wrap-anywhere">{renderSummary(item)}</div>
+            <div data-actions className="flex flex-wrap gap-2">
+              <Button
+                {...listAction(texts.collection.edit, name)}
+                data-action="edit"
+                aria-expanded={editing.has(item.id)}
+                onClick={() => edit(item)}
+              />
+              <Button
+                {...listAction(texts.list.up, name)}
+                data-action="up"
+                aria-disabled={index === 0}
+                onClick={() => move(group, index, -1)}
+              />
+              <Button
+                {...listAction(texts.list.down, name)}
+                data-action="down"
+                aria-disabled={index === group.items.length - 1}
+                onClick={() => move(group, index, 1)}
+              />
+              <Button
+                {...listAction(texts.list.remove, name)}
+                data-action="remove"
+                onClick={() => askDeletion(item)}
+              />
+            </div>
+            {editing.has(item.id) && (
+              <div data-editor>
+                {renderForm({ item, onSaved: saved, onCancel: () => cancelEdit(item) })}
+              </div>
+            )}
+          </li>
+        )
+      })}
+    </ol>
+  )
+
+  return (
+    <div ref={setRoot} className="flex flex-col gap-4">
+      {notice?.role === 'alert' && (
+        <Alert variant="destructive" className="sticky top-2 z-10 wrap-anywhere">
+          {notice.message}
+        </Alert>
+      )}
+      <p
+        role="status"
+        className="sticky top-2 z-10 rounded-lg border bg-muted p-3 text-sm empty:sr-only"
+      >
+        {notice?.role === 'status' && notice.message}
+      </p>
+      {items.length === 0 && (
+        <div className="flex flex-col gap-1 text-sm">
+          <p>{labels.empty}</p>
+          <p className="text-muted-foreground">{labels.example}</p>
+        </div>
+      )}
+      {items.length > 0 &&
+        (groupOf
+          ? groups.map((group, index) => {
+              const headingId = `${id}-group-${index}`
+              const name = texts.collection.group(group.name)
+              return (
+                <section key={group.name} data-group={index} className="flex flex-col gap-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 id={headingId} className="min-w-0 text-lg font-semibold wrap-anywhere">
+                      {group.name}
+                    </h2>
+                    <div data-actions className="flex flex-wrap gap-2">
+                      <Button
+                        {...listAction(texts.list.up, name)}
+                        data-action="up"
+                        aria-disabled={index === 0}
+                        onClick={() => moveGroup(index, -1)}
+                      />
+                      <Button
+                        {...listAction(texts.list.down, name)}
+                        data-action="down"
+                        aria-disabled={index === groups.length - 1}
+                        onClick={() => moveGroup(index, 1)}
+                      />
+                    </div>
+                  </div>
+                  {renderList(group, headingId)}
+                </section>
+              )
+            })
+          : renderList(groups[0]))}
+      {creating && <div data-new>{renderForm({ onSaved: created, onCancel: cancelCreation })}</div>}
+      <Button
+        data-add
+        type="button"
+        variant="outline"
+        className="h-10 self-start aria-disabled:opacity-50"
+        aria-disabled={full && !creating}
+        aria-describedby={`${id}-max`}
+        onClick={add}
+      >
+        {labels.add}
+      </Button>
+      <p id={`${id}-max`} className="text-sm text-muted-foreground">
+        {labels.max}
+      </p>
+      <p role="status" className="sr-only">
+        {announcement}
+      </p>
+      <AlertDialog open={confirming} onOpenChange={(open) => !open && closeDialog()}>
+        <AlertDialogContent
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            afterDialog.current?.()
+          }}
+        >
+          {target && (
+            <>
+              <AlertDialogTitle className="wrap-anywhere">
+                {texts.collection.deleteTitle(itemName(target))}
+              </AlertDialogTitle>
+              <AlertDialogDescription>{texts.collection.deleteWarning}</AlertDialogDescription>
+              <p role="status" className="text-sm text-muted-foreground empty:sr-only">
+                {deleting.has(target.id) && texts.collection.deleting}
+              </p>
+              <div className="flex flex-wrap justify-between gap-3">
+                <AlertDialogCancel asChild>
+                  <Button type="button" variant="outline" className="h-10">
+                    {texts.collection.cancel}
+                  </Button>
+                </AlertDialogCancel>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  className="h-10 aria-disabled:opacity-50"
+                  aria-disabled={deleting.has(target.id)}
+                  onClick={() => remove(target)}
+                >
+                  {texts.list.remove}
+                </Button>
+              </div>
+            </>
+          )}
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  )
+}

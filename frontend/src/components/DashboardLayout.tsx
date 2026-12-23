@@ -1,4 +1,12 @@
-import { CircleUserRound, FolderPlus, House, LogOut, UserRound } from 'lucide-react'
+import {
+  CircleUserRound,
+  FolderPlus,
+  GraduationCap,
+  House,
+  LogOut,
+  UserRound,
+  Wrench,
+} from 'lucide-react'
 import { useEffect, useRef, type MouseEvent, type ReactNode } from 'react'
 import { NavLink, useLocation } from 'react-router'
 import type { Account } from '#api/auth'
@@ -17,6 +25,8 @@ const ACCOUNT_LINK = { to: '/account', label: texts.layout.account, icon: UserRo
 const LINKS = [
   { to: '/', label: texts.layout.home, icon: House },
   { to: '/profile', label: texts.layout.profile, icon: CircleUserRound },
+  { to: '/path', label: texts.layout.path, icon: GraduationCap },
+  { to: '/skills', label: texts.layout.skills, icon: Wrench },
   ACCOUNT_LINK,
 ]
 
