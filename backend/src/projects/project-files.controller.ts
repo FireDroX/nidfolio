@@ -8,6 +8,7 @@ import {
   UseFilters,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { StorageObjectNotFoundException } from '../common/exceptions/storage/storage-object-not-found.exception.js';
 import { PROJECTS_ROUTE, ROBOTS_POLICY } from '../common/variables.global.js';
 import type { Origins } from '../origins/origins.interface.js';
 import { PreviewsService } from '../previews/services/previews.service.js';
@@ -35,13 +36,15 @@ export class ProjectFilesController {
     @Res() response: Response,
   ): Promise<void> {
     const preview = await this.previews.findProject(publicId);
-    const key = preview
-      ? await this.projects.getPreviewFileKey(
-          preview.portfolioId,
-          preview.publicId,
-          segments ?? [],
-        )
-      : await this.projects.getPublishedFileKey(publicId, segments ?? []);
+    const findKey = () =>
+      preview
+        ? this.projects.getPreviewFileKey(
+            preview.portfolioId,
+            preview.publicId,
+            segments ?? [],
+          )
+        : this.projects.getPublishedFileKey(publicId, segments ?? []);
+    const key = await findKey();
     const { site, app } = this.origins;
     const ancestors = preview ? `${site.origin} ${app.origin}` : site.origin;
     response.set({
@@ -51,11 +54,21 @@ export class ProjectFilesController {
       'X-Content-Type-Options': 'nosniff',
       ...(preview && { 'X-Robots-Tag': ROBOTS_POLICY }),
     });
-    await this.files.send(
-      request,
-      response,
-      key,
-      preview ? 'no-store' : CACHE_CONTROL,
-    );
+    const cacheControl = preview ? 'no-store' : CACHE_CONTROL;
+    try {
+      await this.files.send(request, response, key, cacheControl);
+    } catch (error) {
+      if (
+        !(error instanceof StorageObjectNotFoundException) ||
+        response.headersSent
+      ) {
+        throw error;
+      }
+      const replacement = await findKey();
+      if (replacement === key) {
+        throw error;
+      }
+      await this.files.send(request, response, replacement, cacheControl);
+    }
   }
 }

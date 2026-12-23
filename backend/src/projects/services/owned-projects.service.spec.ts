@@ -22,6 +22,10 @@ describe('OwnedProjectsService', () => {
     update: vi.fn(),
     reorder: vi.fn(),
     delete: vi.fn(),
+    findPlan: vi.fn(),
+    createWithBundle: vi.fn(),
+    replaceBundle: vi.fn(),
+    removeBundle: vi.fn(),
   } satisfies ProjectRepository;
   const storage = {
     upload: vi.fn(),
@@ -29,6 +33,7 @@ describe('OwnedProjectsService', () => {
     stat: vi.fn(),
     openStream: vi.fn(),
     listKeys: vi.fn(),
+    listObjects: vi.fn(),
     deleteMany: vi.fn(),
   };
   const service = new OwnedProjectsService(projects, storage);

@@ -32,6 +32,7 @@ import {
   UpdateProjectDto,
 } from './dto/update-project.dto.js';
 import type { Project } from './entities/project.entity.js';
+import { toProjectResponse } from './mappers/project-response.mapper.js';
 import { OwnedProjectsService } from './services/owned-projects.service.js';
 
 @Controller('portfolio/projects')
@@ -104,43 +105,7 @@ export class ProjectsController {
     await this.projects.delete(id, publicId);
   }
 
-  private toResponse(
-    {
-      publicId,
-      slug,
-      name,
-      description,
-      type,
-      source,
-      stack,
-      contributors,
-      repoUrl,
-      demoUrl,
-      bundleKey,
-      published,
-      featured,
-      createdAt,
-      updatedAt,
-    }: Project,
-    username: string,
-  ): ProjectResponseDto {
-    return {
-      publicId,
-      slug,
-      name,
-      description,
-      type,
-      source,
-      stack,
-      contributors,
-      repoUrl,
-      demoUrl,
-      url: new URL(`${username}/projects/${slug}`, this.origins.site).href,
-      playable: bundleKey !== null,
-      published,
-      featured,
-      createdAt,
-      updatedAt,
-    };
+  private toResponse(project: Project, username: string): ProjectResponseDto {
+    return toProjectResponse(project, username, this.origins.site);
   }
 }

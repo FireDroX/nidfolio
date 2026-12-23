@@ -6,7 +6,11 @@ import type { Readable } from 'node:stream';
 import { Client } from 'minio';
 import { StorageObjectNotFoundException } from '../../common/exceptions/storage/storage-object-not-found.exception.js';
 import { StorageUnavailableException } from '../../common/exceptions/storage/storage-unavailable.exception.js';
-import { StorageService, StoredObjectStat } from './storage.service.js';
+import {
+  StorageService,
+  StoredObjectEntry,
+  StoredObjectStat,
+} from './storage.service.js';
 
 @Injectable()
 export class MinioStorageService implements StorageService, OnModuleInit {
@@ -77,17 +81,26 @@ export class MinioStorageService implements StorageService, OnModuleInit {
 
   async listKeys(prefix: string): Promise<string[]> {
     const keys: string[] = [];
+    for await (const { key } of this.listObjects(prefix)) {
+      keys.push(key);
+    }
+    return keys;
+  }
+
+  async *listObjects(prefix: string): AsyncGenerator<StoredObjectEntry> {
     for await (const item of this.client.listObjectsV2(
       this.bucket,
       prefix,
       true,
     )) {
-      const { name } = item as { name?: string };
+      const { name, lastModified } = item as {
+        name?: string;
+        lastModified?: Date;
+      };
       if (name !== undefined) {
-        keys.push(name);
+        yield { key: name, lastModified };
       }
     }
-    return keys;
   }
 
   async deleteMany(keys: string[]): Promise<void> {

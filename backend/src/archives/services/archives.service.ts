@@ -7,6 +7,7 @@ import { setTimeout } from 'node:timers/promises';
 import { MissingIndexException } from '../../common/exceptions/archives/missing-index.exception.js';
 import type { StorageService } from '../../storage/services/storage.service.js';
 import { StoredFileResponder } from '../../storage/services/stored-file.responder.js';
+import { withTimeLimit } from '../../storage/with-time-limit.js';
 import { extractArchive } from '../archive-reader.js';
 import type {
   ArchiveLimits,
@@ -75,6 +76,7 @@ export class ArchivesService {
     archivePath: string,
     keyPrefix: string,
     limits: ArchiveLimits,
+    assertInTime: () => void = () => undefined,
   ): Promise<StoredArchive> {
     const directory = await mkdtemp(join(tmpdir(), 'archive-'));
     try {
@@ -84,12 +86,19 @@ export class ArchivesService {
       }
       const warnings = await findWarnings(files);
       const key = `${keyPrefix}/bundle-${randomBytes(16).toString('hex')}`;
-      await this.upload(key, files);
+      await this.upload(key, files, assertInTime);
       const bytes = files.reduce((sum, file) => sum + file.bytes, 0);
       return { key, bytes, warnings };
     } finally {
       await this.removeDirectory(directory);
     }
+  }
+
+  remove(key: string): Promise<void> {
+    return this.discard(
+      () => withTimeLimit(this.storage.listKeys(`${key}/`)),
+      'The files of a discarded bundle could not be deleted',
+    );
   }
 
   private async removeDirectory(directory: string): Promise<void> {
@@ -103,28 +112,47 @@ export class ArchivesService {
     }
   }
 
-  private async upload(key: string, files: ExtractedFile[]): Promise<void> {
+  private async upload(
+    key: string,
+    files: ExtractedFile[],
+    assertInTime: () => void,
+  ): Promise<void> {
     const attempted: string[] = [];
     try {
       for (const { path, source } of files) {
+        assertInTime();
         const objectKey = `${key}/${path}`;
         attempted.push(objectKey);
-        await this.storage.uploadFile(
-          objectKey,
-          source,
-          StoredFileResponder.contentType(path),
+        await withTimeLimit(
+          this.storage.uploadFile(
+            objectKey,
+            source,
+            StoredFileResponder.contentType(path),
+          ),
+          undefined,
+          () =>
+            void this.discard(
+              () => [objectKey],
+              'The files of a failed upload could not be deleted',
+            ),
         );
       }
     } catch (error) {
-      await this.discard(attempted);
+      await this.discard(
+        () => attempted,
+        'The files of a failed upload could not be deleted',
+      );
       throw error;
     }
   }
 
-  private async discard(keys: string[]): Promise<void> {
+  private async discard(
+    findKeys: () => string[] | Promise<string[]>,
+    failure: string,
+  ): Promise<void> {
     for (let attempt = 1; attempt <= DELETE_ATTEMPTS; attempt += 1) {
       try {
-        await this.storage.deleteMany(keys);
+        await withTimeLimit(this.storage.deleteMany(await findKeys()));
         return;
       } catch {
         if (attempt < DELETE_ATTEMPTS) {
@@ -132,6 +160,6 @@ export class ArchivesService {
         }
       }
     }
-    this.logger.error('The files of a failed upload could not be deleted');
+    this.logger.error(failure);
   }
 }

@@ -19,6 +19,7 @@ import { PortfoliosModule } from './portfolios/portfolios.module.js';
 import { PreviewsModule } from './previews/previews.module.js';
 import { ProjectsModule } from './projects/projects.module.js';
 import { RenderingModule } from './rendering/rendering.module.js';
+import { StorageCleanupModule } from './storage/cleanup/storage-cleanup.module.js';
 import { TemplatesModule } from './templates/templates.module.js';
 
 @Module({
@@ -43,6 +44,7 @@ import { TemplatesModule } from './templates/templates.module.js';
     RenderingModule,
     ArchivesModule,
     AccountModule,
+    StorageCleanupModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ApiThrottlerGuard },

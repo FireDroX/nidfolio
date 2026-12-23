@@ -3,6 +3,7 @@ import * as fs from 'node:fs';
 import { mkdtemp, rm, truncate, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { Readable } from 'node:stream';
 import { setImmediate } from 'node:timers/promises';
 import { Client } from 'minio';
 import { StorageUnavailableException } from '../../common/exceptions/storage/storage-unavailable.exception.js';
@@ -100,6 +101,7 @@ describe('MinioStorageService', () => {
     putObject: vi.fn(),
     removeIncompleteUpload: vi.fn(),
     removeObjects: vi.fn(),
+    listObjectsV2: vi.fn(),
   };
   const service = new MinioStorageService(
     client as unknown as Client,
@@ -296,6 +298,19 @@ describe('MinioStorageService', () => {
 
     await closed(openedStream());
     expect(openedStream().errored).toMatchObject({ code: 'EIO' });
+  });
+
+  it('streams the objects of a prefix with their dates', async () => {
+    const lastModified = new Date();
+    client.listObjectsV2.mockReturnValue(
+      Readable.from([{ name: 'a/1', lastModified }, { prefix: 'a/b/' }]),
+    );
+    const listed = [];
+    for await (const object of service.listObjects('a/')) {
+      listed.push(object);
+    }
+    expect(listed).toEqual([{ key: 'a/1', lastModified }]);
+    expect(client.listObjectsV2).toHaveBeenCalledWith('bucket', 'a/', true);
   });
 
   it('deletes the keys', async () => {

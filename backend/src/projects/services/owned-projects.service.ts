@@ -3,10 +3,14 @@ import { ProjectNotFoundException } from '../../common/exceptions/projects/proje
 import { InvalidRequestException } from '../../common/exceptions/validation/invalid-request.exception.js';
 import { PUBLIC_ID_PATTERN } from '../../common/variables.global.js';
 import type { StorageService } from '../../storage/services/storage.service.js';
-import type { CreateProjectDto } from '../dto/create-project.dto.js';
-import type { UpdateProjectDto } from '../dto/update-project.dto.js';
-import type { Project } from '../entities/project.entity.js';
 import type {
+  CreateBundleProjectDto,
+  CreateProjectDto,
+} from '../dto/create-project.dto.js';
+import type { UpdateProjectDto } from '../dto/update-project.dto.js';
+import type { Project, ProjectSource } from '../entities/project.entity.js';
+import type {
+  NewProject,
   ProjectChanges,
   ProjectRepository,
 } from '../persistence/project.repository.js';
@@ -33,10 +37,33 @@ function assertWebAddresses(
   }
 }
 
-function assertPublicId(publicId: string): void {
+export function assertPublicId(publicId: string): void {
   if (!PUBLIC_ID_PATTERN.test(publicId)) {
     throw new ProjectNotFoundException();
   }
+}
+
+export function toNewProject(
+  input: CreateProjectDto | CreateBundleProjectDto,
+  publicId: string,
+  source: ProjectSource,
+): NewProject {
+  assertWebAddresses(input);
+  const name = input.name.trim();
+  return {
+    publicId,
+    slug: input.slug ?? toProjectSlug(name, publicId),
+    source,
+    name,
+    description: input.description ?? {},
+    type: input.type ?? null,
+    stack: trimAll(input.stack ?? []),
+    contributors: trimAll(input.contributors ?? []),
+    repoUrl: input.repoUrl ?? null,
+    demoUrl: input.demoUrl ?? null,
+    published: input.published ?? true,
+    featured: input.featured ?? false,
+  };
 }
 
 @Injectable()
@@ -63,23 +90,10 @@ export class OwnedProjectsService {
   }
 
   async create(portfolioId: number, input: CreateProjectDto): Promise<Project> {
-    assertWebAddresses(input);
-    const publicId = createPublicId();
-    const name = input.name.trim();
-    return this.projects.create(portfolioId, {
-      publicId,
-      slug: input.slug ?? toProjectSlug(name, publicId),
-      source: input.source,
-      name,
-      description: input.description ?? {},
-      type: input.type ?? null,
-      stack: trimAll(input.stack ?? []),
-      contributors: trimAll(input.contributors ?? []),
-      repoUrl: input.repoUrl ?? null,
-      demoUrl: input.demoUrl,
-      published: input.published ?? true,
-      featured: input.featured ?? false,
-    });
+    return this.projects.create(
+      portfolioId,
+      toNewProject(input, createPublicId(), input.source),
+    );
   }
 
   async update(

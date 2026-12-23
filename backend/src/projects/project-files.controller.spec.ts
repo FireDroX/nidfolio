@@ -1,7 +1,10 @@
 import type { Request, Response } from 'express';
+import { PassThrough } from 'node:stream';
+import { MemoryStorage } from '../../test/support/memory-storage.js';
+import { StorageObjectNotFoundException } from '../common/exceptions/storage/storage-object-not-found.exception.js';
 import type { Origins } from '../origins/origins.interface.js';
 import type { PreviewsService } from '../previews/services/previews.service.js';
-import type { StoredFileResponder } from '../storage/services/stored-file.responder.js';
+import { StoredFileResponder } from '../storage/services/stored-file.responder.js';
 import { ProjectFilesController } from './project-files.controller.js';
 import type { ProjectsService } from './services/projects.service.js';
 
@@ -63,5 +66,93 @@ describe('ProjectFilesController', () => {
       'X-Robots-Tag': 'noindex, nofollow',
     });
     expect(send).toHaveBeenCalledWith(request, response, 'key', 'no-store');
+  });
+});
+
+describe('ProjectFilesController during a replacement', () => {
+  const getPublishedFileKey = vi.fn();
+  const getPreviewFileKey = vi.fn();
+  const findProject = vi.fn();
+  let storage: MemoryStorage;
+  let headers: Record<string, string>;
+  let received: Buffer[];
+
+  async function serve(): Promise<void> {
+    const response = Object.assign(new PassThrough(), {
+      headersSent: false,
+      set: (values: Record<string, string> | string, value?: string) => {
+        Object.assign(
+          headers,
+          typeof values === 'string' ? { [values]: value } : values,
+        );
+        return response;
+      },
+    });
+    response.on('data', (chunk: Buffer) => received.push(chunk));
+    const controller = new ProjectFilesController(
+      ORIGINS,
+      {
+        getPublishedFileKey,
+        getPreviewFileKey,
+      } as unknown as ProjectsService,
+      new StoredFileResponder(storage),
+      { findProject } as unknown as PreviewsService,
+    );
+    await controller.file(
+      'public',
+      undefined,
+      { method: 'GET' } as Request,
+      response as unknown as Response,
+    );
+  }
+
+  async function swap(): Promise<void> {
+    await storage.upload('new/index.html', Buffer.from('new!'), 'text/html');
+    storage.objects.delete('old/index.html');
+  }
+
+  beforeEach(async () => {
+    vi.resetAllMocks();
+    headers = {};
+    received = [];
+    storage = new MemoryStorage();
+    await storage.upload('old/index.html', Buffer.from('old'), 'text/html');
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  describe.each(['stat', 'openStream'] as const)('before %s', (method) => {
+    function swapBefore() {
+      const original = storage[method].bind(storage) as (
+        key: string,
+      ) => Promise<never>;
+      vi.spyOn(storage, method).mockImplementationOnce(async (key: string) => {
+        await swap();
+        return original(key);
+      });
+    }
+
+    it.each([
+      ['a visitor', null, getPublishedFileKey],
+      ['a preview', { portfolioId: 1, publicId: 'real' }, getPreviewFileKey],
+    ])('serves the new version to %s', async (_, preview, findKey) => {
+      findProject.mockResolvedValue(preview);
+      findKey
+        .mockResolvedValueOnce('old/index.html')
+        .mockResolvedValueOnce('new/index.html');
+      swapBefore();
+      await serve();
+      expect(Buffer.concat(received).toString()).toBe('new!');
+      expect(headers['ETag']).toBe('"new/index.html"');
+      expect(headers['Content-Length']).toBe('4');
+      expect(headers['X-Content-Type-Options']).toBe('nosniff');
+    });
+  });
+
+  it('gives up when the key has not changed', async () => {
+    findProject.mockResolvedValue(null);
+    getPublishedFileKey.mockResolvedValue('gone/index.html');
+    await expect(serve()).rejects.toThrow(StorageObjectNotFoundException);
+    expect(getPublishedFileKey).toHaveBeenCalledTimes(2);
   });
 });

@@ -2,6 +2,15 @@
 
 Versions follow `0.<n>.<ticket>`: one patch version per Jira ticket.
 
+## 0.2.15 — 2026-12-23
+
+- Upload a playable project through the API: send a ZIP of your static site to create a project, or add it to a project you already have. You are told which external addresses in your files will be blocked.
+- Replace a project's files at any time: visitors get the new version without a broken moment, and the old one stays online if anything goes wrong. You can also remove the files, unless they are all the project has to show.
+- Uploads follow your plan: 25 MB per project and 100 MB in total on the free plan.
+- Security: nobody can upload to or remove files from another account's project, and each account sends one upload at a time, at a limited rate.
+- Files that nothing uses any more, such as those of deleted accounts, are now cleared from storage automatically. Run the database migrations: the cleanup only deletes from a storage bucket that the database has first claimed as its own. A bucket holding files the database does not know is not claimed automatically (see `docs/spec.md`).
+- An upload is given up when a storage call gets no answer for a minute, or when its files are still not saved an hour after it began. The previous version stays online.
+
 ## 0.2.14 — 2026-12-23
 
 - Dashboard: a new Profile page to edit your name, headline, introduction, location and public e-mail address, in French and, if you wish, in English. It says what visitors see when an English text is missing, shows the length limits and, on a published portfolio, reminds you that saving changes the site at once.
