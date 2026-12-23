@@ -6,6 +6,7 @@ import { HomePage } from '#pages/HomePage'
 import { LoginPage } from '#pages/LoginPage'
 import { NotFoundPage } from '#pages/NotFoundPage'
 import { OnboardingPage } from '#pages/OnboardingPage'
+import { ProfilePage } from '#pages/ProfilePage'
 
 export const routes: RouteObject[] = [
   {
@@ -16,6 +17,7 @@ export const routes: RouteObject[] = [
         element: <RequireSession />,
         children: [
           { path: '/', element: <HomePage /> },
+          { path: '/profile', element: <ProfilePage /> },
           { path: '/account', element: <AccountPage /> },
           { path: '/onboarding', element: <OnboardingPage /> },
           { path: '*', element: <NotFoundPage /> },

@@ -396,6 +396,8 @@ describe('App', () => {
 
     await user.tab({ shift: true })
     await user.tab({ shift: true })
+    expect(screen.getByRole('link', { name: texts.layout.profile })).toHaveFocus()
+    await user.tab({ shift: true })
     await user.tab({ shift: true })
     expect(signOutButton()).toHaveFocus()
   })

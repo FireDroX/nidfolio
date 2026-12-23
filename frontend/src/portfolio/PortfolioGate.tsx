@@ -6,6 +6,7 @@ import { getPortfolio, type Portfolio } from '#api/portfolio'
 import { ApiErrorMessage } from '#components/ApiErrorMessage'
 import { DashboardLayout } from '#components/DashboardLayout'
 import { FullScreenState } from '#components/FullScreenState'
+import { UnsavedChangesProvider } from '#components/UnsavedChangesProvider'
 import { Button } from '#components/ui/button'
 import { useSignOut } from '#hooks/useSignOut'
 import { texts } from '../texts'
@@ -105,9 +106,11 @@ export function PortfolioGate({ account }: { account: Account }) {
 
   return (
     <PortfolioContext value={value}>
-      <DashboardLayout account={account}>
-        {redirect ? <Navigate to={redirect} replace /> : <Outlet context={account} />}
-      </DashboardLayout>
+      <UnsavedChangesProvider>
+        <DashboardLayout account={account}>
+          {redirect ? <Navigate to={redirect} replace /> : <Outlet context={account} />}
+        </DashboardLayout>
+      </UnsavedChangesProvider>
     </PortfolioContext>
   )
 }

@@ -1,10 +1,11 @@
-import { FolderPlus, House, LogOut, UserRound } from 'lucide-react'
+import { CircleUserRound, FolderPlus, House, LogOut, UserRound } from 'lucide-react'
 import { useEffect, useRef, type MouseEvent, type ReactNode } from 'react'
 import { NavLink, useLocation } from 'react-router'
 import type { Account } from '#api/auth'
 import { ApiErrorMessage } from '#components/ApiErrorMessage'
 import { Button } from '#components/ui/button'
 import { useSignOut } from '#hooks/useSignOut'
+import { useConfirmLeave } from '#hooks/useUnsavedChanges'
 import { cn } from '#lib/utils'
 import { useSession } from '#session/useSession'
 import { APP_NAME } from '../config'
@@ -13,7 +14,11 @@ import { texts } from '../texts'
 
 const ACCOUNT_LINK = { to: '/account', label: texts.layout.account, icon: UserRound }
 
-const LINKS = [{ to: '/', label: texts.layout.home, icon: House }, ACCOUNT_LINK]
+const LINKS = [
+  { to: '/', label: texts.layout.home, icon: House },
+  { to: '/profile', label: texts.layout.profile, icon: CircleUserRound },
+  ACCOUNT_LINK,
+]
 
 const LINKS_WITHOUT_PORTFOLIO = [
   { to: '/onboarding', label: texts.layout.onboarding, icon: FolderPlus },
@@ -24,6 +29,7 @@ export function DashboardLayout({ account, children }: { account: Account; child
   const { recheck } = useSession()
   const { signingOut, signOutError, handleSignOut } = useSignOut()
   const { portfolio } = usePortfolio()
+  const confirmLeave = useConfirmLeave()
   const { pathname } = useLocation()
   const previousPathname = useRef(pathname)
   const main = useRef<HTMLElement>(null)
@@ -46,6 +52,12 @@ export function DashboardLayout({ account, children }: { account: Account; child
     return () => document.removeEventListener('visibilitychange', recheckWhenVisible)
   }, [recheck])
 
+  const signOutUnlessKept = async () => {
+    if (await confirmLeave()) {
+      await handleSignOut()
+    }
+  }
+
   const skipToContent = (event: MouseEvent) => {
     event.preventDefault()
     main.current?.focus()
@@ -64,7 +76,7 @@ export function DashboardLayout({ account, children }: { account: Account; child
         <span className="max-w-2/5 shrink-0 truncate font-semibold">{APP_NAME}</span>
         <div className="flex min-w-0 items-center gap-3">
           <span className="min-w-0 truncate text-sm text-muted-foreground">{account.email}</span>
-          <Button variant="outline" className="h-10" onClick={handleSignOut} disabled={signingOut}>
+          <Button variant="outline" className="h-10" onClick={signOutUnlessKept} disabled={signingOut}>
             <LogOut aria-hidden="true" />
             {texts.layout.signOut}
           </Button>
@@ -78,7 +90,7 @@ export function DashboardLayout({ account, children }: { account: Account; child
       <div className="flex flex-1 flex-col md:flex-row">
         <nav
           aria-label={texts.layout.navigation}
-          className="flex gap-1 border-b p-2 md:w-56 md:flex-col md:border-r md:border-b-0"
+          className="flex flex-wrap gap-1 border-b p-2 md:w-56 md:flex-col md:flex-nowrap md:border-r md:border-b-0"
         >
           {(portfolio ? LINKS : LINKS_WITHOUT_PORTFOLIO).map(({ to, label, icon: Icon }) => (
             <NavLink
