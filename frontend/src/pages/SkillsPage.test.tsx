@@ -326,6 +326,30 @@ describe('SkillsPage order', () => {
     expect(categories()).toEqual(['Langages', 'Frontend'])
   })
 
+  it.each([
+    ['a skill', () => button(list.up, 'PHP'), list.moved('PHP', 1, 2)],
+    [
+      'a category',
+      () => categoryButton(list.down, 'Langages'),
+      collection.groupMoved('Langages', 2, 2),
+    ],
+  ])('announces again %s moved after a rollback', async (_, control, moved) => {
+    const pending = deferred()
+    const { replies, user } = await open(SKILLS, { [ORDER]: pending.reply })
+    await user.click(control())
+    expect(screen.getByText(moved)).toHaveAttribute('role', 'status')
+
+    await act(async () => pending.resolve(new Response(null, { status: 500 })))
+
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+    expect(screen.queryByText(moved)).not.toBeInTheDocument()
+
+    replies[ORDER] = json(SKILLS)
+    await user.click(control())
+
+    expect(screen.getByText(moved)).toHaveAttribute('role', 'status')
+  })
+
   it('sends only the latest order after quick moves', async () => {
     const pending = deferred()
     const { bodies, replies, user } = await open(SKILLS, { [ORDER]: pending.reply })

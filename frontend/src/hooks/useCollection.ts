@@ -111,7 +111,7 @@ export function useCollection<T extends { id: number }, Input, Patch>(
     setNotice({ role: 'status', message: texts.collection.gone })
   }
 
-  const sendOrder = async () => {
+  const sendOrder = async (onRollback: () => void) => {
     orderQueued.current = false
     const order = idsOf(latest.current)
     if (order.join() === confirmed.current.join()) {
@@ -124,6 +124,7 @@ export function useCollection<T extends { id: number }, Input, Patch>(
     } catch (error) {
       const failure = asApiError(error)
       orderQueued.current = false
+      onRollback()
       commit(sortLike(latest.current, confirmed.current))
       let reason = apiErrorText(failure)
       if (failure.status === 400 && failure.field === api.orderField) {
@@ -136,12 +137,12 @@ export function useCollection<T extends { id: number }, Input, Patch>(
     }
   }
 
-  const reorder = (next: T[]) => {
+  const reorder = (next: T[], onRollback: () => void) => {
     setNotice(undefined)
     commit(next)
     if (!orderQueued.current) {
       orderQueued.current = true
-      void enqueue(sendOrder)
+      void enqueue(() => sendOrder(onRollback))
     }
   }
 

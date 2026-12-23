@@ -111,7 +111,11 @@ export function CollectionList<T extends { id: number }, Input, Patch>({
 
   const announce = (message: string) => flushSync(() => setAnnouncement(message))
 
-  const reorder = (next: Group<T>[]) => collection.reorder(next.flatMap((group) => group.items))
+  const reorder = (next: Group<T>[]) =>
+    collection.reorder(
+      next.flatMap((group) => group.items),
+      () => setAnnouncement(''),
+    )
 
   const move = (group: Group<T>, index: number, offset: -1 | 1) => {
     if (!group.items[index + offset]) {

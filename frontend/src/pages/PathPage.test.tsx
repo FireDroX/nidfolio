@@ -79,6 +79,8 @@ const endedOn = (scope: Scope) => scope.getByLabelText<HTMLInputElement>(labels.
 const ongoing = (scope: Scope) =>
   scope.getByRole('checkbox', { name: labels.ongoing.education })
 const stack = (scope: Scope) => scope.getByLabelText<HTMLTextAreaElement>(labels.stack)
+const description = (scope: Scope) =>
+  scope.getByLabelText<HTMLTextAreaElement>(formTexts.french(labels.description))
 const submit = (scope: Scope, name = collection.save) => scope.getByRole('button', { name })
 
 const writes = (calls: string[]) => calls.filter((call) => !call.startsWith('GET '))
@@ -241,6 +243,20 @@ describe('PathPage form', () => {
     expect(bodies).toEqual([{ title: { fr: 'BUT Informatique', en: 'BSc' } }])
     expect(screen.queryByRole('form')).not.toBeInTheDocument()
     expect(screen.getByText(collection.saved('BUT Informatique'))).toBeInTheDocument()
+  })
+
+  it('sends a description written on two lines in the default language', async () => {
+    const written = 'Première ligne\nSeconde ligne'
+    const { bodies, user } = await open(STEPS, {
+      [patchOf(1)]: json({ ...BUT, description: { fr: written, en: null } }),
+    })
+
+    await user.click(editButton('BUT'))
+    await user.type(description(editForm('BUT')), 'Première ligne{Enter}Seconde ligne')
+    await user.click(submit(editForm('BUT')))
+
+    await waitFor(() => expect(screen.queryByRole('form')).not.toBeInTheDocument())
+    expect(bodies).toEqual([{ description: { fr: written } }])
   })
 
   it('keeps one draft per open editor and drops the one that is cancelled', async () => {
@@ -654,6 +670,37 @@ describe('PathPage order', () => {
     )
     expect(titles()).toEqual(['BUT', 'Stage', 'Master'])
     expect(button(list.down, 'BUT')).toHaveFocus()
+  })
+
+  it('drops the announcement of a rolled back move and announces a retry again', async () => {
+    const pending = deferred()
+    const { replies, user } = await open(STEPS, { [ORDER]: pending.reply })
+    await user.click(button(list.down, 'BUT'))
+    expect(screen.getByText(list.moved('BUT', 2, 3))).toHaveAttribute('role', 'status')
+
+    await act(async () => pending.resolve(new Response(null, { status: 500 })))
+
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+    expect(screen.queryByText(list.moved('BUT', 2, 3))).not.toBeInTheDocument()
+
+    replies[ORDER] = reordered(2, 1, 3)
+    await user.click(button(list.down, 'BUT'))
+
+    expect(screen.getByText(list.moved('BUT', 2, 3))).toHaveAttribute('role', 'status')
+  })
+
+  it('keeps the announcement of a move made while the list reloads', async () => {
+    const reload = deferred()
+    const { replies, user } = await open(STEPS, { [ORDER]: refusal('pathSteps') })
+    replies[READ] = reload.reply
+    await user.click(button(list.down, 'BUT'))
+
+    replies[ORDER] = reordered(1, 3, 2)
+    await user.click(button(list.down, 'Stage'))
+    await act(async () => reload.resolve(Response.json(STEPS)))
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.getByText(list.moved('Stage', 3, 3))).toHaveAttribute('role', 'status')
   })
 
   it('sends only the latest order after quick moves', async () => {
