@@ -1,0 +1,66 @@
+:root {
+  color-scheme: light dark;
+  --paper: light-dark(#f2f2f2, #0e0e0e);
+  --panel: light-dark(#ffffff, #171616);
+  --ink: light-dark(#1b1818, #e7e5e5);
+  --muted: light-dark(#555453, #acabaa);
+  --rule: light-dark(#d4d2d2, #322f2f);
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 1.0625rem/1.6 Urbanist, system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-weight: 500;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: inherit;
+}
+
+a:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.link,
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+}
+
+.link {
+  text-underline-offset: 0.2em;
+}
+
+.button {
+  padding: 0 1.5rem;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.button:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}

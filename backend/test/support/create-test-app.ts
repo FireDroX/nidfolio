@@ -14,12 +14,14 @@ interface TestAppOptions {
   templatesRoot?: string;
   origins?: Partial<Origins>;
   trustProxyHops?: number;
+  examplePortfolio?: string;
 }
 
 export async function createTestApp({
   templatesRoot,
   origins,
   trustProxyHops = 0,
+  examplePortfolio = '',
 }: TestAppOptions = {}): Promise<NestExpressApplication> {
   const { AppModule } = await import('../../src/app.module.js');
   const builder = Test.createTestingModule({ imports: [AppModule] });
@@ -38,6 +40,7 @@ export async function createTestApp({
   }
   const module = await builder.compile();
   module.get(ConfigService).set('TRUST_PROXY_HOPS', String(trustProxyHops));
+  module.get(ConfigService).set('EXAMPLE_PORTFOLIO', examplePortfolio);
   const app = module.createNestApplication<NestExpressApplication>();
   configureApp(app);
   await app.init();

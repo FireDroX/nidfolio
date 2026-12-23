@@ -15,11 +15,18 @@ import { StorageObjectNotFoundException } from '../../common/exceptions/storage/
 import { PREVIEW_ROUTE, SITE_ROUTE } from '../../common/variables.global.js';
 import type { Origins } from '../../origins/origins.interface.js';
 import type { Locale } from '../../portfolios/entities/localized-text.js';
-import type { AchievementsContext } from '../achievements/achievements-context.js';
+import type { Messages } from '../messages/messages.interface.js';
 import { MESSAGES } from '../messages/messages.js';
-import { LiquidRendererService } from '../services/liquid-renderer.service.js';
-import { SitePagesService } from '../services/site-pages.service.js';
+import {
+  type ErrorPageLink,
+  LiquidRendererService,
+} from '../services/liquid-renderer.service.js';
+import {
+  type NotFoundPortfolio,
+  SitePagesService,
+} from '../services/site-pages.service.js';
 import { PREVIEW_HEADERS, setSiteHeaders } from '../site-security.js';
+import { readVisitorLocale } from '../visitor-locale.js';
 
 const PREVIEW_PATH = new RegExp(`^/${SITE_ROUTE}/${PREVIEW_ROUTE}(/|$)`, 'i');
 
@@ -54,15 +61,14 @@ export class SiteExceptionFilter implements ExceptionFilter {
     if (status >= 500) {
       this.logger.error(exception);
     }
-    const locale: Locale =
-      request.acceptsLanguages(['fr', 'en']) === 'en' ? 'en' : 'fr';
+    const locale = readVisitorLocale(request);
     const messages = MESSAGES[locale];
     const isPreview = PREVIEW_PATH.test(request.path);
-    const achievements =
+    const portfolio =
       status === 404 &&
       !isPreview &&
       !(exception instanceof PortfolioNotFoundException)
-        ? await this.findAchievements(request.path, locale)
+        ? await this.findPortfolio(request.path, locale)
         : null;
     const html = await this.renderer.renderError(
       {
@@ -71,9 +77,13 @@ export class SiteExceptionFilter implements ExceptionFilter {
         title:
           status >= 500 ? messages.failure_title : messages.not_found_title,
         text: status >= 500 ? messages.failure_text : messages.not_found_text,
+        links:
+          status >= 500
+            ? []
+            : this.toLinks(messages, locale, portfolio?.username),
         app_name: this.origins.appName,
       },
-      achievements,
+      portfolio?.achievements,
     );
     for (const name of ['Content-Length', 'ETag', 'Last-Modified']) {
       response.removeHeader(name);
@@ -90,13 +100,33 @@ export class SiteExceptionFilter implements ExceptionFilter {
       .send(html);
   }
 
-  private async findAchievements(
+  private toLinks(
+    messages: Messages,
+    locale: Locale,
+    username: string | undefined,
+  ): ErrorPageLink[] {
+    const home = {
+      label: messages.not_found_home,
+      url: `/?lang=${locale}`,
+    };
+    return username === undefined
+      ? [home]
+      : [
+          {
+            label: messages.not_found_portfolio,
+            url: `/${username}?lang=${locale}`,
+          },
+          home,
+        ];
+  }
+
+  private async findPortfolio(
     pathname: string,
     locale: Locale,
-  ): Promise<AchievementsContext | null> {
+  ): Promise<NotFoundPortfolio | null> {
     try {
       const [, , username = ''] = pathname.split('/');
-      return await this.pages.findNotFoundAchievements(
+      return await this.pages.findNotFoundPortfolio(
         decodeURIComponent(username),
         locale,
       );

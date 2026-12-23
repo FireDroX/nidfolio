@@ -89,6 +89,8 @@ export const EN: Messages = {
   not_found_title: 'Page not found',
   not_found_text:
     'This address does not lead to any page. Check it, or ask the person who gave it to you for the right link.',
+  not_found_home: 'Back to the home page',
+  not_found_portfolio: 'See this portfolio',
   failure_title: 'The page could not be displayed',
   failure_text:
     'The problem is on our side. Please try again in a few minutes.',

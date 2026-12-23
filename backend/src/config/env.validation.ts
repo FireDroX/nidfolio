@@ -1,5 +1,6 @@
 import { InvalidEnvironmentException } from '../common/exceptions/config/invalid-environment.exception.js';
 import { KNOWN_DEFAULT_SECRETS } from '../common/variables.global.js';
+import { findUsernameProblem } from '../portfolios/username-rules.js';
 
 type RawEnvironment = Record<string, unknown>;
 
@@ -49,6 +50,13 @@ function proxyHopsProblems(config: RawEnvironment): string[] {
   return value === undefined || /^(?:\d|10)$/.test(value)
     ? []
     : ['TRUST_PROXY_HOPS: must be an integer from 0 to 10'];
+}
+
+function examplePortfolioProblems(config: RawEnvironment): string[] {
+  const value = readValue(config, 'EXAMPLE_PORTFOLIO');
+  return value === undefined || findUsernameProblem(value) === null
+    ? []
+    : ['EXAMPLE_PORTFOLIO: must be a valid username'];
 }
 
 function originProblems(config: RawEnvironment, key: string): string[] {
@@ -102,6 +110,7 @@ export function validateEnvironment(config: RawEnvironment): RawEnvironment {
     ...requiredSecret(config, 'GITHUB_CLIENT_ID'),
     ...requiredSecret(config, 'GITHUB_CLIENT_SECRET'),
     ...proxyHopsProblems(config),
+    ...examplePortfolioProblems(config),
   ];
   if (problems.length > 0) {
     throw new InvalidEnvironmentException(problems);
