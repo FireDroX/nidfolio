@@ -4,6 +4,7 @@ import {
   GraduationCap,
   House,
   LogOut,
+  Palette,
   UserRound,
   Wrench,
 } from 'lucide-react'
@@ -27,6 +28,7 @@ const LINKS = [
   { to: '/profile', label: texts.layout.profile, icon: CircleUserRound },
   { to: '/path', label: texts.layout.path, icon: GraduationCap },
   { to: '/skills', label: texts.layout.skills, icon: Wrench },
+  { to: '/appearance', label: texts.layout.appearance, icon: Palette },
   ACCOUNT_LINK,
 ]
 

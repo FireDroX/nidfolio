@@ -2,6 +2,13 @@
 
 Versions follow `0.<n>.<ticket>`: one patch version per Jira ticket.
 
+## 0.2.20 — 2026-12-24
+
+- Dashboard: a new Appearance page to choose your template, light or dark mode, fonts, light and dark colors, the pages to hide and achievements (off by default), and to go back to the template's values at any time.
+- Dashboard: a warning tells you which text and background colors are too close to read comfortably. You can still save.
+- Dashboard: a live preview shows your real portfolio, playable projects included, with your settings before you save them, at computer or phone width.
+- Dashboard: publish your portfolio from the same page, see what is still missing, copy your link, and unpublish after a confirmation. A suspended portfolio is shown as such.
+
 ## 0.2.19 — 2026-12-24
 
 - Production Docker images: one for the server and one for the dashboard, built and tested on every change, and published to the GitHub container registry from `main` with the version and the commit.

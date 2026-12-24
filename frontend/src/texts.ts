@@ -11,6 +11,7 @@ export const texts = {
     profile: 'Profil',
     path: 'Parcours',
     skills: 'Compétences',
+    appearance: 'Apparence',
     account: 'Mon compte',
     onboarding: 'Créer mon portfolio',
     signOut: 'Se déconnecter',
@@ -242,6 +243,100 @@ export const texts = {
     required: 'Obligatoire.',
     nameRequired: 'Saisissez le nom de la compétence.',
     duplicate: 'Cette compétence existe déjà dans cette catégorie.',
+  },
+  appearance: {
+    title: 'Apparence et publication',
+    settings: {
+      heading: 'Réglages',
+      save: 'Enregistrer les réglages',
+      reset: 'Revenir aux valeurs du modèle',
+      refused:
+        'Vos modifications n’ont pas été enregistrées : le serveur refuse ces réglages. Rechargez la page, puis réessayez.',
+    },
+    template: {
+      legend: 'Modèle',
+      loading: 'Chargement des modèles…',
+      unavailable: 'Ce modèle n’est plus disponible. Choisissez-en un autre.',
+    },
+    mode: {
+      label: 'Mode',
+      fromTemplate: (value: string) => `Celui du modèle (${value})`,
+      options: { auto: 'Automatique', light: 'Clair', dark: 'Sombre' },
+    },
+    fonts: {
+      labels: { display: 'Police des titres', text: 'Police du texte' },
+      fromTemplate: (value: string) => `Celle du modèle (${value})`,
+      options: { urbanist: 'Urbanist', inter: 'Inter', 'dm-mono': 'DM Mono' },
+    },
+    colors: {
+      legends: { light: 'Couleurs claires', dark: 'Couleurs sombres' },
+      unused: 'Le mode choisi n’utilise pas ces couleurs.',
+      names: {
+        bg: 'Fond',
+        surface: 'Fond des cartes',
+        ink: 'Texte',
+        muted: 'Texte secondaire',
+        accent: 'Accent',
+      },
+      picker: (name: string) => `${name} : sélecteur de couleur`,
+      reset: (name: string) => `${name} : revenir à la valeur du modèle`,
+      resetShort: 'Valeur du modèle',
+      invalid: 'Saisissez un code couleur de six chiffres hexadécimaux, par exemple #1a2b3c.',
+    },
+    contrast: {
+      heading: 'Certaines couleurs se lisent mal. Vous pouvez tout de même enregistrer.',
+      line: (palette: string, text: string, background: string, ratio: string) =>
+        `${palette} : ${text} sur ${background}, contraste de ${ratio} pour un minimum de 4,5.`,
+      color: (name: string, value: string) => `${name} (${value})`,
+    },
+    pages: {
+      legend: 'Pages affichées',
+      home: 'L’accueil est toujours visible.',
+      names: { about: 'À propos', projects: 'Projets', contact: 'Contact' },
+    },
+    achievements: {
+      label: 'Achievements',
+      hint: 'Un recruteur verra une notification à chaque achievement qu’il débloque en explorant votre portfolio, et une page cachée qui les liste. L’aperçu ne les joue pas.',
+    },
+    preview: {
+      heading: 'Aperçu',
+      widths: 'Largeur de l’aperçu',
+      devices: { desktop: 'Ordinateur', mobile: 'Mobile' },
+      frame: 'Aperçu de votre portfolio',
+      reload: 'Recharger l’aperçu',
+      updating: 'Mise à jour…',
+      paused: 'Aperçu en pause : un code couleur est incomplet ou invalide.',
+      expired: 'Cet aperçu a expiré. Rechargez-le pour continuer.',
+      failed: 'L’aperçu n’a pas pu être mis à jour.',
+      suspended: 'Aucun aperçu n’est disponible tant que votre portfolio est suspendu.',
+    },
+    publication: {
+      heading: 'Publication',
+      draft: 'Votre portfolio est un brouillon : personne ne peut encore le voir.',
+      futureAddress: 'Sa future adresse :',
+      publish: 'Publier',
+      publishing: 'Publication…',
+      saveFirst:
+        'Enregistrez d’abord vos réglages : la publication met en ligne les réglages enregistrés.',
+      missing: 'Pour publier, il manque encore :',
+      missingFields: {
+        displayName: 'Votre nom affiché',
+        headline: 'Votre accroche dans la langue par défaut',
+      },
+      published: 'Votre portfolio est en ligne à cette adresse :',
+      copy: 'Copier mon lien',
+      copied: 'Lien copié.',
+      copyFailed: 'La copie a échoué. Sélectionnez l’adresse ci-dessus pour la copier.',
+      unpublish: 'Dépublier',
+      unpublishing: 'Dépublication…',
+      unpublishTitle: 'Dépublier votre portfolio ?',
+      unpublishWarning:
+        'Ses pages, ses images et ses projets jouables cessent de répondre tout de suite. Votre contenu est conservé.',
+      cancel: 'Annuler',
+      confirmUnpublish: 'Dépublier le portfolio',
+      suspended:
+        'Votre portfolio est suspendu : personne ne peut le voir et il ne peut pas être publié.',
+    },
   },
   leave: {
     title: 'Quitter sans enregistrer ?',
