@@ -52,8 +52,16 @@ jobs:
       - run: pnpm run build
 
   e2e:
-    name: e2e tests (MariaDB, object storage)
+    name: e2e tests (${{ matrix.suite }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: API and pages
+            files: --exclude test/project-isolation.e2e-spec.ts
+          - suite: project isolation in Chrome
+            files: test/project-isolation.e2e-spec.ts
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -70,7 +78,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Wait for MariaDB and object storage
         run: .github/scripts/test-services.sh wait
-      - run: pnpm run test:e2e
+      - run: pnpm run test:e2e ${{ matrix.files }}
 
   images:
     name: production images (build, smoke test)
