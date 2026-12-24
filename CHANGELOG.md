@@ -2,6 +2,12 @@
 
 Versions follow `0.<n>.<ticket>`: one patch version per Jira ticket.
 
+## 0.2.24 — 2026-12-24
+
+- Security: the server no longer copies database queries, the values they contain or internal error details into its logs when a portfolio page, a 404 page or a playable project cannot be served. Only a short error code or type is kept.
+- Security: the logs of the dashboard no longer contain what follows the `?` of an address, such as the codes used to sign in with GitHub, nor the address of the previous page.
+- The logs of the dashboard no longer show nginx's error messages for individual requests: a server that does not answer appears as a 502 or 504 in the access log.
+
 ## 0.2.23 — 2026-12-24
 
 - Playable projects are now locked in: a project can no longer send requests to the internet, open windows, start downloads, change the address of your page, use the camera, microphone or location, or read your visitor's clipboard.

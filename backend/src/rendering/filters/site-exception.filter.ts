@@ -8,6 +8,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { errorReason } from '../../common/error-reason.js';
 import { PortfolioNotFoundException } from '../../common/exceptions/portfolios/portfolio-not-found.exception.js';
 import { ProjectNotFoundException } from '../../common/exceptions/projects/project-not-found.exception.js';
 import { PageNotFoundException } from '../../common/exceptions/rendering/page-not-found.exception.js';
@@ -59,7 +60,9 @@ export class SiteExceptionFilter implements ExceptionFilter {
 
     const status = this.statusOf(exception);
     if (status >= 500) {
-      this.logger.error(exception);
+      this.logger.error(
+        `A page could not be served: ${errorReason(exception)}`,
+      );
     }
     const locale = readVisitorLocale(request);
     const messages = MESSAGES[locale];
@@ -131,7 +134,9 @@ export class SiteExceptionFilter implements ExceptionFilter {
         locale,
       );
     } catch (error) {
-      this.logger.error(error);
+      this.logger.error(
+        `The portfolio of a missing page could not be loaded: ${errorReason(error)}`,
+      );
       return null;
     }
   }
