@@ -1,9 +1,12 @@
+import { Logger } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import { Portfolio } from '../src/portfolios/entities/portfolio.entity.js';
 import { PreviewStore } from '../src/previews/services/preview-store.service.js';
 import { Project } from '../src/projects/entities/project.entity.js';
+import { ProjectsService } from '../src/projects/services/projects.service.js';
 import { createTestApp } from './support/create-test-app.js';
+import { queryFailure } from './support/query-failure.js';
 import { type DemoContent, openDemoContent } from './support/seed-demos.js';
 
 describe('playable projects', () => {
@@ -26,7 +29,10 @@ describe('playable projects', () => {
     link = await projects.findOneByOrFail({ slug: 'homelab' });
   });
 
-  afterEach(() => content.seedAll());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    return content.seedAll();
+  });
 
   afterAll(async () => {
     await app.close();
@@ -261,6 +267,30 @@ describe('playable projects', () => {
       expect((await open(game.publicId, '/game.js')).status).toBe(404);
     },
   );
+
+  it.each([
+    ['a failed query', queryFailure(), 'ER_NO_SUCH_TABLE'],
+    ['an error without a code', new TypeError('private-value'), 'TypeError'],
+  ])('logs only the reason of %s', async (_name, failure, reason) => {
+    vi.spyOn(
+      app.get(ProjectsService),
+      'getPublishedFileKey',
+    ).mockRejectedValueOnce(failure);
+    const log = vi.spyOn(Logger.prototype, 'error').mockReturnValue();
+    const { status, headers, text } = await open(game.publicId);
+    expect(status).toBe(500);
+    expect(headers).toMatchObject({
+      'content-type': 'text/plain; charset=utf-8',
+      'cache-control': 'no-store',
+      'content-security-policy': "default-src 'none'",
+      'x-content-type-options': 'nosniff',
+      vary: 'Sec-Fetch-Dest',
+    });
+    expect(text).toBe('Unavailable');
+    expect(log.mock.calls).toEqual([
+      [`A project file could not be served: ${reason}`],
+    ]);
+  });
 
   it('does not serve the portfolios or the API', async () => {
     expect((await open(game.publicId, '/api/health')).status).toBe(404);

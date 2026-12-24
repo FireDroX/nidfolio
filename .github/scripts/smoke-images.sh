@@ -37,6 +37,8 @@ export SITE_ORIGIN=https://site.smoke.test
 export PROJECTS_ORIGIN=https://site.smoke.test
 APP_HOST=app.smoke.test
 SITE_HOST=site.smoke.test
+CALLBACK_PATH=/api/auth/github/callback
+CALLBACK_QUERY='code=test-code&state=test-state'
 export PORT=3000
 export DB_HOST=db DB_PORT=3306 DB_USERNAME=root DB_DATABASE=smoke
 export MINIO_ENDPOINT=storage MINIO_PORT=9000 MINIO_ACCESS_KEY=smoke
@@ -127,6 +129,14 @@ status_of() {
 
 answers() {
   [ "$(status_of "$1" "$2")" = 200 ]
+}
+
+callback_answers() {
+  local status
+  status=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 -H "Host: $APP_HOST" \
+    -H "Referer: $APP_ORIGIN$CALLBACK_PATH?$CALLBACK_QUERY" \
+    "$FRONTEND_URL$CALLBACK_PATH?$CALLBACK_QUERY") || return 1
+  [ "$status" = "$1" ]
 }
 
 db_query() {
@@ -393,6 +403,7 @@ check_frontend() {
   wait_for 30 answers "$FRONTEND_URL/api/health" "$APP_HOST" \
     || fail g "/api/health does not answer 200 through nginx"
   [ "$(docker exec "$FRONTEND" id -u)" != 0 ] || fail g "nginx runs as root"
+  callback_answers 302 || fail g "the sign-in callback does not answer 302 through nginx"
   ok g "frontend: shell on / and /login, missing asset 404, /api proxied to the backend"
 }
 
@@ -406,6 +417,23 @@ check_graceful_stop() {
   [ "$saved" = 1 ] || fail h "the request in progress was not saved"
 }
 
+check_frontend_logs() {
+  local logs line
+  FOCUS=$FRONTEND
+  wait_for 30 callback_answers 502 \
+    || fail j "the sign-in callback does not answer 502 once the backend is stopped"
+  logs=$(docker logs "$FRONTEND" 2>&1)
+  case $logs in
+    *test-code* | *test-state*) fail j "the query of the sign-in callback is in the logs" ;;
+  esac
+  for line in "GET $CALLBACK_PATH HTTP/1.1\" 302" \
+    "GET $CALLBACK_PATH HTTP/1.1\" 502" \
+    'GET /login HTTP/1.1" 200'; do
+    grep -qF "\"$line " <<< "$logs" || fail j "no access line for $line"
+  done
+  ok j "frontend logs: method, path and status of each request, no query string, backend up or stopped"
+}
+
 check_image_content
 start_services
 check_missing_variable
@@ -417,4 +445,5 @@ check_portfolio
 check_sharp
 check_frontend
 check_graceful_stop
+check_frontend_logs
 echo "All image checks passed"

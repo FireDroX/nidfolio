@@ -1,8 +1,11 @@
+import { Logger } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import { Portfolio } from '../src/portfolios/entities/portfolio.entity.js';
+import { PortfoliosService } from '../src/portfolios/services/portfolios.service.js';
 import { Project } from '../src/projects/entities/project.entity.js';
 import { createTestApp, FIXTURE_TEMPLATES } from './support/create-test-app.js';
+import { queryFailure } from './support/query-failure.js';
 import { type DemoContent, openDemoContent } from './support/seed-demos.js';
 
 const HOSTILE = `<script>alert(1)</script>"'><img src=x onerror=alert(1)>{{ 7 | times: 7 }}`;
@@ -62,7 +65,10 @@ describe('portfolio pages', () => {
     });
   });
 
-  afterEach(() => content.seedAll());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    return content.seedAll();
+  });
 
   afterAll(async () => {
     await app.close();
@@ -182,6 +188,47 @@ describe('portfolio pages', () => {
     expect(response.status).toBe(500);
     expect(linksOf(response.text)).toEqual([]);
     expect(response.text).not.toContain('<nav>');
+  });
+
+  function failNextLookup() {
+    vi.spyOn(app.get(PortfoliosService), 'getPublished').mockRejectedValueOnce(
+      queryFailure(),
+    );
+    return vi.spyOn(Logger.prototype, 'error').mockReturnValue();
+  }
+
+  it('logs only the reason when the query of a page fails', async () => {
+    const log = failNextLookup();
+    const { status, type, headers, text } = await visit('/demo');
+    expect(status).toBe(500);
+    expect(type).toBe('text/html');
+    expect(headers['cache-control']).toBe('no-store');
+    expect(headers['content-language']).toBe('fr');
+    expect(headers['content-security-policy']).toBe(
+      (await visit('/nobody')).headers['content-security-policy'],
+    );
+    expect(text).toContain('La page n’a pas pu s’afficher');
+    expect(linksOf(text)).toEqual([]);
+    expect(log.mock.calls).toEqual([
+      ['A page could not be served: ER_NO_SUCH_TABLE'],
+    ]);
+  });
+
+  it('logs only the reason when the query of a 404 page fails', async () => {
+    const log = failNextLookup();
+    const { status, type, headers, text } = await visit('/demo/unknown');
+    expect(status).toBe(404);
+    expect(type).toBe('text/html');
+    expect(headers['cache-control']).toBe('no-store');
+    expect(headers['content-language']).toBe('fr');
+    expect(headers['content-security-policy']).toBe(
+      (await visit('/nobody')).headers['content-security-policy'],
+    );
+    expect(text).toContain('Page introuvable');
+    expect(linksOf(text)).toEqual([HOME]);
+    expect(log.mock.calls).toEqual([
+      ['The portfolio of a missing page could not be loaded: ER_NO_SUCH_TABLE'],
+    ]);
   });
 
   it.each(['draft', 'suspended'] as const)(
