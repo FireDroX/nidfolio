@@ -1,5 +1,6 @@
 import { useId, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
+import { focusMoveButton, listAction, swap } from '#components/form/list-moves'
 import { Button } from '#components/ui/button'
 import { texts } from '../../texts'
 
@@ -44,14 +45,9 @@ export function OrderableList<T extends { id: string }>({
 
   const move = (index: number, offset: -1 | 1) => {
     const item = items[index]
-    const next = [...items]
-    next[index] = items[index + offset]
-    next[index + offset] = item
-    apply(next, texts.list.moved(nameOf(item, index), index + offset + 1, items.length))
-    const [same, opposite] = offset < 0 ? ['up', 'down'] : ['down', 'up']
-    const button = find<HTMLButtonElement>(item, `[data-action="${same}"]`)
-    const target = button?.disabled ? find(item, `[data-action="${opposite}"]`) : button
-    target?.focus()
+    const message = texts.list.moved(nameOf(item, index), index + offset + 1, items.length)
+    apply(swap(items, index, offset), message)
+    focusMoveButton(list.current?.querySelector(`[data-item="${item.id}"]`), offset)
   }
 
   const remove = (index: number) => {
@@ -68,13 +64,7 @@ export function OrderableList<T extends { id: string }>({
     find(item, '[data-content]')?.querySelector<HTMLElement>('input, select, textarea')?.focus()
   }
 
-  const action = (label: string, item: T, index: number) => ({
-    type: 'button' as const,
-    variant: 'outline' as const,
-    className: 'h-10',
-    'aria-label': texts.list.action(label, nameOf(item, index)),
-    children: label,
-  })
+  const action = (label: string, item: T, index: number) => listAction(label, nameOf(item, index))
 
   return (
     <div className="flex flex-col gap-3">

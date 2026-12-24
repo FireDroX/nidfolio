@@ -2,6 +2,13 @@
 
 Versions follow `0.<n>.<ticket>`: one patch version per Jira ticket.
 
+## 0.2.17 — 2026-12-24
+
+- Dashboard: a new Path page for your studies, jobs and goals, with their place, dates, description and technologies, in French and, if you wish, in English. A step can be marked as ongoing, and inconsistent dates are pointed out before anything is saved.
+- Dashboard: a new Skills page to manage your skills by category. The same skill cannot appear twice in a category.
+- Dashboard: reorder steps, skills and whole categories with the mouse or the keyboard, also with a screen reader. The new order is saved at once; if that fails, the previous order comes back and the page says why.
+- Dashboard: deleting a step or a skill asks for confirmation, and the list brings itself up to date when something was already changed in another tab.
+
 ## 0.2.16 — 2026-12-23
 
 - Publish your portfolio through the API, and take it back to draft whenever you want. Publishing needs a name and a headline in your default language, and tells you what is missing. ⚠️ Run the database migrations when updating.

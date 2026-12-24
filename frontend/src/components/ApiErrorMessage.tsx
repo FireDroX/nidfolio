@@ -1,11 +1,8 @@
 import type { ApiError } from '#api/client'
 import { Alert } from '#components/ui/alert'
-import { texts } from '../texts'
+import { apiErrorText } from '#lib/api-error-text'
 
 export function ApiErrorMessage({ error, prefix }: { error: ApiError; prefix?: string }) {
-  const message =
-    error.kind === 'rateLimited'
-      ? texts.apiErrors.rateLimited(error.retryAfterSeconds)
-      : texts.apiErrors[error.kind]
+  const message = apiErrorText(error)
   return <Alert variant="destructive">{prefix ? `${prefix} ${message}` : message}</Alert>
 }
