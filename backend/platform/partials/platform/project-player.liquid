@@ -1,5 +1,5 @@
 {%- if project.player_url -%}
-<div class="pl-player" data-pl-player>
+<div class="pl-player" data-pl-player{% unless platform.preview %} data-pl-save="{{ project.player_url | split: '//' | last | split: '.' | first }}"{% endunless %}>
   <div class="pl-window">
     <div class="pl-window__bar">
       <span class="pl-window__dots" aria-hidden="true"><i></i><i></i><i></i></span>
@@ -11,7 +11,7 @@
       </span>
     </div>
     <div class="pl-player__viewport">
-      <iframe src="{{ project.player_url }}" title="{{ project.player_title }}" sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-pointer-lock allow-popups allow-downloads" allow="fullscreen; gamepad; autoplay" referrerpolicy="no-referrer"></iframe>
+      <iframe data-src="{{ project.player_url }}" title="{{ project.player_title }}" sandbox="allow-scripts allow-forms allow-modals allow-pointer-lock" allow="fullscreen; gamepad; autoplay" referrerpolicy="no-referrer"></iframe>
     </div>
   </div>
 </div>

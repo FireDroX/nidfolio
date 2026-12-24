@@ -75,7 +75,7 @@ describe('private preview', () => {
   }
 
   function playerId(html: string): string {
-    return /<iframe src="http:\/\/([a-z0-9]{16})\.projects\.localhost:3000\/"/.exec(
+    return /<iframe data-src="http:\/\/([a-z0-9]{16})\.projects\.localhost:3000\/"/.exec(
       html,
     )![1];
   }
@@ -253,6 +253,7 @@ describe('private preview', () => {
 
     const temporary = playerId(page.text);
     expect(temporary).not.toBe(draft.game);
+    expect(page.text).not.toContain('data-pl-save');
     expect(page.text).not.toContain(`//${draft.game}.`);
     expect(page.headers['content-security-policy']).toContain(
       `frame-src http://${temporary}.projects.localhost:3000; `,
@@ -263,8 +264,8 @@ describe('private preview', () => {
     for (const url of ['/', '/game.js']) {
       const response = await file(temporary, url);
       expect(response.status).toBe(200);
-      expect(response.headers['content-security-policy']).toBe(
-        `frame-ancestors ${SITE} ${APP}`,
+      expect(response.headers['content-security-policy']).toContain(
+        `; frame-ancestors ${SITE} ${APP}; sandbox allow-scripts allow-forms allow-modals allow-pointer-lock`,
       );
       expect(response.headers['cache-control']).toBe('no-store');
       expect(response.headers['x-robots-tag']).toBe('noindex, nofollow');
@@ -278,8 +279,8 @@ describe('private preview', () => {
     await changePortfolio(draft, { status: 'published' });
     const published = await file(draft.game);
     expect(published.status).toBe(200);
-    expect(published.headers['content-security-policy']).toBe(
-      `frame-ancestors ${SITE}`,
+    expect(published.headers['content-security-policy']).toContain(
+      `; frame-ancestors ${SITE}; sandbox `,
     );
     expect(published.headers['cache-control']).toBe('no-cache');
     expect(published.headers['x-robots-tag']).toBeUndefined();
@@ -333,6 +334,7 @@ describe('private preview', () => {
     const normalise = (html: string) =>
       html
         .replace(/nonce="[^"]*"/g, 'nonce=""')
+        .replace(/ data-pl-save="[^"]*"/g, '')
         .replace(/<meta name="pl-achievements"[^>]*>\n?/g, '')
         .replace(
           /<script type="module" src="\/assets\/platform\/achievement(-toast)?s\.js\?v=\w+"><\/script>\n?/g,

@@ -34,7 +34,7 @@ random_secret() {
 export APP_NAME=Smoke
 export APP_ORIGIN=https://app.smoke.test
 export SITE_ORIGIN=https://site.smoke.test
-export PROJECTS_ORIGIN=https://projects.example.test
+export PROJECTS_ORIGIN=https://site.smoke.test
 APP_HOST=app.smoke.test
 SITE_HOST=site.smoke.test
 export PORT=3000

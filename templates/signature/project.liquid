@@ -13,8 +13,7 @@
             {% render 'partials/tech-stack', stack: project.stack, class: 'project-hero__stack' %}
           </div>
           <div class="btn-row">
-            {% if project.player_url %}<a class="btn btn--primary" href="{{ project.player_url }}" target="_blank" rel="noopener noreferrer">{{ t.project_open }}</a>
-            {% elsif project.demo_url %}<a class="btn btn--primary" href="{{ project.demo_url }}" target="_blank" rel="noopener noreferrer">{{ t.project_demo }}</a>{% endif %}
+            {% if project.demo_url and project.player_url == nil %}<a class="btn btn--primary" href="{{ project.demo_url }}" target="_blank" rel="noopener noreferrer">{{ t.project_demo }}</a>{% endif %}
             {% if project.repo_url %}<a class="btn btn--secondary" href="{{ project.repo_url }}" target="_blank" rel="noopener noreferrer">{{ t.project_code }}</a>{% endif %}
           </div>
         </div>

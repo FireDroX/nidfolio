@@ -1,5 +1,8 @@
 import { InvalidEnvironmentException } from '../common/exceptions/config/invalid-environment.exception.js';
-import { KNOWN_DEFAULT_SECRETS } from '../common/variables.global.js';
+import {
+  KNOWN_DEFAULT_SECRETS,
+  PUBLIC_ID_PATTERN,
+} from '../common/variables.global.js';
 import { findUsernameProblem } from '../portfolios/username-rules.js';
 
 type RawEnvironment = Record<string, unknown>;
@@ -93,24 +96,31 @@ function originProblems(config: RawEnvironment, key: string): string[] {
     : [`${key}: must be an http(s) origin without a trailing slash`];
 }
 
-function isSameOrSubdomain(hostname: string, parent: string): boolean {
-  return hostname === parent || hostname.endsWith(`.${parent}`);
-}
-
 function originSeparationProblems(config: RawEnvironment): string[] {
   const [app, site, projects] = ORIGIN_KEYS.map(
     (key) => new URL(readValue(config, key)!).hostname,
   );
-  if (new Set([app, site, projects]).size < ORIGIN_KEYS.length) {
-    return ['APP_ORIGIN, SITE_ORIGIN, PROJECTS_ORIGIN: hosts must differ'];
+  const problems: string[] = [];
+  if (app === site || app === projects) {
+    problems.push(
+      'APP_ORIGIN: host must differ from those of SITE_ORIGIN and PROJECTS_ORIGIN',
+    );
   }
-  const sharesDomain = [app, site].some(
-    (host) =>
-      isSameOrSubdomain(projects, host) || isSameOrSubdomain(host, projects),
-  );
-  return config.NODE_ENV === 'production' && sharesDomain
-    ? ['PROJECTS_ORIGIN: must be on another domain name in production']
-    : [];
+  const suffix = `.${projects}`;
+  const readsAsProject = (host: string) =>
+    host.endsWith(suffix) &&
+    PUBLIC_ID_PATTERN.test(host.slice(0, -suffix.length));
+  if ([app, site].some(readsAsProject)) {
+    problems.push(
+      'APP_ORIGIN, SITE_ORIGIN: hosts must not look like a playable project host',
+    );
+  }
+  if (config.NODE_ENV === 'production' && projects.endsWith(`.${app}`)) {
+    problems.push(
+      'PROJECTS_ORIGIN: must not be a subdomain of APP_ORIGIN in production',
+    );
+  }
+  return problems;
 }
 
 export function validateEnvironment(config: RawEnvironment): RawEnvironment {

@@ -16,6 +16,7 @@ describe('OwnedProjectsService', () => {
   const projects = {
     findPublished: vi.fn(),
     findPublishedByPublicId: vi.fn(),
+    findPublishedPage: vi.fn(),
     findAll: vi.fn(),
     findOne: vi.fn(),
     create: vi.fn(),

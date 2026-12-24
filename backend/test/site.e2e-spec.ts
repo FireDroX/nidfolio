@@ -301,9 +301,10 @@ describe('portfolio pages', () => {
     expect(policy).toContain(`frame-src ${origin};`);
     expect(policy).toContain('frame-ancestors http://app.localhost:5173');
     expect(text.split(`nonce="${nonce}"`)).toHaveLength(2);
-    expect(text).toContain(`<iframe src="${origin}/"`);
+    expect(text).toContain(`<iframe data-src="${origin}/"`);
+    expect(text).toContain(`data-pl-save="${publicId}"`);
     expect(text).toContain(
-      'sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-pointer-lock allow-popups allow-downloads"',
+      'sandbox="allow-scripts allow-forms allow-modals allow-pointer-lock"',
     );
     expect(headers['set-cookie']).toBeUndefined();
 

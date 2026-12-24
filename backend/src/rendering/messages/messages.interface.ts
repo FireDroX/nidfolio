@@ -29,7 +29,6 @@ export const TEMPLATE_MESSAGE_KEYS = [
   'project_about',
   'project_stack',
   'project_contributors',
-  'project_open',
   'project_demo',
   'project_code',
   'contact_title',

@@ -325,7 +325,7 @@ describe('administration', () => {
       const base = new URL((created.body as { url: string }).url).pathname;
       const page = await open(`${base}/projects/game`).expect(200);
       const temporary =
-        /<iframe src="http:\/\/([a-z0-9]{16})\.projects\.localhost:3000\/"/.exec(
+        /<iframe data-src="http:\/\/([a-z0-9]{16})\.projects\.localhost:3000\/"/.exec(
           page.text,
         )![1];
       return { base, temporary };

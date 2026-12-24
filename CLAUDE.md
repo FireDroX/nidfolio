@@ -18,6 +18,8 @@ One NestJS process serves three origins, chosen from the `Host` header: applicat
 - `backend/platform/`: interactive components, scripts, fonts and icons shared by every template.
 - `templates/<slug>/`: Liquid, CSS, `theme.json`.
 - `frontend/`: dashboard only.
+- One domain is enough: `PROJECTS_ORIGIN` may equal `SITE_ORIGIN`.
+- Playable projects run strangers' code: they are isolated by their headers and an opaque-origin sandbox (never `allow-same-origin`), see `docs/spec.md`.
 
 ## Conventions
 

@@ -1,4 +1,8 @@
 import type { Request, Response } from 'express';
+import {
+  PUBLIC_ID_PATTERN,
+  RESERVED_USERNAMES,
+} from '../common/variables.global.js';
 import { createHostRouter } from './host-router.js';
 import type { Origins } from './origins.interface.js';
 
@@ -11,7 +15,19 @@ const ORIGINS: Origins = {
 };
 const PUBLIC_ID = 'abcdefgh12345678';
 
-function route(host: string | undefined, url: string): string | number {
+const ONE_DOMAIN: Origins = {
+  appName: 'Example',
+  isProduction: true,
+  app: new URL('https://app.example.test'),
+  site: new URL('https://example.test'),
+  projects: new URL('https://example.test'),
+};
+
+function route(
+  host: string | undefined,
+  url: string,
+  origins = ORIGINS,
+): string | number {
   let status = 200;
   const request = { headers: { host }, url, method: 'GET' } as Request;
   const response = {
@@ -23,7 +39,7 @@ function route(host: string | undefined, url: string): string | number {
     },
     json: () => response,
   } as unknown as Response;
-  void createHostRouter(ORIGINS)(request, response, () => undefined);
+  void createHostRouter(origins)(request, response, () => undefined);
   return status === 200 ? request.url : status;
 }
 
@@ -59,5 +75,54 @@ describe('createHostRouter', () => {
 
   it('refuses a target that is not a path', () => {
     expect(route('localhost:3000', 'http://localhost/api/health')).toBe(404);
+  });
+});
+
+describe('createHostRouter with a single domain', () => {
+  const at = (host: string, url = '/') => route(host, url, ONE_DOMAIN);
+
+  it('serves the site, the application and projects of the same domain', () => {
+    expect(at('example.test', '/demo')).toBe('/_site/demo');
+    expect(at('app.example.test', '/api/health')).toBe('/api/health');
+    expect(at(`${PUBLIC_ID}.example.test`, '/a.js')).toBe(
+      `/_projects/${PUBLIC_ID}/a.js`,
+    );
+    expect(at(`${PUBLIC_ID.toUpperCase()}.EXAMPLE.test:443`)).toBe(
+      `/_projects/${PUBLIC_ID}/`,
+    );
+  });
+
+  it('never reads the application as a project', () => {
+    expect(at('app.example.test', '/')).toBe(404);
+    expect(at('app.example.test', '/index.html')).toBe(404);
+    expect(at('app.example.test', `/_projects/${PUBLIC_ID}/`)).toBe(404);
+  });
+
+  it('keeps the application first even if its name reads as a project', () => {
+    const origins = {
+      ...ONE_DOMAIN,
+      app: new URL(`https://${PUBLIC_ID}.example.test`),
+    };
+    expect(route(`${PUBLIC_ID}.example.test`, '/', origins)).toBe(404);
+  });
+
+  it.each([...RESERVED_USERNAMES].filter((name) => name !== 'app'))(
+    'answers 404 to the reserved subdomain %s',
+    (name) => {
+      expect(PUBLIC_ID_PATTERN.test(name)).toBe(false);
+      expect(at(`${name}.example.test`)).toBe(404);
+      expect(at(`${name}.example.test`, '/api/health')).toBe(404);
+    },
+  );
+
+  it.each([
+    'other.test',
+    `a.${PUBLIC_ID}.example.test`,
+    `${PUBLIC_ID}.other.test`,
+    `${PUBLIC_ID}example.test`,
+    'sibling.example.test',
+    'example.test.',
+  ])('answers 404 to the unknown host %j', (host) => {
+    expect(at(host)).toBe(404);
   });
 });

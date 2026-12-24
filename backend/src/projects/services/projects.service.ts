@@ -3,7 +3,10 @@ import { ProjectNotFoundException } from '../../common/exceptions/projects/proje
 import { isSafeSegment } from '../../common/safe-segment.js';
 import { PUBLIC_ID_PATTERN } from '../../common/variables.global.js';
 import type { Project } from '../entities/project.entity.js';
-import type { ProjectRepository } from '../persistence/project.repository.js';
+import type {
+  ProjectRepository,
+  PublishedPage,
+} from '../persistence/project.repository.js';
 
 function isServablePart(part: string, index: number, all: string[]): boolean {
   const isTrailingSlash = part === '' && index === all.length - 1;
@@ -43,6 +46,14 @@ export class ProjectsService {
       throw new ProjectNotFoundException();
     }
     return project;
+  }
+
+  async getPublishedPage(publicId: string): Promise<PublishedPage> {
+    const page = await this.projects.findPublishedPage(publicId);
+    if (page === null) {
+      throw new ProjectNotFoundException();
+    }
+    return page;
   }
 
   async getPublishedFileKey(
