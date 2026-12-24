@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import {
   PATH_STEP_KINDS,
+  PATH_STEPS_MAX,
   STEP_DESCRIPTION_MAX,
   STEP_PLACE_MAX,
   STEP_TITLE_MAX,
@@ -61,7 +62,7 @@ export function PathStepForm({
       }),
     mapServerError: (field, draft, saved) => mapServerError(field, draft, saved, defaultLocale),
     describeFailure: (error) =>
-      error instanceof LimitReachedError ? labels.limitReached(collection.max) : undefined,
+      error instanceof LimitReachedError ? labels.limitReached(PATH_STEPS_MAX) : undefined,
     frozenWhileSaving: true,
     save: async (draft, saved) => {
       const step = item

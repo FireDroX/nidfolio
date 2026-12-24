@@ -2,6 +2,13 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
+## 0.4.0 — 2026-12-24
+
+- Dashboard: a new Projects page to add a project that is already online, with its description in French and English, technologies, type, contributors, repository and demo, then edit or delete it.
+- Dashboard: it shows how many projects your plan allows and how many you have. Once the limit is reached, adding is disabled with an explanation.
+- Dashboard: change the order of your projects, publish or hide each one, and feature it on your home page, directly from the list.
+- Dashboard: open the public page of a published project, or its preview while your portfolio is a draft. Changing the page address of a published project warns you that the old link will stop working.
+
 ## 0.2.23 — 2026-12-24
 
 - Playable projects are now locked in: a project can no longer send requests to the internet, open windows, start downloads, change the address of your page, use the camera, microphone or location, or read your visitor's clipboard.

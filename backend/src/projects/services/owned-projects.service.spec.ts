@@ -61,6 +61,15 @@ describe('OwnedProjectsService', () => {
     vi.restoreAllMocks();
   });
 
+  it.each([5, 0, null])(
+    'gives the %j project limit of the plan, and nothing else of it',
+    async (maxProjects) => {
+      projects.findPlan.mockResolvedValue({ code: 'free', maxProjects });
+      await expect(service.getQuota(3)).resolves.toStrictEqual({ maxProjects });
+      expect(projects.findPlan).toHaveBeenCalledExactlyOnceWith(3);
+    },
+  );
+
   it('fills in what a new project does not say', async () => {
     await service.create(1, LINK);
     expect(projects.create).toHaveBeenCalledWith(1, {
