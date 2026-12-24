@@ -2,6 +2,13 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
+## 0.4.2 — 2026-12-24
+
+- Sharing a link to your portfolio or to one of your projects on a social network or in a messaging app now shows a preview picture in your colors and fonts, in French or in English: your name, headline and avatar, or the project's name, description, picture and your name.
+- The preview picture follows your changes to your texts, colors, fonts and pictures. Social networks and messaging apps keep their own copy for a while, so a link already shared may show the old one.
+- Very long texts are cut with "…" in the preview picture. Emoji and characters the fonts do not have, such as Chinese or Japanese ones, are left out of it.
+- Drafts, suspended portfolios and hidden projects have no preview picture.
+
 ## 0.4.1 — 2026-12-24
 
 - Security: the server no longer copies database queries, the values they contain or internal error details into its logs when a portfolio page, a 404 page or a playable project cannot be served. Only a short error code or type is kept.

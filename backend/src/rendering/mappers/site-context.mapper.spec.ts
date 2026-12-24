@@ -1,6 +1,6 @@
 import type { Portfolio } from '../../portfolios/entities/portfolio.entity.js';
 import type { Project } from '../../projects/entities/project.entity.js';
-import type { PortfolioConfig } from '../theme/theme.interface.js';
+import type { PortfolioConfig, Theme } from '../theme/theme.interface.js';
 import {
   previewAddresses,
   publicAddresses,
@@ -20,12 +20,27 @@ const PORTFOLIO = {
 
 const ON: PortfolioConfig = { version: 1, achievements: true };
 
+const PALETTE = {
+  bg: '#000000',
+  surface: '#111111',
+  ink: '#eeeeee',
+  muted: '#999999',
+  accent: '#ff0000',
+};
+const THEME: Theme = {
+  name: 'Theme',
+  mode: 'dark',
+  colors: { dark: PALETTE, light: PALETTE },
+  fonts: { display: 'urbanist', text: 'inter' },
+};
+
 function toContext(config: PortfolioConfig, requestedLocale: string | null) {
   return SiteContextMapper.toContext({
     portfolio: PORTFOLIO,
     content: { links: [], pathSteps: [], skills: [] },
     projects: [],
     config,
+    theme: THEME,
     pageKey: 'achievements',
     projectSlug: null,
     requestedLocale,
@@ -96,15 +111,20 @@ describe('preview addresses', () => {
     projects: new URL('http://projects.localhost'),
   } as never;
 
-  function toProjectPage(addresses: SiteAddresses) {
+  function toProjectPage(
+    addresses: SiteAddresses,
+    requestedLocale = 'en',
+    pageKey: 'project' | 'home' = 'project',
+  ) {
     return SiteContextMapper.toContext({
       portfolio: { ...PORTFOLIO, avatarKey: 'portfolios/1/avatar-0a.png' },
       content: { links: [], pathSteps: [], skills: [] },
       projects: [PROJECT],
       config: { version: 1 },
-      pageKey: 'project',
-      projectSlug: 'game',
-      requestedLocale: 'en',
+      theme: THEME,
+      pageKey,
+      projectSlug: pageKey === 'project' ? 'game' : null,
+      requestedLocale,
       templateOverride: null,
       addresses,
       origins,
@@ -139,9 +159,7 @@ describe('preview addresses', () => {
 
   it('keeps the public addresses in the metadata', () => {
     expect(preview.page).toEqual(published.page);
-    expect(preview.page.image_url).toBe(
-      `http://site.localhost/assets/projects/${PROJECT.publicId}/image?v=image-0a1b2c3d4e5f`,
-    );
+    expect(preview.page.image_url).toBe(published.page.image_url);
     expect(preview.locales.map(({ canonical_url }) => canonical_url)).toEqual(
       published.locales.map(({ canonical_url }) => canonical_url),
     );
@@ -154,5 +172,33 @@ describe('preview addresses', () => {
     expect(published.project!.player_url).toBe(
       `http://${PROJECT.publicId}.projects.localhost/`,
     );
+  });
+
+  it('announces the share image of each page with its size and a text', () => {
+    const toPage = (locale: string, pageKey: 'project' | 'home') =>
+      toProjectPage(publicAddresses('firedrox'), locale, pageKey).page;
+    const site = 'http://site.localhost/assets/portfolios/firedrox';
+    const version = /v=[0-9a-f]{16}$/;
+
+    expect(toPage('fr', 'home')).toMatchObject({
+      image_width: 1200,
+      image_height: 630,
+      image_alt: 'Portfolio de Adrien : Développeur',
+    });
+    expect(toPage('en', 'home').image_alt).toBe(
+      'Portfolio of Adrien: Developer',
+    );
+    expect(toPage('fr', 'project').image_alt).toBe('Projet Game, par Adrien');
+    expect(published.page.image_alt).toBe('Project Game, by Adrien');
+
+    for (const [url, start] of [
+      [toPage('fr', 'home').image_url, `${site}/share.jpg?`],
+      [toPage('en', 'home').image_url, `${site}/share.jpg?lang=en&`],
+      [toPage('fr', 'project').image_url, `${site}/projects/game/share.jpg?`],
+      [published.page.image_url, `${site}/projects/game/share.jpg?lang=en&`],
+    ]) {
+      expect(url.startsWith(start), url).toBe(true);
+      expect(url.slice(start.length)).toMatch(version);
+    }
   });
 });

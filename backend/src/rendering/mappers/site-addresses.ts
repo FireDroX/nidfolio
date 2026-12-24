@@ -7,6 +7,14 @@ export interface SiteAddresses {
   playerId: (publicId: string) => string;
 }
 
+export function shareImagePath(
+  username: string,
+  projectSlug: string | null,
+): string {
+  const project = projectSlug === null ? '' : `/projects/${projectSlug}`;
+  return `/assets/portfolios/${username}${project}/share.jpg`;
+}
+
 export function publicAddresses(username: string): SiteAddresses {
   return {
     basePath: `/${username}`,

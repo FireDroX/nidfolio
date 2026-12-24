@@ -34,7 +34,10 @@ export interface PageInfo {
   title: string;
   description: string;
   canonical_url: string;
-  image_url: string | null;
+  image_url: string;
+  image_width: number;
+  image_height: number;
+  image_alt: string;
 }
 
 export interface ProfileContext {
