@@ -12,14 +12,22 @@ export class ApiError extends Error {
   readonly status?: number
   readonly retryAfterSeconds?: number
   readonly field?: string
+  readonly missing?: string[]
 
-  constructor(kind: ApiErrorKind, status?: number, retryAfterSeconds?: number, field?: string) {
+  constructor(
+    kind: ApiErrorKind,
+    status?: number,
+    retryAfterSeconds?: number,
+    field?: string,
+    missing?: string[],
+  ) {
     super(`API request failed: ${kind}`)
     this.name = 'ApiError'
     this.kind = kind
     this.status = status
     this.retryAfterSeconds = retryAfterSeconds
     this.field = field
+    this.missing = missing
   }
 }
 
@@ -236,19 +244,26 @@ async function toApiError(response: Response): Promise<ApiError> {
     )
     return new ApiError('rateLimited', status, seconds > 0 ? Math.ceil(seconds) : undefined)
   }
-  const field = status === 400 || status === 409 ? await readErrorField(response) : undefined
-  return new ApiError(status >= 500 ? 'server' : 'unexpected', status, undefined, field)
+  const { field, missing } = status === 400 || status === 409 ? await readErrorBody(response) : {}
+  return new ApiError(status >= 500 ? 'server' : 'unexpected', status, undefined, field, missing)
 }
 
-async function readErrorField(response: Response) {
+async function readErrorBody(response: Response): Promise<{ field?: string; missing?: string[] }> {
   try {
-    const body = (await response.json()) as { field?: unknown } | null
-    return typeof body?.field === 'string' ? body.field : undefined
+    const body = (await response.json()) as { field?: unknown; missing?: unknown } | null
+    const missing = response.status === 409 ? body?.missing : undefined
+    return {
+      field: typeof body?.field === 'string' ? body.field : undefined,
+      missing:
+        Array.isArray(missing) && missing.every((item) => typeof item === 'string')
+          ? missing
+          : undefined,
+    }
   } catch (error) {
     if (isAbortError(error)) {
       throw error
     }
-    return undefined
+    return {}
   }
 }
 

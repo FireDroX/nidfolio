@@ -103,6 +103,26 @@ describe('apiRequest', () => {
     expect((error as ApiError).field).toBeUndefined()
   })
 
+  it('reads what a 409 reports as missing', async () => {
+    const missing = ['displayName', 'headline']
+    stubApi({ [THING]: () => Response.json({ error: 'no', missing }, { status: 409 }) })
+
+    await expect(apiRequest('/api/thing')).rejects.toMatchObject({ status: 409, missing })
+  })
+
+  it.each<[string, Reply]>([
+    ['no list', () => Response.json({ error: 'no' }, { status: 409 })],
+    ['a list that is text', () => Response.json({ missing: 'headline' }, { status: 409 })],
+    ['a list with a number', () => Response.json({ missing: ['headline', 4] }, { status: 409 })],
+    ['another status', () => Response.json({ missing: ['headline'] }, { status: 400 })],
+  ])('has nothing missing with %s', async (_, reply) => {
+    stubApi({ [THING]: reply })
+
+    const error = await apiRequest('/api/thing').catch((caught: unknown) => caught)
+
+    expect((error as ApiError).missing).toBeUndefined()
+  })
+
   it('rethrows an abort met while reading the error body', async () => {
     const abort = new DOMException('aborted', 'AbortError')
     const response = new Response(null, { status: 409 })
