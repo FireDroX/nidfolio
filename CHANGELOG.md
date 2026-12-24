@@ -2,6 +2,15 @@
 
 Versions follow `0.<n>.<ticket>`: one patch version per Jira ticket.
 
+## 0.2.16 — 2026-12-23
+
+- Publish your portfolio through the API, and take it back to draft whenever you want. Publishing needs a name and a headline in your default language, and tells you what is missing. ⚠️ Run the database migrations when updating.
+- Once you unpublish, your pages, images and playable projects are gone at the next visit. A browser that had already shown your profile picture could keep displaying it for up to 5 minutes; it now asks again every time.
+- Change the colors, fonts, hidden pages and template of your portfolio through the API. Settings that are not valid are refused and nothing is saved; changing template keeps your content and settings, and you keep your template even if it is no longer offered.
+- The API gives the default colors and fonts of each template.
+- The date of your first publication is recorded once and included in your data export. It stays empty for portfolios that were already published.
+- Security: a suspended portfolio cannot be published or taken back to draft by its owner.
+
 ## 0.2.15 — 2026-12-23
 
 - Upload a playable project through the API: send a ZIP of your static site to create a project, or add it to a project you already have. You are told which external addresses in your files will be blocked.

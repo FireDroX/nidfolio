@@ -42,13 +42,14 @@ export class PreviewsService {
     { id, plan }: User,
     appearance: CreatePreviewDto,
   ): Promise<Preview> {
-    const { status } = await this.portfolios.getOwn(id);
+    const { status, template: current } = await this.portfolios.getOwn(id);
     if (status === 'suspended') {
       throw new PortfolioNotFoundException();
     }
     const { template, config } = await this.portfolios.checkAppearance(
       plan,
       appearance,
+      current,
     );
     return this.store.create({
       userId: id,

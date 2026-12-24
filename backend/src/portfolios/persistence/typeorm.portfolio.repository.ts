@@ -17,9 +17,9 @@ import { Skill } from '../entities/skill.entity.js';
 import {
   NewLink,
   NewPortfolio,
+  PortfolioChanges,
   PortfolioContent,
   PortfolioRepository,
-  ProfileChanges,
 } from './portfolio.repository.js';
 
 @Injectable()
@@ -86,15 +86,17 @@ export class TypeOrmPortfolioRepository implements PortfolioRepository {
 
   updateByUserId(
     userId: number,
-    change: (portfolio: Portfolio) => ProfileChanges,
+    change: (portfolio: Portfolio) => PortfolioChanges,
   ): Promise<Portfolio | null> {
     return this.withLockedPortfolio(userId, async (manager, portfolio) => {
       const changes = change(portfolio);
-      await manager.update(
-        Portfolio,
-        portfolio.id,
-        changes as QueryDeepPartialEntity<Portfolio>,
-      );
+      if (Object.keys(changes).length > 0) {
+        await manager.update(
+          Portfolio,
+          portfolio.id,
+          changes as QueryDeepPartialEntity<Portfolio>,
+        );
+      }
       return Object.assign(portfolio, changes);
     });
   }

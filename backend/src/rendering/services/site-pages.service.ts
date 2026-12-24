@@ -11,6 +11,7 @@ import { PreviewStore } from '../../previews/services/preview-store.service.js';
 import type { PreviewedPortfolio } from '../../previews/services/previews.service.js';
 import type { Project } from '../../projects/entities/project.entity.js';
 import { ProjectsService } from '../../projects/services/projects.service.js';
+import { TemplateRegistryService } from '../../templates/services/template-registry.service.js';
 import {
   type AchievementsContext,
   toAchievementsContext,
@@ -27,7 +28,6 @@ import { applyConfig, listThemeColors, writeThemeCss } from '../theme/theme.js';
 import type { PortfolioConfig, Theme } from '../theme/theme.interface.js';
 import { parsePortfolioConfig } from '../theme/theme.validator.js';
 import { LiquidRendererService } from './liquid-renderer.service.js';
-import { TemplateRegistryService } from './template-registry.service.js';
 
 export interface PreviewPageRequest {
   pageKey: SitePageKey;

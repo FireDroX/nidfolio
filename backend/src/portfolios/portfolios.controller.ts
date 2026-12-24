@@ -1,9 +1,12 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Inject,
+  Patch,
   Post,
+  Put,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -12,12 +15,17 @@ import { UsernameCheckRateLimit } from '../common/decorators/username-check-rate
 import { SessionGuard } from '../common/guards/session.guard.js';
 import { SchemaValidationPipe } from '../common/pipes/schema-validation.pipe.js';
 import type { Origins } from '../origins/origins.interface.js';
+import { TemplatesService } from '../templates/services/templates.service.js';
 import { User } from '../users/entities/user.entity.js';
 import {
   CREATE_PORTFOLIO_SCHEMA,
   CreatePortfolioDto,
 } from './dto/create-portfolio.dto.js';
 import { PortfolioResponseDto } from './dto/portfolio-response.dto.js';
+import {
+  UPDATE_APPEARANCE_SCHEMA,
+  UpdateAppearanceDto,
+} from './dto/update-appearance.dto.js';
 import {
   USERNAME_AVAILABILITY_QUERY_SCHEMA,
   UsernameAvailabilityQueryDto,
@@ -31,6 +39,7 @@ import { PortfoliosService } from './services/portfolios.service.js';
 export class PortfoliosController {
   constructor(
     private readonly portfolios: PortfoliosService,
+    private readonly templates: TemplatesService,
     @Inject('Origins') private readonly origins: Origins,
   ) {}
 
@@ -59,6 +68,31 @@ export class PortfoliosController {
     );
   }
 
+  @Patch('appearance')
+  async updateAppearance(
+    @CurrentAccount() account: User,
+    @Body(new SchemaValidationPipe(UPDATE_APPEARANCE_SCHEMA))
+    appearance: UpdateAppearanceDto,
+  ): Promise<PortfolioResponseDto> {
+    return this.toResponse(
+      await this.portfolios.updateAppearance(account, appearance),
+    );
+  }
+
+  @Put('publication')
+  async publish(
+    @CurrentAccount() account: User,
+  ): Promise<PortfolioResponseDto> {
+    return this.toResponse(await this.portfolios.publish(account.id));
+  }
+
+  @Delete('publication')
+  async unpublish(
+    @CurrentAccount() account: User,
+  ): Promise<PortfolioResponseDto> {
+    return this.toResponse(await this.portfolios.unpublish(account.id));
+  }
+
   private toResponse({
     username,
     status,
@@ -66,6 +100,8 @@ export class PortfoliosController {
     headline,
     defaultLocale,
     template,
+    config,
+    firstPublishedAt,
   }: Portfolio): PortfolioResponseDto {
     return {
       username,
@@ -74,7 +110,9 @@ export class PortfoliosController {
       headline,
       defaultLocale,
       url: new URL(username, this.origins.site).href,
-      template: { slug: template.slug, name: template.name },
+      template: this.templates.describe(template),
+      config,
+      firstPublishedAt: firstPublishedAt?.toISOString() ?? null,
     };
   }
 }

@@ -4,8 +4,8 @@ import path from 'node:path';
 import { InvalidTemplateException } from '../../common/exceptions/rendering/invalid-template.exception.js';
 import { SLUG_PATTERN } from '../../common/variables.global.js';
 import type { Origins } from '../../origins/origins.interface.js';
-import type { Theme } from '../theme/theme.interface.js';
-import { parseTheme } from '../theme/theme.validator.js';
+import type { Theme } from '../../rendering/theme/theme.interface.js';
+import { parseTheme } from '../../rendering/theme/theme.validator.js';
 
 @Injectable()
 export class TemplateRegistryService {

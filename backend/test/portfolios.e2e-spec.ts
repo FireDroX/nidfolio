@@ -262,8 +262,13 @@ describe('creating a portfolio', () => {
       return response.body;
     }
 
-    const signature = { slug: 'signature', name: 'Signature' };
-    const minimal = { slug: 'minimal', name: 'Minimal' };
+    const listed = (slug: string, name: string) => ({
+      slug,
+      name,
+      defaults: expect.any(Object) as object,
+    });
+    const signature = listed('signature', 'Signature');
+    const minimal = listed('minimal', 'Minimal');
 
     it('lists only what the plan can use, in creation order', async () => {
       expect(await listFor('free')).toEqual([signature, minimal]);
@@ -303,7 +308,13 @@ describe('creating a portfolio', () => {
       headline: { fr: 'Bienvenue sur mon portfolio' },
       defaultLocale: 'fr',
       url: 'http://localhost:3000/ada',
-      template: { slug: 'minimal', name: 'Minimal' },
+      template: {
+        slug: 'minimal',
+        name: 'Minimal',
+        defaults: expect.any(Object) as object,
+      },
+      config: { version: 1 },
+      firstPublishedAt: null,
     };
 
     it('creates a draft and describes it', async () => {

@@ -41,6 +41,15 @@ describe('PreviewsService', () => {
     expect(create).not.toHaveBeenCalled();
   });
 
+  it('checks the appearance against the current template', async () => {
+    await service.create(account, { template: 'signature' });
+    expect(checkAppearance).toHaveBeenCalledWith(
+      'free',
+      { template: 'signature' },
+      stored.template,
+    );
+  });
+
   it('stores nothing when the appearance is refused', async () => {
     checkAppearance.mockRejectedValue(new Error('refused'));
     const create = vi.spyOn(store, 'create');

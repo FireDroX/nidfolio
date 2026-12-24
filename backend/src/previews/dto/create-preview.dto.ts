@@ -1,3 +1,5 @@
+import { UPDATE_APPEARANCE_SCHEMA } from '../../portfolios/dto/update-appearance.dto.js';
+
 export class CreatePreviewDto {
   template?: string;
   config?: Record<string, unknown>;
@@ -6,8 +8,5 @@ export class CreatePreviewDto {
 export const CREATE_PREVIEW_SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  properties: {
-    template: { type: 'string', maxLength: 40 },
-    config: { type: 'object' },
-  },
+  properties: UPDATE_APPEARANCE_SCHEMA.properties,
 };
