@@ -97,6 +97,13 @@ export class Portfolio {
   @Column({ name: 'first_published_at', type: 'datetime', nullable: true })
   firstPublishedAt: Date | null;
 
+  @Column({
+    name: 'first_publication_undated',
+    type: 'boolean',
+    default: false,
+  })
+  firstPublicationUndated: boolean;
+
   @CreateDateColumn({ name: 'created_at', type: 'datetime' })
   createdAt: Date;
 

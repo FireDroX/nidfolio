@@ -115,6 +115,23 @@ describe('appearance and publication', () => {
     return response.body as Description;
   }
 
+  async function exportedDate({ access }: Student): Promise<string | null> {
+    const response = await api('get', '/api/account/export', access)
+      .buffer(true)
+      .parse((stream, done) => {
+        buffer(stream as unknown as Readable).then(
+          (body) => done(null, body),
+          (error: Error) => done(error, null),
+        );
+      })
+      .expect(200);
+    const entries = await readZip(response.body as Buffer);
+    const data = JSON.parse(entries.get('data.json')!.toString()) as {
+      portfolio: { firstPublishedAt: string | null };
+    };
+    return data.portfolio.firstPublishedAt;
+  }
+
   function open(url: string, host = SITE_HOST): request.Test {
     return request(app.getHttpServer()).get(url).set('Host', host);
   }
@@ -536,25 +553,9 @@ describe('appearance and publication', () => {
 
     it('puts that date in the export of the account', async () => {
       const owner = await createOwner();
-      const exported = async () => {
-        const response = await api('get', '/api/account/export', owner.access)
-          .buffer(true)
-          .parse((stream, done) => {
-            buffer(stream as unknown as Readable).then(
-              (body) => done(null, body),
-              (error: Error) => done(error, null),
-            );
-          })
-          .expect(200);
-        const entries = await readZip(response.body as Buffer);
-        const data = JSON.parse(entries.get('data.json')!.toString()) as {
-          portfolio: { firstPublishedAt: string | null };
-        };
-        return data.portfolio.firstPublishedAt;
-      };
-      expect(await exported()).toBeNull();
+      expect(await exportedDate(owner)).toBeNull();
       const published = await publish(owner).expect(200);
-      expect(await exported()).toBe(
+      expect(await exportedDate(owner)).toBe(
         (published.body as Description).firstPublishedAt,
       );
     });
@@ -577,9 +578,17 @@ describe('appearance and publication', () => {
     it('never invents a date for a portfolio already published', async () => {
       const owner = await createOwner();
       await change(owner, { status: 'published' });
-      const published = await publish(owner).expect(200);
-      expect((published.body as Description).firstPublishedAt).toBeNull();
-      expect((await row(owner)).firstPublishedAt).toBeNull();
+      for (let cycle = 0; cycle < 2; cycle += 1) {
+        await unpublish(owner).expect(200);
+        const published = await publish(owner).expect(200);
+        expect(published.body).toMatchObject({
+          status: 'published',
+          firstPublishedAt: null,
+        });
+        expect(published.body).not.toHaveProperty('firstPublicationUndated');
+        expect((await row(owner)).firstPublishedAt).toBeNull();
+        expect(await exportedDate(owner)).toBeNull();
+      }
     });
 
     it('leaves a suspended portfolio suspended, and says why', async () => {

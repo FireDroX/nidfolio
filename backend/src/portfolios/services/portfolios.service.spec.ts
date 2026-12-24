@@ -224,16 +224,17 @@ describe('PortfoliosService', () => {
       template: current,
       config: { version: 1 },
       firstPublishedAt: null,
+      firstPublicationUndated: false,
       ...changes,
     } as Portfolio;
   }
 
-  function store(stored: Portfolio): PortfolioChanges[] {
+  function store(stored: Portfolio, locked = stored): PortfolioChanges[] {
     const written: PortfolioChanges[] = [];
     findByUserId.mockResolvedValue(stored);
     updateByUserId.mockImplementation(
       (_userId, change: (value: Portfolio) => PortfolioChanges) => {
-        written.push(change(stored));
+        written.push(change(locked));
         return Promise.resolve(stored);
       },
     );
@@ -262,6 +263,12 @@ describe('PortfoliosService', () => {
       await service.updateAppearance(account, { template: 'signature' });
       expect(written).toEqual([{}]);
       expect(getUsable).not.toHaveBeenCalled();
+    });
+
+    it('compares the template with the locked portfolio', async () => {
+      const written = store(portfolio(), portfolio({ templateId: 3 }));
+      await service.updateAppearance(account, { template: 'signature' });
+      expect(written).toEqual([{ templateId: 2 }]);
     });
 
     it.each([
@@ -355,6 +362,20 @@ describe('PortfoliosService', () => {
       );
       await service.unpublish(7);
       expect(written).toEqual([{ status: 'draft' }]);
+    });
+
+    it('remembers that a published portfolio has no date', async () => {
+      const written = store(portfolio({ status: 'published' }));
+      await service.unpublish(7);
+      expect(written).toEqual([
+        { status: 'draft', firstPublicationUndated: true },
+      ]);
+    });
+
+    it('never dates a portfolio published before without a date', async () => {
+      const written = store(portfolio({ firstPublicationUndated: true }));
+      await service.publish(7);
+      expect(written).toEqual([{ status: 'published' }]);
     });
 
     it('leaves a draft as it is', async () => {

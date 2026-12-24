@@ -39,7 +39,14 @@ export type ProfileChanges = Partial<
 
 export type PortfolioChanges = ProfileChanges &
   Partial<
-    Pick<Portfolio, 'templateId' | 'config' | 'status' | 'firstPublishedAt'>
+    Pick<
+      Portfolio,
+      | 'templateId'
+      | 'config'
+      | 'status'
+      | 'firstPublishedAt'
+      | 'firstPublicationUndated'
+    >
   >;
 
 export type NewLink = Pick<Link, 'kind' | 'label' | 'url'>;

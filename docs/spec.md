@@ -90,7 +90,7 @@ Ces trois routes répondent 200 avec la description du portfolio, et 404 si le c
 
 **Publication.** Publier demande un nom et une accroche dans la langue par défaut, sinon 409 avec `{error, missing}`, où `missing` liste `displayName` et `headline`. Publier un portfolio déjà publié, ou dépublier un brouillon, ne change rien. Un portfolio suspendu ne peut ni être publié ni repasser en brouillon : 403 avec `{error: "This portfolio is suspended"}`. Dès la requête suivant la dépublication, ses pages, ses images et ses projets jouables répondent 404.
 
-**Date de première publication.** Elle est écrite à la première publication faite par l'API, puis jamais modifiée : dépublier et republier la garde. Elle n'est pas reconstituée : un portfolio déjà publié avant son ajout la garde vide tant qu'il reste publié.
+**Date de première publication.** Elle est écrite à la première publication faite par l'API, puis jamais modifiée : dépublier et republier la garde. Elle n'est jamais inventée : un portfolio déjà publié sans date (avant son ajout) la garde vide pour toujours, même dépublié puis republié.
 
 ### Profil, disponibilité et liens
 

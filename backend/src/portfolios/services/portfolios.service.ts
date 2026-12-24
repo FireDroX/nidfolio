@@ -173,10 +173,10 @@ export class PortfoliosService {
       request,
       portfolio.template,
     );
-    await this.portfolios.updateByUserId(id, () => ({
+    await this.portfolios.updateByUserId(id, (current) => ({
       ...(config !== null && { config }),
       ...(template !== null &&
-        template.id !== portfolio.template.id && { templateId: template.id }),
+        template.id !== current.templateId && { templateId: template.id }),
     }));
     return this.getOwn(id);
   }
@@ -192,14 +192,21 @@ export class PortfoliosService {
       }
       return {
         status: 'published',
-        firstPublishedAt: current.firstPublishedAt ?? new Date(),
+        ...(!current.firstPublicationUndated && {
+          firstPublishedAt: current.firstPublishedAt ?? new Date(),
+        }),
       };
     });
   }
 
   unpublish(userId: number): Promise<Portfolio> {
-    return this.changeStatus(userId, ({ status }) =>
-      status === 'draft' ? {} : { status: 'draft' },
+    return this.changeStatus(userId, ({ status, firstPublishedAt }) =>
+      status === 'draft'
+        ? {}
+        : {
+            status: 'draft',
+            ...(firstPublishedAt === null && { firstPublicationUndated: true }),
+          },
     );
   }
 

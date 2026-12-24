@@ -77,6 +77,7 @@ CREATE TABLE portfolios (
   config                JSON         NOT NULL DEFAULT '{"version": 1}',
 
   first_published_at    DATETIME     NULL,  -- écrite une seule fois, à la première publication
+  first_publication_undated BOOLEAN NOT NULL DEFAULT FALSE,  -- publié sans date : elle reste vide
   created_at            DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at            DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 
