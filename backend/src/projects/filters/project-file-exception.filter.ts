@@ -6,6 +6,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import type { Response } from 'express';
+import { errorReason } from '../../common/error-reason.js';
 import { ProjectNotFoundException } from '../../common/exceptions/projects/project-not-found.exception.js';
 import { StorageObjectNotFoundException } from '../../common/exceptions/storage/storage-object-not-found.exception.js';
 
@@ -21,7 +22,9 @@ export class ProjectFileExceptionFilter implements ExceptionFilter {
     }
     const status = this.statusOf(exception);
     if (status >= 500) {
-      this.logger.error(exception);
+      this.logger.error(
+        `A project file could not be served: ${errorReason(exception)}`,
+      );
     }
     response
       .status(status)
