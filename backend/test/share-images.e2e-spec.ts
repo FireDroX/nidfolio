@@ -239,7 +239,7 @@ describe('share images', () => {
       new URL(shared).searchParams.get('v'),
     );
     expect(logged).toHaveBeenCalledWith(
-      expect.any(StorageUnavailableException),
+      'A page could not be served: StorageUnavailableException',
     );
     expect((await visit('/demo')).status).toBe(200);
 
