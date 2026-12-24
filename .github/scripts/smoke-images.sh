@@ -389,13 +389,13 @@ check_share_image() {
     const encoder = new ShareImageEncoderService(new TextOutlinerService());
     process.stdout.write(await encoder.encode(await json(process.stdin), async () => null));
   ' < "$fixtures/card.json" > "$WORK/share.jpg" \
-    || fail j "the reference card cannot be rendered inside the image"
+    || fail k "the reference card cannot be rendered inside the image"
   difference=$(node "$SCRIPTS/smoke-helper.mjs" compare-images "$fixtures/reference.jpg" "$WORK/share.jpg") \
-    || fail j "the rendering differs from the reference: $difference"
+    || fail k "the rendering differs from the reference: $difference"
   type=$(curl -sf --max-time 10 -o /dev/null -w '%{content_type}' -H "Host: $SITE_HOST" "$BACKEND_URL/assets/portfolios/firedrox/share.jpg") \
-    || fail j "the share image of /firedrox did not answer 200"
-  [ "$type" = image/jpeg ] || fail j "the share image of /firedrox is served as $type"
-  ok j "share images: same rendering as the reference ($difference), the one of /firedrox answers 200"
+    || fail k "the share image of /firedrox did not answer 200"
+  [ "$type" = image/jpeg ] || fail k "the share image of /firedrox is served as $type"
+  ok k "share images: same rendering as the reference ($difference), the one of /firedrox answers 200"
 }
 
 check_frontend() {
