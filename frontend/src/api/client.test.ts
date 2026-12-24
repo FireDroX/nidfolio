@@ -52,10 +52,26 @@ describe('apiRequest', () => {
     })
   })
 
+  it('sends a form as it is, leaving its content type to the browser', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }))
+    vi.stubGlobal('fetch', fetchMock)
+    const body = new FormData()
+
+    await apiRequest('/api/thing', { method: 'PUT', body })
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/thing', {
+      method: 'PUT',
+      headers: undefined,
+      body,
+      signal: undefined,
+    })
+  })
+
   it.each([
     [400, 'unexpected'],
     [403, 'forbidden'],
     [404, 'notFound'],
+    [413, 'tooLarge'],
     [429, 'rateLimited'],
     [500, 'server'],
     [503, 'server'],

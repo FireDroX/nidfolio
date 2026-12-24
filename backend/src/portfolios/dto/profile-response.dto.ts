@@ -20,4 +20,5 @@ export class ProfileResponseDto {
   defaultLocale: Locale;
   availability: AvailabilityResponseDto | null;
   links: LinkDto[];
+  hasAvatar: boolean;
 }

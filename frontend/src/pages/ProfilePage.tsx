@@ -1,6 +1,7 @@
 import { useId } from 'react'
 import { ApiErrorMessage } from '#components/ApiErrorMessage'
 import { AvailabilitySection } from '#components/profile/AvailabilitySection'
+import { AvatarSection } from '#components/profile/AvatarSection'
 import { LinksSection } from '#components/profile/LinksSection'
 import { ProfileSection } from '#components/profile/ProfileSection'
 import { PublishedNotice } from '#components/PublishedNotice'
@@ -37,6 +38,7 @@ export function ProfilePage() {
       )}
       {state.status === 'ready' && (
         <>
+          <AvatarSection profile={state.profile} saveDescribedBy={saveDescribedBy} />
           <ProfileSection profile={state.profile} saveDescribedBy={saveDescribedBy} />
           <AvailabilitySection profile={state.profile} saveDescribedBy={saveDescribedBy} />
           <LinksSection profile={state.profile} saveDescribedBy={saveDescribedBy} />

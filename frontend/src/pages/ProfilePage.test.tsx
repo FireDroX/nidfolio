@@ -38,6 +38,7 @@ const PROFILE: Profile = {
   defaultLocale: 'fr',
   availability: null,
   links: [],
+  hasAvatar: false,
 }
 
 const TWO_LINKS: Profile['links'] = [

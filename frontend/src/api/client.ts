@@ -4,6 +4,7 @@ export type ApiErrorKind =
   | 'forbidden'
   | 'notFound'
   | 'rateLimited'
+  | 'tooLarge'
   | 'server'
   | 'unexpected'
 
@@ -94,6 +95,18 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   }
 }
 
+export async function apiBlob(path: string, options: RequestOptions = {}): Promise<Blob> {
+  const response = await authorizedSend(path, options)
+  try {
+    return await response.blob()
+  } catch (error) {
+    if (isAbortError(error)) {
+      throw error
+    }
+    throw new ApiError('network')
+  }
+}
+
 export async function apiDownload(
   path: string,
   { signal, onProgress }: DownloadOptions = {},
@@ -179,12 +192,13 @@ async function authorizedSend(path: string, options: RequestOptions) {
 }
 
 async function send(path: string, { method = 'GET', body, signal }: RequestOptions) {
+  const json = body !== undefined && !(body instanceof FormData)
   try {
     return await fetch(path, {
       method,
       signal,
-      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: json ? { 'Content-Type': 'application/json' } : undefined,
+      body: json ? JSON.stringify(body) : (body as FormData | undefined),
     })
   } catch (error) {
     if (isAbortError(error)) {
@@ -240,9 +254,13 @@ async function toApiError(response: Response): Promise<ApiError> {
       headers.get('Retry-After') ??
         headers.get('Retry-After-signIn') ??
         headers.get('Retry-After-usernameCheck') ??
-        headers.get('Retry-After-accountDeletion'),
+        headers.get('Retry-After-accountDeletion') ??
+        headers.get('Retry-After-avatarUpload'),
     )
     return new ApiError('rateLimited', status, seconds > 0 ? Math.ceil(seconds) : undefined)
+  }
+  if (status === 413) {
+    return new ApiError('tooLarge', status)
   }
   const { field, missing } = status === 400 || status === 409 ? await readErrorBody(response) : {}
   return new ApiError(status >= 500 ? 'server' : 'unexpected', status, undefined, field, missing)
