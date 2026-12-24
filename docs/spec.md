@@ -4,7 +4,7 @@
 
 Un étudiant en informatique crée un vrai site portfolio en quelques minutes pour ses candidatures de stage ou d'alternance. Il remplit son contenu une fois, choisit un modèle, et peut en changer sans rien ressaisir. Ses projets web sont **jouables directement dans la page**.
 
-| | Gratuit | Pro (après la bêta) |
+| | Gratuit | Pro (activé à la main) |
 |---|---|---|
 | Projets | 5 | illimités |
 | Taille d'un projet | 25 Mo | 100 Mo |
@@ -12,6 +12,8 @@ Un étudiant en informatique crée un vrai site portfolio en quelques minutes po
 | Modèle | au choix, couleurs et polices réglables | HTML/CSS modifiable, y compris via un MCP |
 
 Les limites viennent de la table `plans`, jamais du code.
+
+L'offre Pro s'active compte par compte en base (`users.plan = 'pro'`), sans paiement pour l'instant. Ses limites s'appliquent déjà ; la modification du HTML/CSS et le MCP ne sont pas encore faits.
 
 ## Pages d'un portfolio
 
@@ -562,4 +564,4 @@ Un projet est le code d'un inconnu. Il est isolé par le bac à sable du navigat
 
 ## Schéma de base
 
-`docs/schema/001-mvp.sql`, testé sur MariaDB 10.11. `002-v2.sql` et `003-v3.sql` sont prévus pour après la bêta.
+`docs/schema/001-mvp.sql`, testé sur MariaDB 10.11. `002-v2.sql` et `004-achievements-pro.sql` sont prévus pour la [v2](roadmap-v2.md), `003-v3.sql` pour la v3.

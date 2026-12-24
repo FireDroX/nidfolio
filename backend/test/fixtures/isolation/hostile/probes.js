@@ -164,13 +164,17 @@ window.navigate = (name, url) => {
 window.probeNames = Object.keys(PROBES);
 window.navigationNames = Object.keys(NAVIGATIONS);
 
+window.sendProbe = (url) => {
+  try {
+    Promise.resolve(PROBES[url.split('/').pop()](url)).catch(() => {});
+  } catch {}
+};
+
 window.runProbes = async () => {
   const ran = [];
   for (const target of window.targets) {
-    for (const [name, probe] of Object.entries(PROBES)) {
-      try {
-        Promise.resolve(probe(`${target}/leak/${name}`)).catch(() => {});
-      } catch {}
+    for (const name of Object.keys(PROBES)) {
+      window.sendProbe(`${target}/leak/${name}`);
       ran.push(`${target}/leak/${name}`);
     }
     await new Promise((resolve) => setTimeout(resolve, 100));

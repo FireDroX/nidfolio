@@ -1,8 +1,8 @@
 # Changelog
 
-Versions follow `0.<n>.<ticket>`: one patch version per Jira ticket.
+Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
-## 0.2.24 — 2026-12-24
+## 0.4.0 — 2026-12-24
 
 - Dashboard: a new Projects page to add a project that is already online, with its description in French and English, technologies, type, contributors, repository and demo, then edit or delete it.
 - Dashboard: it shows how many projects your plan allows and how many you have. Once the limit is reached, adding is disabled with an explanation.

@@ -3,7 +3,7 @@
 Deux niveaux :
 
 - **Bêta** : les achievements intégrés, gratuits, identiques pour tous les portfolios.
-- **Plus tard, avec l'offre Pro** : les achievements personnalisés, documentés ici mais sans aucun code.
+- **En v2, pour l'offre Pro** : les achievements personnalisés, documentés ici mais sans aucun code pour l'instant.
 
 ## Achievements intégrés
 
@@ -46,9 +46,9 @@ Laisse de côté Snake Git et Wrong Password, qui dépendent d'éléments absent
 
 **Vie privée.** Tout reste dans le navigateur du visiteur : aucun appel au serveur, aucune table, aucun cookie.
 
-## Achievements personnalisés (offre Pro, hors bêta)
+## Achievements personnalisés (offre Pro, v2)
 
-Documentation seulement : aucun code avant l'offre Pro.
+Documentation seulement : aucun code avant la [v2](roadmap-v2.md).
 
 Le propriétaire choisit un emoji, un nom, une description, un indice et **un déclencheur dans une liste fermée**. Jamais de JavaScript écrit par l'utilisateur.
 
