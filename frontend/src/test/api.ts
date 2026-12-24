@@ -37,8 +37,8 @@ export function stubApi(overrides: Record<string, Reply>) {
   vi.stubGlobal('fetch', async (path: string, init?: RequestInit) => {
     const call = `${init?.method ?? 'GET'} ${path}`
     calls.push(call)
-    if (typeof init?.body === 'string') {
-      bodies.push(JSON.parse(init.body))
+    if (init?.body) {
+      bodies.push(typeof init.body === 'string' ? JSON.parse(init.body) : init.body)
     }
     const reply = replies[call]
     if (!reply) {

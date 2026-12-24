@@ -14,9 +14,10 @@ import { InvalidBundleException } from '../../common/exceptions/projects/invalid
 import { LastProjectContentException } from '../../common/exceptions/projects/last-project-content.exception.js';
 import { ProjectNotFoundException } from '../../common/exceptions/projects/project-not-found.exception.js';
 import { UploadExpiredException } from '../../common/exceptions/projects/upload-expired.exception.js';
-import { UploadInProgressException } from '../../common/exceptions/projects/upload-in-progress.exception.js';
 import { InvalidRequestException } from '../../common/exceptions/validation/invalid-request.exception.js';
 import { SchemaValidationPipe } from '../../common/pipes/schema-validation.pipe.js';
+import { withReceivedFile } from '../../common/uploads/file-receiver.js';
+import { OneAtATime } from '../../common/uploads/one-at-a-time.js';
 import { PortfoliosService } from '../../portfolios/services/portfolios.service.js';
 import {
   CREATE_BUNDLE_PROJECT_SCHEMA,
@@ -27,7 +28,6 @@ import type { ProjectRepository } from '../persistence/project.repository.js';
 import { assertProjectPlace, assertStorageFits } from '../plan-limits.js';
 import { projectFolder } from '../project-folder.js';
 import { createPublicId } from '../public-id.js';
-import { withReceivedBundle } from './bundle-receiver.js';
 import { assertPublicId, toNewProject } from './owned-projects.service.js';
 
 const MAX_FILES = 2000;
@@ -88,7 +88,7 @@ function sourceWithoutBundle({ source, demoUrl }: Project): ProjectSource {
 @Injectable()
 export class ProjectBundlesService {
   private readonly logger = new Logger(ProjectBundlesService.name);
-  private readonly uploading = new Set<number>();
+  private readonly uploads = new OneAtATime();
 
   constructor(
     @Inject('ProjectsRepository')
@@ -98,7 +98,7 @@ export class ProjectBundlesService {
   ) {}
 
   create(userId: number, request: Request): Promise<UploadedBundle> {
-    return this.oneAtATime(userId, async (startedAt) => {
+    return this.timed(userId, async (startedAt) => {
       const { id, username } = await this.portfolios.getOwn(userId);
       const projects = await this.projects.findAll(id);
       const plan = await this.projects.findPlan(userId);
@@ -106,12 +106,13 @@ export class ProjectBundlesService {
       assertStorageFits(plan, projects, 1);
       const rules = {
         maxBytes: Number(plan.maxBundleBytes),
-        withProject: true,
+        textPart: 'project',
+        tooLarge: () => new BundleTooLargeException(),
       };
-      return withReceivedBundle(request, rules, async (received) => {
+      return withReceivedFile(request, rules, async (received) => {
         const publicId = createPublicId();
         const project = toNewProject(
-          parseProject(received.project!),
+          parseProject(received.text!),
           publicId,
           'static',
         );
@@ -134,7 +135,7 @@ export class ProjectBundlesService {
     publicId: string,
     request: Request,
   ): Promise<UploadedBundle> {
-    return this.oneAtATime(userId, async (startedAt) => {
+    return this.timed(userId, async (startedAt) => {
       const { id, username } = await this.portfolios.getOwn(userId);
       const projects = await this.projects.findAll(id);
       if (!projects.some((project) => project.publicId === publicId)) {
@@ -147,9 +148,10 @@ export class ProjectBundlesService {
       assertStorageFits(plan, others, 1);
       const rules = {
         maxBytes: Number(plan.maxBundleBytes),
-        withProject: false,
+        textPart: null,
+        tooLarge: () => new BundleTooLargeException(),
       };
-      return withReceivedBundle(request, rules, async ({ path }) => {
+      return withReceivedFile(request, rules, async ({ path }) => {
         const stored = await this.store(
           path,
           projectFolder(id, publicId),
@@ -182,19 +184,11 @@ export class ProjectBundlesService {
     }
   }
 
-  private async oneAtATime<T>(
+  private timed<T>(
     userId: number,
     upload: (startedAt: number) => Promise<T>,
   ): Promise<T> {
-    if (this.uploading.has(userId)) {
-      throw new UploadInProgressException();
-    }
-    this.uploading.add(userId);
-    try {
-      return await upload(Date.now());
-    } finally {
-      this.uploading.delete(userId);
-    }
+    return this.uploads.run(userId, () => upload(Date.now()));
   }
 
   private async store(

@@ -77,6 +77,9 @@ Toutes ces routes exigent une session, sinon 401. Un compte a au plus un portfol
 | `PUT /api/portfolio/availability` avec `{lookingFor, availableFrom, durationMonths}` | le profil à jour |
 | `DELETE /api/portfolio/availability` | le profil, sans disponibilité |
 | `PUT /api/portfolio/links` avec `{links}` | le profil à jour |
+| `GET /api/portfolio/avatar` | l'image de l'[avatar](#avatar), ou 404 sans avatar |
+| `PUT /api/portfolio/avatar` avec un formulaire `multipart` d'un seul fichier `file` | 204 |
+| `DELETE /api/portfolio/avatar` | 204, même sans avatar |
 
 La description contient `username`, `status`, `displayName`, `headline`, `defaultLocale`, `url` (adresse publique), `template` (`slug`, `name`, `defaults`), `config` (les réglages enregistrés) et `firstPublishedAt` (date ISO 8601 de la première publication, ou `null`).
 
@@ -112,6 +115,7 @@ Ces cinq routes répondent 200 avec le même profil complet, et 404 si le compte
 | `defaultLocale` | `fr` ou `en` |
 | `availability` | `null`, ou `{lookingFor, availableFrom, durationMonths}` |
 | `links` | `[{kind, label, url}]`, dans l'ordre d'affichage |
+| `hasAvatar` | `true` si le portfolio a un [avatar](#avatar) ; sa clé de stockage n'est jamais donnée |
 
 **`PATCH` du profil.** Un champ absent reste inchangé, comme une langue absente d'un texte traduit : `{"bio": {"fr": "…"}}` garde la présentation anglaise. `null` ou un texte blanc l'efface. Le corps et chaque texte traduit doivent contenir au moins une clé. `displayName` n'est pas effaçable.
 
@@ -132,6 +136,29 @@ Ces cinq routes répondent 200 avec le même profil complet, et 404 si le compte
 | `label`, `url` d'un lien | 60 et 500 caractères |
 
 Les longueurs se comptent avant le retrait des espaces. Un refus répond 400 avec, dans `field`, le champ de premier niveau (`bio` pour un texte anglais trop long, `links` pour une adresse refusée), ou le nom de la clé inconnue ou absente. Un corps vide ou qui n'est pas un objet n'a pas de `field`.
+
+### Avatar
+
+Ces trois routes répondent 404 si le compte n'a pas de portfolio, et n'agissent que sur le portfolio de la session.
+
+**Fichier accepté.** JPEG, PNG, WebP ou GIF, reconnu à son contenu : ni son nom ni le type annoncé ne comptent. Il pèse 10 Mio au plus, limite appliquée pendant la réception, et fait 25 millions de pixels et 16 384 pixels de côté au plus, lus dans son en-tête avant tout décodage. Un SVG, une page HTML, un autre format, un fichier tronqué ou dont le traitement dépasse 10 secondes sont refusés.
+
+**Image enregistrée.** L'envoi est décodé puis réencodé en WebP de 512 × 512 pixels en sRGB : orientation EXIF appliquée, recadrage centré au carré, petite image agrandie, transparence gardée. D'une image animée, seule la première image est gardée. Aucune métadonnée n'est conservée (position GPS comprise). Le fichier d'origine n'est ni conservé ni servi. L'avatar ne compte pas dans le quota de stockage.
+
+**Charge.** Un envoi ou un retrait à la fois par compte : un autre reçoit 409. Le serveur décode une seule image à la fois par processus, 20 au plus attendent leur tour ; au-delà, 503.
+
+**Remplacement.** La nouvelle image va sous une nouvelle clé, le portfolio bascule dessus en base, puis l'ancienne est effacée. Si le stockage ou la base tombe en panne, l'ancien avatar reste et le nouveau fichier est effacé. Si la base ne permet plus de savoir lequel est désigné, le nouveau fichier est gardé : le [nettoyage périodique](#fichiers-jouables) l'effacera s'il ne sert pas.
+
+**Visibilité.** `GET /api/portfolio/avatar` donne au propriétaire son avatar, que le portfolio soit en brouillon, publié ou suspendu, avec `Cache-Control: no-store`. L'adresse publique ne répond que pour un portfolio publié, sinon 404.
+
+Une erreur a le corps `{error}`, avec `field` quand un champ est en cause :
+- 400 : formulaire absent, incomplet ou mal formé, ou fichier qui n'est pas une image acceptée et lisible (`file`).
+- 404 : compte sans portfolio ; `GET` sans avatar.
+- 409 : envoi déjà en cours.
+- 413 : fichier trop lourd, ou image de trop de pixels (`file`).
+- 429 : plus de 10 envois par minute depuis la même adresse.
+- 500 : stockage ou base en panne.
+- 503 : trop d'images en attente de traitement.
 
 ### Parcours et compétences
 
@@ -416,14 +443,14 @@ Le nonce ne sert qu'au bloc de variables CSS écrit par la plateforme. Aucun coo
 - `GET /api/auth/me` décrit le compte (`id`, `email`, `role`, `plan`, `signInMethods` : `provider` et `login` de chaque connexion liée, sans l'identifiant numérique du fournisseur), `POST /api/auth/refresh` renouvelle l'accès, `POST /api/auth/logout` ferme toutes les sessions du compte, sur tous les appareils : le numéro `users.session_version` augmente et il est comparé à chaque requête, sans requête SQL en plus. Un jeton déjà révoqué, falsifié ou expiré ne ferme rien. Le compte est relu en base à chaque requête : supprimé, il reçoit 401 ; un changement de rôle s'applique aussitôt. Une panne de la base répond 500 : la session reste ouverte et les cookies sont gardés, à la déconnexion aussi, pour pouvoir réessayer.
 - Limite connue : pas de rotation du jeton de rafraîchissement ni de détection de réutilisation. Un jeton volé sans déconnexion sert au plus 7 jours après la connexion, durée jamais prolongée.
 - Toute requête d'écriture sur `/api` exige un en-tête `Origin` exactement égal à `APP_ORIGIN` : absent, `null` ou différent, y compris depuis un autre sous-domaine, elle reçoit 403. Aucune route `GET` ne modifie de données, sauf le retour de GitHub, protégé par `state`.
-- Débit limité par adresse IP : 300 requêtes par minute sur l'ensemble de `/api`, 20 pour la connexion, 60 pour la vérification d'un pseudo, 5 pour la suppression du compte, 10 pour l'envoi d'un projet (création et remplacement ensemble), puis 429. L'IP reste en mémoire. `TRUST_PROXY_HOPS` donne le nombre de proxys devant le serveur (0 par défaut, 1 derrière un Cloudflare Tunnel) : seule l'adresse écrite par le proxy compte.
+- Débit limité par adresse IP : 300 requêtes par minute sur l'ensemble de `/api`, 20 pour la connexion, 60 pour la vérification d'un pseudo, 5 pour la suppression du compte, 10 pour l'envoi d'un projet (création et remplacement ensemble), 10 pour l'envoi d'un avatar, puis 429. L'IP reste en mémoire. `TRUST_PROXY_HOPS` donne le nombre de proxys devant le serveur (0 par défaut, 1 derrière un Cloudflare Tunnel) : seule l'adresse écrite par le proxy compte.
 - Dashboard : `/login` est la seule page publique ; `/`, `/profile`, `/path`, `/skills`, `/account` et la page 404 du dashboard, affichée pour toute autre adresse, demandent une session.
 - Dashboard : `/onboarding` (choix du pseudo, puis du modèle) demande une session. Sans portfolio, toute page du dashboard y mène, sauf la page du compte `/account`, et la navigation ne propose que ces deux pages ; avec un portfolio, elle n'est plus accessible et mène à `/`.
 - Sans session, une page du dashboard mène à `/login?redirect=<chemin>`, validé comme par le serveur ; `/login` y est en plus refusé, pour éviter une boucle. Après une déconnexion volontaire, l'adresse est `/login` seule.
 - Sur un 401, le dashboard renouvelle l'accès une fois puis rejoue la requête. Si la session est finie, il revient à `/login?redirect=<chemin>` avec un message ; une panne pendant le renouvellement ne déconnecte pas. Pendant une déconnexion, aucun renouvellement n'est lancé.
 - À chaque changement de page et au retour sur l'onglet, le dashboard revérifie le compte sans masquer la page ; une panne pendant cette vérification est ignorée.
 - Page du compte : elle affiche l'e-mail, l'offre et le compte GitHub lié, permet de télécharger ses données (quantité reçue affichée, sans pourcentage ; après un échec, ou 70 secondes sans rien recevoir, nouvel essai) et de supprimer le compte. La suppression se fait dans une boîte de dialogue qui liste ce qui sera effacé, propose d'abord l'export et n'active le bouton que si la confirmation est exacte. Après la suppression, le dashboard revient à `/login` avec un message final, et le bouton « retour » ne montre aucune donnée.
-- Page du profil `/profile` (avec un portfolio) : le profil, la disponibilité et les liens s'enregistrent séparément, avec les seuls champs modifiés pour le profil. Les champs français et anglais sont séparés, l'anglais étant annoncé comme facultatif quand la langue par défaut est le français. Les longueurs sont affichées et vérifiées avant l'envoi, les refus du serveur apparaissent sur leur champ, et après une panne la saisie reste en place. Les liens s'ajoutent, se suppriment et se réordonnent avec des boutons, et seules les adresses `https` sont acceptées. Quitter la page, fermer l'onglet ou se déconnecter avec des modifications non enregistrées demande confirmation ; une session finie redirige sans attendre. Sur un portfolio publié, la page rappelle que chaque enregistrement change le site tout de suite.
+- Page du profil `/profile` (avec un portfolio) : l'avatar vient en premier. L'image choisie est prévisualisée, recadrée au carré, puis envoyée avec « Enregistrer » ou abandonnée avec « Annuler » ; un fichier vide, de plus de 10 Mio ou que le navigateur ne sait pas afficher n'est pas envoyé. Le retrait demande confirmation. Le profil, la disponibilité et les liens s'enregistrent séparément, avec les seuls champs modifiés pour le profil. Les champs français et anglais sont séparés, l'anglais étant annoncé comme facultatif quand la langue par défaut est le français. Les longueurs sont affichées et vérifiées avant l'envoi, les refus du serveur apparaissent sur leur champ, et après une panne la saisie reste en place. Les liens s'ajoutent, se suppriment et se réordonnent avec des boutons, et seules les adresses `https` sont acceptées. Quitter la page, fermer l'onglet ou se déconnecter avec des modifications non enregistrées demande confirmation ; une session finie redirige sans attendre. Sur un portfolio publié, la page rappelle que chaque enregistrement change le site tout de suite.
 - Page du parcours `/path` (avec un portfolio) : les étapes (formation, expérience ou objectif) s'ajoutent, se modifient dans la liste et se suppriment après confirmation. « En cours » (« Sans date de fin » pour un objectif) masque la date de fin ; les technologies se saisissent une par ligne. Les dates incomplètes ou incohérentes, les longueurs et la limite d'étapes sont signalées sur la saisie, qui reste en place. Les boutons « Monter » et « Descendre » enregistrent l'ordre tout de suite, à la souris comme au clavier, et l'annoncent aux lecteurs d'écran ; en cas d'échec, l'ordre précédent revient avec un message. Un élément déjà supprimé ailleurs met la liste à jour, sans erreur bloquante.
 - Page des compétences `/skills` (avec un portfolio) : les compétences sont groupées par catégorie, comme sur le site, avec les mêmes comportements que la page du parcours. Une compétence se déplace dans sa catégorie, et une catégorie se déplace en entier ; l'ordre envoyé est celui des catégories mises bout à bout. Un doublon dans une catégorie est signalé sur le nom.
 

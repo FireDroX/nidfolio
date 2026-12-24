@@ -2,6 +2,13 @@
 
 Versions follow `0.<n>.<ticket>`: one patch version per Jira ticket.
 
+## 0.2.20 — 2026-12-24
+
+- Dashboard: add a profile picture to your portfolio from the Profile page. Choose a JPEG, PNG, WebP or GIF image of 10 MB and 25 million pixels at most, check the preview, then save; you can replace it or remove it at any time.
+- Your picture is cropped to a square and resized. An animated image becomes a still one.
+- Security: the location and other details recorded by your camera are removed from the picture, and the file you sent is not kept.
+- While your portfolio is a draft, only you can see your picture.
+
 ## 0.2.19 — 2026-12-24
 
 - Production Docker images: one for the server and one for the dashboard, built and tested on every change, and published to the GitHub container registry from `main` with the version and the commit.

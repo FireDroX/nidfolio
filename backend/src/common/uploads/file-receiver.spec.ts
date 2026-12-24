@@ -9,28 +9,34 @@ import {
   partHeader,
   type Part,
 } from '../../../test/support/multipart.js';
-import { BundleTooLargeException } from '../../common/exceptions/projects/bundle-too-large.exception.js';
+import { BundleTooLargeException } from '../exceptions/projects/bundle-too-large.exception.js';
 import {
   FORM_OVERHEAD_BYTES,
-  PROJECT_PART_BYTES,
-  withReceivedBundle,
-} from './bundle-receiver.js';
+  TEXT_PART_BYTES,
+  withReceivedFile,
+} from './file-receiver.js';
 
 const MAX = 1000;
 const FILE: Part = { name: 'file', filename: '../../evil.exe', content: 'zip' };
 const PROJECT: Part = { name: 'project', content: '{"name":"Orbite"}' };
 
-describe('withReceivedBundle', () => {
+const rules = (withProject: boolean) => ({
+  maxBytes: MAX,
+  textPart: withProject ? 'project' : null,
+  tooLarge: () => new BundleTooLargeException(),
+});
+
+describe('withReceivedFile', () => {
   const previous = process.env.TMPDIR;
   let sandbox: string;
 
   function receive(body: Buffer | Readable, withProject = false) {
-    return withReceivedBundle(
+    return withReceivedFile(
       fakeUpload(body),
-      { maxBytes: MAX, withProject },
-      async ({ path, project }) => ({
+      rules(withProject),
+      async ({ path, text }) => ({
         file: await readFile(path, 'utf8'),
-        project,
+        project: text,
       }),
     );
   }
@@ -83,7 +89,7 @@ describe('withReceivedBundle', () => {
   });
 
   it('accepts a project of exactly its limit and refuses one byte more', async () => {
-    const content = 'p'.repeat(PROJECT_PART_BYTES);
+    const content = 'p'.repeat(TEXT_PART_BYTES);
     const form = (project: string) =>
       multipart({ name: 'project', content: project }, FILE);
     await expect(receive(form(content), true)).resolves.toMatchObject({
@@ -101,9 +107,9 @@ describe('withReceivedBundle', () => {
     });
     const length = String(MAX + FORM_OVERHEAD_BYTES + 1);
     await expect(
-      withReceivedBundle(
+      withReceivedFile(
         fakeUpload(body, { 'content-length': length }),
-        { maxBytes: MAX, withProject: false },
+        rules(false),
         () => Promise.resolve(),
       ),
     ).rejects.toThrow(BundleTooLargeException);
@@ -168,9 +174,7 @@ describe('withReceivedBundle', () => {
     const request = fakeUpload(Buffer.from('x'), { 'content-type': type });
     Object.assign(request, { is });
     await expect(
-      withReceivedBundle(request, { maxBytes: MAX, withProject: false }, () =>
-        Promise.resolve(),
-      ),
+      withReceivedFile(request, rules(false), () => Promise.resolve()),
     ).rejects.toMatchObject({ response: { field: 'file' } });
   });
 
@@ -186,10 +190,8 @@ describe('withReceivedBundle', () => {
 
   it('removes the file when its use fails', async () => {
     await expect(
-      withReceivedBundle(
-        fakeUpload(multipart(FILE)),
-        { maxBytes: MAX, withProject: false },
-        () => Promise.reject(new Error('later')),
+      withReceivedFile(fakeUpload(multipart(FILE)), rules(false), () =>
+        Promise.reject(new Error('later')),
       ),
     ).rejects.toThrow('later');
   });

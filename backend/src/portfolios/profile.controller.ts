@@ -88,6 +88,7 @@ export class ProfileController {
           ? null
           : { lookingFor, availableFrom, durationMonths },
       links: links.map(({ kind, label, url }) => ({ kind, label, url })),
+      hasAvatar: portfolio.avatarKey !== null,
     };
   }
 }

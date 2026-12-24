@@ -255,6 +255,38 @@ export const texts = {
       'Ces informations apparaissent sur votre portfolio. Chaque partie s’enregistre séparément.',
     published:
       'Votre portfolio est publié : chaque enregistrement change tout de suite le site en ligne, à l’adresse',
+    avatar: {
+      heading: 'Avatar',
+      currentAlt: 'Votre avatar actuel',
+      previewAlt: 'Aperçu de votre nouvel avatar',
+      none: 'Aucun avatar pour le moment.',
+      loading: 'Chargement de votre avatar…',
+      loadFailed: 'Votre avatar actuel n’a pas pu être chargé.',
+      label: 'Choisir une image',
+      hint: 'JPEG, PNG, WebP ou GIF, 10 Mo au plus. L’image est recadrée au carré.',
+      save: 'Enregistrer',
+      cancel: 'Annuler',
+      ready: 'Image choisie, pas encore enregistrée.',
+      saving: 'Envoi de votre avatar…',
+      saved: 'Avatar enregistré.',
+      empty: 'Ce fichier est vide. Choisissez une image.',
+      tooHeavy: 'Cette image dépasse 10 Mo. Choisissez-en une plus légère.',
+      undisplayable:
+        'Votre navigateur ne peut pas afficher cette image. Choisissez une image JPEG, PNG, WebP ou GIF.',
+      refused: 'Ce fichier n’est pas une image JPEG, PNG, WebP ou GIF lisible.',
+      tooLarge: 'Cette image dépasse 10 Mo, 25 millions de pixels ou 16 384 pixels de côté.',
+      inProgress:
+        'Un envoi de votre avatar est déjà en cours. Attendez qu’il se termine, puis réessayez.',
+      notSaved: 'Votre avatar n’a pas été enregistré.',
+      remove: 'Retirer l’avatar',
+      removeTitle: 'Retirer votre avatar ?',
+      removeWarning:
+        'Votre portfolio s’affichera sans avatar. Cette suppression est définitive.',
+      removeConfirm: 'Retirer',
+      removing: 'Retrait en cours…',
+      removed: 'Avatar retiré.',
+      notRemoved: 'Votre avatar n’a pas été retiré.',
+    },
     identity: {
       heading: 'Informations',
       save: 'Enregistrer le profil',
@@ -342,6 +374,7 @@ export const texts = {
       seconds === undefined
         ? 'Trop de requêtes. Patientez un instant, puis réessayez.'
         : `Trop de requêtes. Réessayez dans ${seconds} ${seconds > 1 ? 'secondes' : 'seconde'}.`,
+    tooLarge: 'Le fichier envoyé est trop volumineux.',
     server: 'Le serveur rencontre un problème. Réessayez dans quelques instants.',
     unexpected: 'Une erreur inattendue s’est produite. Réessayez.',
   },
