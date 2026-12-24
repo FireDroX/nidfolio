@@ -37,6 +37,18 @@ export type ProfileChanges = Partial<
   >
 >;
 
+export type PortfolioChanges = ProfileChanges &
+  Partial<
+    Pick<
+      Portfolio,
+      | 'templateId'
+      | 'config'
+      | 'status'
+      | 'firstPublishedAt'
+      | 'firstPublicationUndated'
+    >
+  >;
+
 export type NewLink = Pick<Link, 'kind' | 'label' | 'url'>;
 
 export interface PortfolioRepository {
@@ -47,7 +59,7 @@ export interface PortfolioRepository {
   create(portfolio: NewPortfolio): Promise<void>;
   updateByUserId(
     userId: number,
-    change: (portfolio: Portfolio) => ProfileChanges,
+    change: (portfolio: Portfolio) => PortfolioChanges,
   ): Promise<Portfolio | null>;
   replaceLinks(userId: number, links: NewLink[]): Promise<Portfolio | null>;
 }
