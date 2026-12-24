@@ -41,5 +41,6 @@ export function fakeUpload(
     headers: { 'content-type': MULTIPART_TYPE, ...headers },
     is: () => 'multipart/form-data',
     complete: false,
+    socket: { destroyed: false },
   }) as unknown as Request;
 }

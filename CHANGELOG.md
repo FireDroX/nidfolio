@@ -2,6 +2,17 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
+## 0.4.4 — 2026-12-24
+
+- Dashboard: send a ZIP file to make a project playable, or replace its files, with the button or by dragging it onto the project. A file that is not a ZIP or is too large is refused before anything is sent.
+- Dashboard: a new project can be created from a ZIP alone, without a demo address.
+- Dashboard: the upload shows its progress, then the check of the files, and can be cancelled. When replacing files, the current version stays online until the new one is ready.
+- Dashboard: a refused ZIP comes with an explanation of what to fix, external resources that will be blocked are listed, and a short help says how to prepare the ZIP of a built project.
+- Dashboard: after a cut connection you can try again without creating the project twice.
+- Dashboard: the Projects page shows the storage you use and the limit of your plan.
+- If you leave while the server is still checking your files, nothing is put online.
+- API: the quota of the projects also gives the size limits and the storage used, and a refused upload carries a `code` naming the reason, with the file at fault.
+
 ## 0.4.3 — 2026-12-24
 
 - On the free plan, a playable project can now be 50 MB instead of 25 MB, for the ZIP archive and for the unpacked files alike. The limits of 100 MB in total and 5 projects do not change.

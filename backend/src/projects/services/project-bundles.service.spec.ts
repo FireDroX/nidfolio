@@ -191,6 +191,34 @@ describe('ProjectBundlesService', () => {
     );
   });
 
+  function clientLeavingDuringAnUpload(body: Buffer) {
+    const request = fakeUpload(body);
+    const upload = storage.uploadFile.bind(storage);
+    vi.spyOn(storage, 'uploadFile').mockImplementation(async (...file) => {
+      await upload(...file);
+      Object.assign(request.socket, { destroyed: true });
+    });
+    return service.replace(1, PUBLIC_ID, request);
+  }
+
+  it.each([
+    ['stops writing files once the client left', ['a.js', 'b.js']],
+    ['does not save the files of a client that left during the last one', []],
+  ])('%s', async (_, more) => {
+    const site = fileForm(
+      buildZip(
+        ['index.html', ...more].map((name) => ({ name, content: 'new' })),
+      ),
+    );
+    await expect(clientLeavingDuringAnUpload(site)).rejects.toMatchObject({
+      status: 400,
+      message: 'Incomplete upload',
+    });
+    expect(storage.sources).toHaveLength(1);
+    expect(projects.replaceBundle).not.toHaveBeenCalled();
+    expect(keys()).toEqual([`${OLD}/index.html`]);
+  });
+
   it('takes one upload at a time and frees the place afterwards', async () => {
     const gate = Promise.withResolvers<void>();
     projects.replaceBundle.mockImplementationOnce(async () => {

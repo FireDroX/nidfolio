@@ -8,27 +8,33 @@ export type ApiErrorKind =
   | 'server'
   | 'unexpected'
 
+export interface ApiErrorDetails {
+  retryAfterSeconds?: number
+  field?: string
+  missing?: string[]
+  code?: string
+  file?: string
+}
+
 export class ApiError extends Error {
   readonly kind: ApiErrorKind
   readonly status?: number
   readonly retryAfterSeconds?: number
   readonly field?: string
   readonly missing?: string[]
+  readonly code?: string
+  readonly file?: string
 
-  constructor(
-    kind: ApiErrorKind,
-    status?: number,
-    retryAfterSeconds?: number,
-    field?: string,
-    missing?: string[],
-  ) {
+  constructor(kind: ApiErrorKind, status?: number, details: ApiErrorDetails = {}) {
     super(`API request failed: ${kind}`)
     this.name = 'ApiError'
     this.kind = kind
     this.status = status
-    this.retryAfterSeconds = retryAfterSeconds
-    this.field = field
-    this.missing = missing
+    this.retryAfterSeconds = details.retryAfterSeconds
+    this.field = details.field
+    this.missing = details.missing
+    this.code = details.code
+    this.file = details.file
   }
 }
 
@@ -52,7 +58,16 @@ export interface Download {
   filename: string
 }
 
+export interface UploadOptions {
+  method: 'POST' | 'PUT'
+  form: FormData
+  signal?: AbortSignal
+  onProgress?: (sentBytes: number, totalBytes: number) => void
+  onSent?: () => void
+}
+
 export const DOWNLOAD_STALL_MS = 70_000
+export const UPLOAD_STALL_MS = 70_000
 
 const ARCHIVE_TYPE = 'application/zip'
 const ARCHIVE_FALLBACK_NAME = 'export.zip'
@@ -81,10 +96,18 @@ export async function withoutRefresh<T>(task: () => Promise<T>): Promise<T> {
 }
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const response = await authorizedSend(path, options)
+  const response = await authorizedSend(() => send(path, options))
   if (response.status === 204) {
     return undefined as T
   }
+  return readJson<T>(response)
+}
+
+export async function apiUpload<T>(path: string, options: UploadOptions): Promise<T> {
+  return readJson<T>(await authorizedSend(() => sendUpload(path, options)))
+}
+
+async function readJson<T>(response: Response): Promise<T> {
   try {
     return (await response.json()) as T
   } catch (error) {
@@ -96,7 +119,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 }
 
 export async function apiBlob(path: string, options: RequestOptions = {}): Promise<Blob> {
-  const response = await authorizedSend(path, options)
+  const response = await authorizedSend(() => send(path, options))
   try {
     return await response.blob()
   } catch (error) {
@@ -119,7 +142,7 @@ export async function apiDownload(
   }
   try {
     const response = await withStallLimit(
-      authorizedSend(path, { signal: connection.signal }),
+      authorizedSend(() => send(path, { signal: connection.signal })),
       close,
     )
     return await readArchive(response, close, onProgress)
@@ -180,10 +203,10 @@ function readFilename(headers: Headers) {
   return name && /^\w[\w.-]*\.zip$/.test(name) ? name : ARCHIVE_FALLBACK_NAME
 }
 
-async function authorizedSend(path: string, options: RequestOptions) {
-  let response = await send(path, options)
+async function authorizedSend(transport: () => Promise<Response>) {
+  let response = await transport()
   if (response.status === 401 && refreshHolds === 0) {
-    response = await replayAfterRefresh(path, options)
+    response = await replayAfterRefresh(transport)
   }
   if (!response.ok) {
     throw await toApiError(response)
@@ -208,7 +231,64 @@ async function send(path: string, { method = 'GET', body, signal }: RequestOptio
   }
 }
 
-async function replayAfterRefresh(path: string, options: RequestOptions) {
+function sendUpload(path: string, { method, form, signal, onProgress, onSent }: UploadOptions) {
+  return new Promise<Response>((resolve, reject) => {
+    const cancelled = () => new DOMException('The upload was cancelled', 'AbortError')
+    if (signal?.aborted) {
+      reject(cancelled())
+      return
+    }
+    const request = new XMLHttpRequest()
+    let stall: ReturnType<typeof setTimeout> | undefined
+    const settle = () => {
+      clearTimeout(stall)
+      signal?.removeEventListener('abort', cancel)
+    }
+    const fail = (error: Error) => {
+      settle()
+      reject(error)
+    }
+    const giveUp = (error: Error) => {
+      fail(error)
+      request.abort()
+    }
+    const cancel = () => giveUp(cancelled())
+    const watch = () => {
+      clearTimeout(stall)
+      stall = setTimeout(() => giveUp(new ApiError('network')), UPLOAD_STALL_MS)
+    }
+    request.upload.onprogress = ({ loaded, total }) => {
+      watch()
+      onProgress?.(loaded, total)
+    }
+    request.upload.onload = () => {
+      clearTimeout(stall)
+      onSent?.()
+    }
+    request.onload = () => {
+      settle()
+      resolve(toResponse(request))
+    }
+    request.onerror = () => fail(new ApiError('network'))
+    signal?.addEventListener('abort', cancel)
+    request.open(method, path)
+    watch()
+    request.send(form)
+  })
+}
+
+function toResponse(request: XMLHttpRequest) {
+  const headers = new Headers()
+  for (const line of request.getAllResponseHeaders().split('\r\n')) {
+    const colon = line.indexOf(':')
+    if (colon > 0) {
+      headers.append(line.slice(0, colon), line.slice(colon + 1).trim())
+    }
+  }
+  return new Response(request.responseText || null, { status: request.status, headers })
+}
+
+async function replayAfterRefresh(transport: () => Promise<Response>) {
   try {
     await refreshSession()
   } catch (error) {
@@ -217,7 +297,7 @@ async function replayAfterRefresh(path: string, options: RequestOptions) {
     }
     throw error
   }
-  const response = await send(path, options)
+  const response = await transport()
   if (response.status === 401) {
     sessionLostListener?.()
   }
@@ -255,23 +335,26 @@ async function toApiError(response: Response): Promise<ApiError> {
         headers.get('Retry-After-signIn') ??
         headers.get('Retry-After-usernameCheck') ??
         headers.get('Retry-After-accountDeletion') ??
-        headers.get('Retry-After-avatarUpload'),
+        headers.get('Retry-After-avatarUpload') ??
+        headers.get('Retry-After-projectUpload'),
     )
-    return new ApiError('rateLimited', status, seconds > 0 ? Math.ceil(seconds) : undefined)
+    const retryAfterSeconds = seconds > 0 ? Math.ceil(seconds) : undefined
+    return new ApiError('rateLimited', status, { retryAfterSeconds })
   }
-  if (status === 413) {
-    return new ApiError('tooLarge', status)
-  }
-  const { field, missing } = status === 400 || status === 409 ? await readErrorBody(response) : {}
-  return new ApiError(status >= 500 ? 'server' : 'unexpected', status, undefined, field, missing)
+  const details = [400, 409, 413, 503].includes(status) ? await readErrorBody(response) : {}
+  const kind = status === 413 ? 'tooLarge' : status >= 500 ? 'server' : 'unexpected'
+  return new ApiError(kind, status, details)
 }
 
-async function readErrorBody(response: Response): Promise<{ field?: string; missing?: string[] }> {
+async function readErrorBody(response: Response): Promise<ApiErrorDetails> {
+  const text = (value: unknown) => (typeof value === 'string' ? value : undefined)
   try {
-    const body = (await response.json()) as { field?: unknown; missing?: unknown } | null
+    const body = (await response.json()) as Partial<Record<keyof ApiErrorDetails, unknown>> | null
     const missing = response.status === 409 ? body?.missing : undefined
     return {
-      field: typeof body?.field === 'string' ? body.field : undefined,
+      field: text(body?.field),
+      code: text(body?.code),
+      file: text(body?.file),
       missing:
         Array.isArray(missing) && missing.every((item) => typeof item === 'string')
           ? missing
@@ -285,6 +368,6 @@ async function readErrorBody(response: Response): Promise<{ field?: string; miss
   }
 }
 
-function isAbortError(error: unknown) {
+export function isAbortError(error: unknown) {
   return typeof error === 'object' && error !== null && 'name' in error && error.name === 'AbortError'
 }

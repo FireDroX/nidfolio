@@ -40,9 +40,12 @@ export interface UploadedBundle {
   warnings: ArchiveWarning[];
 }
 
-function assertInTime(startedAt: number): void {
+function assertStillWanted(request: Request, startedAt: number): void {
   if (Date.now() - startedAt > MAX_UPLOAD_MS) {
     throw new UploadExpiredException();
+  }
+  if (request.socket.destroyed) {
+    throw new InvalidRequestException('Incomplete upload', 'file');
   }
 }
 
@@ -68,10 +71,10 @@ function toUploadError(error: unknown): unknown {
     error instanceof ArchiveTooLargeException ||
     error instanceof ExtractedTooLargeException
   ) {
-    return new BundleTooLargeException(error.message);
+    return new BundleTooLargeException(error);
   }
   return error instanceof ArchiveException
-    ? new InvalidBundleException(error.message)
+    ? new InvalidBundleException(error)
     : error;
 }
 
@@ -98,7 +101,7 @@ export class ProjectBundlesService {
   ) {}
 
   create(userId: number, request: Request): Promise<UploadedBundle> {
-    return this.timed(userId, async (startedAt) => {
+    return this.timed(userId, request, async (assertWanted) => {
       const { id, username } = await this.portfolios.getOwn(userId);
       const projects = await this.projects.findAll(id);
       const plan = await this.projects.findPlan(userId);
@@ -120,9 +123,9 @@ export class ProjectBundlesService {
           received.path,
           projectFolder(id, publicId),
           rules.maxBytes,
-          startedAt,
+          assertWanted,
         );
-        const created = await this.commit(stored, startedAt, () =>
+        const created = await this.commit(stored, assertWanted, () =>
           this.projects.createWithBundle(id, project, stored),
         );
         return { project: created, username, warnings: stored.warnings };
@@ -135,7 +138,7 @@ export class ProjectBundlesService {
     publicId: string,
     request: Request,
   ): Promise<UploadedBundle> {
-    return this.timed(userId, async (startedAt) => {
+    return this.timed(userId, request, async (assertWanted) => {
       const { id, username } = await this.portfolios.getOwn(userId);
       const projects = await this.projects.findAll(id);
       if (!projects.some((project) => project.publicId === publicId)) {
@@ -156,11 +159,11 @@ export class ProjectBundlesService {
           path,
           projectFolder(id, publicId),
           rules.maxBytes,
-          startedAt,
+          assertWanted,
         );
         const { project, previousKey } = await this.commit(
           stored,
-          startedAt,
+          assertWanted,
           () => this.projects.replaceBundle(id, publicId, stored),
         );
         if (previousKey !== null) {
@@ -186,16 +189,20 @@ export class ProjectBundlesService {
 
   private timed<T>(
     userId: number,
-    upload: (startedAt: number) => Promise<T>,
+    request: Request,
+    upload: (assertWanted: () => void) => Promise<T>,
   ): Promise<T> {
-    return this.uploads.run(userId, () => upload(Date.now()));
+    return this.uploads.run(userId, () => {
+      const startedAt = Date.now();
+      return upload(() => assertStillWanted(request, startedAt));
+    });
   }
 
   private async store(
     path: string,
     folder: string,
     maxBytes: number,
-    startedAt: number,
+    assertWanted: () => void,
   ): Promise<StoredArchive> {
     try {
       return await this.archives.store(
@@ -207,7 +214,7 @@ export class ProjectBundlesService {
           files: MAX_FILES,
           pathLength: MAX_PATH_BYTES,
         },
-        () => assertInTime(startedAt),
+        assertWanted,
       );
     } catch (error) {
       throw toUploadError(error);
@@ -216,11 +223,11 @@ export class ProjectBundlesService {
 
   private async commit<T>(
     { key }: StoredArchive,
-    startedAt: number,
+    assertWanted: () => void,
     save: () => Promise<T>,
   ): Promise<T> {
     try {
-      assertInTime(startedAt);
+      assertWanted();
       return await save();
     } catch (error) {
       if (error instanceof HttpException) {

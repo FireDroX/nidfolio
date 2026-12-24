@@ -1,6 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { archive, offline, status, stubApi, zip, type Reply } from '../test/api'
-import { ApiError, apiDownload, apiRequest, DOWNLOAD_STALL_MS, onSessionLost } from './client'
+import { stubXhr } from '../test/xhr'
+import {
+  ApiError,
+  apiDownload,
+  apiRequest,
+  apiUpload,
+  DOWNLOAD_STALL_MS,
+  onSessionLost,
+  UPLOAD_STALL_MS,
+} from './client'
 
 const ok: Reply = () => Response.json({ value: 1 })
 const REFRESH = 'POST /api/auth/refresh'
@@ -86,6 +95,7 @@ describe('apiRequest', () => {
     [{ 'Retry-After-signIn': '12' }, 12],
     [{ 'Retry-After-usernameCheck': '41' }, 41],
     [{ 'Retry-After-accountDeletion': '55' }, 55],
+    [{ 'Retry-After-projectUpload': '17' }, 17],
     [{ 'Retry-After': 'later' }, undefined],
     [{}, undefined],
   ])('reads the delay of a 429 from %o', async (headers, retryAfterSeconds) => {
@@ -381,5 +391,171 @@ describe('apiDownload', () => {
       filename: 'export-2026-12-22.zip',
     })
     expect(calls).toEqual([THING, REFRESH, THING])
+  })
+})
+
+describe('the code and the file of a refusal', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it.each([400, 409, 413, 503])('are read from a %i', async (code) => {
+    stubApi({
+      [THING]: () =>
+        Response.json({ error: 'no', code: 'hidden_file', file: '.env' }, { status: code }),
+    })
+
+    await expect(apiRequest('/api/thing')).rejects.toMatchObject({
+      status: code,
+      code: 'hidden_file',
+      file: '.env',
+    })
+  })
+
+  it('are left out when they are not text', async () => {
+    stubApi({ [THING]: () => Response.json({ code: 4, file: ['a'] }, { status: 400 }) })
+
+    const error = (await apiRequest('/api/thing').catch((caught: unknown) => caught)) as ApiError
+
+    expect(error.code).toBeUndefined()
+    expect(error.file).toBeUndefined()
+  })
+})
+
+describe('apiUpload', () => {
+  const UPLOAD = 'PUT /api/thing'
+  const form = new FormData()
+
+  function start(options: Partial<Parameters<typeof apiUpload>[1]> = {}, replies = {}) {
+    const { calls } = stubApi(replies)
+    const uploads = stubXhr(calls)
+    const result = apiUpload('/api/thing', { method: 'PUT', form, ...options })
+    result.catch(() => undefined)
+    return { calls, uploads, result }
+  }
+
+  afterEach(() => {
+    unsubscribe?.()
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  it('sends the form, telling how far it has gone, and returns the answer', async () => {
+    const onProgress = vi.fn()
+    const onSent = vi.fn()
+    const { uploads, result } = start({ onProgress, onSent })
+
+    uploads[0].progress(3, 9)
+    uploads[0].sent()
+    await uploads[0].respond(200, { value: 1 })
+
+    await expect(result).resolves.toEqual({ value: 1 })
+    expect(uploads[0].form).toBe(form)
+    expect(onProgress).toHaveBeenCalledExactlyOnceWith(3, 9)
+    expect(onSent).toHaveBeenCalledOnce()
+  })
+
+  it('refreshes the session on a 401, then sends the form again', async () => {
+    const { calls, uploads, result } = start({}, { [REFRESH]: status(204) })
+
+    await uploads[0].respond(401)
+    await vi.waitFor(() => expect(uploads).toHaveLength(2))
+    await uploads[1].respond(201, { value: 2 })
+
+    await expect(result).resolves.toEqual({ value: 2 })
+    expect(calls).toEqual([UPLOAD, REFRESH, UPLOAD])
+  })
+
+  it('declares the session lost when it cannot be refreshed', async () => {
+    const lost = listen()
+    const { uploads, result } = start({}, { [REFRESH]: status(401) })
+
+    await uploads[0].respond(401)
+
+    await expect(result).rejects.toMatchObject({ kind: 'unauthorized' })
+    expect(lost).toHaveBeenCalledOnce()
+  })
+
+  it('closes the connection when the caller aborts', async () => {
+    const caller = new AbortController()
+    const { uploads, result } = start({ signal: caller.signal })
+
+    caller.abort()
+
+    await expect(result).rejects.toMatchObject({ name: 'AbortError' })
+    expect(uploads[0].aborted).toBe(true)
+  })
+
+  it('sends nothing for a caller that has already aborted', async () => {
+    const caller = new AbortController()
+    caller.abort()
+
+    const { calls, result } = start({ signal: caller.signal })
+
+    await expect(result).rejects.toMatchObject({ name: 'AbortError' })
+    expect(calls).toEqual([])
+  })
+
+  it('reports a network failure', async () => {
+    const { uploads, result } = start()
+
+    await uploads[0].fail()
+
+    await expect(result).rejects.toMatchObject({ kind: 'network' })
+  })
+
+  it.each([
+    [413, 'tooLarge', { code: 'archive_too_large', field: 'file' }],
+    [503, 'server', { code: 'upload_expired' }],
+    [409, 'unexpected', { code: 'storage_limit_reached' }],
+  ])('maps a %i like any request', async (code, kind, body) => {
+    const { uploads, result } = start()
+
+    await uploads[0].respond(code, { error: 'no', ...body })
+
+    await expect(result).rejects.toMatchObject({ kind, status: code, ...body })
+  })
+
+  it('reads the delay of a rate limit from the headers', async () => {
+    const { uploads, result } = start()
+
+    await uploads[0].respond(429, undefined, { 'Retry-After-projectUpload': '17' })
+
+    await expect(result).rejects.toMatchObject({ retryAfterSeconds: 17 })
+  })
+
+  it('reports a successful answer that is not JSON', async () => {
+    const { uploads, result } = start()
+
+    await uploads[0].respond(200)
+
+    await expect(result).rejects.toMatchObject({ kind: 'unexpected', status: 200 })
+  })
+
+  it('gives up when nothing moves while sending', async () => {
+    vi.useFakeTimers()
+    const failed = vi.fn()
+    const { uploads, result } = start()
+    result.catch(failed)
+
+    await vi.advanceTimersByTimeAsync(UPLOAD_STALL_MS - 1)
+    uploads[0].progress(1, 9)
+    await vi.advanceTimersByTimeAsync(UPLOAD_STALL_MS - 1)
+    expect(failed).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+
+    expect(failed).toHaveBeenCalledWith(expect.objectContaining({ kind: 'network' }))
+    expect(uploads[0].aborted).toBe(true)
+  })
+
+  it('waits for the answer as long as it takes once everything is sent', async () => {
+    vi.useFakeTimers()
+    const { uploads, result } = start()
+
+    uploads[0].sent()
+    await vi.advanceTimersByTimeAsync(UPLOAD_STALL_MS * 10)
+    await uploads[0].respond(200, { value: 1 })
+
+    await expect(result).resolves.toEqual({ value: 1 })
+    expect(uploads[0].aborted).toBe(false)
+    expect(vi.getTimerCount()).toBe(0)
   })
 })

@@ -9,6 +9,7 @@ import {
   PROJECT_TECHNOLOGY_MAX,
   PROJECT_URL_MAX,
   type Project,
+  type BundleProjectInput,
   type ProjectInput,
   type ProjectPatch,
   type ProjectType,
@@ -31,6 +32,7 @@ export interface ProjectDraft {
   contributors: string
   demoUrl: string
   repoUrl: string
+  file: File | null
 }
 
 const BLANK: ProjectDraft = {
@@ -42,6 +44,7 @@ const BLANK: ProjectDraft = {
   contributors: '',
   demoUrl: '',
   repoUrl: '',
+  file: null,
 }
 
 export function toDraft(project?: Project): ProjectDraft {
@@ -58,6 +61,7 @@ export function toDraft(project?: Project): ProjectDraft {
     contributors: contributors.join('\n'),
     demoUrl: demoUrl ?? '',
     repoUrl: repoUrl ?? '',
+    file: null,
   }
 }
 
@@ -102,11 +106,15 @@ export function toInput(draft: ProjectDraft): ProjectInput {
   return { ...toPatch(draft, BLANK), name: draft.name, demoUrl: draft.demoUrl.trim() }
 }
 
-export const isSame = (draft: ProjectDraft, saved: ProjectDraft) =>
-  Object.keys(toPatch(draft, saved)).length === 0
+export function toBundleInput(draft: ProjectDraft): BundleProjectInput {
+  return { ...toPatch(draft, BLANK), name: draft.name }
+}
 
-export const requiredAddresses = (source?: Project['source']) => ({
-  demoUrl: source === undefined || source === 'link',
+export const isSame = (draft: ProjectDraft, saved: ProjectDraft) =>
+  draft.file === saved.file && Object.keys(toPatch(draft, saved)).length === 0
+
+export const requiredAddresses = (source: Project['source'] | undefined, file: File | null) => ({
+  demoUrl: source === 'link' || (source === undefined && file === null),
   repoUrl: source === 'github',
 })
 
@@ -133,7 +141,7 @@ function slugProblem(slug: string, editing: boolean) {
 }
 
 export function validate(draft: ProjectDraft, source?: Project['source']) {
-  const required = requiredAddresses(source)
+  const required = requiredAddresses(source, draft.file)
   const problems: Record<string, string | undefined> = {
     name: draft.name.trim()
       ? lengthError(draft.name, PROJECT_NAME_MAX)

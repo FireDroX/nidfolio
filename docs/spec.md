@@ -249,7 +249,7 @@ Toutes ces routes exigent une session, sinon 401. Le portfolio est toujours celu
 | Route | Réponse |
 |---|---|
 | `GET /api/portfolio/projects` | tous ses projets, masqués compris, dans l'ordre d'affichage |
-| `GET /api/portfolio/projects/quota` | `{maxProjects}` : la limite de projets de l'offre du compte, `null` si elle est illimitée |
+| `GET /api/portfolio/projects/quota` | `{maxProjects, maxBundleBytes, maxStorageBytes, usedStorageBytes}` : la limite de projets de l'offre du compte (`null` si elle est illimitée), la taille maximale d'une archive, le stockage permis et le stockage utilisé, projets masqués compris, en octets |
 | `GET /api/portfolio/projects/<publicId>` | un projet |
 | `POST /api/portfolio/projects` | 201 et le projet, placé à la fin |
 | `PATCH /api/portfolio/projects/<publicId>` | le projet modifié |
@@ -300,7 +300,7 @@ Les espaces autour de `name` et des éléments de `stack` et `contributors` sont
 
 **Quotas.** `plans.max_bundle_bytes` limite l'archive et sa taille décompressée. `plans.max_storage_bytes` limite la somme des tailles décompressées des projets du portfolio, masqués compris ; les images ne comptent pas. Un remplacement compte la nouvelle taille à la place de l'ancienne. Une archive trop grande est refusée pendant la réception, sans attendre la fin de l'envoi ; au-delà de la limite, le corps entier a 128 Kio de marge pour le reste du formulaire.
 
-**Un envoi à la fois** par compte et par processus serveur : un second reçoit 409 tant que le premier n'est pas terminé. La place est tenue en mémoire, donc plusieurs processus ne la partagent pas. Un client qui s'en va pendant la réception libère la place.
+**Un envoi à la fois** par compte et par processus serveur : un second reçoit 409 tant que le premier n'est pas terminé. La place est tenue en mémoire, donc plusieurs processus ne la partagent pas. Un client qui s'en va pendant la réception libère la place. S'il s'en va pendant la vérification des fichiers, avant l'enregistrement, rien n'est mis en ligne : les fichiers déjà écrits sont effacés, aucun projet n'est créé et l'ancienne version reste.
 
 **Délais.** Chaque appel au stockage d'un envoi est abandonné après 60 secondes sans réponse : la place est libérée, l'ancienne version reste, et un fichier qui arriverait ensuite est effacé. Un envoi commencé depuis plus d'une heure est abandonné (503), avant d'écrire le fichier suivant au stockage ou au moment de l'enregistrer : ses fichiers sont effacés avant que le nettoyage périodique ne puisse les prendre pour des restes.
 
@@ -321,6 +321,20 @@ Une erreur a le corps `{error}`, avec `field` quand un champ est en cause :
 - 413 : archive, ou fichiers décompressés, au-delà de la limite de l'offre (`file`).
 - 429 : plus de 10 envois par minute depuis la même adresse.
 - 503 : envoi commencé depuis plus d'une heure.
+
+Les refus d'un envoi ajoutent `code`, que le dashboard traduit, et `file` quand un nom de l'archive est en cause (200 caractères au plus) :
+
+| `code` | Statut | `file` |
+|---|---|---|
+| `invalid_archive` | 400 | |
+| `missing_index` | 400 | le dossier unique qui contient tout, s'il y en a un |
+| `too_many_files` | 400 | |
+| `forbidden_file_type`, `hidden_file`, `unsafe_path`, `path_too_long`, `symbolic_link`, `encrypted_file`, `duplicate_path`, `path_conflict` | 400 | le nom en cause |
+| `archive_too_large`, `extracted_too_large` | 413 | |
+| `storage_limit_reached`, `upload_in_progress` | 409 | |
+| `upload_expired` | 503 | |
+
+La limite de projets (409) n'a ni `field` ni `code`. `upload_in_progress` vaut aussi pour l'[avatar](#avatar).
 
 ## API du compte
 

@@ -11,6 +11,7 @@ import {
   type Reply,
 } from '../test/api'
 import { renderApp } from '../test/app'
+import { json, project, quotaOf } from '../test/projects'
 import { texts } from '../texts'
 
 const ME = 'GET /api/auth/me'
@@ -25,37 +26,12 @@ const deleteOf = (id: string) => `DELETE /api/portfolio/projects/${id}`
 
 const { projects: labels, collection, list, form: formTexts, leave } = texts
 
-const project = (publicId: string, name: string, changes: object = {}) => ({
-  publicId,
-  slug: name.toLowerCase(),
-  name,
-  description: {},
-  type: null as string | null,
-  source: 'link',
-  stack: [] as string[],
-  contributors: [] as string[],
-  repoUrl: null as string | null,
-  demoUrl: 'https://example.com/demo' as string | null,
-  url: `https://sites.example.test/ada/projects/${name.toLowerCase()}`,
-  playable: false,
-  published: true,
-  featured: false,
-  createdAt: '2026-12-01T10:00:00.000Z',
-  updatedAt: '2026-12-01T10:00:00.000Z',
-  ...changes,
-})
-
 const ORBITE = project('aaaaaaaaaaaaaaaa', 'Orbite', { type: 'game', featured: true })
 const ATLAS = project('bbbbbbbbbbbbbbbb', 'Atlas', { published: false })
 const COMETE = project('cccccccccccccccc', 'Comete')
 const PROJECTS = [ORBITE, ATLAS, COMETE]
 
-const json =
-  (body: unknown, code = 200): Reply =>
-  () =>
-    Response.json(body, { status: code })
-
-const limitOf = (maxProjects: number | null) => json({ maxProjects })
+const limitOf = (maxProjects: number | null) => quotaOf({ maxProjects })
 const refusal = (field?: string, code = 400) => json({ error: 'Refused by the server', field }, code)
 const portfolioWith = (changes: object) => json({ ...PORTFOLIO, ...changes })
 

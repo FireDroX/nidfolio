@@ -34,7 +34,10 @@ const UNREADABLE = {
   field: 'file',
 };
 const TOO_LARGE = { error: 'The image is too large', field: 'file' };
-const BUSY = { error: 'An upload is already in progress' };
+const BUSY = {
+  error: 'An upload is already in progress',
+  code: 'upload_in_progress',
+};
 const NO_AVATAR = { error: 'Avatar not found' };
 const FILE_PART = { name: 'file', filename: 'me.png' };
 

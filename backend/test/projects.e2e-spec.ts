@@ -490,7 +490,12 @@ describe('the projects of an account', () => {
       for (const maxProjects of [5, 2, null]) {
         await limitFreePlan(maxProjects);
         const response = await api('get', QUOTA, account).expect(200);
-        expect(response.body).toStrictEqual({ maxProjects });
+        expect(response.body).toStrictEqual({
+          maxProjects,
+          maxBundleBytes: 50 * 1024 * 1024,
+          maxStorageBytes: 100 * 1024 * 1024,
+          usedStorageBytes: 0,
+        });
       }
     });
 

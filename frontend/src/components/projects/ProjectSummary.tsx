@@ -1,17 +1,19 @@
-import type { Project, ProjectInput, ProjectPatch } from '#api/projects'
+import type { Project } from '#api/projects'
 import { SwitchField } from '#components/appearance/SwitchField'
+import { BundleSection } from '#components/projects/BundleSection'
 import { ProjectLink } from '#components/projects/ProjectLink'
 import { Badge } from '#components/ui/badge'
-import type { Collection } from '#hooks/useCollection'
+import type { ProjectBundles } from '#hooks/useProjectBundles'
 import { texts } from '../../texts'
 
 interface ProjectSummaryProps {
   project: Project
-  collection: Collection<Project, ProjectInput, ProjectPatch>
+  bundles: ProjectBundles
 }
 
-export function ProjectSummary({ project, collection }: ProjectSummaryProps) {
+export function ProjectSummary({ project, bundles }: ProjectSummaryProps) {
   const labels = texts.projects
+  const { collection, quota } = bundles
   const { id, name, type, published, featured } = project
 
   return (
@@ -47,6 +49,9 @@ export function ProjectSummary({ project, collection }: ProjectSummaryProps) {
           )
         }
       />
+      {quota && (
+        <BundleSection project={project} bundles={bundles} maxBytes={quota.maxBundleBytes} />
+      )}
       <ProjectLink project={project} />
     </div>
   )
