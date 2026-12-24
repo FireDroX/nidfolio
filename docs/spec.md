@@ -81,7 +81,7 @@ Toutes ces routes exigent une session, sinon 401. Un compte a au plus un portfol
 | `PUT /api/portfolio/avatar` avec un formulaire `multipart` d'un seul fichier `file` | 204 |
 | `DELETE /api/portfolio/avatar` | 204, même sans avatar |
 
-La description contient `username`, `status`, `displayName`, `headline`, `defaultLocale`, `url` (adresse publique), `template` (`slug`, `name`, `defaults`), `config` (les réglages enregistrés) et `firstPublishedAt` (date ISO 8601 de la première publication, ou `null`).
+La description contient `username`, `status`, `suspensionReason` (motif de la [suspension](#api-dadministration), `null` hors suspension ; aucune route du propriétaire ne l'écrit), `displayName`, `headline`, `defaultLocale`, `url` (adresse publique), `template` (`slug`, `name`, `defaults`), `config` (les réglages enregistrés) et `firstPublishedAt` (date ISO 8601 de la première publication, ou `null`).
 
 `defaults` vaut `{mode, colors, fonts}`, lus dans le `theme.json` du modèle : les valeurs qui s'appliquent quand `config` ne les remplace pas. Il est aussi donné pour le modèle retiré d'un portfolio qui l'utilise déjà.
 
@@ -313,7 +313,50 @@ L'archive ne contient ni clé de stockage, ni identifiant numérique interne. Le
 
 Un seul export à la fois par compte : un second reçoit 409. Une panne avant le début de l'envoi répond par une erreur ; pendant l'envoi, la connexion est coupée et le téléchargement échoue : une archive tronquée n'est jamais terminée comme si elle était complète. Le stockage a 60 secondes pour répondre à chaque demande (liste de fichiers, ouverture d'un fichier), au-delà c'est une panne. Pendant l'envoi, une connexion inactive pendant 60 secondes est coupée ; un téléchargement qui avance n'a pas de durée maximale. Un client qui s'en va libère l'export du compte, même avant le début de l'envoi.
 
-**Suppression** : `confirmation` est le pseudo exact, ou l'e-mail du compte s'il n'a pas de portfolio, casse comprise. Sinon 400 avec `field: "confirmation"`, et rien n'est effacé. Un champ absent, vide, de plus de 254 caractères ou inconnu reçoit 400 aussi. Comme toute écriture, la route exige l'en-tête `Origin` (403).
+**Suppression** : les [signalements](#signalements) du portfolio restent, sans lien avec lui. `confirmation` est le pseudo exact, ou l'e-mail du compte s'il n'a pas de portfolio, casse comprise. Sinon 400 avec `field: "confirmation"`, et rien n'est effacé. Un champ absent, vide, de plus de 254 caractères ou inconnu reçoit 400 aussi. Comme toute écriture, la route exige l'en-tête `Origin` (403).
+
+## API d'administration
+
+Ces routes sont réservées aux comptes de rôle `admin`, relu en base à chaque requête : un rôle donné ou retiré s'applique à la requête suivante. Sans session, avec une session invalide ou avec un compte normal, chacune répond 404 avec le même statut et le même corps qu'une route inconnue de `/api` (`{error: "Cannot <méthode> <adresse>"}`), avant toute validation. Une écriture sans en-tête `Origin` valide reçoit d'abord le 403 commun à toute l'API, avant ce 404, et la limite de débit s'applique comme ailleurs. Les réponses aux administrateurs portent `Cache-Control: no-store`. Aucune route ne change un rôle.
+
+**Premier administrateur.** Il est nommé par une commande sur le serveur, jamais par une route : `pnpm --filter backend admin:grant <e-mail>` en développement, `node dist/database/run-grant-admin.js <e-mail>` dans l'image de production. Le compte doit déjà exister. La commande affiche son identifiant, pas l'e-mail ; un compte déjà administrateur n'est pas modifié (code de sortie 0) ; sans e-mail ou avec un e-mail inconnu, elle échoue (code 1) sans rien changer.
+
+| Route | Réponse |
+|---|---|
+| `GET /api/admin/reports?status=…&page=…` | 200 et `{items, total, page, pageSize}` |
+| `POST /api/admin/reports/:id/resolve` avec `{outcome}` | 200 et le signalement |
+| `PUT /api/admin/portfolios/:id/suspension` avec `{reason}` | 200 et `{id, username, status, suspensionReason}` |
+| `DELETE /api/admin/portfolios/:id/suspension` | 200 et le même corps |
+
+### Signalements
+
+**Liste.** `status` vaut `open`, `actioned` ou `dismissed` ; sans lui, tous les signalements. `page` est un entier à partir de 1 (1 par défaut). Il y a 20 signalements par page, du plus récent au plus ancien. Une autre valeur ou un paramètre inconnu donne 400 avec `field`.
+
+| Champ d'un signalement | Contenu |
+|---|---|
+| `id` | identifiant du signalement |
+| `reason` | `phishing`, `malware`, `impersonation`, `illegal` ou `other` |
+| `message` | texte du signalement, ou `null` |
+| `status` | `open`, `actioned` ou `dismissed` |
+| `createdAt`, `resolvedAt` | dates ISO 8601 ; `resolvedAt` vaut `null` tant que le signalement est ouvert |
+| `portfolio` | `{id, username, status, deleted}` |
+| `project` | `null` si le signalement ne vise pas un projet, sinon `{id, slug, title, deleted}` |
+
+`username`, `slug` et `title` sont les copies gardées dans le signalement, telles qu'au moment où il a été fait. Un portfolio supprimé a `deleted: true`, et `id` et `status` à `null` ; un projet supprimé a `deleted: true` et `id` à `null`.
+
+**Classement.** `outcome` vaut `actioned` ou `dismissed`. Le premier classement est définitif : classer à nouveau répond 200 avec le signalement inchangé, issue et date comprises. Un identifiant inconnu ou mal formé donne 404. Classer un signalement ne suspend rien.
+
+**Conservation.** Supprimer un portfolio, un projet ou un compte ne supprime pas ses signalements : ils restent listés et peuvent être classés, la cible indiquée comme supprimée. Un signalement classé est effacé 30 jours après son traitement par une tâche qui passe 10 minutes après le démarrage, puis toutes les 24 heures, et qui peut être relancée sans risque. Un signalement ouvert n'est jamais effacé automatiquement.
+
+### Suspension
+
+**Suspendre.** `reason` est obligatoire : 1 à 500 caractères, comptés avant le retrait des espaces, et pas seulement des espaces. Un champ inconnu est refusé (400 avec `field`). Dès la requête suivante, les pages, les images (images de partage comprises), les aperçus et les projets jouables du portfolio répondent 404, et les aperçus du propriétaire sont supprimés. Suspendre à nouveau avec le même motif ne change rien ; avec un autre motif, il remplace l'ancien. Un administrateur ne peut pas suspendre son propre portfolio : 403 avec `{error: "You cannot suspend your own portfolio"}`. Un identifiant de portfolio inconnu ou mal formé donne 404.
+
+Le propriétaire se connecte toujours, voit le motif (`suspensionReason`), peut exporter ses données, supprimer son compte et modifier son contenu, mais il ne peut ni publier ni créer d'aperçu.
+
+**Lever.** Le portfolio repasse en brouillon, sans motif : le propriétaire le republie lui-même. La date de première publication ne change pas, et un portfolio publié sans date n'en reçoit jamais. Lever un portfolio qui n'est pas suspendu ne change rien et donne son état actuel : un portfolio publié le reste.
+
+**Journal.** Chaque suspension ou levée qui change quelque chose écrit une ligne dans le journal du serveur : l'action, l'identifiant de l'administrateur, celui du portfolio, la date et le motif (celui qui est levé, pour une levée), sans e-mail. Aucun e-mail n'est envoyé.
 
 ## Modèles
 
@@ -471,7 +514,7 @@ Le nonce ne sert qu'au bloc de variables CSS écrit par la plateforme. Aucun coo
 
 **Quotas** : la base ne les bloque pas. Dans une transaction, verrouiller la ligne du portfolio (`SELECT … FOR UPDATE`), puis compter, puis insérer ou remplacer. Une vérification faite avant la réception d'un fichier n'est qu'un confort.
 
-**Vie privée** : pas d'IP, de user-agent ni de cookie dans les statistiques. Supprimer un compte efface ses lignes en cascade puis, une fois cette suppression validée en base, tous les fichiers S3 sous `portfolios/<id>/`. Si le stockage est en panne, le compte est supprimé quand même et l'échec est journalisé sans donnée personnelle ; les fichiers restants, qu'aucune ligne ne désigne plus, sont effacés par le [nettoyage périodique](#fichiers-jouables). Les images d'un portfolio sont servies avec `Cache-Control: no-cache` : le navigateur les revalide à chaque affichage.
+**Vie privée** : pas d'IP, de user-agent ni de cookie dans les statistiques. Les signalements gardent une copie du pseudo, de l'adresse et du titre du projet signalé ; ils survivent à la suppression de leur cible et sont [effacés 30 jours après leur traitement](#signalements). Supprimer un compte efface ses autres lignes en cascade puis, une fois cette suppression validée en base, tous les fichiers S3 sous `portfolios/<id>/`. Si le stockage est en panne, le compte est supprimé quand même et l'échec est journalisé sans donnée personnelle ; les fichiers restants, qu'aucune ligne ne désigne plus, sont effacés par le [nettoyage périodique](#fichiers-jouables). Les images d'un portfolio sont servies avec `Cache-Control: no-cache` : le navigateur les revalide à chaque affichage.
 
 ## Schéma de base
 

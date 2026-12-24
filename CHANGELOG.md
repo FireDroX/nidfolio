@@ -2,12 +2,21 @@
 
 Versions follow `0.<n>.<ticket>`: one patch version per Jira ticket.
 
-## 0.2.20 — 2026-12-24
+## 0.2.22 — 2026-12-24
 
 - Dashboard: add a profile picture to your portfolio from the Profile page. Choose a JPEG, PNG, WebP or GIF image of 10 MB and 25 million pixels at most, check the preview, then save; you can replace it or remove it at any time.
 - Your picture is cropped to a square and resized. An animated image becomes a still one.
 - Security: the location and other details recorded by your camera are removed from the picture, and the file you sent is not kept.
 - While your portfolio is a draft, only you can see your picture.
+
+## 0.2.20 — 2026-12-24
+
+- Administration through the API: administrators can list the reports about portfolios and projects, filter them by state and close them. To everyone else, these routes do not exist.
+- Administrators can suspend a portfolio, with a reason: its pages, images, previews and playable projects are gone at the next visit. The owner can still sign in, read the reason, download their data and delete their account, but cannot publish or preview.
+- Lifting a suspension leaves the portfolio as a draft: its owner publishes it again when ready.
+- Deleting a portfolio, a project or an account no longer deletes the reports about it. A closed report is erased 30 days later; an open one is never erased automatically.
+- The first administrator is named with a command on the server, see the README, section "Administrators".
+- ⚠️ Run the database migrations when updating (the server image does it when it starts).
 
 ## 0.2.19 — 2026-12-24
 

@@ -49,6 +49,22 @@ In production, use `APP_ORIGIN` in both. Then set these variables in `.env`:
 
 With `pnpm run back:dev` and `pnpm run front:dev` running, sign in at http://app.localhost:5173.
 
+## Administrators
+
+There is no administrator at first, and no route names one. Sign in once with the account, then run on the server:
+
+```bash
+pnpm --filter backend admin:grant you@example.org
+```
+
+In the server image, where the database variables are already set:
+
+```bash
+docker exec <container> node dist/database/run-grant-admin.js you@example.org
+```
+
+The command prints the account id. It exits with an error, and changes nothing, without an e-mail address or with one that has no account. The administration routes are described in `docs/spec.md`.
+
 ## Checks
 
 ```bash

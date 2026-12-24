@@ -87,6 +87,19 @@ describe('PreviewStore', () => {
     expect(store.getProject(id)).toBeUndefined();
   });
 
+  it('deletes every preview of an account and their projects', () => {
+    const store = new PreviewStore();
+    const other = create(store, 2);
+    const first = create(store);
+    const second = create(store);
+    const id = store.syncProjects(first.token, [GAME])!.get(GAME)!;
+    store.deleteByUser(1);
+    expect(store.get(first.token)).toBeUndefined();
+    expect(store.get(second.token)).toBeUndefined();
+    expect(store.getProject(id)).toBeUndefined();
+    expect(store.get(other.token)).toBe(other);
+  });
+
   it('gives each project a stable temporary id of the public format', () => {
     const store = new PreviewStore();
     const { token } = create(store);

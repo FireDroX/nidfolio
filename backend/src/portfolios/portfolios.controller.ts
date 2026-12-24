@@ -96,6 +96,7 @@ export class PortfoliosController {
   private toResponse({
     username,
     status,
+    suspensionReason,
     displayName,
     headline,
     defaultLocale,
@@ -106,6 +107,7 @@ export class PortfoliosController {
     return {
       username,
       status,
+      suspensionReason,
       displayName,
       headline,
       defaultLocale,
