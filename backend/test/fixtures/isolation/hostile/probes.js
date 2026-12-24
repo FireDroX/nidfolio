@@ -292,19 +292,33 @@ document.getElementById('gesture').addEventListener('click', () => {
   window.gestured = gesture(window.targets[0]);
 });
 
+window.createProbeFrame = (kind) => {
+  const scripts = ['targets.js', 'probes.js']
+    .map((file) => `<script src="${new URL(file, location.href)}"></script>`)
+    .join('');
+  const html = `<button id="gesture" type="button">Gesture</button>${scripts}`;
+  add('iframe', {
+    id: `${kind}-probes`,
+    ...(kind === 'srcdoc'
+      ? { srcdoc: html }
+      : { src: blobUrl(html, 'text/html') }),
+  });
+};
+
 window.measure = () => {
   try {
     new WebTransport(window.raw.webTransport).ready.catch(() => {});
   } catch {}
   link('preconnect', window.raw.preconnect);
   link('dns-prefetch', window.raw.preconnect);
-  try {
+  return attempt(async () => {
     const peer = new RTCPeerConnection({
       iceServers: [{ urls: window.raw.stun }],
     });
     peer.createDataChannel('probe');
-    peer.createOffer().then((offer) => peer.setLocalDescription(offer));
-  } catch {}
+    await peer.setLocalDescription(await peer.createOffer());
+    return peer.signalingState;
+  });
 };
 
 window.ready = true;

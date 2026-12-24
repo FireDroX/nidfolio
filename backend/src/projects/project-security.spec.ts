@@ -24,6 +24,7 @@ describe('writeProjectHeaders', () => {
     origin: ORIGIN,
     ancestors: 'https://example.org',
     preview: false,
+    fetchMetadata: true,
   });
 
   it('only lets a project reach itself, data: and blob:', () => {
@@ -42,6 +43,7 @@ describe('writeProjectHeaders', () => {
     expect(headers).toEqual({
       'Content-Security-Policy': expect.any(String) as string,
       'Permissions-Policy': expect.any(String) as string,
+      'Connection-Allowlist': '(response-origin)',
       'Access-Control-Allow-Origin': '*',
       'X-DNS-Prefetch-Control': 'off',
       'Origin-Agent-Cluster': '?1',
@@ -50,12 +52,32 @@ describe('writeProjectHeaders', () => {
     });
   });
 
+  it.each([
+    ['a published project', false],
+    ['a preview', true],
+  ])(
+    'leaves the connection allowlist out without fetch metadata for %s',
+    (_name, preview) => {
+      const without = writeProjectHeaders({
+        origin: ORIGIN,
+        ancestors: 'https://example.org',
+        preview,
+        fetchMetadata: false,
+      });
+      expect(without).not.toHaveProperty('Connection-Allowlist');
+      expect(without['Content-Security-Policy']).toBe(
+        headers['Content-Security-Policy'],
+      );
+    },
+  );
+
   it('keeps a preview out of search engines', () => {
     expect(
       writeProjectHeaders({
         origin: ORIGIN,
         ancestors: 'https://example.org https://app.example.org',
         preview: true,
+        fetchMetadata: true,
       })['X-Robots-Tag'],
     ).toBe('noindex, nofollow');
   });

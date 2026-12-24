@@ -26,12 +26,14 @@ interface ProjectPolicy {
   origin: string;
   ancestors: string;
   preview: boolean;
+  fetchMetadata: boolean;
 }
 
 export function writeProjectHeaders({
   origin,
   ancestors,
   preview,
+  fetchMetadata,
 }: ProjectPolicy): Record<string, string> {
   return {
     'Content-Security-Policy': [
@@ -43,6 +45,7 @@ export function writeProjectHeaders({
       `sandbox ${PROJECT_SANDBOX}`,
     ].join('; '),
     'Permissions-Policy': PERMISSIONS_POLICY,
+    ...(fetchMetadata && { 'Connection-Allowlist': '(response-origin)' }),
     'Access-Control-Allow-Origin': '*',
     'X-DNS-Prefetch-Control': 'off',
     'Origin-Agent-Cluster': '?1',

@@ -81,6 +81,7 @@ describe('ProjectFilesController', () => {
           origin: ORIGIN,
           ancestors: 'http://site.localhost',
           preview: false,
+          fetchMetadata: false,
         }),
       ],
     ]);
@@ -106,6 +107,7 @@ describe('ProjectFilesController', () => {
         origin: ORIGIN,
         ancestors: 'http://site.localhost http://app.localhost',
         preview: true,
+        fetchMetadata: true,
       }),
     );
     expect(rewrite).toHaveBeenCalledWith(null);
@@ -117,6 +119,30 @@ describe('ProjectFilesController', () => {
       expect.objectContaining({ version: 'private' }),
     );
   });
+
+  it.each([
+    ['a published project', null, 'iframe', '(response-origin)'],
+    ['a published project', null, 'script', '(response-origin)'],
+    ['a published project', null, undefined, undefined],
+    [
+      'a preview',
+      { portfolioId: 3, publicId: 'real' },
+      'iframe',
+      '(response-origin)',
+    ],
+    ['a preview', { portfolioId: 3, publicId: 'real' }, undefined, undefined],
+  ])(
+    'sends the connection allowlist of %s only with Sec-Fetch-Dest (%#)',
+    async (_name, preview, destination, allowlist) => {
+      findProject.mockResolvedValue(preview);
+      getPreviewFileKey.mockResolvedValue('b/a.js');
+      await serve(destination);
+      expect(set.mock.calls[0]).toEqual(['Vary', 'Sec-Fetch-Dest']);
+      const sent = set.mock.calls[1][0] as Record<string, string>;
+      expect(sent['Content-Security-Policy']).toContain('sandbox');
+      expect(sent['Connection-Allowlist']).toBe(allowlist);
+    },
+  );
 
   it.each([undefined, 'iframe', 'frame'])(
     'prepares a page asked for by %s',

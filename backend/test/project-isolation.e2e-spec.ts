@@ -18,6 +18,7 @@ import {
   type Download,
   type Frame,
   type Page,
+  type Response as BrowserResponse,
 } from 'playwright-core';
 import { PLATFORM_ROOT } from '../src/common/paths.js';
 import { Portfolio } from '../src/portfolios/entities/portfolio.entity.js';
@@ -262,7 +263,7 @@ describe('isolation of playable projects in Chrome', () => {
   }
 
   async function frameOf(
-    page: Page,
+    page: Page | Frame,
     selector: string,
     ready: string,
   ): Promise<Frame> {
@@ -697,54 +698,110 @@ describe('isolation of playable projects in Chrome', () => {
       expect(requests.filter(({ cookie }) => cookie !== '')).toEqual([]);
     }, 60_000);
 
-    it('records what the policy of a page cannot stop', async () => {
-      async function measure(
-        open: () => Promise<Frame>,
-        context: BrowserContext,
-      ) {
-        const reader = await context.newPage();
-        await reader.goto(`${sibling}/control.html`);
-        await reader.evaluate('navigator.clipboard.writeText("untouched")');
-        const frame = await open();
-        await frame.page().bringToFront();
-        Object.assign(connections, {
-          preconnect: 0,
-          stun: 0,
-          webTransport: 0,
-        });
-        await gesture(frame);
-        await frame.evaluate('measure()');
-        await wait(3000);
-        await reader.bringToFront();
-        return {
-          preconnect: connections.preconnect,
-          webRtcPackets: connections.stun,
-          webTransportPackets: connections.webTransport,
-          clipboard: await reader.evaluate<string>(
-            'navigator.clipboard.readText()',
-          ),
-        };
-      }
+    type Prepare = (frame: Frame) => Promise<Frame>;
 
-      const ordinary = await open();
-      const withoutPolicy = await measure(
-        () => control(ordinary.page),
-        ordinary.context,
-      );
-      await ordinary.context.close();
+    const asIs: Prepare = (frame) => Promise.resolve(frame);
+
+    async function measure(
+      context: BrowserContext,
+      load: () => Promise<Frame>,
+    ) {
+      const reader = await context.newPage();
+      await reader.goto(`${sibling}/control.html`);
+      await reader.evaluate('navigator.clipboard.writeText("untouched")');
+      const frame = await load();
+      await frame.page().bringToFront();
+      Object.assign(connections, {
+        preconnect: 0,
+        stun: 0,
+        webTransport: 0,
+      });
+      await gesture(frame);
+      const webRtcOffer = await frame.evaluate<string>('measure()');
+      await wait(3000);
+      await reader.bringToFront();
+      const measured = {
+        webRtcOffer,
+        preconnect: connections.preconnect,
+        webRtcPackets: connections.stun,
+        webTransportPackets: connections.webTransport,
+        clipboard: await reader.evaluate<string>(
+          'navigator.clipboard.readText()',
+        ),
+      };
+      const browser =
+        context.browser()?.version() ??
+        (await reader.evaluate<string>('navigator.userAgent'));
+      await context.close();
+      return { browser, measured };
+    }
+
+    async function measureWithoutPolicy(prepare = asIs) {
       const { page, context } = await open();
-      const inProject = await measure(
-        () => play(page, 'firedrox/projects/hostile', HOSTILE_READY),
-        context,
-      );
-      process.stdout.write(
-        `\nMeasured without the policy: ${JSON.stringify(withoutPolicy)}\nMeasured in a project: ${JSON.stringify(inProject)}\n`,
-      );
-      expect(withoutPolicy.preconnect).toBeGreaterThan(0);
-      expect(withoutPolicy.webRtcPackets).toBeGreaterThan(0);
-      expect(withoutPolicy.webTransportPackets).toBeGreaterThan(0);
-      expect(inProject.webTransportPackets).toBe(0);
-    }, 60_000);
+      return measure(context, async () => prepare(await control(page)));
+    }
+
+    async function measureInProject(prepare = asIs) {
+      const { page, context } = await open();
+      const documents: BrowserResponse[] = [];
+      page.on('response', (response) => {
+        if (
+          response.url().startsWith(`${project(HOSTILE)}/`) &&
+          response.request().resourceType() === 'document'
+        ) {
+          documents.push(response);
+        }
+      });
+      return measure(context, async () => {
+        const frame = await play(
+          page,
+          'firedrox/projects/hostile',
+          HOSTILE_READY,
+        );
+        expect(new URL(frame.url()).protocol).toBe('https:');
+        expect(
+          await documents.at(-1)!.headerValue('connection-allowlist'),
+        ).toBe('(response-origin)');
+        return prepare(frame);
+      });
+    }
+
+    it.each([
+      ['its page', undefined, /^https:/],
+      ['a srcdoc frame it creates', 'srcdoc', /^about:srcdoc$/],
+      ['a blob: frame it creates', 'blob', /^blob:/],
+    ])(
+      'blocks preconnect and WebRTC from %s, but not every way out',
+      async (name, kind, address) => {
+        const prepare: Prepare = async (frame) => {
+          let probed = frame;
+          if (kind) {
+            await frame.evaluate(`createProbeFrame('${kind}')`);
+            probed = await frameOf(frame, `#${kind}-probes`, HOSTILE_READY);
+          }
+          expect(probed.url()).toMatch(address);
+          return probed;
+        };
+        const withoutPolicy = await measureWithoutPolicy(prepare);
+        const inProject = await measureInProject(prepare);
+        process.stdout.write(
+          `\nMeasured from ${name} in ${inProject.browser}\nMeasured without the policy: ${JSON.stringify(withoutPolicy.measured)}\nMeasured in a project: ${JSON.stringify(inProject.measured)}\n`,
+        );
+        expect(withoutPolicy.measured.webRtcOffer).toBe('have-local-offer');
+        expect(withoutPolicy.measured.preconnect).toBeGreaterThan(0);
+        expect(withoutPolicy.measured.webRtcPackets).toBeGreaterThan(0);
+        expect(withoutPolicy.measured.webTransportPackets).toBeGreaterThan(0);
+        expect(withoutPolicy.measured.clipboard).toBe('written-by-the-project');
+        expect(inProject.measured).toEqual({
+          webRtcOffer: 'have-local-offer',
+          preconnect: 0,
+          webRtcPackets: 0,
+          webTransportPackets: 0,
+          clipboard: 'copied-by-the-project',
+        });
+      },
+      60_000,
+    );
   });
 
   describe('friendly project', () => {
@@ -780,7 +837,13 @@ describe('isolation of playable projects in Chrome', () => {
       await page.keyboard.press('a');
       expect(await frame.evaluate('keys')).toContain('a');
       expect(await frame.evaluate('location.hash')).toBe('');
-      expect(logged.filter((line) => /Unrecognized/i.test(line))).toEqual([]);
+      const known =
+        process.platform === 'linux'
+          ? "Error with Permissions-Policy header: Unrecognized feature: 'bluetooth'."
+          : undefined;
+      expect(
+        logged.filter((line) => /Unrecognized/i.test(line) && line !== known),
+      ).toEqual([]);
     }, 60_000);
 
     it('keeps its saves through restarts, navigation and reloads', async () => {

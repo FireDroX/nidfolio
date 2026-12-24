@@ -83,6 +83,7 @@ export class ProjectFilesController {
         origin: projectOrigin(this.origins, publicId),
         ancestors: preview ? `${site.origin} ${app.origin}` : site.origin,
         preview: preview !== null,
+        fetchMetadata: destination !== undefined,
       }),
     );
     const isFramedPage =

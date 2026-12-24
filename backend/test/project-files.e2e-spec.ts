@@ -1,6 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import { Portfolio } from '../src/portfolios/entities/portfolio.entity.js';
+import { PreviewStore } from '../src/previews/services/preview-store.service.js';
 import { Project } from '../src/projects/entities/project.entity.js';
 import { createTestApp } from './support/create-test-app.js';
 import { type DemoContent, openDemoContent } from './support/seed-demos.js';
@@ -56,6 +57,50 @@ describe('playable projects', () => {
     expect(response.headers['cache-control']).toBe('no-cache');
     expect(response.headers['set-cookie']).toBeUndefined();
   });
+
+  async function openPreview(): Promise<string> {
+    const { userId } = await content.database.manager.findOneByOrFail(
+      Portfolio,
+      { id: game.portfolioId },
+    );
+    const store = app.get(PreviewStore);
+    const { token } = store.create({
+      userId,
+      templateSlug: null,
+      config: null,
+    });
+    return store.syncProjects(token, [game.publicId])!.get(game.publicId)!;
+  }
+
+  it.each([
+    ['a published project', () => Promise.resolve(game.publicId)],
+    ['a preview', openPreview],
+  ])(
+    'sends the connection allowlist of %s only with Sec-Fetch-Dest',
+    async (_name, address) => {
+      const publicId = await address();
+      for (const [url, destination] of [
+        ['/', 'iframe'],
+        ['/game.js', 'script'],
+      ]) {
+        const response = await open(publicId, url).set(
+          'Sec-Fetch-Dest',
+          destination,
+        );
+        expect(response.status).toBe(200);
+        expect(response.headers['connection-allowlist']).toBe(
+          '(response-origin)',
+        );
+        expect(response.headers.vary).toBe('Sec-Fetch-Dest');
+
+        const without = await open(publicId, url);
+        expect(without.status).toBe(200);
+        expect(without.headers['content-security-policy']).toContain('sandbox');
+        expect(without.headers['connection-allowlist']).toBeUndefined();
+        expect(without.headers.vary).toBe('Sec-Fetch-Dest');
+      }
+    },
+  );
 
   it('puts the storage script first in a framed page, without a length', async () => {
     const page = await open(game.publicId).set('Sec-Fetch-Dest', 'iframe');
