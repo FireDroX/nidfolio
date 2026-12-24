@@ -86,6 +86,21 @@ describe('App', () => {
     expect(address()).toBe('/account')
   })
 
+  it.each([
+    ['with', {}, '/'],
+    ['without', { 'GET /api/portfolio': status(404) }, '/onboarding'],
+  ])('links the legal pages %s a portfolio', async (_, replies, path) => {
+    stubApi({ [ME]: account, 'GET /api/templates': () => Response.json([]), ...replies })
+    renderApp(path)
+    await screen.findByRole('navigation')
+
+    const footer = within(await screen.findByRole('contentinfo'))
+
+    expect(footer.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(
+      ['legal', 'privacy', 'terms'].map((page) => `https://sites.example.test/${page}?lang=fr`),
+    )
+  })
+
   it('shows a dashboard 404 for an unknown page', async () => {
     stubApi({ [ME]: account })
     const { address } = renderApp('/nowhere')

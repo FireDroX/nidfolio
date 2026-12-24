@@ -4,7 +4,6 @@ export const LANDING_FR: LandingMessages = {
   title: (appName) => `${appName} · Le portfolio des étudiants en informatique`,
   description:
     'Créez votre site portfolio en quelques minutes pour vos candidatures de stage ou d’alternance, avec vos projets web jouables dans la page.',
-  sign_in: 'Se connecter',
   heading: 'Votre portfolio en ligne, avec vos projets jouables dans la page',
   intro:
     'Vous cherchez un stage ou une alternance en informatique ? Envoyez un seul lien : le recruteur découvre votre parcours et essaie vos projets sans rien installer.',

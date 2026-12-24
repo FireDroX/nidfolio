@@ -1,5 +1,6 @@
 import { InvalidEnvironmentException } from '../common/exceptions/config/invalid-environment.exception.js';
 import {
+  CONTACT_EMAIL_PATTERN,
   KNOWN_DEFAULT_SECRETS,
   PUBLIC_ID_PATTERN,
 } from '../common/variables.global.js';
@@ -21,6 +22,14 @@ const CONNECTION_KEYS = [
 ] as const;
 
 const PORT_KEYS = ['PORT', 'DB_PORT', 'MINIO_PORT'] as const;
+
+const LEGAL_KEYS = [
+  'LEGAL_PUBLISHER',
+  'LEGAL_CONTACT_EMAIL',
+  'LEGAL_HOST',
+] as const;
+
+const MAX_EMAIL_LENGTH = 254;
 
 function readValue(config: RawEnvironment, key: string): string | undefined {
   const value = config[key];
@@ -71,6 +80,20 @@ function examplePortfolioProblems(config: RawEnvironment): string[] {
   return value === undefined || findUsernameProblem(value) === null
     ? []
     : ['EXAMPLE_PORTFOLIO: must be a valid username'];
+}
+
+function legalProblems(config: RawEnvironment): string[] {
+  const missing =
+    config.NODE_ENV === 'production'
+      ? LEGAL_KEYS.flatMap((key) => requiredValue(config, key))
+      : [];
+  const email = readValue(config, 'LEGAL_CONTACT_EMAIL');
+  const isAddress =
+    email === undefined ||
+    (email.length <= MAX_EMAIL_LENGTH && CONTACT_EMAIL_PATTERN.test(email));
+  return isAddress
+    ? missing
+    : [...missing, 'LEGAL_CONTACT_EMAIL: must be an e-mail address'];
 }
 
 function portProblems(config: RawEnvironment, key: string): string[] {
@@ -142,6 +165,7 @@ export function validateEnvironment(config: RawEnvironment): RawEnvironment {
     ...requiredSecret(config, 'GITHUB_CLIENT_SECRET'),
     ...proxyHopsProblems(config),
     ...examplePortfolioProblems(config),
+    ...legalProblems(config),
   ];
   if (problems.length > 0) {
     throw new InvalidEnvironmentException(problems);

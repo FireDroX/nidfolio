@@ -1,4 +1,8 @@
 import type { Locale } from '../../portfolios/entities/localized-text.js';
+import type {
+  ProductPageContext,
+  ProductPageTexts,
+} from './product-page.interface.js';
 
 export interface LandingProject {
   name: string;
@@ -18,12 +22,9 @@ export interface LandingExample {
   projects: LandingProject[];
 }
 
-export interface LandingTexts {
+export interface LandingTexts extends ProductPageTexts {
   title: string;
   description: string;
-  skip_to_content: string;
-  language_label: string;
-  sign_in: string;
   heading: string;
   intro: string;
   create: string;
@@ -35,15 +36,8 @@ export interface LandingTexts {
   features: { title: string; text: string }[];
 }
 
-export interface LandingContext {
-  locale: Locale;
-  app_name: string;
+export interface LandingContext extends ProductPageContext {
   site_host: string;
-  home_url: string;
-  sign_in_url: string;
-  canonical_url: string;
-  alternates: { hreflang: Locale | 'x-default'; url: string }[];
-  languages: { code: Locale; url: string; current: boolean }[];
   t: LandingTexts;
   example: LandingExample | null;
 }

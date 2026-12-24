@@ -1,0 +1,6 @@
+<footer>
+<span>{{ app_name }}</span>
+<nav aria-label="{{ t.legal_label }}">
+{% for link in legal_links %}<a class="link" href="{{ link.url }}"{% if link.current %} aria-current="page"{% endif %}>{{ link.label }}</a>
+{% endfor %}</nav>
+</footer>
