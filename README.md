@@ -65,6 +65,16 @@ docker exec <container> node dist/database/run-grant-admin.js you@example.org
 
 The command prints the account id. It exits with an error, and changes nothing, without an e-mail address or with one that has no account. The administration routes are described in `docs/spec.md`.
 
+## Error tracking (Bugsink)
+
+`docker compose up -d --wait` also starts [Bugsink](https://www.bugsink.com) on http://localhost:8000, reachable from this machine only. The server does not send its errors to it yet.
+
+`pnpm run env:init` generates `BUGSINK_SECRET_KEY` and `BUGSINK_ADMIN_PASSWORD`. If your `.env` is older, copy the `BUGSINK_*` variables from `.env.example` and set both yourself, the secret key with at least 50 characters. Sign in with `BUGSINK_ADMIN_EMAIL` and `BUGSINK_ADMIN_PASSWORD`; the account is created on the first start only.
+
+On a new volume, create the project by hand: a team and a project named after the product, then in the project's alert settings a Discord service with `BUGSINK_DISCORD_WEBHOOK_URL`, and "Test".
+
+A container of the same Docker network sends its errors to `bugsink:8000`: replace `localhost` with `bugsink` in the DSN that Bugsink displays.
+
 ## Checks
 
 ```bash
