@@ -21,6 +21,7 @@ import {
   NewProject,
   ProjectChanges,
   ProjectRepository,
+  PublishedPage,
   ReplacedBundle,
 } from './project.repository.js';
 
@@ -54,6 +55,20 @@ export class TypeOrmProjectRepository implements ProjectRepository {
       published: true,
       portfolio: { status: 'published' },
     });
+  }
+
+  async findPublishedPage(publicId: string): Promise<PublishedPage | null> {
+    const project = await this.repository.findOne({
+      select: { id: true, slug: true, portfolio: { id: true, username: true } },
+      relations: { portfolio: true },
+      where: { publicId, published: true, portfolio: { status: 'published' } },
+    });
+    return (
+      project && {
+        username: project.portfolio.username,
+        slug: project.slug,
+      }
+    );
   }
 
   findAll(portfolioId: number): Promise<Project[]> {

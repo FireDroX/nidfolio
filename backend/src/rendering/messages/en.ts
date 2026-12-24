@@ -32,7 +32,6 @@ export const EN: Messages = {
   project_about: 'About the project',
   project_stack: 'Technologies',
   project_contributors: 'Contributors',
-  project_open: 'Open in a tab',
   project_demo: 'See the project online',
   project_code: 'See the code',
   contact_title: 'Contact me',

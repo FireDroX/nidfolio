@@ -148,15 +148,63 @@ describe('validateEnvironment', () => {
     },
   );
 
-  it('refuses two origins on the same host', () => {
-    expect(problemsFor({ APP_ORIGIN: 'https://example.org' })).toHaveLength(1);
+  it.each([
+    [{ APP_ORIGIN: 'https://example.org' }],
+    [{ APP_ORIGIN: 'https://example-projects.net' }],
+  ])('refuses the application on the host of %j', (origins) => {
+    for (const NODE_ENV of ['development', 'production']) {
+      expect(problemsFor({ ...origins, NODE_ENV })).toEqual([
+        'APP_ORIGIN: host must differ from those of SITE_ORIGIN and PROJECTS_ORIGIN',
+      ]);
+    }
   });
 
-  it('refuses playable projects under the site domain in production only', () => {
-    const PROJECTS_ORIGIN = 'https://projects.example.org';
+  it.each([
+    'https://example.org',
+    'https://example.org:8443',
+    'https://projects.example.org',
+    'https://example-projects.net',
+  ])('accepts playable projects on %s in every environment', (value) => {
+    for (const NODE_ENV of ['development', 'production']) {
+      expect(problemsFor({ PROJECTS_ORIGIN: value, NODE_ENV })).toEqual([]);
+    }
+  });
+
+  it('refuses playable projects under the application in production only', () => {
+    const PROJECTS_ORIGIN = 'https://projects.app.example.org';
     expect(problemsFor({ PROJECTS_ORIGIN })).toEqual([]);
+    expect(problemsFor({ PROJECTS_ORIGIN, NODE_ENV: 'production' })).toEqual([
+      'PROJECTS_ORIGIN: must not be a subdomain of APP_ORIGIN in production',
+    ]);
+  });
+
+  it.each([
+    { APP_ORIGIN: 'https://abcdefgh12345678.example.org' },
+    { SITE_ORIGIN: 'https://abcdefgh12345678.example.org' },
+  ])('refuses %j, which reads as a playable project', (origins) => {
+    for (const NODE_ENV of ['development', 'production']) {
+      expect(
+        problemsFor({
+          ...origins,
+          PROJECTS_ORIGIN: 'https://example.org:8443',
+          SITE_ORIGIN: 'https://www.example.org',
+          ...origins,
+          NODE_ENV,
+        }),
+      ).toEqual([
+        'APP_ORIGIN, SITE_ORIGIN: hosts must not look like a playable project host',
+      ]);
+    }
+  });
+
+  it('accepts a host that only resembles a playable project', () => {
     expect(
-      problemsFor({ PROJECTS_ORIGIN, NODE_ENV: 'production' }),
-    ).toHaveLength(1);
+      problemsFor({
+        APP_ORIGIN: 'https://abcdefgh1234567.example.org',
+        SITE_ORIGIN: 'https://a.abcdefgh12345678.example.org',
+        PROJECTS_ORIGIN: 'https://example.org',
+        NODE_ENV: 'production',
+      }),
+    ).toEqual([]);
   });
 });

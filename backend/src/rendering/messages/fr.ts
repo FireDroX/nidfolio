@@ -33,7 +33,6 @@ export const FR: Messages = {
   project_about: 'À propos du projet',
   project_stack: 'Technologies',
   project_contributors: 'Contributeurs',
-  project_open: 'Ouvrir dans un onglet',
   project_demo: 'Voir le projet en ligne',
   project_code: 'Voir le code',
   contact_title: 'Me contacter',

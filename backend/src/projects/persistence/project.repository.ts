@@ -24,6 +24,11 @@ export interface Bundle {
   bytes: number;
 }
 
+export interface PublishedPage {
+  username: string;
+  slug: string;
+}
+
 export interface ReplacedBundle {
   project: Project;
   previousKey: string | null;
@@ -32,6 +37,7 @@ export interface ReplacedBundle {
 export interface ProjectRepository {
   findPublished(portfolioId: number): Promise<Project[]>;
   findPublishedByPublicId(publicId: string): Promise<Project | null>;
+  findPublishedPage(publicId: string): Promise<PublishedPage | null>;
   findAll(portfolioId: number): Promise<Project[]>;
   findOne(portfolioId: number, publicId: string): Promise<Project | null>;
   create(portfolioId: number, project: NewProject): Promise<Project>;

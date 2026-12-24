@@ -1,11 +1,17 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { lookup } from 'mime-types';
+import type { Duplex } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { StorageService } from './storage.service.js';
 
 const FALLBACK_TYPE = 'application/octet-stream';
 const TEXT_TYPE = /^(text\/|application\/(javascript|json|xml|manifest\+json))/;
+
+export interface ContentRewrite {
+  version: string;
+  create: () => Duplex;
+}
 
 @Injectable()
 export class StoredFileResponder {
@@ -23,24 +29,29 @@ export class StoredFileResponder {
     response: Response,
     key: string,
     cacheControl: string,
+    rewrite?: ContentRewrite,
   ): Promise<void> {
     const { size, etag, lastModified } = await this.storage.stat(key);
     response.set({
       'Cache-Control': cacheControl,
       'Content-Type': StoredFileResponder.contentType(key),
-      ETag: `"${etag}"`,
-      'Last-Modified': lastModified.toUTCString(),
+      ETag: rewrite ? `"${etag}-${rewrite.version}"` : `"${etag}"`,
+      ...(!rewrite && { 'Last-Modified': lastModified.toUTCString() }),
     });
     if (request.fresh) {
       response.status(304).end();
       return;
     }
+    const length = rewrite ? {} : { 'Content-Length': String(size) };
     if (request.method === 'HEAD') {
-      response.set('Content-Length', String(size)).end();
+      response.set(length).end();
       return;
     }
     const stream = await this.storage.openStream(key);
-    response.set('Content-Length', String(size));
-    await pipeline(stream, response).catch(() => response.destroy());
+    response.set(length);
+    const sent = rewrite
+      ? pipeline(stream, rewrite.create(), response)
+      : pipeline(stream, response);
+    await sent.catch(() => response.destroy());
   }
 }

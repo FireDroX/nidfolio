@@ -63,7 +63,7 @@ Le propriétaire choisit un emoji, un nom, une description, un indice et **un d�
 | `time_spent` | un nombre de secondes |
 | `utm_source` | une origine, par exemple `entreprise-x` |
 
-Pour `project_event`, le projet appelle `window.parent.postMessage({ type: "nidfolio:achievement", code: "boss-battu" }, "*")`. La page n'accepte le message que si `event.source` est l'iframe du lecteur **et** si `event.origin` est l'origine de ce projet, et ne débloque que les achievements liés à ce projet.
+Pour `project_event`, le projet appelle `window.parent.postMessage({ type: "nidfolio:achievement", code: "boss-battu" }, "*")`. La page n'accepte le message que si `event.source` est l'iframe du lecteur de ce projet (`event.origin` vaut `"null"`, l'origine d'un projet étant opaque), et ne débloque que les achievements liés à ce projet.
 
 Les textes sont échappés comme le reste du contenu. Les conditions sont visibles dans le code de la page : c'est un jeu, pas une protection.
 

@@ -42,10 +42,119 @@ describe('playable projects', () => {
     expect(response.headers['content-type']).toBe(type);
     expect(response.text).toContain(text);
     expect(response.headers['x-content-type-options']).toBe('nosniff');
+    const origin = `http://${game.publicId}.projects.localhost:3000`;
     expect(response.headers['content-security-policy']).toBe(
-      'frame-ancestors http://localhost:3000',
+      `default-src ${origin} data: blob: 'unsafe-inline' 'unsafe-eval'; object-src 'none'; base-uri ${origin}; form-action ${origin}; frame-ancestors http://localhost:3000; sandbox allow-scripts allow-forms allow-modals allow-pointer-lock`,
     );
+    expect(response.headers['permissions-policy']).toContain('camera=()');
+    expect(response.headers['access-control-allow-origin']).toBe('*');
+    expect(
+      response.headers['access-control-allow-credentials'],
+    ).toBeUndefined();
+    expect(response.headers['x-dns-prefetch-control']).toBe('off');
+    expect(response.headers.vary).toBe('Sec-Fetch-Dest');
+    expect(response.headers['cache-control']).toBe('no-cache');
     expect(response.headers['set-cookie']).toBeUndefined();
+  });
+
+  it('puts the storage script first in a framed page, without a length', async () => {
+    const page = await open(game.publicId).set('Sec-Fetch-Dest', 'iframe');
+    expect(page.status).toBe(200);
+    expect(page.text).toMatch(
+      /^<!doctype html><script data-pl-page="http:\/\/localhost:3000\/firedrox\/projects\/orbite">/i,
+    );
+    expect(page.text).toContain('<title>Orbite</title>');
+    expect(page.headers['content-length']).toBeUndefined();
+    expect(page.headers['last-modified']).toBeUndefined();
+    expect(page.headers.etag).toMatch(/^"[^"]+-[0-9a-f]{10}"$/);
+
+    const again = await open(game.publicId)
+      .set('Sec-Fetch-Dest', 'iframe')
+      .set('If-None-Match', page.headers.etag);
+    expect(again.status).toBe(304);
+    expect(again.headers['content-security-policy']).toContain('sandbox');
+    expect(again.headers['access-control-allow-origin']).toBe('*');
+
+    const head = await request(app.getHttpServer())
+      .head('/')
+      .set('Host', `${game.publicId}.projects.localhost:3000`);
+    expect(head.status).toBe(200);
+    expect(head.headers['content-length']).toBeUndefined();
+    expect(head.headers['content-security-policy']).toContain('sandbox');
+    expect(head.headers.etag).toBe(page.headers.etag);
+  });
+
+  it('hands a page fetched by the project over untouched', async () => {
+    const framed = await open(game.publicId).set('Sec-Fetch-Dest', 'iframe');
+    const fetched = await open(game.publicId)
+      .set('Sec-Fetch-Dest', 'empty')
+      .set('If-None-Match', framed.headers.etag);
+    expect(fetched.status).toBe(200);
+    expect(fetched.text).not.toContain('pl-storage');
+    expect(Number(fetched.headers['content-length'])).toBe(
+      Buffer.byteLength(fetched.text),
+    );
+  });
+
+  it.each(['/', '/game.js', '/missing.js'])(
+    'sends a direct visit of %s to the portfolio page',
+    async (url) => {
+      const response = await open(game.publicId, url).set(
+        'Sec-Fetch-Dest',
+        'document',
+      );
+      expect(response.status).toBe(302);
+      expect(response.headers.location).toBe(
+        'http://localhost:3000/firedrox/projects/orbite',
+      );
+      expect(response.headers['cache-control']).toBe('no-store');
+      expect(response.headers.vary).toContain('Sec-Fetch-Dest');
+    },
+  );
+
+  it('answers a preflight the same whether the project exists or not', async () => {
+    for (const publicId of [game.publicId, 'aaaaaaaaaaaaaaaa']) {
+      const response = await request(app.getHttpServer())
+        .options('/data.json')
+        .set('Host', `${publicId}.projects.localhost:3000`)
+        .set('Origin', 'null')
+        .set('Access-Control-Request-Method', 'GET')
+        .set('Access-Control-Request-Headers', 'x-game');
+      expect(response.status).toBe(204);
+      expect(response.headers).toMatchObject({
+        'access-control-allow-origin': '*',
+        'access-control-allow-methods': 'GET, HEAD',
+        'access-control-allow-headers': '*',
+        'access-control-max-age': '600',
+        vary: 'Sec-Fetch-Dest',
+      });
+    }
+  });
+
+  it.each([
+    ['localhost:3000', '/firedrox/projects/orbite'],
+    ['localhost:3000', '/assets/platform/project-player.js'],
+    ['app.localhost:5173', '/api/health'],
+  ])('allows no other origin to read %s%s', async (host, url) => {
+    const response = await request(app.getHttpServer())
+      .get(url)
+      .set('Host', host)
+      .set('Origin', 'null');
+    expect(response.status).toBe(200);
+    expect(response.headers['access-control-allow-origin']).toBeUndefined();
+  });
+
+  it('never serves the storage script as a site asset', async () => {
+    for (const url of [
+      '/assets/platform/project-storage.js',
+      '/assets/platform/../project/project-storage.js',
+      '/assets/platform/..%2Fproject%2Fproject-storage.js',
+    ]) {
+      const response = await request(app.getHttpServer())
+        .get(url)
+        .set('Host', 'localhost:3000');
+      expect(response.status).toBe(404);
+    }
   });
 
   it('serves scripts with a script type', async () => {
@@ -64,7 +173,10 @@ describe('playable projects', () => {
   });
 
   it('answers 404 to an unknown file, project or project type', async () => {
-    expect((await open(game.publicId, '/missing.js')).status).toBe(404);
+    const missing = await open(game.publicId, '/missing.js');
+    expect(missing.status).toBe(404);
+    expect(missing.headers['cache-control']).toBe('no-store');
+    expect(missing.headers.vary).toContain('Sec-Fetch-Dest');
     expect((await open('aaaaaaaaaaaaaaaa')).status).toBe(404);
     expect((await open(link.publicId)).status).toBe(404);
   });
@@ -88,6 +200,8 @@ describe('playable projects', () => {
     for (const url of ['/', '/index.html', '/game.js', '/style.css']) {
       expect((await open(game.publicId, url)).status).toBe(404);
     }
+    const direct = await open(game.publicId).set('Sec-Fetch-Dest', 'document');
+    expect(direct.status).toBe(404);
   });
 
   it.each(['draft', 'suspended'] as const)(

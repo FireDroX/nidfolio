@@ -2,21 +2,36 @@ import {
   Controller,
   Get,
   Inject,
+  Options,
   Param,
   Req,
   Res,
   UseFilters,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { ProjectNotFoundException } from '../common/exceptions/projects/project-not-found.exception.js';
 import { StorageObjectNotFoundException } from '../common/exceptions/storage/storage-object-not-found.exception.js';
-import { PROJECTS_ROUTE, ROBOTS_POLICY } from '../common/variables.global.js';
+import { PROJECTS_ROUTE } from '../common/variables.global.js';
+import { projectOrigin } from '../origins/origins.factory.js';
 import type { Origins } from '../origins/origins.interface.js';
 import { PreviewsService } from '../previews/services/previews.service.js';
+import { publicAddresses } from '../rendering/mappers/site-addresses.js';
 import { StoredFileResponder } from '../storage/services/stored-file.responder.js';
 import { ProjectFileExceptionFilter } from './filters/project-file-exception.filter.js';
+import { writeProjectHeaders } from './project-security.js';
+import { ProjectShimService } from './services/project-shim.service.js';
 import { ProjectsService } from './services/projects.service.js';
 
 const CACHE_CONTROL = 'no-cache';
+const PAGE_TYPE = 'text/html';
+const FRAMED_DESTINATIONS: ReadonlySet<string> = new Set(['iframe', 'frame']);
+const PREFLIGHT_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, HEAD',
+  'Access-Control-Allow-Headers': '*',
+  'Access-Control-Max-Age': '600',
+  Vary: 'Sec-Fetch-Dest',
+};
 
 @Controller(`${PROJECTS_ROUTE}/:publicId`)
 @UseFilters(ProjectFileExceptionFilter)
@@ -26,7 +41,13 @@ export class ProjectFilesController {
     private readonly projects: ProjectsService,
     private readonly files: StoredFileResponder,
     private readonly previews: PreviewsService,
+    private readonly shim: ProjectShimService,
   ) {}
+
+  @Options(['', '*path'])
+  preflight(@Res() response: Response): void {
+    response.set(PREFLIGHT_HEADERS).status(204).end();
+  }
 
   @Get(['', '*path'])
   async file(
@@ -35,6 +56,7 @@ export class ProjectFilesController {
     @Req() request: Request,
     @Res() response: Response,
   ): Promise<void> {
+    response.set('Vary', 'Sec-Fetch-Dest');
     const preview = await this.previews.findProject(publicId);
     const findKey = () =>
       preview
@@ -45,18 +67,35 @@ export class ProjectFilesController {
           )
         : this.projects.getPublishedFileKey(publicId, segments ?? []);
     const key = await findKey();
+    const destination = request.headers['sec-fetch-dest'];
+    if (destination === 'document') {
+      if (preview) {
+        throw new ProjectNotFoundException();
+      }
+      response
+        .set('Cache-Control', 'no-store')
+        .redirect(302, await this.findPageAddress(publicId));
+      return;
+    }
     const { site, app } = this.origins;
-    const ancestors = preview ? `${site.origin} ${app.origin}` : site.origin;
-    response.set({
-      'Content-Security-Policy': `frame-ancestors ${ancestors}`,
-      'Origin-Agent-Cluster': '?1',
-      'Referrer-Policy': 'no-referrer',
-      'X-Content-Type-Options': 'nosniff',
-      ...(preview && { 'X-Robots-Tag': ROBOTS_POLICY }),
-    });
+    response.set(
+      writeProjectHeaders({
+        origin: projectOrigin(this.origins, publicId),
+        ancestors: preview ? `${site.origin} ${app.origin}` : site.origin,
+        preview: preview !== null,
+      }),
+    );
+    const isFramedPage =
+      StoredFileResponder.contentType(key).startsWith(PAGE_TYPE) &&
+      (destination === undefined || FRAMED_DESTINATIONS.has(destination));
+    const rewrite = isFramedPage
+      ? this.shim.rewrite(preview ? null : await this.findPageAddress(publicId))
+      : undefined;
     const cacheControl = preview ? 'no-store' : CACHE_CONTROL;
+    const send = (file: string) =>
+      this.files.send(request, response, file, cacheControl, rewrite);
     try {
-      await this.files.send(request, response, key, cacheControl);
+      await send(key);
     } catch (error) {
       if (
         !(error instanceof StorageObjectNotFoundException) ||
@@ -68,7 +107,13 @@ export class ProjectFilesController {
       if (replacement === key) {
         throw error;
       }
-      await this.files.send(request, response, replacement, cacheControl);
+      await send(replacement);
     }
+  }
+
+  private async findPageAddress(publicId: string): Promise<string> {
+    const { username, slug } = await this.projects.getPublishedPage(publicId);
+    const { basePath } = publicAddresses(username);
+    return new URL(`${basePath}/projects/${slug}`, this.origins.site).href;
   }
 }

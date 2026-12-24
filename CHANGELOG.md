@@ -2,6 +2,15 @@
 
 Versions follow `0.<n>.<ticket>`: one patch version per Jira ticket.
 
+## 0.2.20 — 2026-12-24
+
+- Playable projects are now locked in: a project can no longer send requests to the internet, open windows, start downloads, change the address of your page, use the camera, microphone or location, or read your visitor's clipboard.
+- ⚠️ What no longer works inside a playable project: libraries loaded from a CDN, Google Fonts, external APIs, IndexedDB, cookies, `new Worker('file.js')`, links to other sites and downloads. Put every file your project needs in its ZIP archive, and upload it again.
+- Games keep their best scores in the visitor's browser, separately for each project, up to about 250,000 characters. In your own games, save while playing: what is written only when the page closes is lost.
+- ⚠️ Scores saved before this version are not carried over.
+- ⚠️ The "Open in a tab" button is gone. Opening the address of a project directly now leads to its page in your portfolio.
+- One domain name is now enough: playable projects can live on subdomains of the portfolios' domain.
+
 ## 0.2.19 — 2026-12-24
 
 - Production Docker images: one for the server and one for the dashboard, built and tested on every change, and published to the GitHub container registry from `main` with the version and the commit.

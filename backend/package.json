@@ -1,6 +1,6 @@
 {
   "name": "backend",
-  "version": "0.2.19",
+  "version": "0.2.20",
   "description": "API and portfolio rendering: NestJS, TypeORM (MariaDB), LiquidJS and object storage.",
   "private": true,
   "license": "UNLICENSED",
@@ -62,6 +62,7 @@
     "eslint-plugin-prettier": "^5.5.7",
     "globals": "^17.15.0",
     "jsdom": "^31.3.0",
+    "playwright-core": "^1.66.1",
     "prettier": "^3.10.3",
     "supertest": "^7.3.2",
     "tsx": "^4.23.16",

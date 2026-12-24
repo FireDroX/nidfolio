@@ -73,7 +73,7 @@ docker build -f frontend/Dockerfile -t nidfolio-frontend \
   --build-arg APP_NAME=Nidfolio --build-arg SITE_ORIGIN=https://example.org .
 ```
 
-The server requires `APP_NAME`, `APP_ORIGIN`, `SITE_ORIGIN`, `PROJECTS_ORIGIN`, `DB_HOST`, `DB_USERNAME`, `DB_PASSWORD`, `DB_DATABASE`, `MINIO_ENDPOINT`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `MINIO_BUCKET`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`. `PORT`, `DB_PORT`, `MINIO_PORT`, `MINIO_USE_SSL` and `TRUST_PROXY_HOPS` are optional. See `.env.example`. The images run in production mode, where `PROJECTS_ORIGIN` must be on another domain name.
+The server requires `APP_NAME`, `APP_ORIGIN`, `SITE_ORIGIN`, `PROJECTS_ORIGIN`, `DB_HOST`, `DB_USERNAME`, `DB_PASSWORD`, `DB_DATABASE`, `MINIO_ENDPOINT`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `MINIO_BUCKET`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`. `PORT`, `DB_PORT`, `MINIO_PORT`, `MINIO_USE_SSL` and `TRUST_PROXY_HOPS` are optional. See `.env.example`. `PROJECTS_ORIGIN` can be the same as `SITE_ORIGIN`: each playable project is then served on a direct subdomain of the portfolios' domain, so the DNS record and the TLS certificate must cover `*.<domain>`. The images run in production mode, where `PROJECTS_ORIGIN` must not be a subdomain of `APP_ORIGIN`.
 
 The server applies the pending migrations before it listens. If one fails, or if a variable is missing, the container stops with an error.
 

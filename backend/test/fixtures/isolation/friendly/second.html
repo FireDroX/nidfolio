@@ -1,0 +1,9 @@
+<!doctype html>
+<p id="second">Second page</p>
+<script>
+  window.seen = [
+    localStorage.getItem('greeting'),
+    sessionStorage.getItem('visit'),
+    location.hash,
+  ];
+</script>

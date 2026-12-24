@@ -13,6 +13,7 @@ import { ProjectFilesController } from './project-files.controller.js';
 import { ProjectsController } from './projects.controller.js';
 import { OwnedProjectsService } from './services/owned-projects.service.js';
 import { ProjectBundlesService } from './services/project-bundles.service.js';
+import { ProjectShimService } from './services/project-shim.service.js';
 import { ProjectsService } from './services/projects.service.js';
 
 @Module({
@@ -32,6 +33,7 @@ import { ProjectsService } from './services/projects.service.js';
     ProjectsService,
     OwnedProjectsService,
     ProjectBundlesService,
+    ProjectShimService,
     { provide: 'ProjectsRepository', useClass: TypeOrmProjectRepository },
   ],
   exports: [ProjectsService],

@@ -53,11 +53,13 @@ Trois origines, choisies selon l'en-tête `Host` et configurées par `APP_ORIGIN
 |---|---|---|
 | Application et API | `app.localhost:3000` (API), `app.localhost:5173` (React) | `app.<domaine>` |
 | Portfolios | `localhost:3000/<pseudo>` | `<domaine>/<pseudo>` |
-| Projets jouables | `<public_id>.projects.localhost:3000` | `<public_id>.<autre domaine>` |
+| Projets jouables | `<public_id>.localhost:3000` | `<public_id>.<domaine>` |
 | Aperçu privé | `localhost:3000/_preview/<jeton>` | `<domaine>/_preview/<jeton>` |
-| Projets d'un aperçu | `<identifiant temporaire>.projects.localhost:3000` | `<identifiant temporaire>.<autre domaine>` |
+| Projets d'un aperçu | `<identifiant temporaire>.localhost:3000` | `<identifiant temporaire>.<domaine>` |
 
-Un hôte inconnu répond 404. En production, les projets jouables sont sur **un autre nom de domaine**, pas un sous-domaine du premier.
+Un hôte inconnu répond 404. **Un seul nom de domaine suffit** : `PROJECTS_ORIGIN` peut être égal à `SITE_ORIGIN`, et chaque projet est alors un sous-domaine direct des portfolios. C'est le bac à sable (voir [Sécurité](#sécurité)) qui isole les projets, pas le nom de domaine ; un domaine distinct, ou `projects.<domaine>`, reste accepté. Seul un identifiant de 16 caractères est pris pour un projet : `app` et les sous-domaines réservés ne le sont jamais.
+
+Le serveur refuse de démarrer si l'hôte d'`APP_ORIGIN` est celui de `SITE_ORIGIN` ou de `PROJECTS_ORIGIN`, si l'hôte d'`APP_ORIGIN` ou de `SITE_ORIGIN` peut se lire comme celui d'un projet et, en production, si `PROJECTS_ORIGIN` est un sous-domaine d'`APP_ORIGIN`.
 
 ## API du portfolio
 
@@ -184,7 +186,7 @@ La réponse est 201 avec `{url, expiresAt}` : l'adresse `<SITE_ORIGIN>/_preview/
 
 L'aperçu a les mêmes pages que le portfolio public, sous `/_preview/<jeton>` au lieu de `/<pseudo>`, dans les deux langues. `?template=` y est toujours ignoré. Il suit le contenu enregistré au moment de chaque visite ; seuls le modèle et les réglages envoyés sont figés. Les projets masqués restent masqués. Les adresses canoniques, `hreflang`, `og:url` et `og:image` restent les adresses publiques.
 
-Images du brouillon : `/_preview/<jeton>/assets/avatar` et `/_preview/<jeton>/assets/projects/<publicId>/image`. Chaque projet jouable est servi sous un identifiant temporaire, au format d'un `public_id`, propre à l'aperçu : son `localStorage` est donc distinct de celui de la version publique. Les adresses publiques d'un brouillon répondent toujours 404.
+Images du brouillon : `/_preview/<jeton>/assets/avatar` et `/_preview/<jeton>/assets/projects/<publicId>/image`. Chaque projet jouable est servi sous un identifiant temporaire, au format d'un `public_id`, propre à l'aperçu. Sa sauvegarde reste en mémoire et celle de la version publique n'est ni lue ni modifiée. Les adresses publiques d'un brouillon répondent toujours 404.
 
 Les achievements sont inactifs : la page des achievements garde son contenu et son style, sans balise `pl-achievements` ni script du moteur, et rien n'est enregistré dans le navigateur.
 
@@ -339,6 +341,8 @@ Tout modèle reçoit exactement ces données, déjà traduites dans la langue af
 | `project` | page projet : les champs ci-dessus, plus `player_url`, `player_title`, `repo_url`, `demo_url`, `contributors` (`name`, `url` ou `null`) |
 | `achievements` | `null`, sauf sur la page des achievements : `total` et `items` (`key`, `emoji`, `name`, `hint`), sans Cheater |
 
+`player_url` ne sert qu'au lecteur : un modèle n'en fait pas un lien, car cette adresse ouverte directement renvoie vers la page du projet.
+
 Un texte facultatif absent vaut `null`, jamais une chaîne vide. Les adresses de `nav`, `locales` et `projects` gardent déjà la langue : un modèle les reprend telles quelles, sans les reconstruire à partir de `base_url`.
 
 Filtres propres à la plateforme : `asset_url` (fichier du modèle), `paragraphs` (découpe un texte en paragraphes), `tech_icon` (nom d'icône d'une technologie, ou `null`). `{% render 'platform/head', page: page, locales: locales %}` écrit le contenu commun du `<head>`, y compris les variables de couleurs et `style.css`. `{% render 'platform/icon', name: 'mail' %}` affiche une icône.
@@ -428,9 +432,41 @@ Le nonce ne sert qu'au bloc de variables CSS écrit par la plateforme. Aucun coo
 - Page des compétences `/skills` (avec un portfolio) : les compétences sont groupées par catégorie, comme sur le site, avec les mêmes comportements que la page du parcours. Une compétence se déplace dans sa catégorie, et une catégorie se déplace en entier ; l'ordre envoyé est celui des catégories mises bout à bout. Un doublon dans une catégorie est signalé sur le nom.
 
 **Projets jouables**
-- Une origine par projet, donc sans accès au site, à l'application ni aux autres projets.
-- `sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-pointer-lock allow-popups allow-downloads"`. `allow-same-origin` n'est sûr que parce que l'origine est différente : il garde `localStorage`. Jamais `allow-top-navigation`.
-- Fichiers servis en flux depuis le S3 par le backend, avec `X-Content-Type-Options: nosniff` et `frame-ancestors` limité au site des portfolios (voir l'aperçu privé pour ses identifiants temporaires).
+
+Un projet est le code d'un inconnu. Il est isolé par le bac à sable du navigateur et par les en-têtes de ses fichiers, pas par son nom de domaine : il peut partager celui des portfolios.
+
+- **Origine opaque** : le lecteur charge le projet dans une iframe `sandbox="allow-scripts allow-forms allow-modals allow-pointer-lock"`, avec `allow="fullscreen; gamepad; autoplay"` et `referrerpolicy="no-referrer"`. La CSP des fichiers répète la directive `sandbox`, qui vaut donc aussi quand le fichier est ouvert hors du lecteur. Sans `allow-same-origin`, le projet n'a ni cookie, ni IndexedDB, ni service worker, ni accès au stockage du domaine. Jamais `allow-same-origin`, `allow-popups`, `allow-downloads` ni `allow-top-navigation`.
+- **Internet bloqué** : chaque fichier d'un projet, quel que soit son type, porte cette CSP, où `<projet>` est l'origine exacte du projet :
+  ```
+  default-src <projet> data: blob: 'unsafe-inline' 'unsafe-eval'; object-src 'none';
+  base-uri <projet>; form-action <projet>; frame-ancestors <origine des portfolios>;
+  sandbox allow-scripts allow-forms allow-modals allow-pointer-lock
+  ```
+  La page du portfolio n'autorise dans ses iframes que cette origine (`frame-src`) : le projet ne peut pas envoyer son cadre vers un autre site.
+- **Appareil** : `Permissions-Policy` refuse `camera`, `microphone`, `geolocation`, `clipboard-read`, `clipboard-write`, `display-capture`, `usb`, `serial`, `hid`, `bluetooth`, `midi` et `payment`.
+- **Autres en-têtes** : `Access-Control-Allow-Origin: *` sans identifiants (une origine opaque en a besoin pour ses modules, ses `fetch`, ses polices et son WebAssembly), `X-DNS-Prefetch-Control: off`, `Origin-Agent-Cluster: ?1`, `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`. Une requête `OPTIONS` reçoit 204 sans rien lire en base. Aucune autre réponse du serveur ne porte d'en-tête CORS.
+- **Cache** : fichiers servis en flux depuis le S3 par le backend, avec `Cache-Control: no-cache` (revalidation à chaque requête), `no-store` pour un aperçu. Un projet masqué, suspendu ou supprimé répond 404 dès la requête suivante. Les fichiers et les redirections portent `Vary: Sec-Fetch-Dest`.
+- **Ouverture directe** : une requête `Sec-Fetch-Dest: document` sur un fichier publié reçoit 302 (`no-store`) vers `<SITE_ORIGIN>/<pseudo>/projects/<slug>`, où se trouve le signalement ; sur un identifiant temporaire d'aperçu, 404. L'adresse de la redirection vient de la base, jamais de la requête. Un navigateur sans en-têtes `Sec-Fetch-*` reçoit le fichier, et c'est le script de sauvegarde qui renvoie vers la page du projet.
+
+**Sauvegarde locale des projets.** Une origine opaque n'a pas de `localStorage` : la plateforme le remplace.
+
+- Le serveur insère son script (`platform/project/project-storage.js`) avant tout code, dans chaque page HTML servie à une iframe (`Sec-Fetch-Dest` égal à `iframe` ou `frame`, ou absent). Un `fetch` du projet sur ses propres pages reçoit le fichier tel quel. `localStorage` et `sessionStorage` sont des objets en mémoire avec le comportement de `Storage`.
+- Le lecteur garde la sauvegarde `localStorage` dans le `localStorage` du site, sous `pl-save:<public_id>`, et celle de `sessionStorage` en mémoire, le temps de la page. Un projet ne reçoit que la sienne.
+- 256 000 caractères au plus par zone, comptés sur la sauvegarde sérialisée : au-delà, `setItem` lève `QuotaExceededError` et garde l'ancienne valeur. Le lecteur applique la même limite.
+- À l'ouverture, la sauvegarde arrive dans le fragment de l'adresse (`#pl-save=<base64url>`), retiré avant les scripts du projet. Ensuite, trois messages `postMessage` : `pl-storage-request` (le projet demande sa sauvegarde après une navigation interne), `pl-storage-restore` (`local`, `session`) et `pl-storage-save` (`area`, `text`). Le lecteur n'accepte que les messages de sa propre iframe, d'origine `"null"`, et ne stocke que du texte, sans jamais l'interpréter.
+- Dans un aperçu privé, la sauvegarde reste en mémoire et ne touche pas à celle de la version publique.
+
+**Limites connues des projets jouables** (les quatre premières sont mesurées dans Chrome)
+
+- WebRTC n'est pas bloqué : un projet peut révéler l'adresse IP du joueur à un serveur extérieur.
+- `<link rel="preconnect">` ouvre une connexion vers n'importe quel hôte. Aucune requête n'est envoyée mais, comme WebRTC, c'est une sortie possible pour ce que le joueur tape dans le projet, par le nom d'hôte choisi. Le projet n'a accès à aucun compte ni cookie.
+- `document.execCommand('copy')` après un clic du joueur écrit dans le presse-papiers. L'API `navigator.clipboard` est refusée.
+- Une sauvegarde écrite seulement quand la page du projet se ferme (`pagehide`) est perdue ; écrite pendant le jeu, elle est gardée.
+- Un projet peut afficher un contenu trompeur ou utiliser beaucoup de processeur : c'est le rôle du signalement et de la suspension.
+- Ne marchent pas : bibliothèques chargées depuis un CDN, polices Google, API externes, IndexedDB, `new Worker('fichier.js')` (un worker créé depuis un `blob:` marche), lecture des pixels d'une image chargée sans `crossorigin`, `<audio>` ou `<video>` passés dans Web Audio sans `crossorigin`.
+- Les liens externes et les nouvelles fenêtres ne s'ouvrent pas. Rien ne se télécharge : un lien `download` vers un fichier du projet l'ouvre à la place de la page.
+- Le script de sauvegarde n'est inséré que dans le HTML : dans un SVG ou un XML ouvert comme page, `localStorage` lève une erreur.
+- Les sauvegardes de tous les projets partagent le quota du domaine des portfolios : des projets qui le remplissent peuvent empêcher les autres d'enregistrer. Deux onglets sur le même projet : la dernière écriture l'emporte.
 
 **ZIP (bêta)** : l'archive d'un site statique est vérifiée et décompressée en entier avant le premier envoi vers le S3. Voir `services/projectArchive.js` de `dynamic-portfolio`.
 - **Chemins refusés** : absolus, lettre de lecteur, `..`, `.`, segment vide, antislash, caractère de contrôle ou non-caractère Unicode. Les noms sont lus en UTF-8 (sinon CP437), puis normalisés en NFC.
