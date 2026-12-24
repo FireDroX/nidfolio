@@ -134,6 +134,7 @@ export class SitePagesService {
       content,
       projects,
       config,
+      theme: this.readTheme(portfolio.template.slug, config),
       pageKey: request.pageKey,
       projectSlug: request.projectSlug,
       requestedLocale: request.locale,
@@ -209,6 +210,10 @@ export class SitePagesService {
     };
   }
 
+  readTheme(slug: string, config: PortfolioConfig): Theme {
+    return applyConfig(this.templates.getTheme(slug), config);
+  }
+
   private async findPublished(username: string): Promise<Portfolio | null> {
     try {
       return await this.portfolios.getPublished(username);
@@ -218,10 +223,6 @@ export class SitePagesService {
       }
       throw error;
     }
-  }
-
-  private readTheme(slug: string, config: PortfolioConfig): Theme {
-    return applyConfig(this.templates.getTheme(slug), config);
   }
 
   private readTemplateOverride(slug: string | null): string | null {

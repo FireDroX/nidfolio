@@ -379,6 +379,25 @@ check_sharp() {
   ok f "sharp: resizes a PNG to WebP inside the image"
 }
 
+check_share_image() {
+  local fixtures="$ROOT/backend/test/fixtures/share-images" difference type
+  docker exec -i "$BACKEND" node --input-type=module -e '
+    await import("reflect-metadata");
+    const { json } = await import("node:stream/consumers");
+    const { ShareImageEncoderService } = await import("./dist/images/services/share-image-encoder.service.js");
+    const { TextOutlinerService } = await import("./dist/images/services/text-outliner.service.js");
+    const encoder = new ShareImageEncoderService(new TextOutlinerService());
+    process.stdout.write(await encoder.encode(await json(process.stdin), async () => null));
+  ' < "$fixtures/card.json" > "$WORK/share.jpg" \
+    || fail k "the reference card cannot be rendered inside the image"
+  difference=$(node "$SCRIPTS/smoke-helper.mjs" compare-images "$fixtures/reference.jpg" "$WORK/share.jpg") \
+    || fail k "the rendering differs from the reference: $difference"
+  type=$(curl -sf --max-time 10 -o /dev/null -w '%{content_type}' -H "Host: $SITE_HOST" "$BACKEND_URL/assets/portfolios/firedrox/share.jpg") \
+    || fail k "the share image of /firedrox did not answer 200"
+  [ "$type" = image/jpeg ] || fail k "the share image of /firedrox is served as $type"
+  ok k "share images: same rendering as the reference ($difference), the one of /firedrox answers 200"
+}
+
 check_frontend() {
   local path page headers asset
   FOCUS=$FRONTEND
@@ -443,6 +462,7 @@ start_frontend
 check_start
 check_portfolio
 check_sharp
+check_share_image
 check_frontend
 check_graceful_stop
 check_frontend_logs

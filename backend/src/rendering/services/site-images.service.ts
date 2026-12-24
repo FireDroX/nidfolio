@@ -5,7 +5,7 @@ import type { Origins } from '../../origins/origins.interface.js';
 import { StoredFileResponder } from '../../storage/services/stored-file.responder.js';
 import { setSiteHeaders } from '../site-security.js';
 
-const IMAGE_KEY = /\.(avif|gif|jpe?g|png|webp)$/;
+export const IMAGE_KEY = /\.(avif|gif|jpe?g|png|webp)$/;
 
 @Injectable()
 export class SiteImagesService {

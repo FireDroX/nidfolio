@@ -338,6 +338,9 @@ describe('administration', () => {
         page.text,
       )![1];
       expect(shared.startsWith(`${SITE}/assets/`)).toBe(true);
+      expect(shared).toContain(
+        `/portfolios/${site.username}/projects/game/share.jpg?`,
+      );
       return [
         [`/${site.username}`, SITE_HOST],
         [`/${site.username}/projects/game`, SITE_HOST],

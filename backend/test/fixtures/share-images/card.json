@@ -1,0 +1,16 @@
+{
+  "title": "Zoë <b>Łukasiewicz-Żółć</b> 🚀 Éléonore de la Fontaine-Vandenbroucke Ægidius",
+  "fallbackTitle": "zoe",
+  "subtitle": "Étudiante à l’école, œuvre, straße, Erdős et Dvořák 漢字 : <script>alert(1)</script> & une description assez longue pour être coupée proprement avant le pied de page.",
+  "author": "Àgnès Ñúñez",
+  "address": "portfolios.example.test/zoe",
+  "colors": {
+    "bg": "#0e0e0e",
+    "surface": "#171615",
+    "ink": "#e8e6e4",
+    "muted": "#a8a39f",
+    "accent": "#b39a7e"
+  },
+  "fonts": { "display": "urbanist", "text": "dm-mono" },
+  "picture": null
+}

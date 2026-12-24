@@ -1,9 +1,12 @@
 import path from 'node:path';
-import type { Link } from '../../portfolios/entities/link.entity.js';
 import {
-  LOCALES,
-  type Locale,
-  type LocalizedText,
+  SHARE_IMAGE_HEIGHT,
+  SHARE_IMAGE_WIDTH,
+} from '../../images/images.constants.js';
+import type { Link } from '../../portfolios/entities/link.entity.js';
+import type {
+  Locale,
+  LocalizedText,
 } from '../../portfolios/entities/localized-text.js';
 import type { Portfolio } from '../../portfolios/entities/portfolio.entity.js';
 import type { Skill } from '../../portfolios/entities/skill.entity.js';
@@ -32,7 +35,8 @@ import {
   type Messages,
   TEMPLATE_MESSAGE_KEYS,
 } from '../messages/messages.interface.js';
-import type { PortfolioConfig } from '../theme/theme.interface.js';
+import type { PortfolioConfig, Theme } from '../theme/theme.interface.js';
+import { shareCardVersion, toShareCard } from './share-card.mapper.js';
 import { capitalize, formatMonth, formatPeriod } from './site-dates.js';
 import {
   displayUrl,
@@ -40,7 +44,12 @@ import {
   linkIcon,
   readGithubLogin,
 } from './site-links.js';
-import { publicAddresses, type SiteAddresses } from './site-addresses.js';
+import {
+  publicAddresses,
+  shareImagePath,
+  type SiteAddresses,
+} from './site-addresses.js';
+import { listLocales, localize, resolveLocale } from './site-locale.js';
 
 const DESCRIPTION_LENGTH = 160;
 
@@ -49,6 +58,7 @@ export interface SiteContextSource {
   content: PortfolioContent;
   projects: Project[];
   config: PortfolioConfig;
+  theme: Theme;
   pageKey: SitePageKey;
   projectSlug: string | null;
   requestedLocale: string | null;
@@ -65,10 +75,7 @@ export class SiteContextMapper {
 
   private constructor(private readonly source: SiteContextSource) {
     const { portfolio, requestedLocale } = source;
-    const available = SiteContextMapper.listLocales(portfolio);
-    this.locale =
-      available.find((locale) => locale === requestedLocale) ??
-      portfolio.defaultLocale;
+    this.locale = resolveLocale(portfolio, requestedLocale);
     this.messages = MESSAGES[this.locale];
     this.published = publicAddresses(portfolio.username);
   }
@@ -87,12 +94,6 @@ export class SiteContextMapper {
 
   static listVisiblePages(config: PortfolioConfig): PageKey[] {
     return PAGE_KEYS.filter((key) => SiteContextMapper.isVisible(key, config));
-  }
-
-  private static listLocales({ headline, defaultLocale }: Portfolio): Locale[] {
-    return LOCALES.filter(
-      (locale) => locale === defaultLocale || headline[locale]?.trim(),
-    );
   }
 
   private map(): SiteContext | null {
@@ -142,13 +143,7 @@ export class SiteContextMapper {
   }
 
   private localize(text: LocalizedText | null): string | null {
-    const { defaultLocale } = this.source.portfolio;
-    const candidates = [
-      text?.[this.locale],
-      text?.[defaultLocale],
-      ...LOCALES.map((locale) => text?.[locale]),
-    ];
-    return candidates.find((value) => value?.trim()) ?? null;
+    return localize(text, this.locale, this.source.portfolio.defaultLocale);
   }
 
   private pagePath(
@@ -186,15 +181,13 @@ export class SiteContextMapper {
   }
 
   private toLocales(): LocaleOption[] {
-    return SiteContextMapper.listLocales(this.source.portfolio).map(
-      (locale) => ({
-        code: locale,
-        label: LOCALE_NAMES[locale],
-        url: this.withQuery(this.pagePath(this.source.pageKey), locale),
-        canonical_url: this.canonicalUrl(locale),
-        current: locale === this.locale,
-      }),
-    );
+    return listLocales(this.source.portfolio).map((locale) => ({
+      code: locale,
+      label: LOCALE_NAMES[locale],
+      url: this.withQuery(this.pagePath(this.source.pageKey), locale),
+      canonical_url: this.canonicalUrl(locale),
+      current: locale === this.locale,
+    }));
   }
 
   private toTexts(projectCount: number): Record<string, string> {
@@ -223,8 +216,7 @@ export class SiteContextMapper {
     project: ProjectContext | null,
     shown: Project | undefined,
   ): PageInfo {
-    const image = shown && this.imageUrl(shown, this.published);
-    const { pageKey, origins } = this.source;
+    const { pageKey } = this.source;
     const title =
       pageKey === 'home'
         ? `${profile.name} · ${profile.headline}`
@@ -238,8 +230,33 @@ export class SiteContextMapper {
           : project?.description || profile.bio || profile.headline,
       ),
       canonical_url: this.canonicalUrl(this.locale),
-      image_url: image ? new URL(image, origins.site).href : null,
+      image_url: this.shareImageUrl(shown ?? null),
+      image_width: SHARE_IMAGE_WIDTH,
+      image_height: SHARE_IMAGE_HEIGHT,
+      image_alt: shown
+        ? this.messages.share_alt_project(shown.name, profile.name)
+        : this.messages.share_alt_portfolio(profile.name, profile.headline),
     };
+  }
+
+  private shareImageUrl(project: Project | null): string {
+    const { portfolio, theme, origins } = this.source;
+    const url = new URL(
+      shareImagePath(portfolio.username, project?.slug ?? null),
+      origins.site,
+    );
+    if (this.locale !== portfolio.defaultLocale) {
+      url.searchParams.set('lang', this.locale);
+    }
+    const card = toShareCard({
+      portfolio,
+      project,
+      theme,
+      locale: this.locale,
+      origins,
+    });
+    url.searchParams.set('v', shareCardVersion(card));
+    return url.href;
   }
 
   private toPageName(key: SitePageKey): string {
@@ -276,11 +293,11 @@ export class SiteContextMapper {
       : `${pathname}?v=${encodeURIComponent(path.parse(key).name)}`;
   }
 
-  private imageUrl(
-    { publicId, imageKey }: Project,
-    addresses: SiteAddresses,
-  ): string | null {
-    return this.mediaUrl(addresses.projectImagePath(publicId), imageKey);
+  private imageUrl({ publicId, imageKey }: Project): string | null {
+    return this.mediaUrl(
+      this.source.addresses.projectImagePath(publicId),
+      imageKey,
+    );
   }
 
   private toAvailability(portfolio: Portfolio): AvailabilityContext | null {
@@ -349,7 +366,7 @@ export class SiteContextMapper {
           ? null
           : this.messages.project_types[project.type],
       stack: project.stack,
-      image_url: this.imageUrl(project, this.source.addresses),
+      image_url: this.imageUrl(project),
       featured: project.featured,
       source: project.source,
       playable: project.bundleKey !== null,
