@@ -95,6 +95,8 @@ The server applies the pending migrations before it listens. If one fails, or if
 
 Behind the dashboard image, API requests cross one more proxy: add `1` to `TRUST_PROXY_HOPS` (`2` behind a Cloudflare Tunnel and this image).
 
+The access log of the dashboard image leaves out query strings and referers, and nginx's per-request error messages are turned off because they would repeat them. A server that does not answer shows as a 502 or 504 with the `upstream` fields.
+
 To test both images against a throwaway database and storage (needs Docker, Node, `pnpm install`, `curl` and `openssl`):
 
 ```bash

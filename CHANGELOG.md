@@ -8,6 +8,12 @@ Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 - On the Pro plan, a playable project can now be 250 MB instead of 100 MB, and the limit for all your projects together goes from 2 GB to 500 MB. Files already online stay there, even above that limit, but an upload is refused if the total would be over it.
 - ⚠️ Run the database migrations when updating (the server image does it when it starts).
 
+## 0.4.1 — 2026-12-24
+
+- Security: the server no longer copies database queries, the values they contain or internal error details into its logs when a portfolio page, a 404 page or a playable project cannot be served. Only a short error code or type is kept.
+- Security: the logs of the dashboard no longer contain what follows the `?` of an address, such as the codes used to sign in with GitHub, nor the address of the previous page.
+- The logs of the dashboard no longer show nginx's error messages for individual requests: a server that does not answer appears as a 502 or 504 in the access log.
+
 ## 0.4.0 — 2026-12-24
 
 - Dashboard: a new Projects page to add a project that is already online, with its description in French and English, technologies, type, contributors, repository and demo, then edit or delete it.
