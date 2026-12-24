@@ -12,7 +12,7 @@ export interface FieldControl {
 interface FieldProps {
   label: string
   limit?: { value: string; max: number }
-  hint?: string
+  hint?: ReactNode
   error?: string
   children: (control: FieldControl) => ReactNode
 }
@@ -20,7 +20,7 @@ interface FieldProps {
 export function Field({ label, limit, hint, error, children }: FieldProps) {
   const id = useId()
   const message = (limit && lengthError(limit.value, limit.max)) ?? error
-  const hintId = hint && `${id}-hint`
+  const hintId = hint ? `${id}-hint` : undefined
   const counterId = limit && `${id}-counter`
   const errorId = message && `${id}-error`
   const describedBy = [hintId, counterId, errorId].filter(Boolean).join(' ')

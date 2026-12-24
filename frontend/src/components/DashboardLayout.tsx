@@ -1,5 +1,6 @@
 import {
   CircleUserRound,
+  FolderKanban,
   FolderPlus,
   GraduationCap,
   House,
@@ -28,6 +29,7 @@ const LINKS = [
   { to: '/profile', label: texts.layout.profile, icon: CircleUserRound },
   { to: '/path', label: texts.layout.path, icon: GraduationCap },
   { to: '/skills', label: texts.layout.skills, icon: Wrench },
+  { to: '/projects', label: texts.layout.projects, icon: FolderKanban },
   { to: '/appearance', label: texts.layout.appearance, icon: Palette },
   ACCOUNT_LINK,
 ]

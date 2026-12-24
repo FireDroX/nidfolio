@@ -26,6 +26,7 @@ import {
   ORDER_PROJECTS_SCHEMA,
   OrderProjectsDto,
 } from './dto/order-projects.dto.js';
+import { ProjectQuotaResponseDto } from './dto/project-quota-response.dto.js';
 import { ProjectResponseDto } from './dto/project-response.dto.js';
 import {
   UPDATE_PROJECT_SCHEMA,
@@ -49,6 +50,14 @@ export class ProjectsController {
     const { id, username } = await this.portfolios.getOwn(account.id);
     const projects = await this.projects.list(id);
     return projects.map((project) => this.toResponse(project, username));
+  }
+
+  @Get('quota')
+  async quota(
+    @CurrentAccount() account: User,
+  ): Promise<ProjectQuotaResponseDto> {
+    await this.portfolios.getOwn(account.id);
+    return this.projects.getQuota(account.id);
   }
 
   @Get(':publicId')
