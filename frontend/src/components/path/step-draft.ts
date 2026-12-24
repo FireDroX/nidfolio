@@ -189,6 +189,9 @@ export function mapServerError(
     const locale = locales.length === 1 ? locales[0] : defaultLocale
     return locales.length > 0 ? { [`${field}.${locale}`]: texts.form.refused } : undefined
   }
+  if (field === 'endedOn' && draft.ongoing) {
+    return { startedOn: texts.path.storedEndBeforeStart(texts.path.ongoing[draft.kind]) }
+  }
   const messages: FieldErrors = {
     kind: texts.form.refused,
     place: texts.form.refused,

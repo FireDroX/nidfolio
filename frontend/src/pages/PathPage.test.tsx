@@ -455,6 +455,33 @@ describe('PathPage form', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
+  it('shows on the start a stored end date that an ongoing step cannot see', async () => {
+    const message = labels.storedEndBeforeStart(labels.ongoing.education)
+    const { bodies, replies, user } = await open(STEPS, { [patchOf(1)]: refusal('endedOn') })
+    await user.click(editButton('BUT'))
+    paste(startedOn(editForm('BUT')), '2026-06-01')
+
+    await user.click(submit(editForm('BUT')))
+
+    await screen.findByText(message)
+    expect(startedOn(editForm('BUT'))).toHaveFocus()
+    expect(startedOn(editForm('BUT'))).toHaveAccessibleDescription(message)
+    expect(startedOn(editForm('BUT'))).toHaveValue('2026-06-01')
+    expect(ongoing(editForm('BUT'))).toBeChecked()
+
+    replies[patchOf(1)] = json({ ...BUT, startedOn: '2026-06-01', endedOn: '2026-12-31' })
+    await user.click(ongoing(editForm('BUT')))
+    expect(screen.queryByText(message)).not.toBeInTheDocument()
+    paste(endedOn(editForm('BUT')), '2026-12-31')
+    await user.click(submit(editForm('BUT')))
+
+    await waitFor(() => expect(screen.queryByRole('form')).not.toBeInTheDocument())
+    expect(bodies).toEqual([
+      { startedOn: '2026-06-01' },
+      { startedOn: '2026-06-01', endedOn: '2026-12-31' },
+    ])
+  })
+
   it('puts a refused title on the only language that was sent', async () => {
     const { user } = await open(STEPS, { [patchOf(1)]: refusal('title') })
     await user.click(editButton('BUT'))

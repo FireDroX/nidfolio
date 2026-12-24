@@ -207,6 +207,8 @@ export const texts = {
     startRequired: (ongoing: string) => `Indiquez une date de début ou décochez « ${ongoing} ».`,
     endRequired: (ongoing: string) => `Indiquez une date de fin ou cochez « ${ongoing} ».`,
     endBeforeStart: 'La date de fin ne peut pas précéder la date de début.',
+    storedEndBeforeStart: (ongoing: string) =>
+      `Une date de fin antérieure à ce début a été enregistrée ailleurs. Décochez « ${ongoing} » pour la remplacer.`,
     description: 'Description',
     stack: 'Technologies',
     stackHint: 'Une par ligne, 20 au plus, de 40 caractères chacune au plus.',
