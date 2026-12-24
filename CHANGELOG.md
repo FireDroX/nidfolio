@@ -2,6 +2,12 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
+## 0.4.3 — 2026-12-24
+
+- On the free plan, a playable project can now be 50 MB instead of 25 MB, for the ZIP archive and for the unpacked files alike. The limits of 100 MB in total and 5 projects do not change.
+- On the Pro plan, a playable project can now be 250 MB instead of 100 MB, and the limit for all your projects together goes from 2 GB to 500 MB. Files already online stay there, even above that limit, but an upload is refused if the total would be over it.
+- ⚠️ Run the database migrations when updating (the server image does it when it starts).
+
 ## 0.4.2 — 2026-12-24
 
 - Sharing a link to your portfolio or to one of your projects on a social network or in a messaging app now shows a preview picture in your colors and fonts, in French or in English: your name, headline and avatar, or the project's name, description, picture and your name.

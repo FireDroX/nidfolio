@@ -213,8 +213,8 @@ CREATE TABLE storage_identity (
 
 -- Données de départ. Les tailles sont des propositions à ajuster.
 INSERT INTO plans (code, max_projects, max_bundle_bytes, max_storage_bytes) VALUES
-  ('free', 5,    26214400,  104857600),   --  25 Mo par projet, 100 Mo au total
-  ('pro',  NULL, 104857600, 2147483648);  -- 100 Mo par projet, 2 Go au total
+  ('free', 5,    52428800,  104857600),   --  50 Mio par projet, 100 Mio au total
+  ('pro',  NULL, 262144000, 524288000);   -- 250 Mio par projet, 500 Mio au total
 
 INSERT INTO templates (slug, name) VALUES
   ('signature', 'Signature'),  -- ton portfolio actuel

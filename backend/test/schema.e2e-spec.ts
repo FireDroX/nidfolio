@@ -1,7 +1,23 @@
 import type { DataSource } from 'typeorm';
+import { ChangePlanLimits1798116300000 } from '../src/database/migrations/1798116300000-ChangePlanLimits.js';
+import { Plan } from '../src/plans/entities/plan.entity.js';
 import { openTestDatabase } from './support/test-database.js';
 
 const CHECK_FAILED = /CONSTRAINT `ck_\w+` failed/;
+const PLANS = [
+  {
+    code: 'free',
+    maxProjects: 5,
+    maxBundleBytes: '52428800',
+    maxStorageBytes: '104857600',
+  },
+  {
+    code: 'pro',
+    maxProjects: null,
+    maxBundleBytes: '262144000',
+    maxStorageBytes: '524288000',
+  },
+];
 
 describe('database schema', () => {
   let database: DataSource;
@@ -31,6 +47,10 @@ describe('database schema', () => {
       "INSERT INTO links (portfolio_id, kind, label, url) VALUES (?, 'other', 'Test', ?)",
       [portfolioId, url],
     );
+  }
+
+  function readPlans(): Promise<Plan[]> {
+    return database.manager.find(Plan, { order: { code: 'ASC' } });
   }
 
   function addProject(portfolioId: number, slug: string): Promise<unknown> {
@@ -126,13 +146,36 @@ describe('database schema', () => {
   });
 
   it('seeds the plans and the two templates', async () => {
-    const plans: unknown = await database.query(
-      'SELECT code FROM plans ORDER BY code',
-    );
     const templates: unknown = await database.query(
       'SELECT slug FROM templates ORDER BY slug',
     );
-    expect(plans).toEqual([{ code: 'free' }, { code: 'pro' }]);
+    await expect(readPlans()).resolves.toEqual(PLANS);
     expect(templates).toEqual([{ slug: 'minimal' }, { slug: 'signature' }]);
+  });
+
+  it('restores the old plan limits when the change is reverted', async () => {
+    const migration = new ChangePlanLimits1798116300000();
+    const runner = database.createQueryRunner();
+    try {
+      await migration.down(runner);
+      await expect(readPlans()).resolves.toEqual([
+        {
+          code: 'free',
+          maxProjects: 5,
+          maxBundleBytes: '26214400',
+          maxStorageBytes: '104857600',
+        },
+        {
+          code: 'pro',
+          maxProjects: null,
+          maxBundleBytes: '104857600',
+          maxStorageBytes: '2147483648',
+        },
+      ]);
+    } finally {
+      await migration.up(runner);
+      await runner.release();
+    }
+    await expect(readPlans()).resolves.toEqual(PLANS);
   });
 });
