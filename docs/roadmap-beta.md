@@ -43,7 +43,7 @@ Point de départ : la v1 (EPIC-1) affiche deux portfolios de démo, avec deux mo
 - Inscription sur invitation, bouton de retour, mesure des étapes : inscrit, publié, lien partagé.
 
 ## Hors bêta : aucun ticket
-- V2 : CV en PDF, suivi des ouvertures, score du portfolio.
+- V2 : voir [roadmap-v2.md](roadmap-v2.md). Elle commence quand les tickets actuels sont terminés, pendant la bêta.
 - V3 : modèles de la communauté.
-- Paiement, offre Pro, domaine personnel, MCP.
-- Achievements personnalisés, avec l'offre Pro : voir [achievements.md](achievements.md#achievements-personnalisés-offre-pro-hors-bêta).
+- Paiement, domaine personnel, modification du HTML/CSS des modèles, MCP.
+- Achievements personnalisés, pour l'offre Pro : prévus en v2, voir [achievements.md](achievements.md#achievements-personnalisés-offre-pro-v2).

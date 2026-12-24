@@ -1,6 +1,6 @@
 # Changelog
 
-Versions follow `0.<n>.<ticket>`: one patch version per Jira ticket.
+Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
 ## 0.2.23 — 2026-12-24
 
