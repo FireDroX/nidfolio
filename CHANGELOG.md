@@ -2,6 +2,12 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
+## 0.4.4 — 2026-12-24
+
+- The API can list the public repositories of your GitHub account and import up to 30 of them at once as projects, with their name, description, languages, link to the code and demo address. You get a result for each repository.
+- A repository can be imported only once, imports count towards the project limit of your plan, and only an `https` demo address is kept.
+- When GitHub is down, too slow or limits requests, the API says which one and asks you to try again later.
+
 ## 0.4.3 — 2026-12-24
 
 - On the free plan, a playable project can now be 50 MB instead of 25 MB, for the ZIP archive and for the unpacked files alike. The limits of 100 MB in total and 5 projects do not change.
