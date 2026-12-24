@@ -2,6 +2,11 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
+## 0.4.4 — 2026-12-24
+
+- `docker compose up` now also starts Bugsink, a local error tracker, on http://localhost:8000. It can send its alerts to a Discord channel. The server does not report its errors to it yet.
+- ⚠️ When updating a development setup, copy the `BUGSINK_*` variables from `.env.example` into your `.env` and fill in the secret key and the password: `docker compose` refuses to start without them.
+
 ## 0.4.3 — 2026-12-24
 
 - On the free plan, a playable project can now be 50 MB instead of 25 MB, for the ZIP archive and for the unpacked files alike. The limits of 100 MB in total and 5 projects do not change.
