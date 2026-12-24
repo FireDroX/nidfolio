@@ -398,6 +398,8 @@ describe('App', () => {
     await user.tab({ shift: true })
     expect(screen.getByRole('link', { name: texts.layout.appearance })).toHaveFocus()
     await user.tab({ shift: true })
+    expect(screen.getByRole('link', { name: texts.layout.projects })).toHaveFocus()
+    await user.tab({ shift: true })
     expect(screen.getByRole('link', { name: texts.layout.skills })).toHaveFocus()
     await user.tab({ shift: true })
     await user.tab({ shift: true })

@@ -115,6 +115,7 @@ describe('ProfilePage loading', () => {
       texts.layout.profile,
       texts.layout.path,
       texts.layout.skills,
+      texts.layout.projects,
       texts.layout.appearance,
       texts.layout.account,
     ])
@@ -528,16 +529,16 @@ describe('ProfilePage links section', () => {
   })
 
   it.each([
-    ['an empty address', '', links.addressErrors.empty],
-    ['an incomplete address', 'example.org', links.addressErrors.incomplete],
-    ['an http address', 'http://example.org', links.addressErrors.insecure],
-    ['another scheme', 'javascript:alert(1)', links.addressErrors.insecure],
-    ['a username', 'https://ada@example.org', links.addressErrors.credentials],
-    ['a password', 'https://:secret@example.org', links.addressErrors.credentials],
+    ['an empty address', '', formTexts.addressErrors.empty],
+    ['an incomplete address', 'example.org', formTexts.addressErrors.incomplete],
+    ['an http address', 'http://example.org', formTexts.addressErrors.insecure],
+    ['another scheme', 'javascript:alert(1)', formTexts.addressErrors.insecure],
+    ['a username', 'https://ada@example.org', formTexts.addressErrors.credentials],
+    ['a password', 'https://:secret@example.org', formTexts.addressErrors.credentials],
     [
       'an address too long once encoded',
       `https://example.org/${'é'.repeat(100)}`,
-      links.addressErrors.encodedTooLong(500),
+      links.encodedTooLong(500),
     ],
     ['an address too long', `https://example.org/${'a'.repeat(481)}`, formTexts.tooLong(1)],
   ])('explains why %s is refused, without a request', async (_, url, message) => {

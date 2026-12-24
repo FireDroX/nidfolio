@@ -20,7 +20,7 @@ export interface ItemFormProps<T> {
   onCancel: () => void
 }
 
-interface CollectionListProps<T extends { id: number }, Input, Patch> {
+interface CollectionListProps<T extends { id: string | number }, Input, Patch> {
   collection: Collection<T, Input, Patch>
   labels: { add: string; max: string; empty: string; example: string }
   itemName: (item: T) => string
@@ -43,12 +43,12 @@ function toGroups<T>(items: T[], groupOf: (item: T) => string): Group<T>[] {
   return [...groups].map(([name, members]) => ({ name, items: members }))
 }
 
-const withId = (ids: ReadonlySet<number>, id: number) => new Set(ids).add(id)
+const withId = <Id,>(ids: ReadonlySet<Id>, id: Id) => new Set(ids).add(id)
 
-const without = (ids: ReadonlySet<number>, id: number) =>
+const without = <Id,>(ids: ReadonlySet<Id>, id: Id) =>
   new Set([...ids].filter((other) => other !== id))
 
-export function CollectionList<T extends { id: number }, Input, Patch>({
+export function CollectionList<T extends { id: string | number }, Input, Patch>({
   collection,
   labels,
   itemName,
@@ -57,21 +57,21 @@ export function CollectionList<T extends { id: number }, Input, Patch>({
   renderForm,
 }: CollectionListProps<T, Input, Patch>) {
   const { state, retry, items, notice, max } = collection
-  const [editing, setEditing] = useState<ReadonlySet<number>>(new Set<number>())
+  const [editing, setEditing] = useState<ReadonlySet<T['id']>>(new Set<T['id']>())
   const [creating, setCreating] = useState(false)
   const [target, setTarget] = useState<T>()
   const [confirming, setConfirming] = useState(false)
-  const [deleting, setDeleting] = useState<ReadonlySet<number>>(new Set<number>())
+  const [deleting, setDeleting] = useState<ReadonlySet<T['id']>>(new Set<T['id']>())
   const [announcement, setAnnouncement] = useState('')
   const [root, setRoot] = useState<HTMLDivElement | null>(null)
   const rendered = useRef(items)
-  const dialogItem = useRef<number>(undefined)
+  const dialogItem = useRef<T['id']>(undefined)
   const afterDialog = useRef<() => void>(undefined)
   const id = useId()
 
   const groups = groupOf ? toGroups(items, groupOf) : [{ name: '', items }]
   const ordered = groups.flatMap((group) => group.items)
-  const full = items.length >= max
+  const full = max !== null && items.length >= max
 
   useEffect(() => {
     const editorVanished = rendered.current.some(
@@ -103,8 +103,8 @@ export function CollectionList<T extends { id: number }, Input, Patch>({
 
   const find = (selector: string) => root?.querySelector<HTMLElement>(selector)
   const focusAddButton = () => find('[data-add]')?.focus()
-  const itemPart = (itemId: number, part: string) => find(`[data-item="${itemId}"] > ${part}`)
-  const focusAction = (itemId: number, action: 'edit' | 'remove') =>
+  const itemPart = (itemId: T['id'], part: string) => find(`[data-item="${itemId}"] > ${part}`)
+  const focusAction = (itemId: T['id'], action: 'edit' | 'remove') =>
     itemPart(itemId, `[data-actions] > [data-action="${action}"]`)?.focus()
   const focusFirstField = (container: Element | null | undefined) =>
     container?.querySelector<HTMLElement>('input, select, textarea')?.focus()

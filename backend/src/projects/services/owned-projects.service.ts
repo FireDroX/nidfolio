@@ -7,6 +7,7 @@ import type {
   CreateBundleProjectDto,
   CreateProjectDto,
 } from '../dto/create-project.dto.js';
+import type { ProjectQuotaResponseDto } from '../dto/project-quota-response.dto.js';
 import type { UpdateProjectDto } from '../dto/update-project.dto.js';
 import type { Project, ProjectSource } from '../entities/project.entity.js';
 import type {
@@ -87,6 +88,11 @@ export class OwnedProjectsService {
       throw new ProjectNotFoundException();
     }
     return project;
+  }
+
+  async getQuota(userId: number): Promise<ProjectQuotaResponseDto> {
+    const { maxProjects } = await this.projects.findPlan(userId);
+    return { maxProjects };
   }
 
   async create(portfolioId: number, input: CreateProjectDto): Promise<Project> {

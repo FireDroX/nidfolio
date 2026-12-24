@@ -12,6 +12,7 @@ import {
 import { LOCALES, type Locale } from '#api/profile'
 import type { FieldErrors } from '#hooks/useEditForm'
 import { lengthError } from '#lib/length-error'
+import { linesError, parseLines } from '#lib/line-list'
 import { texts } from '../../texts'
 
 export const DATE_MIN = '1900-01-01'
@@ -61,12 +62,6 @@ export function toDraft(step?: PathStep): StepDraft {
   }
 }
 
-const parseStack = (text: string) =>
-  text
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean)
-
 const sentEnd = ({ ongoing, endedOn }: StepDraft) => (ongoing ? null : endedOn || null)
 
 const changedLocales = (draft: StepDraft, saved: StepDraft, field: 'title' | 'description') =>
@@ -94,8 +89,8 @@ export function toPatch(draft: StepDraft, saved: StepDraft): PathStepPatch {
   if (sentEnd(draft) !== sentEnd(saved)) {
     patch.endedOn = sentEnd(draft)
   }
-  const stack = parseStack(draft.stack)
-  if (stack.join('\n') !== parseStack(saved.stack).join('\n')) {
+  const stack = parseLines(draft.stack)
+  if (stack.join('\n') !== parseLines(saved.stack).join('\n')) {
     patch.stack = stack
   }
   return patch
@@ -137,15 +132,6 @@ function periodErrors(draft: StepDraft, incomplete: IncompleteDates) {
   return errors
 }
 
-function stackError(text: string) {
-  const technologies = parseStack(text)
-  if (technologies.length > TECHNOLOGIES_MAX) {
-    return texts.path.tooManyTechnologies(TECHNOLOGIES_MAX, technologies.length)
-  }
-  const long = technologies.find((technology) => lengthError(technology, TECHNOLOGY_MAX))
-  return long && texts.path.technologyTooLong(long, TECHNOLOGY_MAX)
-}
-
 export function validate(
   draft: StepDraft,
   saved: StepDraft | undefined,
@@ -171,7 +157,12 @@ export function validate(
   if (!draft.place.trim()) {
     errors.place = texts.path.placeRequired
   }
-  const technologies = stackError(draft.stack)
+  const technologies = linesError(draft.stack, {
+    max: TECHNOLOGIES_MAX,
+    maxLength: TECHNOLOGY_MAX,
+    tooMany: texts.path.tooManyTechnologies,
+    tooLong: texts.path.technologyTooLong,
+  })
   if (technologies) {
     errors.stack = technologies
   }
