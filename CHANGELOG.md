@@ -9,6 +9,13 @@ Versions follow `0.<n>.<ticket>`: one patch version per Jira ticket.
 - Security: the location and other details recorded by your camera are removed from the picture, and the file you sent is not kept.
 - While your portfolio is a draft, only you can see your picture.
 
+## 0.2.21 — 2026-12-24
+
+- Dashboard: a new Appearance page to choose your template, light or dark mode, fonts, light and dark colors, the pages to hide and achievements (off by default), and to go back to the template's values at any time.
+- Dashboard: a warning tells you which text and background colors are too close to read comfortably. You can still save.
+- Dashboard: a live preview shows your real portfolio, playable projects included, with your settings before you save them, at computer or phone width.
+- Dashboard: publish your portfolio from the same page, see what is still missing, copy your link, and unpublish after a confirmation. A suspended portfolio is shown as such.
+
 ## 0.2.20 — 2026-12-24
 
 - Administration through the API: administrators can list the reports about portfolios and projects, filter them by state and close them. To everyone else, these routes do not exist.

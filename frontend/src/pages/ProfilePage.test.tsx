@@ -115,6 +115,7 @@ describe('ProfilePage loading', () => {
       texts.layout.profile,
       texts.layout.path,
       texts.layout.skills,
+      texts.layout.appearance,
       texts.layout.account,
     ])
 
