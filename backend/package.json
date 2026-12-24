@@ -1,6 +1,6 @@
 {
   "name": "backend",
-  "version": "0.2.20",
+  "version": "0.2.21",
   "description": "API and portfolio rendering: NestJS, TypeORM (MariaDB), LiquidJS and object storage.",
   "private": true,
   "license": "UNLICENSED",
@@ -19,7 +19,8 @@
     "migration:generate": "tsx ./node_modules/typeorm/cli.js migration:generate -d src/config/data-source.ts",
     "migration:run": "tsx ./node_modules/typeorm/cli.js migration:run -d src/config/data-source.ts",
     "migration:revert": "tsx ./node_modules/typeorm/cli.js migration:revert -d src/config/data-source.ts",
-    "seed:demo": "tsx src/database/run-demo-seed.ts"
+    "seed:demo": "tsx src/database/run-demo-seed.ts",
+    "admin:grant": "tsx src/database/run-grant-admin.ts"
   },
   "dependencies": {
     "@nestjs/common": "^12.7.3",

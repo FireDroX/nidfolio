@@ -1,6 +1,7 @@
 import { IncompletePortfolioException } from '../../common/exceptions/portfolios/incomplete-portfolio.exception.js';
 import { InvalidConfigException } from '../../common/exceptions/portfolios/invalid-config.exception.js';
 import { InvalidUsernameException } from '../../common/exceptions/portfolios/invalid-username.exception.js';
+import { OwnPortfolioSuspensionException } from '../../common/exceptions/portfolios/own-portfolio-suspension.exception.js';
 import { PortfolioNotFoundException } from '../../common/exceptions/portfolios/portfolio-not-found.exception.js';
 import { PortfolioSuspendedException } from '../../common/exceptions/portfolios/portfolio-suspended.exception.js';
 import { ReservedUsernameException } from '../../common/exceptions/portfolios/reserved-username.exception.js';
@@ -20,6 +21,7 @@ describe('PortfoliosService', () => {
   const create = vi.fn();
   const getUsable = vi.fn();
   const updateByUserId = vi.fn();
+  const updateById = vi.fn();
   const current = { id: 2, slug: 'signature' } as Template;
   const service = new PortfoliosService(
     {
@@ -29,6 +31,7 @@ describe('PortfoliosService', () => {
       usernameExists,
       create,
       updateByUserId,
+      updateById,
       replaceLinks: vi.fn(),
     },
     { getUsable } as unknown as TemplatesService,
@@ -404,5 +407,119 @@ describe('PortfoliosService', () => {
         );
       },
     );
+  });
+
+  describe('moderation', () => {
+    const ADMIN = 9;
+
+    function hold(stored: Portfolio): PortfolioChanges[] {
+      const written: PortfolioChanges[] = [];
+      type Decide = (value: Portfolio) => PortfolioChanges;
+      const change = (decide: Decide) => {
+        const changes = decide(stored);
+        written.push(changes);
+        return Promise.resolve(Object.assign(stored, changes));
+      };
+      updateById.mockImplementation((_id, decide: Decide) => change(decide));
+      updateByUserId.mockImplementation((_id, decide: Decide) =>
+        change(decide),
+      );
+      findByUserId.mockResolvedValue(stored);
+      return written;
+    }
+
+    const owned = (changes: Partial<Portfolio> = {}) =>
+      portfolio({ userId: 7, suspensionReason: null, ...changes });
+
+    it.each(['draft', 'published'] as const)(
+      'suspends a %s portfolio with the reason',
+      async (status) => {
+        const written = hold(owned({ status, firstPublishedAt: new Date() }));
+        await expect(
+          service.suspend(1, ADMIN, 'Phishing'),
+        ).resolves.toMatchObject({ changed: true, previousReason: null });
+        expect(written).toEqual([
+          { status: 'suspended', suspensionReason: 'Phishing' },
+        ]);
+        expect(updateById).toHaveBeenCalledWith(1, expect.any(Function));
+      },
+    );
+
+    it('replaces the reason of a suspended portfolio', async () => {
+      const written = hold(
+        owned({ status: 'suspended', suspensionReason: 'Phishing' }),
+      );
+      await expect(service.suspend(1, ADMIN, 'Malware')).resolves.toMatchObject(
+        { changed: true },
+      );
+      expect(written).toEqual([
+        { status: 'suspended', suspensionReason: 'Malware' },
+      ]);
+    });
+
+    it('changes nothing when suspended with the same reason', async () => {
+      const written = hold(
+        owned({ status: 'suspended', suspensionReason: 'Phishing' }),
+      );
+      await expect(
+        service.suspend(1, ADMIN, 'Phishing'),
+      ).resolves.toMatchObject({ changed: false });
+      expect(written).toEqual([{}]);
+    });
+
+    it('never suspends the portfolio of the administrator', async () => {
+      const written = hold(owned({ userId: ADMIN }));
+      await expect(service.suspend(1, ADMIN, 'Oops')).rejects.toThrow(
+        OwnPortfolioSuspensionException,
+      );
+      expect(written).toEqual([]);
+    });
+
+    it('lifts a suspension back to a draft and gives the reason', async () => {
+      const written = hold(
+        owned({ status: 'suspended', suspensionReason: 'Phishing' }),
+      );
+      await expect(service.liftSuspension(1)).resolves.toMatchObject({
+        changed: true,
+        previousReason: 'Phishing',
+      });
+      expect(written).toEqual([{ status: 'draft', suspensionReason: null }]);
+    });
+
+    it.each(['draft', 'published'] as const)(
+      'leaves a %s portfolio as it is when lifting',
+      async (status) => {
+        const written = hold(owned({ status }));
+        await expect(service.liftSuspension(1)).resolves.toMatchObject({
+          changed: false,
+          portfolio: { status },
+        });
+        expect(written).toEqual([{}]);
+      },
+    );
+
+    it.each([
+      ['published without a date', 'published', null, true],
+      ['never published', 'draft', null, false],
+    ] as const)(
+      'keeps the first publication rule for a portfolio %s',
+      async (_, status, firstPublishedAt, undated) => {
+        const stored = owned({ status, firstPublishedAt });
+        hold(stored);
+        await service.suspend(1, ADMIN, 'Phishing');
+        await service.liftSuspension(1);
+        await service.publish(7);
+        expect(stored.status).toBe('published');
+        expect(stored.firstPublishedAt === null).toBe(undated);
+      },
+    );
+
+    it.each([
+      ['suspend', () => service.suspend(1, ADMIN, 'Phishing')],
+      ['lift', () => service.liftSuspension(1)],
+    ])('refuses to %s an unknown portfolio', async (_, act) => {
+      updateById.mockResolvedValue(null);
+      await expect(act()).rejects.toThrow(PortfolioNotFoundException);
+    });
   });
 });

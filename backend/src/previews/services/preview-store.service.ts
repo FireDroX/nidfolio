@@ -37,10 +37,10 @@ export class PreviewStore {
       projectIds: new Map(),
     };
     this.previews.set(preview.token, preview);
-    const ofAccount = [...this.previews.values()].filter(
-      ({ userId }) => userId === preview.userId,
-    );
-    for (const { token } of ofAccount.slice(0, -PREVIEWS_PER_ACCOUNT)) {
+    for (const token of this.tokensOf(preview.userId).slice(
+      0,
+      -PREVIEWS_PER_ACCOUNT,
+    )) {
       this.delete(token);
     }
     for (const token of [...this.previews.keys()].slice(
@@ -67,6 +67,12 @@ export class PreviewStore {
       this.projects.delete(temporaryId);
     }
     this.previews.delete(token);
+  }
+
+  deleteByUser(userId: number): void {
+    for (const token of this.tokensOf(userId)) {
+      this.delete(token);
+    }
   }
 
   syncProjects(
@@ -96,6 +102,12 @@ export class PreviewStore {
   getProject(temporaryId: string): PreviewProject | undefined {
     const project = this.projects.get(temporaryId);
     return project && this.get(project.token) ? project : undefined;
+  }
+
+  private tokensOf(userId: number): string[] {
+    return [...this.previews.values()]
+      .filter((preview) => preview.userId === userId)
+      .map(({ token }) => token);
   }
 
   private sweep(): void {

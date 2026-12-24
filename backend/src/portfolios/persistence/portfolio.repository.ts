@@ -44,6 +44,7 @@ export type PortfolioChanges = ProfileChanges &
       | 'templateId'
       | 'config'
       | 'status'
+      | 'suspensionReason'
       | 'firstPublishedAt'
       | 'firstPublicationUndated'
     >
@@ -59,6 +60,10 @@ export interface PortfolioRepository {
   create(portfolio: NewPortfolio): Promise<void>;
   updateByUserId(
     userId: number,
+    change: (portfolio: Portfolio) => PortfolioChanges,
+  ): Promise<Portfolio | null>;
+  updateById(
+    id: number,
     change: (portfolio: Portfolio) => PortfolioChanges,
   ): Promise<Portfolio | null>;
   replaceLinks(userId: number, links: NewLink[]): Promise<Portfolio | null>;

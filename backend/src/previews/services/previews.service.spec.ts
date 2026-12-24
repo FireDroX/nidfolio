@@ -41,6 +41,28 @@ describe('PreviewsService', () => {
     expect(create).not.toHaveBeenCalled();
   });
 
+  it('drops a preview created while the portfolio was being suspended', async () => {
+    getOwn
+      .mockResolvedValueOnce(stored)
+      .mockResolvedValueOnce({ ...stored, status: 'suspended' });
+    const create = vi.spyOn(store, 'create');
+    await expect(service.create(account, {})).rejects.toThrow(
+      PortfolioNotFoundException,
+    );
+    const { token } = create.mock.results[0].value as { token: string };
+    expect(store.get(token)).toBeUndefined();
+  });
+
+  it('revokes every preview of an account, and only those', async () => {
+    const first = await service.create(account, {});
+    const second = await service.create(account, {});
+    const other = await service.create({ ...account, id: 8 }, {});
+    service.revoke(account.id);
+    await expect(service.find(first.token)).resolves.toBeNull();
+    await expect(service.find(second.token)).resolves.toBeNull();
+    await expect(service.find(other.token)).resolves.not.toBeNull();
+  });
+
   it('checks the appearance against the current template', async () => {
     await service.create(account, { template: 'signature' });
     expect(checkAppearance).toHaveBeenCalledWith(
