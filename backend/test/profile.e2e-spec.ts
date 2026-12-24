@@ -69,6 +69,7 @@ const NEW_PROFILE = {
   defaultLocale: 'fr',
   availability: null,
   links: [],
+  hasAvatar: false,
 };
 
 describe('profile, availability and links', () => {

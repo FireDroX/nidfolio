@@ -1,4 +1,5 @@
 import { vi } from 'vitest'
+import type { Template } from '#api/portfolio'
 
 export type Reply = () => Response | Promise<Response>
 
@@ -12,6 +13,31 @@ export const ACCOUNT = {
 
 export const account: Reply = () => Response.json(ACCOUNT)
 
+export const MINIMAL = {
+  slug: 'minimal',
+  name: 'Minimal',
+  defaults: {
+    mode: 'auto',
+    colors: {
+      dark: {
+        bg: '#131417',
+        surface: '#1d1f24',
+        ink: '#eceef2',
+        muted: '#a2a7b3',
+        accent: '#9aa8ff',
+      },
+      light: {
+        bg: '#ffffff',
+        surface: '#f3f4f7',
+        ink: '#14161c',
+        muted: '#5b606d',
+        accent: '#2a3bd0',
+      },
+    },
+    fonts: { display: 'inter', text: 'inter' },
+  },
+} satisfies Template
+
 export const PORTFOLIO = {
   username: 'ada',
   status: 'draft',
@@ -19,7 +45,9 @@ export const PORTFOLIO = {
   headline: { fr: 'Bienvenue sur mon portfolio' },
   defaultLocale: 'fr',
   url: 'https://sites.example.test/ada',
-  template: { slug: 'minimal', name: 'Minimal' },
+  template: MINIMAL,
+  config: { version: 1 },
+  firstPublishedAt: null,
 }
 
 export const portfolio: Reply = () => Response.json(PORTFOLIO)
@@ -37,8 +65,8 @@ export function stubApi(overrides: Record<string, Reply>) {
   vi.stubGlobal('fetch', async (path: string, init?: RequestInit) => {
     const call = `${init?.method ?? 'GET'} ${path}`
     calls.push(call)
-    if (typeof init?.body === 'string') {
-      bodies.push(JSON.parse(init.body))
+    if (init?.body) {
+      bodies.push(typeof init.body === 'string' ? JSON.parse(init.body) : init.body)
     }
     const reply = replies[call]
     if (!reply) {

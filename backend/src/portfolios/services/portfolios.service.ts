@@ -5,6 +5,7 @@ import {
 } from '../../common/exceptions/portfolios/incomplete-portfolio.exception.js';
 import { InvalidConfigException } from '../../common/exceptions/portfolios/invalid-config.exception.js';
 import { InvalidUsernameException } from '../../common/exceptions/portfolios/invalid-username.exception.js';
+import { OwnPortfolioSuspensionException } from '../../common/exceptions/portfolios/own-portfolio-suspension.exception.js';
 import { PortfolioNotFoundException } from '../../common/exceptions/portfolios/portfolio-not-found.exception.js';
 import { PortfolioSuspendedException } from '../../common/exceptions/portfolios/portfolio-suspended.exception.js';
 import { ReservedUsernameException } from '../../common/exceptions/portfolios/reserved-username.exception.js';
@@ -38,6 +39,12 @@ export interface AppearanceRequest {
 export interface Appearance {
   template: Template | null;
   config: Record<string, unknown> | null;
+}
+
+export interface Moderation {
+  portfolio: Portfolio;
+  changed: boolean;
+  previousReason: string | null;
 }
 
 function isTooLong(config: Record<string, unknown>): boolean {
@@ -210,8 +217,61 @@ export class PortfoliosService {
     );
   }
 
+  suspend(
+    portfolioId: number,
+    adminId: number,
+    reason: string,
+  ): Promise<Moderation> {
+    return this.moderate(portfolioId, (current) => {
+      if (current.userId === adminId) {
+        throw new OwnPortfolioSuspensionException();
+      }
+      if (
+        current.status === 'suspended' &&
+        current.suspensionReason === reason
+      ) {
+        return {};
+      }
+      return {
+        status: 'suspended',
+        suspensionReason: reason,
+        ...(current.status === 'published' &&
+          current.firstPublishedAt === null && {
+            firstPublicationUndated: true,
+          }),
+      };
+    });
+  }
+
+  liftSuspension(portfolioId: number): Promise<Moderation> {
+    return this.moderate(portfolioId, ({ status }) =>
+      status === 'suspended' ? { status: 'draft', suspensionReason: null } : {},
+    );
+  }
+
   getContent(portfolioId: number): Promise<PortfolioContent> {
     return this.portfolios.findContent(portfolioId);
+  }
+
+  private async moderate(
+    portfolioId: number,
+    decide: (current: Portfolio) => PortfolioChanges,
+  ): Promise<Moderation> {
+    let changed = false;
+    let previousReason: string | null = null;
+    const portfolio = await this.portfolios.updateById(
+      portfolioId,
+      (current) => {
+        previousReason = current.suspensionReason;
+        const changes = decide(current);
+        changed = Object.keys(changes).length > 0;
+        return changes;
+      },
+    );
+    if (portfolio === null) {
+      throw new PortfolioNotFoundException();
+    }
+    return { portfolio, changed, previousReason };
   }
 
   private async changeStatus(

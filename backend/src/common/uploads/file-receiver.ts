@@ -1,4 +1,4 @@
-import { Logger } from '@nestjs/common';
+import { HttpException, Logger } from '@nestjs/common';
 import busboy, { type Busboy } from 'busboy';
 import type { Request } from 'express';
 import { createWriteStream } from 'node:fs';
@@ -6,25 +6,24 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { finished, pipeline } from 'node:stream/promises';
-import { errorReason } from '../../common/error-reason.js';
-import { BundleTooLargeException } from '../../common/exceptions/projects/bundle-too-large.exception.js';
-import { InvalidRequestException } from '../../common/exceptions/validation/invalid-request.exception.js';
+import { errorReason } from '../error-reason.js';
+import { InvalidRequestException } from '../exceptions/validation/invalid-request.exception.js';
 
 const FILE_PART = 'file';
-const PROJECT_PART = 'project';
-export const PROJECT_PART_BYTES = 64 * 1024;
+export const TEXT_PART_BYTES = 64 * 1024;
 export const FORM_OVERHEAD_BYTES = 128 * 1024;
 
-const logger = new Logger('BundleReceiver');
+const logger = new Logger('FileReceiver');
 
 export interface ReceptionRules {
   maxBytes: number;
-  withProject: boolean;
+  textPart: string | null;
+  tooLarge: () => HttpException;
 }
 
-export interface ReceivedBundle {
+export interface ReceivedFile {
   path: string;
-  project: string | null;
+  text: string | null;
 }
 
 function invalidFile(message = 'Invalid upload'): InvalidRequestException {
@@ -33,14 +32,14 @@ function invalidFile(message = 'Invalid upload'): InvalidRequestException {
 
 function openForm(
   request: Request,
-  { maxBytes, withProject }: ReceptionRules,
+  { maxBytes, textPart, tooLarge }: ReceptionRules,
 ): Busboy {
   if (!request.is('multipart/form-data')) {
     throw invalidFile('Expected a multipart form');
   }
   const announced = Number(request.headers['content-length'] ?? 0);
   if (announced > maxBytes + FORM_OVERHEAD_BYTES) {
-    throw new BundleTooLargeException();
+    throw tooLarge();
   }
   try {
     return busboy({
@@ -49,8 +48,8 @@ function openForm(
         fileSize: maxBytes + 1,
         files: 1,
         fields: 1,
-        fieldSize: PROJECT_PART_BYTES + 1,
-        parts: withProject ? 3 : 2,
+        fieldSize: TEXT_PART_BYTES + 1,
+        parts: textPart === null ? 2 : 3,
       },
     });
   } catch {
@@ -62,18 +61,18 @@ function readForm(
   request: Request,
   form: Busboy,
   path: string,
-  { maxBytes, withProject }: ReceptionRules,
+  { maxBytes, textPart, tooLarge }: ReceptionRules,
 ): Promise<string | null> {
   return new Promise((resolve, reject) => {
     let saving: Promise<void> | null = null;
-    let project: string | null = null;
+    let text: string | null = null;
     let failure: Error | null = null;
     let received = 0;
 
     const count = (chunk: Buffer) => {
       received += chunk.length;
       if (received > maxBytes + FORM_OVERHEAD_BYTES) {
-        fail(new BundleTooLargeException());
+        fail(tooLarge());
       }
     };
     const fail = (error: Error) => {
@@ -93,29 +92,24 @@ function readForm(
         fail(new InvalidRequestException('Unknown field', name));
         return;
       }
-      stream.once('limit', () => fail(new BundleTooLargeException()));
+      stream.once('limit', () => fail(tooLarge()));
       saving = pipeline(stream, createWriteStream(path)).catch(
         (error: NodeJS.ErrnoException) =>
           fail(error.syscall ? error : invalidFile()),
       );
     });
     form.on('field', (name, value, { valueTruncated }) => {
-      if (!withProject || name !== PROJECT_PART) {
+      if (name !== textPart) {
         fail(new InvalidRequestException('Unknown field', name));
       } else if (valueTruncated) {
-        fail(new InvalidRequestException('Invalid field', PROJECT_PART));
+        fail(new InvalidRequestException('Invalid field', name));
       } else {
-        project = value;
+        text = value;
       }
     });
     form.on('filesLimit', () => fail(invalidFile('Invalid field')));
     form.on('fieldsLimit', () =>
-      fail(
-        new InvalidRequestException(
-          'Invalid field',
-          withProject ? PROJECT_PART : FILE_PART,
-        ),
-      ),
+      fail(new InvalidRequestException('Invalid field', textPart ?? FILE_PART)),
     );
     form.on('partsLimit', () => fail(invalidFile()));
     form.on('error', () => fail(invalidFile()));
@@ -126,10 +120,10 @@ function readForm(
           reject(failure);
         } else if (saving === null) {
           reject(invalidFile('Missing field'));
-        } else if (withProject && project === null) {
-          reject(new InvalidRequestException('Missing field', PROJECT_PART));
+        } else if (textPart !== null && text === null) {
+          reject(new InvalidRequestException('Missing field', textPart));
         } else {
-          resolve(project);
+          resolve(text);
         }
       });
     });
@@ -140,17 +134,17 @@ function readForm(
   });
 }
 
-export async function withReceivedBundle<T>(
+export async function withReceivedFile<T>(
   request: Request,
   rules: ReceptionRules,
-  use: (bundle: ReceivedBundle) => Promise<T>,
+  use: (received: ReceivedFile) => Promise<T>,
 ): Promise<T> {
   const form = openForm(request, rules);
   const directory = await mkdtemp(join(tmpdir(), 'upload-'));
   try {
-    const path = join(directory, 'bundle.zip');
-    const project = await readForm(request, form, path, rules);
-    return await use({ path, project });
+    const path = join(directory, 'received');
+    const text = await readForm(request, form, path, rules);
+    return await use({ path, text });
   } finally {
     await rm(directory, { recursive: true, force: true }).catch(
       (error: unknown) =>

@@ -3,10 +3,10 @@ import { randomBytes } from 'node:crypto';
 import { mkdtemp, open, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, posix } from 'node:path';
-import { setTimeout } from 'node:timers/promises';
 import { MissingIndexException } from '../../common/exceptions/archives/missing-index.exception.js';
 import type { StorageService } from '../../storage/services/storage.service.js';
 import { StoredFileResponder } from '../../storage/services/stored-file.responder.js';
+import { discardObjects } from '../../storage/discard-objects.js';
 import { withTimeLimit } from '../../storage/with-time-limit.js';
 import { extractArchive } from '../archive-reader.js';
 import type {
@@ -20,8 +20,6 @@ import { findExternalUrls } from '../external-urls.js';
 const INDEX = 'index.html';
 const SCANNED_BYTES = 2 * 1024 * 1024;
 const MAX_WARNINGS = 100;
-const DELETE_ATTEMPTS = 3;
-const DELETE_RETRY_DELAY_MS = 200;
 const SCANNED_KINDS: Partial<Record<string, 'html' | 'css'>> = {
   '.html': 'html',
   '.htm': 'html',
@@ -146,20 +144,12 @@ export class ArchivesService {
     }
   }
 
-  private async discard(
+  private discard(
     findKeys: () => string[] | Promise<string[]>,
     failure: string,
   ): Promise<void> {
-    for (let attempt = 1; attempt <= DELETE_ATTEMPTS; attempt += 1) {
-      try {
-        await withTimeLimit(this.storage.deleteMany(await findKeys()));
-        return;
-      } catch {
-        if (attempt < DELETE_ATTEMPTS) {
-          await setTimeout(DELETE_RETRY_DELAY_MS);
-        }
-      }
-    }
-    this.logger.error(failure);
+    return discardObjects(this.storage, findKeys, () =>
+      this.logger.error(failure),
+    );
   }
 }

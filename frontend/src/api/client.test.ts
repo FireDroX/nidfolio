@@ -52,10 +52,26 @@ describe('apiRequest', () => {
     })
   })
 
+  it('sends a form as it is, leaving its content type to the browser', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }))
+    vi.stubGlobal('fetch', fetchMock)
+    const body = new FormData()
+
+    await apiRequest('/api/thing', { method: 'PUT', body })
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/thing', {
+      method: 'PUT',
+      headers: undefined,
+      body,
+      signal: undefined,
+    })
+  })
+
   it.each([
     [400, 'unexpected'],
     [403, 'forbidden'],
     [404, 'notFound'],
+    [413, 'tooLarge'],
     [429, 'rateLimited'],
     [500, 'server'],
     [503, 'server'],
@@ -101,6 +117,26 @@ describe('apiRequest', () => {
 
     expect(error).toBeInstanceOf(ApiError)
     expect((error as ApiError).field).toBeUndefined()
+  })
+
+  it('reads what a 409 reports as missing', async () => {
+    const missing = ['displayName', 'headline']
+    stubApi({ [THING]: () => Response.json({ error: 'no', missing }, { status: 409 }) })
+
+    await expect(apiRequest('/api/thing')).rejects.toMatchObject({ status: 409, missing })
+  })
+
+  it.each<[string, Reply]>([
+    ['no list', () => Response.json({ error: 'no' }, { status: 409 })],
+    ['a list that is text', () => Response.json({ missing: 'headline' }, { status: 409 })],
+    ['a list with a number', () => Response.json({ missing: ['headline', 4] }, { status: 409 })],
+    ['another status', () => Response.json({ missing: ['headline'] }, { status: 400 })],
+  ])('has nothing missing with %s', async (_, reply) => {
+    stubApi({ [THING]: reply })
+
+    const error = await apiRequest('/api/thing').catch((caught: unknown) => caught)
+
+    expect((error as ApiError).missing).toBeUndefined()
   })
 
   it('rethrows an abort met while reading the error body', async () => {

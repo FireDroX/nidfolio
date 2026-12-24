@@ -2,7 +2,7 @@
 
 Versions follow `0.<n>.<ticket>`: one patch version per Jira ticket.
 
-## 0.2.20 — 2026-12-24
+## 0.2.23 — 2026-12-24
 
 - Playable projects are now locked in: a project can no longer send requests to the internet, open windows, start downloads, change the address of your page, use the camera, microphone or location, or read your visitor's clipboard.
 - ⚠️ What no longer works inside a playable project: libraries loaded from a CDN, Google Fonts, external APIs, IndexedDB, cookies, `new Worker('file.js')`, links to other sites and downloads. Put every file your project needs in its ZIP archive, and upload it again.
@@ -10,6 +10,29 @@ Versions follow `0.<n>.<ticket>`: one patch version per Jira ticket.
 - ⚠️ Scores saved before this version are not carried over.
 - ⚠️ The "Open in a tab" button is gone. Opening the address of a project directly now leads to its page in your portfolio.
 - One domain name is now enough: playable projects can live on subdomains of the portfolios' domain.
+
+## 0.2.22 — 2026-12-24
+
+- Dashboard: add a profile picture to your portfolio from the Profile page. Choose a JPEG, PNG, WebP or GIF image of 10 MB and 25 million pixels at most, check the preview, then save; you can replace it or remove it at any time.
+- Your picture is cropped to a square and resized. An animated image becomes a still one.
+- Security: the location and other details recorded by your camera are removed from the picture, and the file you sent is not kept.
+- While your portfolio is a draft, only you can see your picture.
+
+## 0.2.21 — 2026-12-24
+
+- Dashboard: a new Appearance page to choose your template, light or dark mode, fonts, light and dark colors, the pages to hide and achievements (off by default), and to go back to the template's values at any time.
+- Dashboard: a warning tells you which text and background colors are too close to read comfortably. You can still save.
+- Dashboard: a live preview shows your real portfolio, playable projects included, with your settings before you save them, at computer or phone width.
+- Dashboard: publish your portfolio from the same page, see what is still missing, copy your link, and unpublish after a confirmation. A suspended portfolio is shown as such.
+
+## 0.2.20 — 2026-12-24
+
+- Administration through the API: administrators can list the reports about portfolios and projects, filter them by state and close them. To everyone else, these routes do not exist.
+- Administrators can suspend a portfolio, with a reason: its pages, images, previews and playable projects are gone at the next visit. The owner can still sign in, read the reason, download their data and delete their account, but cannot publish or preview.
+- Lifting a suspension leaves the portfolio as a draft: its owner publishes it again when ready.
+- Deleting a portfolio, a project or an account no longer deletes the reports about it. A closed report is erased 30 days later; an open one is never erased automatically.
+- The first administrator is named with a command on the server, see the README, section "Administrators".
+- ⚠️ Run the database migrations when updating (the server image does it when it starts).
 
 ## 0.2.19 — 2026-12-24
 

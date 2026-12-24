@@ -1,8 +1,10 @@
-import { apiRequest } from './client'
+import { apiBlob, apiRequest } from './client'
 
 export const LOCALES = ['fr', 'en'] as const
 export const LOOKING_FOR = ['internship', 'apprenticeship', 'job', 'freelance'] as const
 export const LINK_KINDS = ['github', 'linkedin', 'website', 'other'] as const
+export const AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'] as const
+export const MAX_AVATAR_BYTES = 10 * 1024 * 1024
 
 export type Locale = (typeof LOCALES)[number]
 export type LookingFor = (typeof LOOKING_FOR)[number]
@@ -31,6 +33,7 @@ export interface Profile {
   defaultLocale: Locale
   availability: Availability | null
   links: ProfileLink[]
+  hasAvatar: boolean
 }
 
 export interface ProfilePatch {
@@ -59,4 +62,18 @@ export function saveAvailability(availability: Availability | null): Promise<Pro
 
 export function saveLinks(links: ProfileLink[]): Promise<Profile> {
   return apiRequest<Profile>('/api/portfolio/links', { method: 'PUT', body: { links } })
+}
+
+export function getAvatar(signal: AbortSignal): Promise<Blob> {
+  return apiBlob('/api/portfolio/avatar', { signal })
+}
+
+export function saveAvatar(file: File): Promise<void> {
+  const body = new FormData()
+  body.append('file', file)
+  return apiRequest<void>('/api/portfolio/avatar', { method: 'PUT', body })
+}
+
+export function removeAvatar(): Promise<void> {
+  return apiRequest<void>('/api/portfolio/avatar', { method: 'DELETE' })
 }

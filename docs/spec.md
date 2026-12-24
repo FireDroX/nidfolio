@@ -79,8 +79,11 @@ Toutes ces routes exigent une session, sinon 401. Un compte a au plus un portfol
 | `PUT /api/portfolio/availability` avec `{lookingFor, availableFrom, durationMonths}` | le profil à jour |
 | `DELETE /api/portfolio/availability` | le profil, sans disponibilité |
 | `PUT /api/portfolio/links` avec `{links}` | le profil à jour |
+| `GET /api/portfolio/avatar` | l'image de l'[avatar](#avatar), ou 404 sans avatar |
+| `PUT /api/portfolio/avatar` avec un formulaire `multipart` d'un seul fichier `file` | 204 |
+| `DELETE /api/portfolio/avatar` | 204, même sans avatar |
 
-La description contient `username`, `status`, `displayName`, `headline`, `defaultLocale`, `url` (adresse publique), `template` (`slug`, `name`, `defaults`), `config` (les réglages enregistrés) et `firstPublishedAt` (date ISO 8601 de la première publication, ou `null`).
+La description contient `username`, `status`, `suspensionReason` (motif de la [suspension](#api-dadministration), `null` hors suspension ; aucune route du propriétaire ne l'écrit), `displayName`, `headline`, `defaultLocale`, `url` (adresse publique), `template` (`slug`, `name`, `defaults`), `config` (les réglages enregistrés) et `firstPublishedAt` (date ISO 8601 de la première publication, ou `null`).
 
 `defaults` vaut `{mode, colors, fonts}`, lus dans le `theme.json` du modèle : les valeurs qui s'appliquent quand `config` ne les remplace pas. Il est aussi donné pour le modèle retiré d'un portfolio qui l'utilise déjà.
 
@@ -114,6 +117,7 @@ Ces cinq routes répondent 200 avec le même profil complet, et 404 si le compte
 | `defaultLocale` | `fr` ou `en` |
 | `availability` | `null`, ou `{lookingFor, availableFrom, durationMonths}` |
 | `links` | `[{kind, label, url}]`, dans l'ordre d'affichage |
+| `hasAvatar` | `true` si le portfolio a un [avatar](#avatar) ; sa clé de stockage n'est jamais donnée |
 
 **`PATCH` du profil.** Un champ absent reste inchangé, comme une langue absente d'un texte traduit : `{"bio": {"fr": "…"}}` garde la présentation anglaise. `null` ou un texte blanc l'efface. Le corps et chaque texte traduit doivent contenir au moins une clé. `displayName` n'est pas effaçable.
 
@@ -134,6 +138,29 @@ Ces cinq routes répondent 200 avec le même profil complet, et 404 si le compte
 | `label`, `url` d'un lien | 60 et 500 caractères |
 
 Les longueurs se comptent avant le retrait des espaces. Un refus répond 400 avec, dans `field`, le champ de premier niveau (`bio` pour un texte anglais trop long, `links` pour une adresse refusée), ou le nom de la clé inconnue ou absente. Un corps vide ou qui n'est pas un objet n'a pas de `field`.
+
+### Avatar
+
+Ces trois routes répondent 404 si le compte n'a pas de portfolio, et n'agissent que sur le portfolio de la session.
+
+**Fichier accepté.** JPEG, PNG, WebP ou GIF, reconnu à son contenu : ni son nom ni le type annoncé ne comptent. Il pèse 10 Mio au plus, limite appliquée pendant la réception, et fait 25 millions de pixels et 16 384 pixels de côté au plus, lus dans son en-tête avant tout décodage. Un SVG, une page HTML, un autre format, un fichier tronqué ou dont le traitement dépasse 10 secondes sont refusés.
+
+**Image enregistrée.** L'envoi est décodé puis réencodé en WebP de 512 × 512 pixels en sRGB : orientation EXIF appliquée, recadrage centré au carré, petite image agrandie, transparence gardée. D'une image animée, seule la première image est gardée. Aucune métadonnée n'est conservée (position GPS comprise). Le fichier d'origine n'est ni conservé ni servi. L'avatar ne compte pas dans le quota de stockage.
+
+**Charge.** Un envoi ou un retrait à la fois par compte : un autre reçoit 409. Le serveur décode une seule image à la fois par processus, 20 au plus attendent leur tour ; au-delà, 503.
+
+**Remplacement.** La nouvelle image va sous une nouvelle clé, le portfolio bascule dessus en base, puis l'ancienne est effacée. Si le stockage ou la base tombe en panne, l'ancien avatar reste et le nouveau fichier est effacé. Si la base ne permet plus de savoir lequel est désigné, le nouveau fichier est gardé : le [nettoyage périodique](#fichiers-jouables) l'effacera s'il ne sert pas.
+
+**Visibilité.** `GET /api/portfolio/avatar` donne au propriétaire son avatar, que le portfolio soit en brouillon, publié ou suspendu, avec `Cache-Control: no-store`. L'adresse publique ne répond que pour un portfolio publié, sinon 404.
+
+Une erreur a le corps `{error}`, avec `field` quand un champ est en cause :
+- 400 : formulaire absent, incomplet ou mal formé, ou fichier qui n'est pas une image acceptée et lisible (`file`).
+- 404 : compte sans portfolio ; `GET` sans avatar.
+- 409 : envoi déjà en cours.
+- 413 : fichier trop lourd, ou image de trop de pixels (`file`).
+- 429 : plus de 10 envois par minute depuis la même adresse.
+- 500 : stockage ou base en panne.
+- 503 : trop d'images en attente de traitement.
 
 ### Parcours et compétences
 
@@ -288,7 +315,50 @@ L'archive ne contient ni clé de stockage, ni identifiant numérique interne. Le
 
 Un seul export à la fois par compte : un second reçoit 409. Une panne avant le début de l'envoi répond par une erreur ; pendant l'envoi, la connexion est coupée et le téléchargement échoue : une archive tronquée n'est jamais terminée comme si elle était complète. Le stockage a 60 secondes pour répondre à chaque demande (liste de fichiers, ouverture d'un fichier), au-delà c'est une panne. Pendant l'envoi, une connexion inactive pendant 60 secondes est coupée ; un téléchargement qui avance n'a pas de durée maximale. Un client qui s'en va libère l'export du compte, même avant le début de l'envoi.
 
-**Suppression** : `confirmation` est le pseudo exact, ou l'e-mail du compte s'il n'a pas de portfolio, casse comprise. Sinon 400 avec `field: "confirmation"`, et rien n'est effacé. Un champ absent, vide, de plus de 254 caractères ou inconnu reçoit 400 aussi. Comme toute écriture, la route exige l'en-tête `Origin` (403).
+**Suppression** : les [signalements](#signalements) du portfolio restent, sans lien avec lui. `confirmation` est le pseudo exact, ou l'e-mail du compte s'il n'a pas de portfolio, casse comprise. Sinon 400 avec `field: "confirmation"`, et rien n'est effacé. Un champ absent, vide, de plus de 254 caractères ou inconnu reçoit 400 aussi. Comme toute écriture, la route exige l'en-tête `Origin` (403).
+
+## API d'administration
+
+Ces routes sont réservées aux comptes de rôle `admin`, relu en base à chaque requête : un rôle donné ou retiré s'applique à la requête suivante. Sans session, avec une session invalide ou avec un compte normal, chacune répond 404 avec le même statut et le même corps qu'une route inconnue de `/api` (`{error: "Cannot <méthode> <adresse>"}`), avant toute validation. Une écriture sans en-tête `Origin` valide reçoit d'abord le 403 commun à toute l'API, avant ce 404, et la limite de débit s'applique comme ailleurs. Les réponses aux administrateurs portent `Cache-Control: no-store`. Aucune route ne change un rôle.
+
+**Premier administrateur.** Il est nommé par une commande sur le serveur, jamais par une route : `pnpm --filter backend admin:grant <e-mail>` en développement, `node dist/database/run-grant-admin.js <e-mail>` dans l'image de production. Le compte doit déjà exister. La commande affiche son identifiant, pas l'e-mail ; un compte déjà administrateur n'est pas modifié (code de sortie 0) ; sans e-mail ou avec un e-mail inconnu, elle échoue (code 1) sans rien changer.
+
+| Route | Réponse |
+|---|---|
+| `GET /api/admin/reports?status=…&page=…` | 200 et `{items, total, page, pageSize}` |
+| `POST /api/admin/reports/:id/resolve` avec `{outcome}` | 200 et le signalement |
+| `PUT /api/admin/portfolios/:id/suspension` avec `{reason}` | 200 et `{id, username, status, suspensionReason}` |
+| `DELETE /api/admin/portfolios/:id/suspension` | 200 et le même corps |
+
+### Signalements
+
+**Liste.** `status` vaut `open`, `actioned` ou `dismissed` ; sans lui, tous les signalements. `page` est un entier à partir de 1 (1 par défaut). Il y a 20 signalements par page, du plus récent au plus ancien. Une autre valeur ou un paramètre inconnu donne 400 avec `field`.
+
+| Champ d'un signalement | Contenu |
+|---|---|
+| `id` | identifiant du signalement |
+| `reason` | `phishing`, `malware`, `impersonation`, `illegal` ou `other` |
+| `message` | texte du signalement, ou `null` |
+| `status` | `open`, `actioned` ou `dismissed` |
+| `createdAt`, `resolvedAt` | dates ISO 8601 ; `resolvedAt` vaut `null` tant que le signalement est ouvert |
+| `portfolio` | `{id, username, status, deleted}` |
+| `project` | `null` si le signalement ne vise pas un projet, sinon `{id, slug, title, deleted}` |
+
+`username`, `slug` et `title` sont les copies gardées dans le signalement, telles qu'au moment où il a été fait. Un portfolio supprimé a `deleted: true`, et `id` et `status` à `null` ; un projet supprimé a `deleted: true` et `id` à `null`.
+
+**Classement.** `outcome` vaut `actioned` ou `dismissed`. Le premier classement est définitif : classer à nouveau répond 200 avec le signalement inchangé, issue et date comprises. Un identifiant inconnu ou mal formé donne 404. Classer un signalement ne suspend rien.
+
+**Conservation.** Supprimer un portfolio, un projet ou un compte ne supprime pas ses signalements : ils restent listés et peuvent être classés, la cible indiquée comme supprimée. Un signalement classé est effacé 30 jours après son traitement par une tâche qui passe 10 minutes après le démarrage, puis toutes les 24 heures, et qui peut être relancée sans risque. Un signalement ouvert n'est jamais effacé automatiquement.
+
+### Suspension
+
+**Suspendre.** `reason` est obligatoire : 1 à 500 caractères, comptés avant le retrait des espaces, et pas seulement des espaces. Un champ inconnu est refusé (400 avec `field`). Dès la requête suivante, les pages, les images (images de partage comprises), les aperçus et les projets jouables du portfolio répondent 404, et les aperçus du propriétaire sont supprimés. Suspendre à nouveau avec le même motif ne change rien ; avec un autre motif, il remplace l'ancien. Un administrateur ne peut pas suspendre son propre portfolio : 403 avec `{error: "You cannot suspend your own portfolio"}`. Un identifiant de portfolio inconnu ou mal formé donne 404.
+
+Le propriétaire se connecte toujours, voit le motif (`suspensionReason`), peut exporter ses données, supprimer son compte et modifier son contenu, mais il ne peut ni publier ni créer d'aperçu.
+
+**Lever.** Le portfolio repasse en brouillon, sans motif : le propriétaire le republie lui-même. La date de première publication ne change pas, et un portfolio publié sans date n'en reçoit jamais. Lever un portfolio qui n'est pas suspendu ne change rien et donne son état actuel : un portfolio publié le reste.
+
+**Journal.** Chaque suspension ou levée qui change quelque chose écrit une ligne dans le journal du serveur : l'action, l'identifiant de l'administrateur, celui du portfolio, la date et le motif (celui qui est levé, pour une levée), sans e-mail. Aucun e-mail n'est envoyé.
 
 ## Modèles
 
@@ -420,16 +490,21 @@ Le nonce ne sert qu'au bloc de variables CSS écrit par la plateforme. Aucun coo
 - `GET /api/auth/me` décrit le compte (`id`, `email`, `role`, `plan`, `signInMethods` : `provider` et `login` de chaque connexion liée, sans l'identifiant numérique du fournisseur), `POST /api/auth/refresh` renouvelle l'accès, `POST /api/auth/logout` ferme toutes les sessions du compte, sur tous les appareils : le numéro `users.session_version` augmente et il est comparé à chaque requête, sans requête SQL en plus. Un jeton déjà révoqué, falsifié ou expiré ne ferme rien. Le compte est relu en base à chaque requête : supprimé, il reçoit 401 ; un changement de rôle s'applique aussitôt. Une panne de la base répond 500 : la session reste ouverte et les cookies sont gardés, à la déconnexion aussi, pour pouvoir réessayer.
 - Limite connue : pas de rotation du jeton de rafraîchissement ni de détection de réutilisation. Un jeton volé sans déconnexion sert au plus 7 jours après la connexion, durée jamais prolongée.
 - Toute requête d'écriture sur `/api` exige un en-tête `Origin` exactement égal à `APP_ORIGIN` : absent, `null` ou différent, y compris depuis un autre sous-domaine, elle reçoit 403. Aucune route `GET` ne modifie de données, sauf le retour de GitHub, protégé par `state`.
-- Débit limité par adresse IP : 300 requêtes par minute sur l'ensemble de `/api`, 20 pour la connexion, 60 pour la vérification d'un pseudo, 5 pour la suppression du compte, 10 pour l'envoi d'un projet (création et remplacement ensemble), puis 429. L'IP reste en mémoire. `TRUST_PROXY_HOPS` donne le nombre de proxys devant le serveur (0 par défaut, 1 derrière un Cloudflare Tunnel) : seule l'adresse écrite par le proxy compte.
-- Dashboard : `/login` est la seule page publique ; `/`, `/profile`, `/path`, `/skills`, `/account` et la page 404 du dashboard, affichée pour toute autre adresse, demandent une session.
+- Débit limité par adresse IP : 300 requêtes par minute sur l'ensemble de `/api`, 20 pour la connexion, 60 pour la vérification d'un pseudo, 5 pour la suppression du compte, 10 pour l'envoi d'un projet (création et remplacement ensemble), 10 pour l'envoi d'un avatar, puis 429. L'IP reste en mémoire. `TRUST_PROXY_HOPS` donne le nombre de proxys devant le serveur (0 par défaut, 1 derrière un Cloudflare Tunnel) : seule l'adresse écrite par le proxy compte.
+- Dashboard : `/login` est la seule page publique ; `/`, `/profile`, `/path`, `/skills`, `/appearance`, `/account` et la page 404 du dashboard, affichée pour toute autre adresse, demandent une session.
 - Dashboard : `/onboarding` (choix du pseudo, puis du modèle) demande une session. Sans portfolio, toute page du dashboard y mène, sauf la page du compte `/account`, et la navigation ne propose que ces deux pages ; avec un portfolio, elle n'est plus accessible et mène à `/`.
 - Sans session, une page du dashboard mène à `/login?redirect=<chemin>`, validé comme par le serveur ; `/login` y est en plus refusé, pour éviter une boucle. Après une déconnexion volontaire, l'adresse est `/login` seule.
 - Sur un 401, le dashboard renouvelle l'accès une fois puis rejoue la requête. Si la session est finie, il revient à `/login?redirect=<chemin>` avec un message ; une panne pendant le renouvellement ne déconnecte pas. Pendant une déconnexion, aucun renouvellement n'est lancé.
 - À chaque changement de page et au retour sur l'onglet, le dashboard revérifie le compte sans masquer la page ; une panne pendant cette vérification est ignorée.
 - Page du compte : elle affiche l'e-mail, l'offre et le compte GitHub lié, permet de télécharger ses données (quantité reçue affichée, sans pourcentage ; après un échec, ou 70 secondes sans rien recevoir, nouvel essai) et de supprimer le compte. La suppression se fait dans une boîte de dialogue qui liste ce qui sera effacé, propose d'abord l'export et n'active le bouton que si la confirmation est exacte. Après la suppression, le dashboard revient à `/login` avec un message final, et le bouton « retour » ne montre aucune donnée.
-- Page du profil `/profile` (avec un portfolio) : le profil, la disponibilité et les liens s'enregistrent séparément, avec les seuls champs modifiés pour le profil. Les champs français et anglais sont séparés, l'anglais étant annoncé comme facultatif quand la langue par défaut est le français. Les longueurs sont affichées et vérifiées avant l'envoi, les refus du serveur apparaissent sur leur champ, et après une panne la saisie reste en place. Les liens s'ajoutent, se suppriment et se réordonnent avec des boutons, et seules les adresses `https` sont acceptées. Quitter la page, fermer l'onglet ou se déconnecter avec des modifications non enregistrées demande confirmation ; une session finie redirige sans attendre. Sur un portfolio publié, la page rappelle que chaque enregistrement change le site tout de suite.
+- Page du profil `/profile` (avec un portfolio) : l'avatar vient en premier. L'image choisie est prévisualisée, recadrée au carré, puis envoyée avec « Enregistrer » ou abandonnée avec « Annuler » ; un fichier vide, de plus de 10 Mio ou que le navigateur ne sait pas afficher n'est pas envoyé. Le retrait demande confirmation. Le profil, la disponibilité et les liens s'enregistrent séparément, avec les seuls champs modifiés pour le profil. Les champs français et anglais sont séparés, l'anglais étant annoncé comme facultatif quand la langue par défaut est le français. Les longueurs sont affichées et vérifiées avant l'envoi, les refus du serveur apparaissent sur leur champ, et après une panne la saisie reste en place. Les liens s'ajoutent, se suppriment et se réordonnent avec des boutons, et seules les adresses `https` sont acceptées. Quitter la page, fermer l'onglet ou se déconnecter avec des modifications non enregistrées demande confirmation ; une session finie redirige sans attendre. Sur un portfolio publié, la page rappelle que chaque enregistrement change le site tout de suite.
 - Page du parcours `/path` (avec un portfolio) : les étapes (formation, expérience ou objectif) s'ajoutent, se modifient dans la liste et se suppriment après confirmation. « En cours » (« Sans date de fin » pour un objectif) masque la date de fin ; les technologies se saisissent une par ligne. Les dates incomplètes ou incohérentes, les longueurs et la limite d'étapes sont signalées sur la saisie, qui reste en place. Les boutons « Monter » et « Descendre » enregistrent l'ordre tout de suite, à la souris comme au clavier, et l'annoncent aux lecteurs d'écran ; en cas d'échec, l'ordre précédent revient avec un message. Un élément déjà supprimé ailleurs met la liste à jour, sans erreur bloquante.
 - Page des compétences `/skills` (avec un portfolio) : les compétences sont groupées par catégorie, comme sur le site, avec les mêmes comportements que la page du parcours. Une compétence se déplace dans sa catégorie, et une catégorie se déplace en entier ; l'ordre envoyé est celui des catégories mises bout à bout. Un doublon dans une catégorie est signalé sur le nom.
+- Page « Apparence et publication » `/appearance` (avec un portfolio), « Apparence » dans la navigation : la page relit le portfolio avant d'afficher quoi que ce soit, puis réunit la publication, les réglages et l'aperçu sur un seul écran.
+  - Réglages : modèle, mode, polices, couleurs claires et sombres, pages masquées et achievements (désactivés par défaut, avec ce qu'en verra un recruteur). `config` ne contient que les écarts au modèle : ce qui n'est pas touché suit le modèle, et changer de modèle puis revenir ne perd rien. « Revenir aux valeurs du modèle » retire le mode, les couleurs et les polices, pas les pages ni les achievements. Rien n'est envoyé avant l'enregistrement ; un code couleur invalide l'empêche et reçoit le focus.
+  - Contraste : un avertissement, qui n'empêche jamais d'enregistrer, nomme chaque paire sous 4,5:1 (WCAG 2) : texte, texte secondaire et accent sur le fond et sur le fond des cartes. Une paire dont les deux couleurs ont les valeurs par défaut du modèle actuel n'est pas signalée, l'étudiant n'ayant choisi ni l'une ni l'autre ; dès que l'une des deux diffère, elle est vérifiée. Seules les palettes que le mode affiche sont vérifiées.
+  - Aperçu : le [vrai rendu](#aperçu-privé) des réglages non enregistrés, en largeur ordinateur (1280 × 800) ou mobile (390 × 844), réduit à la place disponible. Il est recréé 600 ms après le dernier changement, pas après un simple enregistrement, et suspendu tant qu'un code couleur est invalide. Expiré ou en échec, il se recharge sans perdre les réglages. L'iframe est sur l'origine des portfolios, donc sans accès au dashboard, avec `referrerpolicy="no-referrer"`, `allow="fullscreen; gamepad; autoplay"` et `sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-pointer-lock allow-popups allow-popups-to-escape-sandbox allow-downloads"` : le lecteur des projets jouables ne peut pas avoir plus de droits que la page qui le contient. Jamais `allow-top-navigation`.
+  - Publication : en brouillon, la future adresse et « Publier », indisponible tant que des réglages ne sont pas enregistrés ; ce qui manque est listé avec un lien vers `/profile`. Publié, l'adresse, « Copier mon lien » et « Dépublier » après confirmation. Suspendu : l'état est affiché, avec le motif quand l'API le donne, sans publication, dépublication ni aperçu ; les réglages restent modifiables.
 
 **Projets jouables**
 
@@ -481,7 +556,7 @@ Un projet est le code d'un inconnu. Il est isolé par le bac à sable du navigat
 
 **Quotas** : la base ne les bloque pas. Dans une transaction, verrouiller la ligne du portfolio (`SELECT … FOR UPDATE`), puis compter, puis insérer ou remplacer. Une vérification faite avant la réception d'un fichier n'est qu'un confort.
 
-**Vie privée** : pas d'IP, de user-agent ni de cookie dans les statistiques. Supprimer un compte efface ses lignes en cascade puis, une fois cette suppression validée en base, tous les fichiers S3 sous `portfolios/<id>/`. Si le stockage est en panne, le compte est supprimé quand même et l'échec est journalisé sans donnée personnelle ; les fichiers restants, qu'aucune ligne ne désigne plus, sont effacés par le [nettoyage périodique](#fichiers-jouables). Les images d'un portfolio sont servies avec `Cache-Control: no-cache` : le navigateur les revalide à chaque affichage.
+**Vie privée** : pas d'IP, de user-agent ni de cookie dans les statistiques. Les signalements gardent une copie du pseudo, de l'adresse et du titre du projet signalé ; ils survivent à la suppression de leur cible et sont [effacés 30 jours après leur traitement](#signalements). Supprimer un compte efface ses autres lignes en cascade puis, une fois cette suppression validée en base, tous les fichiers S3 sous `portfolios/<id>/`. Si le stockage est en panne, le compte est supprimé quand même et l'échec est journalisé sans donnée personnelle ; les fichiers restants, qu'aucune ligne ne désigne plus, sont effacés par le [nettoyage périodique](#fichiers-jouables). Les images d'un portfolio sont servies avec `Cache-Control: no-cache` : le navigateur les revalide à chaque affichage.
 
 ## Schéma de base
 

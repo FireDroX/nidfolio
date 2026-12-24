@@ -38,6 +38,7 @@ const PROFILE: Profile = {
   defaultLocale: 'fr',
   availability: null,
   links: [],
+  hasAvatar: false,
 }
 
 const TWO_LINKS: Profile['links'] = [
@@ -114,6 +115,7 @@ describe('ProfilePage loading', () => {
       texts.layout.profile,
       texts.layout.path,
       texts.layout.skills,
+      texts.layout.appearance,
       texts.layout.account,
     ])
 
