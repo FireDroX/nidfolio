@@ -40,6 +40,29 @@ Les pseudos réservés sont refusés dans le code : `admin`, `api`, `app`, `asse
 
 **404** : elle propose « Retour à l'accueil » (`/?lang=<langue>`). Sous un portfolio publié, « Voir ce portfolio » (`/<pseudo>?lang=<langue>`) vient en premier, que les achievements soient activés ou non ; jamais dans un aperçu. Un pseudo inconnu, réservé ou invalide, un brouillon et un portfolio suspendu répondent exactement la même chose : statut, en-têtes et contenu, où ni le pseudo ni l'adresse demandés ne sont écrits. Une erreur 5xx ne propose aucun lien.
 
+## Images de partage
+
+Chaque page d'un portfolio annonce aux réseaux sociaux et aux messageries une image JPEG de 1200 × 630, avec les balises Open Graph et Twitter écrites par `platform/head` : adresse absolue, dimensions et texte alternatif dans la langue de la page. Les adresses sont toujours les adresses publiques, dans un aperçu aussi.
+
+| URL | Contenu de l'image | Annoncée par |
+|---|---|---|
+| `/assets/portfolios/<pseudo>/share.jpg` | nom, accroche, avatar en rond | toutes les pages, sauf celles des projets |
+| `/assets/portfolios/<pseudo>/projects/<slug>/share.jpg` | nom du projet, description, auteur, vignette | la page du projet |
+
+`?lang=en` demande l'autre langue, comme pour les pages. Le paramètre `v` change avec l'image ; le serveur l'ignore.
+
+**Apparence.** Couleurs et polices viennent du modèle et des réglages enregistrés du portfolio, jamais de `?template=`. En mode `auto`, la palette sombre est utilisée. Le pied de l'image donne l'auteur (projet seulement) et l'adresse `<hôte du site>/<pseudo>`. Sans avatar ni vignette, le texte prend toute la largeur.
+
+**Texte.** Le serveur écrit l'image en SVG puis la convertit avec `sharp`. Le SVG ne contient aucun `<text>` : le texte est transformé en tracés avec les polices de la plateforme, jamais celles du système, pour un rendu identique partout. Aucune saisie n'entre dans le balisage et aucune ressource externe n'est chargée. La police choisie est complétée par Inter ; un caractère absent de ces polices est remplacé par sa lettre sans accent, sinon retiré (emoji, chinois, japonais, arabe et caractères invisibles compris). Un nom sans lettre ni chiffre affichable est remplacé par le pseudo, ou par le slug du projet. Le texte trop long est coupé avec `…` : 3 lignes au plus pour le nom et pour l'accroche ou la description, 1 pour l'auteur et l'adresse.
+
+**Image source.** L'avatar ou la vignette vient du stockage (10 Mio et 25 millions de pixels au plus, 10 secondes au plus), avec les mêmes contrôles que les envois. Absente ou illisible, l'image de partage est faite sans elle et un avertissement est journalisé, sans la clé du fichier.
+
+**Cache.** Les images sont gardées en mémoire, 32 Mio au plus. Leur version est calculée à partir de ce qui est dessiné : contenu, couleurs, polices, langue et fichier source. Des demandes simultanées ne la génèrent qu'une fois, et un échec n'est jamais gardé. Les réponses portent `Cache-Control: no-cache` et cette version en `ETag` : la visibilité est vérifiée à chaque requête, et une version déjà connue reçoit 304 sans génération. Les réseaux sociaux gardent leur propre copie, hors de notre contrôle.
+
+**Charge.** Une seule génération à la fois par processus, 20 au plus attendent leur tour ; au-delà, 503. Cette file est distincte de celle des envois d'images.
+
+**404 et pannes.** Brouillon, portfolio suspendu, pseudo inconnu, projet masqué ou inconnu, page `projects` masquée : la même 404, comme pour les pages. Afficher une page ne génère jamais l'image : elle s'affiche même quand la génération échoue, et l'erreur de l'image (500 ou 503) est journalisée.
+
 ## Architecture
 
 - `backend/` : NestJS + TypeORM + MariaDB 11, conventions de NestWiki. API sous `/api`, et rendu des portfolios.
@@ -401,7 +424,7 @@ Tout modèle reçoit exactement ces données, déjà traduites dans la langue af
 | `locale`, `locales` | langue affichée ; langues disponibles : `code`, `label`, `url`, `canonical_url`, `current` |
 | `t` | textes de l'interface (« Voir mes projets »…) |
 | `nav` | pages visibles : `key`, `label`, `url`, `current` |
-| `page` | `key` (`home`, `about`, `projects`, `project`, `contact` ou `achievements`), `title`, `description`, `canonical_url`, `image_url` |
+| `page` | `key` (`home`, `about`, `projects`, `project`, `contact` ou `achievements`), `title`, `description`, `canonical_url`, `image_url`, `image_width`, `image_height`, `image_alt` ([image de partage](#images-de-partage)) |
 | `profile` | `name`, `headline`, `bio`, `about`, `avatar_url`, `location`, `email` |
 | `availability` | `null`, ou `looking_for`, `label`, `type_label`, `from`, `from_label`, `duration_months`, `duration_label` |
 | `links` | `kind`, `label`, `url`, `display_url`, `icon` |

@@ -101,10 +101,12 @@ export class LandingPageService {
     locale: Locale,
   ): Promise<LandingExample | null> {
     const portfolio = await this.portfolios.getPublished(username);
+    const config = parsePortfolioConfig(portfolio.config);
     const context = SiteContextMapper.toContext({
       ...(await this.pages.load(portfolio)),
       portfolio,
-      config: parsePortfolioConfig(portfolio.config),
+      config,
+      theme: this.pages.readTheme(portfolio.template.slug, config),
       pageKey: 'home',
       projectSlug: null,
       requestedLocale: locale,

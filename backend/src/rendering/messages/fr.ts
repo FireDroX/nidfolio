@@ -42,6 +42,9 @@ export const FR: Messages = {
   footer_contact: 'Contact',
   footer_navigation: 'Navigation',
   made_with: (appName) => `Portfolio créé avec ${appName}`,
+  share_alt_portfolio: (name, headline) =>
+    ['Portfolio de ' + name, headline].filter(Boolean).join(' : '),
+  share_alt_project: (project, author) => `Projet ${project}, par ${author}`,
   player_reload: 'Relancer le projet',
   player_fullscreen: 'Plein écran',
   player_phone: 'Largeur d’un téléphone',

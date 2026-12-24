@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ImagesModule } from '../images/images.module.js';
 import { PortfoliosModule } from '../portfolios/portfolios.module.js';
 import { PreviewsModule } from '../previews/previews.module.js';
 import { ProjectsModule } from '../projects/projects.module.js';
@@ -6,6 +7,7 @@ import { StorageModule } from '../storage/storage.module.js';
 import { TemplatesModule } from '../templates/templates.module.js';
 import { LandingPageService } from './services/landing-page.service.js';
 import { LiquidRendererService } from './services/liquid-renderer.service.js';
+import { ShareImagesService } from './services/share-images.service.js';
 import { SiteAssetsService } from './services/site-assets.service.js';
 import { SiteImagesService } from './services/site-images.service.js';
 import { SitePagesService } from './services/site-pages.service.js';
@@ -16,6 +18,7 @@ import { SiteController } from './site.controller.js';
 
 @Module({
   imports: [
+    ImagesModule,
     PortfoliosModule,
     PreviewsModule,
     ProjectsModule,
@@ -31,6 +34,7 @@ import { SiteController } from './site.controller.js';
   providers: [
     LandingPageService,
     LiquidRendererService,
+    ShareImagesService,
     SiteAssetsService,
     SiteImagesService,
     SitePagesService,

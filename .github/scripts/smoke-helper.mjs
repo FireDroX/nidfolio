@@ -143,6 +143,16 @@ const [command, ...args] = process.argv.slice(2);
 
 if (command === 'free-port') {
   console.log(await freePort());
+} else if (command === 'compare-images') {
+  const { compareImages } =
+    await import('../../backend/test/support/compare-images.ts');
+  const { matches, differentShare, meanDifference } = await compareImages(
+    ...args,
+  );
+  console.log(
+    `${(differentShare * 100).toFixed(3)}% of the pixels differ, mean difference ${meanDifference.toFixed(3)}`,
+  );
+  process.exitCode = matches ? 0 : 1;
 } else if (command === 'graceful-stop') {
   try {
     await gracefulStop(...args);
@@ -151,6 +161,8 @@ if (command === 'free-port') {
     process.exit(1);
   }
 } else {
-  console.error('usage: smoke-helper.mjs free-port|graceful-stop');
+  console.error(
+    'usage: smoke-helper.mjs free-port|compare-images|graceful-stop',
+  );
   process.exit(2);
 }

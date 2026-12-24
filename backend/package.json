@@ -1,6 +1,6 @@
 {
   "name": "backend",
-  "version": "0.2.23",
+  "version": "0.2.24",
   "description": "API and portfolio rendering: NestJS, TypeORM (MariaDB), LiquidJS and object storage.",
   "private": true,
   "license": "UNLICENSED",
@@ -34,6 +34,7 @@
     "busboy": "^1.6.0",
     "cookie-parser": "^1.4.7",
     "dotenv": "^18.0.10",
+    "fontkit": "^3.1.1",
     "helmet": "^9.0.0",
     "liquidjs": "^10.31.1",
     "mime-types": "^3.0.2",
