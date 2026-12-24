@@ -2,6 +2,14 @@
 
 Versions follow `0.<n>.<ticket>`: one patch version per Jira ticket.
 
+## 0.2.19 — 2026-12-24
+
+- Production Docker images: one for the server and one for the dashboard, built and tested on every change, and published to the GitHub container registry from `main` with the version and the commit.
+- The server image applies the database migrations when it starts. If one fails, or if a required variable is missing, it stops with a clear error and serves nothing. The variables are listed in the README, section "Docker images".
+- ⚠️ The server now refuses to start without `DB_HOST`, `DB_USERNAME`, `DB_DATABASE`, `MINIO_ENDPOINT`, `MINIO_ACCESS_KEY` and `MINIO_BUCKET`, and with an invalid port number. Check your `.env` against `.env.example`.
+- Stopping the server lets the requests in progress finish before it exits.
+- ⚠️ Before the first publication, set the repository variables `APP_NAME` and `SITE_ORIGIN`: they are built into the dashboard image.
+
 ## 0.2.18 — 2026-12-24
 
 - The product now has a home page, in French and in English, that explains what you get and takes you to sign-in. It works without JavaScript, on a phone, in light and dark.

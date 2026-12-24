@@ -4,6 +4,7 @@ import { createReadStream, type ReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import type { Readable } from 'node:stream';
 import { Client } from 'minio';
+import { StorageCheckFailedException } from '../../common/exceptions/storage/storage-check-failed.exception.js';
 import { StorageObjectNotFoundException } from '../../common/exceptions/storage/storage-object-not-found.exception.js';
 import { StorageUnavailableException } from '../../common/exceptions/storage/storage-unavailable.exception.js';
 import {
@@ -22,9 +23,13 @@ export class MinioStorageService implements StorageService, OnModuleInit {
   ) {}
 
   async onModuleInit(): Promise<void> {
-    if (!(await this.client.bucketExists(this.bucket))) {
-      await this.client.makeBucket(this.bucket);
-      this.logger.log(`Bucket "${this.bucket}" created`);
+    try {
+      if (!(await this.client.bucketExists(this.bucket))) {
+        await this.client.makeBucket(this.bucket);
+        this.logger.log(`Bucket "${this.bucket}" created`);
+      }
+    } catch (error) {
+      throw new StorageCheckFailedException(error);
     }
   }
 

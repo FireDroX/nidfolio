@@ -71,3 +71,87 @@ jobs:
       - name: Wait for MariaDB and object storage
         run: .github/scripts/test-services.sh wait
       - run: pnpm run test:e2e
+
+  images:
+    name: production images (build, smoke test)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build the images
+        env:
+          REPOSITORY_APP_NAME: ${{ vars.APP_NAME }}
+          REPOSITORY_SITE_ORIGIN: ${{ vars.SITE_ORIGIN }}
+          PUBLISHING: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          REVISION: ${{ github.sha }}
+          SOURCE: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          if [ "$PUBLISHING" = true ]; then
+            for name in APP_NAME SITE_ORIGIN; do
+              variable="REPOSITORY_$name"
+              if [ -z "${!variable}" ]; then
+                echo "::error::Set the repository variable $name before publishing the images"
+                exit 1
+              fi
+            done
+          fi
+          export APP_NAME="${REPOSITORY_APP_NAME:-$APP_NAME}"
+          export SITE_ORIGIN="${REPOSITORY_SITE_ORIGIN:-$SITE_ORIGIN}"
+          version="$(node -p "require('./package.json').version")"
+          labels=(
+            --label "org.opencontainers.image.source=$SOURCE"
+            --label "org.opencontainers.image.revision=$REVISION"
+            --label "org.opencontainers.image.version=$version"
+          )
+          docker build -f backend/Dockerfile "${labels[@]}" -t nidfolio-backend:ci .
+          docker build -f frontend/Dockerfile "${labels[@]}" \
+            --build-arg APP_NAME --build-arg SITE_ORIGIN -t nidfolio-frontend:ci .
+      - name: Smoke test the images
+        run: .github/scripts/smoke-images.sh nidfolio-backend:ci nidfolio-frontend:ci
+      - name: Export the tested images
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: bash
+        run: docker save nidfolio-backend:ci nidfolio-frontend:ci | gzip > "$RUNNER_TEMP/images.tar.gz"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          name: images
+          path: ${{ runner.temp }}/images.tar.gz
+          retention-days: 1
+          compression-level: 0
+          overwrite: true
+          if-no-files-found: error
+
+  publish:
+    name: publish the images to GHCR
+    needs: [checks, e2e, images]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: images
+          path: ${{ runner.temp }}
+      - name: Load the tested images
+        run: docker load -i "$RUNNER_TEMP/images.tar.gz"
+      - name: Log in to the Container registry
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$REGISTRY_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Publish the tested images
+        run: .github/scripts/publish-images.sh nidfolio-backend:ci nidfolio-frontend:ci
