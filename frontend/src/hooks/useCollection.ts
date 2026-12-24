@@ -4,13 +4,15 @@ import { ApiError, asApiError } from '#api/client'
 import { apiErrorText } from '#lib/api-error-text'
 import { texts } from '../texts'
 
-interface CollectionApi<T, Input, Patch> {
+type Id = string | number
+
+interface CollectionApi<T extends { id: Id }, Input, Patch> {
   list: (signal?: AbortSignal) => Promise<T[]>
   create: (input: Input) => Promise<T>
-  update: (id: number, patch: Patch) => Promise<T>
-  remove: (id: number) => Promise<void>
-  reorder: (ids: number[]) => Promise<T[]>
-  max: number
+  update: (id: T['id'], patch: Patch) => Promise<T>
+  remove: (id: T['id']) => Promise<void>
+  reorder: (ids: T['id'][]) => Promise<T[]>
+  max: number | ((signal?: AbortSignal) => Promise<number | null>)
   orderField: string
 }
 
@@ -30,35 +32,44 @@ export class LimitReachedError extends ApiError {
   }
 }
 
-const idsOf = (items: { id: number }[]) => items.map((item) => item.id)
+const idsOf = <T extends { id: Id }>(items: T[]): T['id'][] => items.map((item) => item.id)
 
-function sortLike<T extends { id: number }>(items: T[], ids: number[]) {
+function sortLike<T extends { id: Id }>(items: T[], ids: T['id'][]) {
   const rank = ({ id }: T) => (ids.includes(id) ? ids.indexOf(id) : ids.length)
   return [...items].sort((first, second) => rank(first) - rank(second))
 }
 
+const load = <T extends { id: Id }, Input, Patch>(
+  { list, max }: CollectionApi<T, Input, Patch>,
+  signal?: AbortSignal,
+) => Promise.all([list(signal), typeof max === 'number' ? max : max(signal)])
+
 const isGone = (error: unknown) => asApiError(error).status === 404
 
-export function useCollection<T extends { id: number }, Input, Patch>(
+export function useCollection<T extends { id: Id }, Input, Patch>(
   api: CollectionApi<T, Input, Patch>,
 ) {
   const [state, setState] = useState<CollectionState>({ status: 'loading' })
   const [items, setItems] = useState<T[]>([])
+  const [max, setMax] = useState<number | null>(null)
+  const [overrides, setOverrides] = useState<ReadonlyMap<T['id'], Partial<T>>>(new Map())
   const [notice, setNotice] = useState<CollectionNotice>()
   const [attempt, setAttempt] = useState(0)
   const latest = useRef<T[]>([])
-  const confirmed = useRef<number[]>([])
+  const confirmed = useRef<T['id'][]>([])
+  const pending = useRef(overrides)
   const queue = useRef<Promise<unknown>>(Promise.resolve())
   const orderQueued = useRef(false)
 
   useEffect(() => {
     const controller = new AbortController()
-    api.list(controller.signal).then(
-      (list) => {
+    load(api, controller.signal).then(
+      ([list, limit]) => {
         if (!controller.signal.aborted) {
           latest.current = list
           confirmed.current = idsOf(list)
           setItems(list)
+          setMax(limit)
           setState({ status: 'ready' })
         }
       },
@@ -94,19 +105,39 @@ export function useCollection<T extends { id: number }, Input, Patch>(
   }
 
   const reload = async () => {
-    const list = await api.list()
+    const [list, limit] = await load(api)
     const unsent = orderQueued.current ? idsOf(latest.current) : undefined
     confirmed.current = idsOf(list)
+    setMax(limit)
     commit(unsent ? sortLike(list, unsent) : list)
-    return list
+    return { list, limit }
   }
 
-  const drop = (id: number) => {
+  const override = (id: T['id'], patch: Partial<T>) => {
+    const next = new Map(pending.current)
+    if (Object.keys(patch).length > 0) {
+      next.set(id, patch)
+    } else {
+      next.delete(id)
+    }
+    pending.current = next
+    setOverrides(next)
+  }
+
+  const release = (id: T['id'], key: keyof T) => {
+    const rest = { ...pending.current.get(id) } as Partial<T>
+    delete rest[key]
+    override(id, rest)
+  }
+
+  const isPending = (id: T['id'], key: keyof T) => key in (pending.current.get(id) ?? {})
+
+  const drop = (id: T['id']) => {
     confirmed.current = confirmed.current.filter((other) => other !== id)
     commit(latest.current.filter((item) => item.id !== id))
   }
 
-  const forget = async (id: number) => {
+  const forget = async (id: T['id']) => {
     await reload().catch(() => drop(id))
     setNotice({ role: 'status', message: texts.collection.gone })
   }
@@ -139,7 +170,7 @@ export function useCollection<T extends { id: number }, Input, Patch>(
 
   const reorder = (next: T[], onRollback: () => void) => {
     setNotice(undefined)
-    commit(next)
+    commit(sortLike(latest.current, idsOf(next)))
     if (!orderQueued.current) {
       orderQueued.current = true
       void enqueue(() => sendOrder(onRollback))
@@ -157,17 +188,21 @@ export function useCollection<T extends { id: number }, Input, Patch>(
       } catch (error) {
         const failure = asApiError(error)
         if (failure.status === 400 && failure.field === undefined) {
-          const list = await reload().catch(() => undefined)
-          if (list && list.length >= api.max) {
+          const loaded = await reload().catch(() => undefined)
+          if (loaded && loaded.limit !== null && loaded.list.length >= loaded.limit) {
             throw new LimitReachedError()
           }
+        }
+        if (failure.status === 409 && failure.field === undefined) {
+          await reload().catch(() => undefined)
+          throw new LimitReachedError()
         }
         throw failure
       }
     })
   }
 
-  const update = (id: number, patch: Patch) => {
+  const update = (id: T['id'], patch: Patch) => {
     setNotice(undefined)
     return enqueue(async () => {
       try {
@@ -183,7 +218,34 @@ export function useCollection<T extends { id: number }, Input, Patch>(
     })
   }
 
-  const remove = (id: number, name: string) => {
+  const toggle = (
+    id: T['id'],
+    patch: Patch & Partial<T>,
+    describeFailure: (reason: string) => string,
+  ) => {
+    const key = Object.keys(patch)[0] as keyof T
+    if (isPending(id, key)) {
+      return
+    }
+    setNotice(undefined)
+    override(id, { ...pending.current.get(id), ...patch })
+    void enqueue(async () => {
+      try {
+        const saved = await api.update(id, patch)
+        commit(latest.current.map((item) => (item.id === id ? saved : item)))
+      } catch (error) {
+        const failure = asApiError(error)
+        if (isGone(failure)) {
+          await forget(id)
+        } else {
+          setNotice({ role: 'alert', message: describeFailure(apiErrorText(failure)) })
+        }
+      }
+      release(id, key)
+    })
+  }
+
+  const remove = (id: T['id'], name: string) => {
     setNotice(undefined)
     return enqueue(async () => {
       try {
@@ -202,9 +264,25 @@ export function useCollection<T extends { id: number }, Input, Patch>(
     })
   }
 
-  return { state, retry, items, notice, max: api.max, create, update, remove, reorder }
+  const shown = items.map((item) =>
+    overrides.has(item.id) ? { ...item, ...overrides.get(item.id) } : item,
+  )
+
+  return {
+    state,
+    retry,
+    items: shown,
+    notice,
+    max,
+    create,
+    update,
+    toggle,
+    isPending,
+    remove,
+    reorder,
+  }
 }
 
-export type Collection<T extends { id: number }, Input, Patch> = ReturnType<
+export type Collection<T extends { id: Id }, Input, Patch> = ReturnType<
   typeof useCollection<T, Input, Patch>
 >

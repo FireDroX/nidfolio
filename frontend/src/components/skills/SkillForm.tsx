@@ -1,5 +1,11 @@
 import { useId } from 'react'
-import { SKILL_CATEGORY_MAX, SKILL_NAME_MAX, type Skill, type SkillInput } from '#api/skills'
+import {
+  SKILL_CATEGORY_MAX,
+  SKILL_NAME_MAX,
+  SKILLS_MAX,
+  type Skill,
+  type SkillInput,
+} from '#api/skills'
 import type { ItemFormProps } from '#components/form/CollectionList'
 import { EditSection } from '#components/form/EditSection'
 import { Field } from '#components/form/Field'
@@ -81,7 +87,7 @@ export function SkillForm({
       return field === 'category' ? { category: texts.form.refused } : undefined
     },
     describeFailure: (error) =>
-      error instanceof LimitReachedError ? labels.limitReached(collection.max) : undefined,
+      error instanceof LimitReachedError ? labels.limitReached(SKILLS_MAX) : undefined,
     frozenWhileSaving: true,
     save: async (draft, saved) => {
       const skill = item

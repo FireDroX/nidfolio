@@ -1,12 +1,19 @@
 # Changelog
 
-Versions follow `0.<n>.<ticket>`: one patch version per Jira ticket.
+Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
-## 0.2.24 — 2026-12-24
+## 0.4.1 — 2026-12-24
 
 - Security: the server no longer copies database queries, the values they contain or internal error details into its logs when a portfolio page, a 404 page or a playable project cannot be served. Only a short error code or type is kept.
 - Security: the logs of the dashboard no longer contain what follows the `?` of an address, such as the codes used to sign in with GitHub, nor the address of the previous page.
 - The logs of the dashboard no longer show nginx's error messages for individual requests: a server that does not answer appears as a 502 or 504 in the access log.
+
+## 0.4.0 — 2026-12-24
+
+- Dashboard: a new Projects page to add a project that is already online, with its description in French and English, technologies, type, contributors, repository and demo, then edit or delete it.
+- Dashboard: it shows how many projects your plan allows and how many you have. Once the limit is reached, adding is disabled with an explanation.
+- Dashboard: change the order of your projects, publish or hide each one, and feature it on your home page, directly from the list.
+- Dashboard: open the public page of a published project, or its preview while your portfolio is a draft. Changing the page address of a published project warns you that the old link will stop working.
 
 ## 0.2.23 — 2026-12-24
 
