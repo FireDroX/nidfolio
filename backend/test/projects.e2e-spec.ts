@@ -19,6 +19,7 @@ import { openTestStorage } from './support/test-storage.js';
 const APP = 'http://app.localhost:5173';
 const PROJECTS = '/api/portfolio/projects';
 const ORDER = `${PROJECTS}/order`;
+const QUOTA = `${PROJECTS}/quota`;
 const PARALLEL = 10;
 const ROUNDS = 5;
 const PLATFORM_SCRIPT =
@@ -199,6 +200,7 @@ describe('the projects of an account', () => {
 
   const routes = [
     ['get', PROJECTS],
+    ['get', QUOTA],
     ['get', `${PROJECTS}/abcdefgh12345678`],
     ['post', PROJECTS],
     ['patch', `${PROJECTS}/abcdefgh12345678`],
@@ -483,6 +485,15 @@ describe('the projects of an account', () => {
   });
 
   describe('plan limit', () => {
+    it('is told to the account, as its plan sets it', async () => {
+      const account = await createAccount();
+      for (const maxProjects of [5, 2, null]) {
+        await limitFreePlan(maxProjects);
+        const response = await api('get', QUOTA, account).expect(200);
+        expect(response.body).toStrictEqual({ maxProjects });
+      }
+    });
+
     it('counts hidden projects and frees a place on deletion', async () => {
       const account = await createAccount();
       const projects = await addNamed(account, 'a', 'b', 'c', 'd');

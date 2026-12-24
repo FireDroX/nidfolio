@@ -24,8 +24,8 @@ export function unpublish(): Promise<Portfolio> {
 }
 
 export function createPreview(
-  settings: AppearanceSettings,
-  signal: AbortSignal,
+  settings?: AppearanceSettings,
+  signal?: AbortSignal,
 ): Promise<Preview> {
   return apiRequest<Preview>('/api/portfolio/preview', {
     method: 'POST',

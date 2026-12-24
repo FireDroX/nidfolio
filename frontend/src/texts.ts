@@ -1,3 +1,13 @@
+const technologies = {
+  label: 'Technologies',
+  hint: 'Une par ligne, 20 au plus, de 40 caractères chacune au plus.',
+  tooMany: (max: number, count: number) =>
+    `${max} technologies au plus : retirez-en ${count - max}.`,
+  tooLong: (technology: string, max: number) => `« ${technology} » dépasse ${max} caractères.`,
+}
+
+const projectCount = (count: number) => `${count} ${count > 1 ? 'projets' : 'projet'}`
+
 export const texts = {
   pageTitle: (page: string, appName: string) => `${page} · ${appName}`,
   common: {
@@ -11,6 +21,7 @@ export const texts = {
     profile: 'Profil',
     path: 'Parcours',
     skills: 'Compétences',
+    projects: 'Projets',
     appearance: 'Apparence',
     account: 'Mon compte',
     onboarding: 'Créer mon portfolio',
@@ -143,6 +154,14 @@ export const texts = {
     notSaved:
       'Vos modifications n’ont pas été enregistrées. Elles sont toujours dans le formulaire.',
     refused: 'Le serveur refuse cette valeur. Vérifiez ce champ.',
+    addressErrors: {
+      empty: 'Saisissez une adresse.',
+      incomplete: 'Cette adresse est incomplète : elle doit commencer par https://.',
+      insecure:
+        'Seules les adresses https sont acceptées, car la connexion y est chiffrée. Vérifiez que le site existe en https.',
+      credentials:
+        'Retirez le nom d’utilisateur ou le mot de passe de l’adresse : elle est publique.',
+    },
   },
   list: {
     up: 'Monter',
@@ -211,12 +230,10 @@ export const texts = {
     storedEndBeforeStart: (ongoing: string) =>
       `Une date de fin antérieure à ce début a été enregistrée ailleurs. Décochez « ${ongoing} » pour la remplacer.`,
     description: 'Description',
-    stack: 'Technologies',
-    stackHint: 'Une par ligne, 20 au plus, de 40 caractères chacune au plus.',
-    tooManyTechnologies: (max: number, count: number) =>
-      `${max} technologies au plus : retirez-en ${count - max}.`,
-    technologyTooLong: (technology: string, max: number) =>
-      `« ${technology} » dépasse ${max} caractères.`,
+    stack: technologies.label,
+    stackHint: technologies.hint,
+    tooManyTechnologies: technologies.tooMany,
+    technologyTooLong: technologies.tooLong,
     period: {
       range: (start: string, end: string) => `${start} – ${end}`,
       since: (start: string) => `depuis ${start}`,
@@ -243,6 +260,78 @@ export const texts = {
     required: 'Obligatoire.',
     nameRequired: 'Saisissez le nom de la compétence.',
     duplicate: 'Cette compétence existe déjà dans cette catégorie.',
+  },
+  projects: {
+    title: 'Projets',
+    intro:
+      'Vos projets, dans l’ordre où votre portfolio les présente. Chaque changement d’ordre, de publication ou de mise en avant est enregistré tout de suite.',
+    add: 'Ajouter un projet',
+    quota: (count: number, max: number) => `${projectCount(count)} sur ${max}`,
+    count: projectCount,
+    full: (quota: string) =>
+      `${quota}. Limite de votre offre atteinte, projets masqués compris : supprimez un projet pour en ajouter un autre.`,
+    empty: 'Aucun projet pour le moment.',
+    example:
+      'Vous pouvez ajouter un projet déjà en ligne : il vous faut son nom et l’adresse https de sa démo.',
+    newHeading: 'Nouveau projet',
+    editHeading: (name: string) => `Modifier : ${name}`,
+    limitReached:
+      'La limite de projets de votre offre est atteinte : celui-ci n’a pas été ajouté. Votre saisie reste dans le formulaire.',
+    required: 'Obligatoire.',
+    name: 'Nom',
+    nameRequired: 'Saisissez le nom du projet.',
+    address: 'Adresse de la page',
+    addressHint:
+      'Lettres minuscules sans accent, chiffres et traits d’union, sauf au début et à la fin.',
+    addressFromName: 'Laissez vide pour la créer à partir du nom.',
+    addressPreview: 'Adresse complète :',
+    slugRequired: 'Saisissez l’adresse de la page.',
+    slugFormat:
+      'Utilisez seulement des lettres minuscules sans accent, des chiffres et des traits d’union, sauf au début et à la fin.',
+    slugTaken: 'Un autre de vos projets utilise déjà cette adresse. Saisissez-en une autre.',
+    oldLink: 'Ce projet est publié : après l’enregistrement, son ancien lien ne marchera plus.',
+    type: 'Type',
+    noType: 'Sans type',
+    types: { game: 'Jeu', webapp: 'Application web', tool: 'Outil' },
+    description: 'Description',
+    stack: technologies.label,
+    stackHint: technologies.hint,
+    tooManyTechnologies: technologies.tooMany,
+    technologyTooLong: technologies.tooLong,
+    contributors: 'Contributeurs',
+    contributorsHint: 'Une personne par ligne, 20 au plus, de 80 caractères chacune au plus.',
+    tooManyContributors: (max: number, count: number) =>
+      `${max} contributeurs au plus : retirez-en ${count - max}.`,
+    contributorTooLong: (contributor: string, max: number) =>
+      `« ${contributor} » dépasse ${max} caractères.`,
+    demo: 'Démo',
+    demoHint: 'Adresse du projet en ligne, commençant par https://.',
+    repository: 'Dépôt',
+    repositoryHint: 'Adresse du code, par exemple sur GitHub, commençant par https://.',
+    addressFormat:
+      'Écrivez l’adresse en commençant par https:// en minuscules, sans espace ni barre oblique inverse.',
+    published: 'Publié',
+    hidden: 'Masqué',
+    featured: 'Mis en avant',
+    feature: 'Mettre en avant',
+    featureHint: 'La page d’accueil montre les trois premiers projets mis en avant.',
+    publishFailed: (name: string, reason: string) =>
+      `La publication de « ${name} » n’a pas changé. ${reason}`,
+    featureFailed: (name: string, reason: string) =>
+      `La mise en avant de « ${name} » n’a pas changé. ${reason}`,
+    link: {
+      suspended: 'Votre portfolio est suspendu : la page de ce projet n’est pas visible.',
+      hidden:
+        'Projet masqué : il n’a pas de page, pas même dans l’aperçu. Publiez-le pour l’ouvrir.',
+      pageHidden: 'La page Projets est masquée sur votre portfolio.',
+      appearance: 'Changer les pages affichées',
+      open: 'Voir la page',
+      newTab: (label: string) => `${label} (nouvel onglet)`,
+      preview: 'Voir l’aperçu',
+      blocked:
+        'Votre navigateur a bloqué le nouvel onglet. Autorisez les fenêtres pour ce site, puis réessayez.',
+      failed: (reason: string) => `L’aperçu n’a pas pu s’ouvrir. ${reason}`,
+    },
   },
   appearance: {
     title: 'Apparence et publication',
@@ -439,15 +528,7 @@ export const texts = {
       labelRequired: 'Saisissez le texte à afficher.',
       address: 'Adresse',
       addressHint: 'Elle commence par https://.',
-      addressErrors: {
-        empty: 'Saisissez une adresse.',
-        incomplete: 'Cette adresse est incomplète : elle doit commencer par https://.',
-        insecure:
-          'Seules les adresses https sont acceptées, car la connexion y est chiffrée. Vérifiez que le site existe en https.',
-        credentials:
-          'Retirez le nom d’utilisateur ou le mot de passe de l’adresse : elle est publique.',
-        encodedTooLong: (max: number) => `Cette adresse dépasse ${max} caractères une fois encodée.`,
-      },
+      encodedTooLong: (max: number) => `Cette adresse dépasse ${max} caractères une fois encodée.`,
       refused: 'Le serveur refuse un des liens. Vérifiez les textes et les adresses.',
     },
   },

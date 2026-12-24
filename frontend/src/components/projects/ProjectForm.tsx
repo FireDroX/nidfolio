@@ -1,0 +1,202 @@
+import { useId } from 'react'
+import type { Locale } from '#api/profile'
+import {
+  PROJECT_DESCRIPTION_MAX,
+  PROJECT_NAME_MAX,
+  PROJECT_SLUG_MAX,
+  PROJECT_TYPES,
+  PROJECT_URL_MAX,
+  type Project,
+  type ProjectInput,
+  type ProjectPatch,
+  type ProjectType,
+} from '#api/projects'
+import type { ItemFormProps } from '#components/form/CollectionList'
+import { EditSection } from '#components/form/EditSection'
+import { Field } from '#components/form/Field'
+import { TranslatedField } from '#components/form/TranslatedField'
+import {
+  isSame,
+  mapServerError,
+  requiredAddresses,
+  toDraft,
+  toInput,
+  toPatch,
+  validate,
+  type ProjectDraft,
+} from '#components/projects/project-draft'
+import { Input } from '#components/ui/input'
+import { NativeSelect } from '#components/ui/native-select'
+import { Textarea } from '#components/ui/textarea'
+import { LimitReachedError, type Collection } from '#hooks/useCollection'
+import { useEditForm } from '#hooks/useEditForm'
+import { texts } from '../../texts'
+
+interface ProjectFormProps extends ItemFormProps<Project> {
+  collection: Collection<Project, ProjectInput, ProjectPatch>
+  portfolioUrl: string
+  defaultLocale: Locale
+  saveDescribedBy?: string
+}
+
+export function ProjectForm({
+  item,
+  collection,
+  portfolioUrl,
+  defaultLocale,
+  saveDescribedBy,
+  onSaved,
+  onCancel,
+}: ProjectFormProps) {
+  const oldLinkId = useId()
+  const labels = texts.projects
+  const required = requiredAddresses(item?.source)
+
+  const form = useEditForm<ProjectDraft>({
+    initial: () => toDraft(item),
+    isSame,
+    validate: (draft) => validate(draft, item?.source),
+    mapServerError: (field, draft, saved, status) =>
+      mapServerError(field, draft, saved, defaultLocale, status),
+    describeFailure: (error) =>
+      error instanceof LimitReachedError ? labels.limitReached : undefined,
+    frozenWhileSaving: true,
+    save: async (draft, saved) => {
+      const project = item
+        ? await collection.update(item.id, toPatch(draft, saved))
+        : await collection.create(toInput(draft))
+      onSaved(project)
+      return toDraft(project)
+    },
+  })
+  const { draft, saved, errors, change } = form
+  const movesPublishedPage = item?.published === true && draft.slug !== saved.slug
+
+  const addressField = (field: 'demoUrl' | 'repoUrl', label: string, hint: string) => (
+    <Field
+      label={label}
+      limit={{ value: draft[field].trim(), max: PROJECT_URL_MAX }}
+      hint={required[field] ? `${labels.required} ${hint}` : hint}
+      error={errors[field]}
+    >
+      {(control) => (
+        <Input
+          {...control}
+          type="url"
+          autoCapitalize="none"
+          spellCheck={false}
+          aria-required={required[field] || undefined}
+          value={draft[field]}
+          onChange={(event) => change({ ...draft, [field]: event.target.value }, field)}
+        />
+      )}
+    </Field>
+  )
+
+  const listField = (field: 'stack' | 'contributors', label: string, hint: string) => (
+    <Field label={label} hint={hint} error={errors[field]}>
+      {(control) => (
+        <Textarea
+          {...control}
+          rows={4}
+          value={draft[field]}
+          onChange={(event) => change({ ...draft, [field]: event.target.value }, field)}
+        />
+      )}
+    </Field>
+  )
+
+  return (
+    <EditSection
+      title={item ? labels.editHeading(item.name) : labels.newHeading}
+      heading={item ? 'h3' : 'h2'}
+      saveLabel={item ? texts.collection.save : texts.collection.create}
+      saveDescribedBy={saveDescribedBy}
+      form={form}
+      onCancel={onCancel}
+    >
+      <Field
+        label={labels.name}
+        limit={{ value: draft.name, max: PROJECT_NAME_MAX }}
+        hint={labels.required}
+        error={errors.name}
+      >
+        {(control) => (
+          <Input
+            {...control}
+            aria-required
+            autoComplete="off"
+            value={draft.name}
+            onChange={(event) => change({ ...draft, name: event.target.value }, 'name')}
+          />
+        )}
+      </Field>
+      <div className="flex min-w-0 flex-col gap-1">
+        <Field
+          label={labels.address}
+          limit={{ value: draft.slug, max: PROJECT_SLUG_MAX }}
+          hint={
+            <>
+              {labels.addressHint} {!item && `${labels.addressFromName} `}
+              {labels.addressPreview}{' '}
+              <span className="break-all">{`${portfolioUrl}/projects/${draft.slug || '…'}`}</span>
+            </>
+          }
+          error={errors.slug}
+        >
+          {(control) => (
+            <Input
+              {...control}
+              aria-describedby={`${control['aria-describedby']} ${oldLinkId}`}
+              aria-required={item !== undefined || undefined}
+              autoCapitalize="none"
+              autoComplete="off"
+              spellCheck={false}
+              value={draft.slug}
+              onChange={(event) => change({ ...draft, slug: event.target.value }, 'slug')}
+            />
+          )}
+        </Field>
+        <p id={oldLinkId} role="status" className="text-sm font-medium empty:sr-only">
+          {movesPublishedPage && labels.oldLink}
+        </p>
+      </div>
+      <Field label={labels.type} error={errors.type}>
+        {(control) => (
+          <NativeSelect
+            {...control}
+            value={draft.type}
+            onChange={(event) =>
+              change({ ...draft, type: event.target.value as ProjectType | '' }, 'type')
+            }
+          >
+            <option value="">{labels.noType}</option>
+            {PROJECT_TYPES.map((type) => (
+              <option key={type} value={type}>
+                {labels.types[type]}
+              </option>
+            ))}
+          </NativeSelect>
+        )}
+      </Field>
+      <TranslatedField
+        label={labels.description}
+        value={draft.description}
+        max={PROJECT_DESCRIPTION_MAX}
+        rows={5}
+        defaultLocale={defaultLocale}
+        errors={{ fr: errors['description.fr'], en: errors['description.en'] }}
+        onChange={(locale, value) =>
+          change(
+            { ...draft, description: { ...draft.description, [locale]: value } },
+            `description.${locale}`,
+          )
+        }
+      />
+      {listField('stack', labels.stack, labels.stackHint)}
+      {listField('contributors', labels.contributors, labels.contributorsHint)}
+      {addressField('demoUrl', labels.demo, labels.demoHint)}
+      {addressField('repoUrl', labels.repository, labels.repositoryHint)}
+    </EditSection>
+  )
+}

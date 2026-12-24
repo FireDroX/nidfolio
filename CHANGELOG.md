@@ -1,11 +1,19 @@
 # Changelog
 
-Versions follow `0.<n>.<ticket>`: one patch version per Jira ticket.
+Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
-## 0.2.24 — 2026-12-24
+## 0.4.3 — 2026-12-24
 
 - On the free plan, a playable project can now be 50 MB instead of 25 MB, for the ZIP archive and for the unpacked files alike. The limits of 100 MB in total and 5 projects do not change.
+- On the Pro plan, a playable project can now be 250 MB instead of 100 MB, and the limit for all your projects together goes from 2 GB to 500 MB. Files already online stay there, even above that limit, but an upload is refused if the total would be over it.
 - ⚠️ Run the database migrations when updating (the server image does it when it starts).
+
+## 0.4.0 — 2026-12-24
+
+- Dashboard: a new Projects page to add a project that is already online, with its description in French and English, technologies, type, contributors, repository and demo, then edit or delete it.
+- Dashboard: it shows how many projects your plan allows and how many you have. Once the limit is reached, adding is disabled with an explanation.
+- Dashboard: change the order of your projects, publish or hide each one, and feature it on your home page, directly from the list.
+- Dashboard: open the public page of a published project, or its preview while your portfolio is a draft. Changing the page address of a published project warns you that the old link will stop working.
 
 ## 0.2.23 — 2026-12-24
 

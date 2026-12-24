@@ -5,6 +5,7 @@ import { OrderableList } from '#components/form/OrderableList'
 import { Input } from '#components/ui/input'
 import { NativeSelect } from '#components/ui/native-select'
 import { useEditForm, type FieldErrors } from '#hooks/useEditForm'
+import { addressError } from '#lib/address-error'
 import { lengthError } from '#lib/length-error'
 import { texts } from '../../texts'
 
@@ -27,24 +28,10 @@ function isSame(draft: Row[], saved: Row[]) {
   )
 }
 
-function addressError(address: string) {
-  const errors = texts.profile.links.addressErrors
-  if (!address.trim()) {
-    return errors.empty
-  }
-  let parsed: URL
-  try {
-    parsed = new URL(address)
-  } catch {
-    return errors.incomplete
-  }
-  if (parsed.protocol !== 'https:') {
-    return errors.insecure
-  }
-  if (parsed.username || parsed.password) {
-    return errors.credentials
-  }
-  return parsed.href.length > URL_MAX ? errors.encodedTooLong(URL_MAX) : undefined
+function encodedError(address: string) {
+  return new URL(address).href.length > URL_MAX
+    ? texts.profile.links.encodedTooLong(URL_MAX)
+    : undefined
 }
 
 function validate(rows: Row[]) {
@@ -53,7 +40,7 @@ function validate(rows: Row[]) {
     const labelProblem = label.trim()
       ? lengthError(label, LABEL_MAX)
       : texts.profile.links.labelRequired
-    const urlProblem = lengthError(url, URL_MAX) ?? addressError(url)
+    const urlProblem = lengthError(url, URL_MAX) ?? addressError(url) ?? encodedError(url)
     if (labelProblem) {
       errors[`${id}.label`] = labelProblem
     }
