@@ -4,9 +4,14 @@ import { texts } from '../../texts'
 
 const roundedDown = (ratio: number) => (Math.floor(ratio * 10) / 10).toFixed(1).replace('.', ',')
 
-export function ContrastWarnings({ theme }: { theme: TemplateDefaults }) {
+interface ContrastWarningsProps {
+  theme: TemplateDefaults
+  defaults: TemplateDefaults
+}
+
+export function ContrastWarnings({ theme, defaults }: ContrastWarningsProps) {
   const { contrast, colors } = texts.appearance
-  const warnings = findLowContrasts(theme.colors, theme.mode)
+  const warnings = findLowContrasts(theme.colors, theme.mode, defaults.colors)
 
   return (
     <div aria-live="polite" className="text-sm empty:sr-only">

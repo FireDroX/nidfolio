@@ -336,6 +336,7 @@ export const texts = {
       confirmUnpublish: 'Dépublier le portfolio',
       suspended:
         'Votre portfolio est suspendu : personne ne peut le voir et il ne peut pas être publié.',
+      suspensionReason: 'Motif :',
     },
   },
   leave: {

@@ -41,6 +41,7 @@ export function PublicationSection({ unsaved }: { unsaved: boolean }) {
     return null
   }
   const { status, url } = portfolio
+  const suspensionReason = portfolio.suspensionReason?.trim()
 
   const run = async (next: Action, request: () => Promise<Portfolio>) => {
     if (sending.current) {
@@ -96,7 +97,17 @@ export function PublicationSection({ unsaved }: { unsaved: boolean }) {
       <h2 ref={heading} id={headingId} tabIndex={-1} className="text-lg font-semibold">
         {labels.heading}
       </h2>
-      {status === 'suspended' && <p>{labels.suspended}</p>}
+      {status === 'suspended' && (
+        <>
+          <p>{labels.suspended}</p>
+          {suspensionReason && (
+            <p>
+              {labels.suspensionReason}{' '}
+              <span className="whitespace-pre-wrap wrap-anywhere">{suspensionReason}</span>
+            </p>
+          )}
+        </>
+      )}
       {status === 'draft' && (
         <>
           <p>{labels.draft}</p>

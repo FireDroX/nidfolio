@@ -39,6 +39,7 @@ export interface Template {
 export interface Portfolio {
   username: string
   status: 'draft' | 'published' | 'suspended'
+  suspensionReason?: string | null
   displayName: string
   headline: Partial<Record<string, string>>
   defaultLocale: string

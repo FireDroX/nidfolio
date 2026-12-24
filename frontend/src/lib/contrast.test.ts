@@ -9,6 +9,7 @@ const themes = import.meta.glob<TemplateDefaults>('../../../templates/*/theme.js
 })
 
 const { colors } = MINIMAL.defaults
+const signature = themes['../../../templates/signature/theme.json'].colors
 
 const withLight = (changes: Partial<(typeof colors)['light']>) => ({
   ...colors,
@@ -39,8 +40,16 @@ describe('isHexColor', () => {
 })
 
 describe('findLowContrasts', () => {
-  it.each(Object.entries(themes))('finds nothing in the untouched %s', (_, theme) => {
-    expect(findLowContrasts(theme.colors, 'auto')).toEqual([])
+  it.each(Object.entries(themes))('measures every pair of %s', (path, theme) => {
+    const found = findLowContrasts(theme.colors, 'auto').map(
+      ({ scheme, text, background }) => `${scheme} ${text} ${background}`,
+    )
+
+    expect(found).toEqual(path.includes('/signature/') ? ['light accent surface'] : [])
+  })
+
+  it.each(Object.entries(themes))('reports nothing in the untouched %s', (_, theme) => {
+    expect(findLowContrasts(theme.colors, 'auto', structuredClone(theme.colors))).toEqual([])
   })
 
   it('reads the themes of the repository', () => {
@@ -50,13 +59,43 @@ describe('findLowContrasts', () => {
   it.each([
     ['ink', ['bg', 'surface']],
     ['muted', ['bg', 'surface']],
-    ['accent', ['bg']],
+    ['accent', ['bg', 'surface']],
   ] as const)('checks %s against %j', (text, backgrounds) => {
     const found = findLowContrasts(withLight({ [text]: '#ffffff' }), 'light')
 
     expect(found.map((pair) => [pair.scheme, pair.text, pair.background])).toEqual(
       backgrounds.map((background) => ['light', text, background]),
     )
+  })
+
+  it('reports the accent on the card background', () => {
+    const chosen = {
+      ...signature,
+      light: {
+        bg: '#ffffff',
+        surface: '#a0a0a0',
+        ink: '#000000',
+        muted: '#000000',
+        accent: '#0000ff',
+      },
+    }
+
+    const found = findLowContrasts(chosen, 'light', signature)
+
+    expect(found).toEqual([
+      { scheme: 'light', text: 'accent', background: 'surface', ratio: expect.closeTo(3.29, 2) },
+    ])
+  })
+
+  it.each([
+    ['accent', '#81674d'],
+    ['surface', '#e5e5e5'],
+  ])('reports a pair of the template once its %s changes', (name, value) => {
+    const chosen = { ...signature, light: { ...signature.light, [name]: value } }
+
+    const found = findLowContrasts(chosen, 'light', signature)
+
+    expect(found.map((pair) => [pair.text, pair.background])).toEqual([['accent', 'surface']])
   })
 
   it('reports the ratio of an insufficient pair', () => {

@@ -281,6 +281,38 @@ describe('AppearancePage', () => {
     expect(light().queryByText(colors.unused)).not.toBeInTheDocument()
   })
 
+  it('stays quiet about the colours of the chosen template until one changes', async () => {
+    const template: Template = {
+      ...SIGNATURE,
+      defaults: {
+        ...SIGNATURE.defaults,
+        colors: {
+          ...SIGNATURE.defaults.colors,
+          light: { ...SIGNATURE.defaults.colors.light, surface: '#e6e6e6', accent: '#80674d' },
+        },
+      },
+    }
+    const { user } = await open({}, { [TEMPLATES]: () => Response.json([MINIMAL, template]) })
+
+    await user.click(await radio('Signature'))
+    await type(user, code(light(), colors.names.accent), '#80674D')
+
+    expect(screen.queryByText(contrast.heading)).not.toBeInTheDocument()
+
+    await type(user, code(light(), colors.names.accent), '#81674d')
+
+    expect(
+      screen.getByText(
+        contrast.line(
+          colors.legends.light,
+          contrast.color(colors.names.accent, '#81674d'),
+          contrast.color(colors.names.surface, '#e6e6e6'),
+          '4,2',
+        ),
+      ),
+    ).toBeInTheDocument()
+  })
+
   it('refuses to save an invalid colour code and leads to it', async () => {
     const { user, sent } = await open()
     const field = code(light(), colors.names.accent)
@@ -573,6 +605,28 @@ describe('AppearancePage publication', () => {
 
     expect(calls).not.toContain(PREVIEW)
     expect(frame()).not.toBeInTheDocument()
+  })
+
+  it('gives the reason of a suspension as plain text', async () => {
+    const reason = `Contenu signalé <b>trois fois</b>.\n${'a'.repeat(80)}`
+    await open({ status: 'suspended', suspensionReason: reason })
+
+    const shown = screen.getByText((_, element) => element?.textContent === reason)
+    expect(shown).toHaveClass('whitespace-pre-wrap', 'wrap-anywhere')
+    expect(shown.parentElement).toHaveTextContent(publication.suspensionReason)
+  })
+
+  it.each([
+    ['null', { suspensionReason: null }],
+    ['empty', { suspensionReason: '' }],
+    ['absent', {}],
+  ])('shows a suspension whose reason is %s without one', async (_, changes) => {
+    await open({ status: 'suspended', ...changes })
+
+    expect(screen.getByText(publication.suspended)).toBeInTheDocument()
+    expect(
+      screen.queryByText(publication.suspensionReason, { exact: false }),
+    ).not.toBeInTheDocument()
   })
 
   it('shows a suspension that happened meanwhile', async () => {

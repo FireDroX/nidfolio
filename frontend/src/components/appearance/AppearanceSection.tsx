@@ -182,7 +182,7 @@ export function AppearanceSection({
           ))}
         </fieldset>
       ))}
-      <ContrastWarnings theme={theme} />
+      <ContrastWarnings theme={theme} defaults={defaults} />
 
       <fieldset className="flex min-w-0 flex-col gap-1">
         <legend className="mb-1 font-medium">{labels.pages.legend}</legend>

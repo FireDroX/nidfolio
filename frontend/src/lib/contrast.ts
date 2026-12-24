@@ -8,6 +8,7 @@ const PAIRS: [ColorName, ColorName][] = [
   ['muted', 'bg'],
   ['muted', 'surface'],
   ['accent', 'bg'],
+  ['accent', 'surface'],
 ]
 
 export interface LowContrast {
@@ -35,12 +36,16 @@ export function contrastRatio(first: string, second: string) {
 export function findLowContrasts(
   colors: Record<Scheme, Palette>,
   mode: ThemeMode,
+  untouched?: Record<Scheme, Palette>,
 ): LowContrast[] {
   const schemes: Scheme[] = mode === 'auto' ? ['light', 'dark'] : [mode]
   return schemes.flatMap((scheme) =>
     PAIRS.flatMap(([text, background]) => {
       const palette = colors[scheme]
-      if (!isHexColor(palette[text]) || !isHexColor(palette[background])) {
+      const chosen = [text, background].some(
+        (name) => palette[name] !== untouched?.[scheme][name],
+      )
+      if (!chosen || !isHexColor(palette[text]) || !isHexColor(palette[background])) {
         return []
       }
       const ratio = contrastRatio(palette[text], palette[background])
