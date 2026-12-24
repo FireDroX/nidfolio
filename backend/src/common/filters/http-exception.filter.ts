@@ -40,6 +40,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
     const body: ErrorResponseDto = {
       error: HttpExceptionFilter.extractMessage(exception),
       field: HttpExceptionFilter.extractField(exception),
+      missing: HttpExceptionFilter.extractMissing(exception),
     };
     response.status(status).json(body);
   }
@@ -73,15 +74,26 @@ export class HttpExceptionFilter implements ExceptionFilter {
   }
 
   private static extractField(exception: unknown): string | undefined {
+    const field = HttpExceptionFilter.detailOf(exception, 'field');
+    return typeof field === 'string' ? field : undefined;
+  }
+
+  private static extractMissing(exception: unknown): string[] | undefined {
+    const missing = HttpExceptionFilter.detailOf(exception, 'missing');
+    return Array.isArray(missing) &&
+      missing.every((item) => typeof item === 'string')
+      ? missing
+      : undefined;
+  }
+
+  private static detailOf(exception: unknown, key: string): unknown {
     if (!(exception instanceof HttpException)) {
       return undefined;
     }
     const exceptionResponse = exception.getResponse();
-    if (typeof exceptionResponse !== 'object') {
-      return undefined;
-    }
-    const { field } = exceptionResponse as Record<string, unknown>;
-    return typeof field === 'string' ? field : undefined;
+    return typeof exceptionResponse === 'object'
+      ? (exceptionResponse as Record<string, unknown>)[key]
+      : undefined;
   }
 
   private static extractMessage(exception: unknown): string {

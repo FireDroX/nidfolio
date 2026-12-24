@@ -12,14 +12,17 @@ export interface EditFormStatus {
   dirty: boolean
   outcome?: 'saved' | 'unchanged'
   failure?: ApiError
+  failureMessage?: string
 }
 
 interface EditFormOptions<T> {
   initial: T | (() => T)
   isSame: (draft: T, saved: T) => boolean
-  validate: (draft: T) => FieldErrors
+  validate: (draft: T, saved: T) => FieldErrors
   save: (draft: T, saved: T) => Promise<T>
-  mapServerError: (field: string, draft: T, saved: T) => FieldErrors | undefined
+  mapServerError: (field: string, draft: T, saved: T, status?: number) => FieldErrors | undefined
+  describeFailure?: (error: ApiError) => string | undefined
+  frozenWhileSaving?: boolean
 }
 
 export function useEditForm<T>({
@@ -28,6 +31,8 @@ export function useEditForm<T>({
   validate,
   save,
   mapServerError,
+  describeFailure,
+  frozenWhileSaving = false,
 }: EditFormOptions<T>) {
   const [saved, setSaved] = useState<T>(initial)
   const [draft, setDraft] = useState<T>(saved)
@@ -41,6 +46,9 @@ export function useEditForm<T>({
   useUnsavedChanges(dirty)
 
   const change = (next: T, ...cleared: string[]) => {
+    if (frozenWhileSaving && sending.current) {
+      return
+    }
     setDraft(next)
     setErrors((previous) =>
       Object.fromEntries(Object.entries(previous).filter(([key]) => !cleared.includes(key))),
@@ -61,7 +69,7 @@ export function useEditForm<T>({
     }
     setFailure(undefined)
     setOutcome(undefined)
-    const problems = validate(draft)
+    const problems = validate(draft, saved)
     if (Object.keys(problems).length > 0) {
       showErrors(problems)
       return
@@ -82,8 +90,8 @@ export function useEditForm<T>({
     } catch (error) {
       const apiError = asApiError(error)
       const refused =
-        apiError.status === 400 && apiError.field !== undefined
-          ? mapServerError(apiError.field, submitted, saved)
+        (apiError.status === 400 || apiError.status === 409) && apiError.field !== undefined
+          ? mapServerError(apiError.field, submitted, saved, apiError.status)
           : undefined
       if (refused) {
         showErrors(refused)
@@ -96,5 +104,18 @@ export function useEditForm<T>({
     }
   }
 
-  return { draft, errors, change, formRef, submit, saving, dirty, outcome, failure }
+  const failureMessage = failure && describeFailure?.(failure)
+
+  return {
+    draft,
+    errors,
+    change,
+    formRef,
+    submit,
+    saving,
+    dirty,
+    outcome,
+    failure,
+    failureMessage,
+  }
 }

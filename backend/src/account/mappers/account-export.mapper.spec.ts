@@ -37,6 +37,7 @@ const PORTFOLIO = {
   config: { version: 1 },
   createdAt: DATE,
   updatedAt: DATE,
+  firstPublishedAt: null,
 } as unknown as Portfolio;
 
 const PROJECT = {
@@ -103,6 +104,19 @@ describe('toAccountExport', () => {
       ],
     });
   });
+
+  it.each([null, DATE])(
+    'gives the date of the first publication: %s',
+    (firstPublishedAt) => {
+      const { portfolio } = toAccountExport(
+        DATE,
+        ACCOUNT,
+        [],
+        exported({ portfolio: { ...PORTFOLIO, firstPublishedAt } }),
+      );
+      expect(portfolio?.firstPublishedAt).toBe(firstPublishedAt);
+    },
+  );
 
   it('leaves out storage keys, numeric ids and the session version', () => {
     const json = serialize(exported());

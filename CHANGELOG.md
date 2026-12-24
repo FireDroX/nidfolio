@@ -2,12 +2,28 @@
 
 Versions follow `0.<n>.<ticket>`: one patch version per Jira ticket.
 
-## 0.2.16 — 2026-12-23
+## 0.2.18 — 2026-12-24
 
 - The product now has a home page, in French and in English, that explains what you get and takes you to sign-in. It works without JavaScript, on a phone, in light and dark.
 - The home page can show a real published portfolio with up to three of its projects. ⚠️ To show it, set `EXAMPLE_PORTFOLIO` in `.env` to the username of a published portfolio (`firedrox` with the demo data).
 - The "page not found" page now offers a way back to the home page and, under a published portfolio, to that portfolio.
 - The "page not found" page follows the language of the address (`?lang=en`), not only that of your browser.
+
+## 0.2.17 — 2026-12-24
+
+- Dashboard: a new Path page for your studies, jobs and goals, with their place, dates, description and technologies, in French and, if you wish, in English. A step can be marked as ongoing, and inconsistent dates are pointed out before anything is saved.
+- Dashboard: a new Skills page to manage your skills by category. The same skill cannot appear twice in a category.
+- Dashboard: reorder steps, skills and whole categories with the mouse or the keyboard, also with a screen reader. The new order is saved at once; if that fails, the previous order comes back and the page says why.
+- Dashboard: deleting a step or a skill asks for confirmation, and the list brings itself up to date when something was already changed in another tab.
+
+## 0.2.16 — 2026-12-23
+
+- Publish your portfolio through the API, and take it back to draft whenever you want. Publishing needs a name and a headline in your default language, and tells you what is missing. ⚠️ Run the database migrations when updating.
+- Once you unpublish, your pages, images and playable projects are gone at the next visit. A browser that had already shown your profile picture could keep displaying it for up to 5 minutes; it now asks again every time.
+- Change the colors, fonts, hidden pages and template of your portfolio through the API. Settings that are not valid are refused and nothing is saved; changing template keeps your content and settings, and you keep your template even if it is no longer offered.
+- The API gives the default colors and fonts of each template.
+- The date of your first publication is recorded once and included in your data export. It stays empty for portfolios that were already published.
+- Security: a suspended portfolio cannot be published or taken back to draft by its owner.
 
 ## 0.2.15 — 2026-12-23
 

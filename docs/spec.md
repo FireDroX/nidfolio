@@ -66,16 +66,21 @@ Toutes ces routes exigent une session, sinon 401. Un compte a au plus un portfol
 | Route | Réponse |
 |---|---|
 | `GET /api/portfolio/username-availability?username=…` | `{status}` : `available`, `invalid`, `reserved` ou `taken` (brouillons compris) |
-| `GET /api/templates` | `[{slug, name}]` : les seuls modèles que l'offre du compte permet de choisir |
+| `GET /api/templates` | `[{slug, name, defaults}]` : les seuls modèles que l'offre du compte permet de choisir |
 | `POST /api/portfolio` avec `{username, template}` (`template` = slug) | 201 et la description du portfolio |
 | `GET /api/portfolio` | la description du portfolio, ou 404 s'il n'existe pas |
+| `PATCH /api/portfolio/appearance` avec `{template, config}`, au moins l'un des deux | la description à jour |
+| `PUT /api/portfolio/publication` | publie, et donne la description à jour |
+| `DELETE /api/portfolio/publication` | repasse en brouillon, et donne la description à jour |
 | `GET /api/portfolio/profile` | le profil |
 | `PATCH /api/portfolio/profile` avec les seuls champs à changer | le profil à jour |
 | `PUT /api/portfolio/availability` avec `{lookingFor, availableFrom, durationMonths}` | le profil à jour |
 | `DELETE /api/portfolio/availability` | le profil, sans disponibilité |
 | `PUT /api/portfolio/links` avec `{links}` | le profil à jour |
 
-La description contient `username`, `status`, `displayName`, `headline`, `defaultLocale`, `url` (adresse publique) et `template` (`slug`, `name`).
+La description contient `username`, `status`, `displayName`, `headline`, `defaultLocale`, `url` (adresse publique), `template` (`slug`, `name`, `defaults`), `config` (les réglages enregistrés) et `firstPublishedAt` (date ISO 8601 de la première publication, ou `null`).
+
+`defaults` vaut `{mode, colors, fonts}`, lus dans le `theme.json` du modèle : les valeurs qui s'appliquent quand `config` ne les remplace pas. Il est aussi donné pour le modèle retiré d'un portfolio qui l'utilise déjà.
 
 Un modèle est au choix s'il est `available` et que son `min_plan` vaut `free` ou l'offre du compte.
 
@@ -84,6 +89,16 @@ Un portfolio naît en `draft`, donc invisible, avec le pseudo comme nom, la lang
 Une erreur a le corps `{error}`, avec `field` quand un champ est en cause :
 - 400 : champ inconnu, absent, trop long ou de mauvais type ; pseudo invalide ou réservé (`username`) ; modèle inconnu, retiré ou réservé à une autre offre (`template`, même message dans les trois cas).
 - 409 : pseudo déjà pris (`username`) ; compte qui a déjà un portfolio (sans `field`).
+
+### Apparence et publication
+
+Ces trois routes répondent 200 avec la description du portfolio, et 404 si le compte n'a pas de portfolio. Les deux routes de publication n'ont pas de corps.
+
+**Apparence.** `config` est le réglage complet, au format de `portfolio-config.schema.json` : il **remplace** celui enregistré, sans fusion, et `{"version": 1}` revient aux valeurs du modèle. Sans `config`, les réglages ne changent pas ; sans `template`, le modèle non plus. Changer de modèle ne modifie ni le contenu ni les réglages. Le modèle actuel est toujours accepté, même retiré ou réservé depuis à une autre offre ; une fois quitté, il n'est plus au choix. Des réglages invalides, ou de plus de 4 000 caractères une fois écrits en JSON compact, reçoivent 400 (`config`), un modèle indisponible 400 (`template`), et rien n'est enregistré, pas même la partie valide. Un portfolio suspendu garde le droit de changer d'apparence, comme de profil.
+
+**Publication.** Publier demande un nom et une accroche dans la langue par défaut, sinon 409 avec `{error, missing}`, où `missing` liste `displayName` et `headline`. Publier un portfolio déjà publié, ou dépublier un brouillon, ne change rien. Un portfolio suspendu ne peut ni être publié ni repasser en brouillon : 403 avec `{error: "This portfolio is suspended"}`. Dès la requête suivant la dépublication, ses pages, ses images et ses projets jouables répondent 404.
+
+**Date de première publication.** Elle est écrite à la première publication faite par l'API, puis jamais modifiée : dépublier et republier la garde. Elle n'est jamais inventée : un portfolio déjà publié sans date (avant son ajout) la garde vide pour toujours, même dépublié puis republié.
 
 ### Profil, disponibilité et liens
 
@@ -162,7 +177,7 @@ Les autres refus répondent 400 avec le champ en cause dans `field`, et un champ
 
 | Champ | Contenu |
 |---|---|
-| `template` | slug d'un modèle au choix, comme à la création |
+| `template` | slug d'un modèle au choix, comme à la création ; le modèle actuel est toujours accepté |
 | `config` | réglages complets (`portfolio-config.schema.json`), qui remplacent ceux enregistrés, sans fusion |
 
 La réponse est 201 avec `{url, expiresAt}` : l'adresse `<SITE_ORIGIN>/_preview/<jeton>` et sa date de fin, au format ISO 8601. Un champ inconnu, un modèle indisponible (`template`) ou des réglages invalides (`config`) reçoivent 400, et aucun aperçu n'est créé. Un compte sans portfolio, ou dont le portfolio est suspendu, reçoit 404. Rien n'est écrit en base.
@@ -262,7 +277,7 @@ Les deux routes exigent une session, sinon 401, et portent toujours sur le compt
 | `DELETE /api/account` avec `{confirmation}` | 204 : le compte et ses fichiers sont effacés, les cookies de session aussi |
 
 **Archive**, dans cet ordre :
-- `data.json`, indenté : `exportedAt` ; `account` (`email`, `plan`, `role`, `createdAt`, `signInMethods` : `provider`, `providerUserId`, `login`) ; `portfolio`, `null` sans portfolio, sinon le profil, `template` (slug), `config`, `links`, `pathSteps`, `skills` et `projects`, non publiés compris. `avatar`, `image` et `files` donnent un chemin dans l'archive, ou `null`.
+- `data.json`, indenté : `exportedAt` ; `account` (`email`, `plan`, `role`, `createdAt`, `signInMethods` : `provider`, `providerUserId`, `login`) ; `portfolio`, `null` sans portfolio, sinon le profil, `template` (slug), `config`, `firstPublishedAt`, `links`, `pathSteps`, `skills` et `projects`, non publiés compris. `avatar`, `image` et `files` donnent un chemin dans l'archive, ou `null`.
 - `images/avatar.<ext>` et `images/projects/<publicId>.<ext>`.
 - `projects/<publicId>/…` : les fichiers des projets jouables.
 - `missing-files.json`, seulement si un fichier manque dans le stockage : la liste des chemins attendus dans l'archive. Un projet jouable sans aucun fichier y figure comme `projects/<publicId>/`.
@@ -299,7 +314,7 @@ Les parties interactives sont des composants de la plateforme, avec leur script 
 
 Les deux derniers ne servent qu'à la page des achievements. Un modèle qui fournit `achievements.liquid` les affiche tous les deux ; sinon la plateforme affiche sa page par défaut dans le `layout.liquid` du modèle.
 
-Les couleurs et polices sont des variables CSS communes à tous les modèles : `--bg`, `--surface`, `--ink`, `--muted`, `--accent`, `--font-display`, `--font-text`. La plateforme les écrit à partir de `theme.json`, puis des réglages de `portfolios.config`, validés par `portfolio-config.schema.json`.
+Les couleurs et polices sont des variables CSS communes à tous les modèles : `--bg`, `--surface`, `--ink`, `--muted`, `--accent`, `--font-display`, `--font-text`. La plateforme les écrit à partir de `theme.json`, puis des réglages de `portfolios.config`, validés par `portfolio-config.schema.json`. Le schéma n'accepte que des couleurs `#rrggbb` en minuscules et des valeurs prises dans des listes fermées : aucun réglage ne peut sortir de ce bloc de variables.
 
 Un modèle peut aussi ajuster `--pl-radius` (arrondi des composants) et `--pl-gutter` (marge latérale de la page des achievements par défaut, `1.25rem` sinon ; `0` si le modèle a déjà ses marges).
 
@@ -402,13 +417,15 @@ Le nonce ne sert qu'au bloc de variables CSS écrit par la plateforme. Aucun coo
 - Limite connue : pas de rotation du jeton de rafraîchissement ni de détection de réutilisation. Un jeton volé sans déconnexion sert au plus 7 jours après la connexion, durée jamais prolongée.
 - Toute requête d'écriture sur `/api` exige un en-tête `Origin` exactement égal à `APP_ORIGIN` : absent, `null` ou différent, y compris depuis un autre sous-domaine, elle reçoit 403. Aucune route `GET` ne modifie de données, sauf le retour de GitHub, protégé par `state`.
 - Débit limité par adresse IP : 300 requêtes par minute sur l'ensemble de `/api`, 20 pour la connexion, 60 pour la vérification d'un pseudo, 5 pour la suppression du compte, 10 pour l'envoi d'un projet (création et remplacement ensemble), puis 429. L'IP reste en mémoire. `TRUST_PROXY_HOPS` donne le nombre de proxys devant le serveur (0 par défaut, 1 derrière un Cloudflare Tunnel) : seule l'adresse écrite par le proxy compte.
-- Dashboard : `/login` est la seule page publique ; `/`, `/profile`, `/account` et la page 404 du dashboard, affichée pour toute autre adresse, demandent une session.
+- Dashboard : `/login` est la seule page publique ; `/`, `/profile`, `/path`, `/skills`, `/account` et la page 404 du dashboard, affichée pour toute autre adresse, demandent une session.
 - Dashboard : `/onboarding` (choix du pseudo, puis du modèle) demande une session. Sans portfolio, toute page du dashboard y mène, sauf la page du compte `/account`, et la navigation ne propose que ces deux pages ; avec un portfolio, elle n'est plus accessible et mène à `/`.
 - Sans session, une page du dashboard mène à `/login?redirect=<chemin>`, validé comme par le serveur ; `/login` y est en plus refusé, pour éviter une boucle. Après une déconnexion volontaire, l'adresse est `/login` seule.
 - Sur un 401, le dashboard renouvelle l'accès une fois puis rejoue la requête. Si la session est finie, il revient à `/login?redirect=<chemin>` avec un message ; une panne pendant le renouvellement ne déconnecte pas. Pendant une déconnexion, aucun renouvellement n'est lancé.
 - À chaque changement de page et au retour sur l'onglet, le dashboard revérifie le compte sans masquer la page ; une panne pendant cette vérification est ignorée.
 - Page du compte : elle affiche l'e-mail, l'offre et le compte GitHub lié, permet de télécharger ses données (quantité reçue affichée, sans pourcentage ; après un échec, ou 70 secondes sans rien recevoir, nouvel essai) et de supprimer le compte. La suppression se fait dans une boîte de dialogue qui liste ce qui sera effacé, propose d'abord l'export et n'active le bouton que si la confirmation est exacte. Après la suppression, le dashboard revient à `/login` avec un message final, et le bouton « retour » ne montre aucune donnée.
 - Page du profil `/profile` (avec un portfolio) : le profil, la disponibilité et les liens s'enregistrent séparément, avec les seuls champs modifiés pour le profil. Les champs français et anglais sont séparés, l'anglais étant annoncé comme facultatif quand la langue par défaut est le français. Les longueurs sont affichées et vérifiées avant l'envoi, les refus du serveur apparaissent sur leur champ, et après une panne la saisie reste en place. Les liens s'ajoutent, se suppriment et se réordonnent avec des boutons, et seules les adresses `https` sont acceptées. Quitter la page, fermer l'onglet ou se déconnecter avec des modifications non enregistrées demande confirmation ; une session finie redirige sans attendre. Sur un portfolio publié, la page rappelle que chaque enregistrement change le site tout de suite.
+- Page du parcours `/path` (avec un portfolio) : les étapes (formation, expérience ou objectif) s'ajoutent, se modifient dans la liste et se suppriment après confirmation. « En cours » (« Sans date de fin » pour un objectif) masque la date de fin ; les technologies se saisissent une par ligne. Les dates incomplètes ou incohérentes, les longueurs et la limite d'étapes sont signalées sur la saisie, qui reste en place. Les boutons « Monter » et « Descendre » enregistrent l'ordre tout de suite, à la souris comme au clavier, et l'annoncent aux lecteurs d'écran ; en cas d'échec, l'ordre précédent revient avec un message. Un élément déjà supprimé ailleurs met la liste à jour, sans erreur bloquante.
+- Page des compétences `/skills` (avec un portfolio) : les compétences sont groupées par catégorie, comme sur le site, avec les mêmes comportements que la page du parcours. Une compétence se déplace dans sa catégorie, et une catégorie se déplace en entier ; l'ordre envoyé est celui des catégories mises bout à bout. Un doublon dans une catégorie est signalé sur le nom.
 
 **Projets jouables**
 - Une origine par projet, donc sans accès au site, à l'application ni aux autres projets.
@@ -427,7 +444,7 @@ Le nonce ne sert qu'au bloc de variables CSS écrit par la plateforme. Aucun coo
 
 **Quotas** : la base ne les bloque pas. Dans une transaction, verrouiller la ligne du portfolio (`SELECT … FOR UPDATE`), puis compter, puis insérer ou remplacer. Une vérification faite avant la réception d'un fichier n'est qu'un confort.
 
-**Vie privée** : pas d'IP, de user-agent ni de cookie dans les statistiques. Supprimer un compte efface ses lignes en cascade puis, une fois cette suppression validée en base, tous les fichiers S3 sous `portfolios/<id>/`. Si le stockage est en panne, le compte est supprimé quand même et l'échec est journalisé sans donnée personnelle ; les fichiers restants, qu'aucune ligne ne désigne plus, sont effacés par le [nettoyage périodique](#fichiers-jouables). Les images publiques peuvent rester jusqu'à 5 minutes dans le cache des navigateurs.
+**Vie privée** : pas d'IP, de user-agent ni de cookie dans les statistiques. Supprimer un compte efface ses lignes en cascade puis, une fois cette suppression validée en base, tous les fichiers S3 sous `portfolios/<id>/`. Si le stockage est en panne, le compte est supprimé quand même et l'échec est journalisé sans donnée personnelle ; les fichiers restants, qu'aucune ligne ne désigne plus, sont effacés par le [nettoyage périodique](#fichiers-jouables). Les images d'un portfolio sont servies avec `Cache-Control: no-cache` : le navigateur les revalide à chaque affichage.
 
 ## Schéma de base
 

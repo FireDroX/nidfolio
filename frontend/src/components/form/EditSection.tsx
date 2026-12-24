@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react'
 import { ApiErrorMessage } from '#components/ApiErrorMessage'
+import { Alert } from '#components/ui/alert'
 import { Button } from '#components/ui/button'
 import type { EditFormStatus } from '#hooks/useEditForm'
 import { texts } from '../../texts'
@@ -9,6 +10,8 @@ interface EditSectionProps {
   saveLabel: string
   saveDescribedBy?: string
   form: EditFormStatus
+  heading?: 'h2' | 'h3'
+  onCancel?: () => void
   children: ReactNode
 }
 
@@ -17,10 +20,12 @@ export function EditSection({
   saveLabel,
   saveDescribedBy,
   form,
+  heading: Heading = 'h2',
+  onCancel,
   children,
 }: EditSectionProps) {
   const headingId = useId()
-  const { formRef, submit, saving, dirty, outcome, failure } = form
+  const { formRef, submit, saving, dirty, outcome, failure, failureMessage } = form
   const status = saving
     ? texts.form.saving
     : dirty
@@ -29,9 +34,9 @@ export function EditSection({
 
   return (
     <section className="flex flex-col gap-4 border-t pt-4">
-      <h2 id={headingId} className="text-lg font-semibold">
+      <Heading id={headingId} className="text-lg font-semibold wrap-anywhere">
         {title}
-      </h2>
+      </Heading>
       <form
         ref={formRef}
         noValidate
@@ -40,15 +45,32 @@ export function EditSection({
         className="flex flex-col gap-4"
       >
         {children}
-        {failure && <ApiErrorMessage error={failure} prefix={texts.form.notSaved} />}
-        <Button
-          type="submit"
-          className="h-10 self-start aria-disabled:opacity-50"
-          aria-disabled={saving}
-          aria-describedby={saveDescribedBy}
-        >
-          {saveLabel}
-        </Button>
+        {failureMessage ? (
+          <Alert variant="destructive">{failureMessage}</Alert>
+        ) : (
+          failure && <ApiErrorMessage error={failure} prefix={texts.form.notSaved} />
+        )}
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="submit"
+            className="h-10 aria-disabled:opacity-50"
+            aria-disabled={saving}
+            aria-describedby={saveDescribedBy}
+          >
+            {saveLabel}
+          </Button>
+          {onCancel && (
+            <Button
+              type="button"
+              variant="outline"
+              className="h-10 aria-disabled:opacity-50"
+              aria-disabled={saving}
+              onClick={() => !saving && onCancel()}
+            >
+              {texts.collection.cancel}
+            </Button>
+          )}
+        </div>
         <p role="status" className="min-h-5 text-sm text-muted-foreground">
           {status}
         </p>

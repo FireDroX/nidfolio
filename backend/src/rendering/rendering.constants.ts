@@ -10,5 +10,3 @@ export const VERSIONED_ASSET_CACHE_CONTROL =
   'public, max-age=31536000, immutable';
 
 export const ASSET_CACHE_CONTROL = 'public, max-age=3600';
-
-export const MEDIA_CACHE_CONTROL = 'public, max-age=300';
