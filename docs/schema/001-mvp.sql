@@ -76,6 +76,8 @@ CREATE TABLE portfolios (
   -- Voir portfolio-config.schema.json
   config                JSON         NOT NULL DEFAULT '{"version": 1}',
 
+  suspension_reason     VARCHAR(500) NULL,  -- motif donné par un administrateur
+
   first_published_at    DATETIME     NULL,  -- écrite une seule fois, à la première publication
   first_publication_undated BOOLEAN NOT NULL DEFAULT FALSE,  -- publié sans date : elle reste vide
   created_at            DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -185,14 +187,20 @@ CREATE TABLE daily_views (
 -- Bouton « Signaler » : indispensable, puisque le site héberge du code d'inconnus.
 CREATE TABLE reports (
   id            INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-  portfolio_id  INT UNSIGNED NOT NULL,
+  portfolio_id  INT UNSIGNED NULL,  -- NULL : portfolio supprimé, le signalement reste
   project_id    INT UNSIGNED NULL,
   reason        ENUM('phishing', 'malware', 'impersonation', 'illegal', 'other') NOT NULL,
   message       VARCHAR(1000) NULL,
   status        ENUM('open', 'actioned', 'dismissed') NOT NULL DEFAULT 'open',
   created_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  resolved_at   DATETIME NULL,  -- date de traitement ; effacé 30 jours après
+  -- Copies prises au signalement : elles survivent à la suppression de la cible.
+  portfolio_username VARCHAR(30) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  project_slug       VARCHAR(60) CHARACTER SET ascii COLLATE ascii_bin NULL,
+  project_title      VARCHAR(120) NULL,
   KEY ix_reports_status (status, created_at),
-  CONSTRAINT fk_reports_portfolio FOREIGN KEY (portfolio_id) REFERENCES portfolios (id) ON DELETE CASCADE,
+  KEY ix_reports_resolved (resolved_at),
+  CONSTRAINT fk_reports_portfolio FOREIGN KEY (portfolio_id) REFERENCES portfolios (id) ON DELETE SET NULL,
   CONSTRAINT fk_reports_project   FOREIGN KEY (project_id)   REFERENCES projects (id)   ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 

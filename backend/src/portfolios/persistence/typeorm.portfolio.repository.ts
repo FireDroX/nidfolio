@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
   EntityManager,
+  FindOptionsWhere,
   QueryDeepPartialEntity,
   QueryFailedError,
   Repository,
@@ -88,7 +89,21 @@ export class TypeOrmPortfolioRepository implements PortfolioRepository {
     userId: number,
     change: (portfolio: Portfolio) => PortfolioChanges,
   ): Promise<Portfolio | null> {
-    return this.withLockedPortfolio(userId, async (manager, portfolio) => {
+    return this.updateLocked({ userId }, change);
+  }
+
+  updateById(
+    id: number,
+    change: (portfolio: Portfolio) => PortfolioChanges,
+  ): Promise<Portfolio | null> {
+    return this.updateLocked({ id }, change);
+  }
+
+  private updateLocked(
+    where: FindOptionsWhere<Portfolio>,
+    change: (portfolio: Portfolio) => PortfolioChanges,
+  ): Promise<Portfolio | null> {
+    return this.withLockedPortfolio(where, async (manager, portfolio) => {
       const changes = change(portfolio);
       if (Object.keys(changes).length > 0) {
         await manager.update(
@@ -102,7 +117,7 @@ export class TypeOrmPortfolioRepository implements PortfolioRepository {
   }
 
   replaceLinks(userId: number, links: NewLink[]): Promise<Portfolio | null> {
-    return this.withLockedPortfolio(userId, async (manager, portfolio) => {
+    return this.withLockedPortfolio({ userId }, async (manager, portfolio) => {
       const portfolioId = portfolio.id;
       await manager.delete(Link, { portfolioId });
       if (links.length > 0) {
@@ -129,14 +144,14 @@ export class TypeOrmPortfolioRepository implements PortfolioRepository {
   }
 
   private withLockedPortfolio(
-    userId: number,
+    where: FindOptionsWhere<Portfolio>,
     work: (manager: EntityManager, portfolio: Portfolio) => Promise<Portfolio>,
   ): Promise<Portfolio | null> {
     return this.portfolios.manager.transaction(
       'READ COMMITTED',
       async (manager) => {
         const portfolio = await manager.findOne(Portfolio, {
-          where: { userId },
+          where,
           lock: { mode: 'pessimistic_write' },
         });
         return portfolio && work(manager, portfolio);
