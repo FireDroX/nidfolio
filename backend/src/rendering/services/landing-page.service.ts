@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { errorReason } from '../../common/error-reason.js';
 import { PortfolioNotFoundException } from '../../common/exceptions/portfolios/portfolio-not-found.exception.js';
 import type { Origins } from '../../origins/origins.interface.js';
 import {
@@ -87,7 +88,9 @@ export class LandingPageService {
       return await this.loadExample(username, locale);
     } catch (error) {
       if (!(error instanceof PortfolioNotFoundException)) {
-        this.logger.error(error);
+        this.logger.error(
+          `The example portfolio could not be loaded: ${errorReason(error)}`,
+        );
       }
       return null;
     }

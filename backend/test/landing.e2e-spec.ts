@@ -1,6 +1,9 @@
+import { Logger } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
+import { QueryFailedError } from 'typeorm';
 import { Portfolio } from '../src/portfolios/entities/portfolio.entity.js';
+import { PortfoliosService } from '../src/portfolios/services/portfolios.service.js';
 import { createTestApp } from './support/create-test-app.js';
 import { type DemoContent, openDemoContent } from './support/seed-demos.js';
 
@@ -43,7 +46,10 @@ describe('product home page', () => {
     app = await withExample('firedrox');
   });
 
-  afterEach(() => content.seedAll());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    return content.seedAll();
+  });
 
   afterAll(async () => {
     await app.close();
@@ -210,6 +216,29 @@ describe('product home page', () => {
     const { status, text } = await visit('/');
     expect(status).toBe(200);
     expect(text).not.toContain('class="example"');
+  });
+
+  it('logs only the reason when the query of the example fails', async () => {
+    const query = 'SELECT `id` FROM `portfolios` WHERE `username` = ?';
+    const failure = new QueryFailedError(
+      query,
+      ['firedrox'],
+      Object.assign(new Error("Table 'portfolios' doesn't exist"), {
+        code: 'ER_NO_SUCH_TABLE',
+        sql: query,
+        sqlMessage: "Table 'portfolios' doesn't exist",
+      }),
+    );
+    vi.spyOn(app.get(PortfoliosService), 'getPublished').mockRejectedValueOnce(
+      failure,
+    );
+    const log = vi.spyOn(Logger.prototype, 'error').mockReturnValue();
+    const { status, text } = await visit('/');
+    expect(status).toBe(200);
+    expect(text).not.toContain('class="example"');
+    expect(log.mock.calls).toEqual([
+      ['The example portfolio could not be loaded: ER_NO_SUCH_TABLE'],
+    ]);
   });
 
   it('displays hostile content of the example as text', async () => {
