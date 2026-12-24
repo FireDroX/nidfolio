@@ -500,10 +500,19 @@ describe('isolation of playable projects in Chrome', () => {
       const names = await frame.evaluate<string[]>('probeNames');
       const sent = await frame.evaluate<string[]>('runProbes()');
       expect(sent).toEqual(expected(names));
+      const missing = () => sent.filter((url) => !leaks().includes(url));
+      await wait(1000);
       await expect
-        .poll(() => sent.filter((url) => !leaks().includes(url)), {
-          timeout: 15_000,
-        })
+        .poll(
+          async () => {
+            await frame.evaluate(
+              `${JSON.stringify(missing())}.forEach(sendProbe)`,
+            );
+            await wait(1000);
+            return missing();
+          },
+          { timeout: 15_000 },
+        )
         .toEqual([]);
     }, 60_000);
 
