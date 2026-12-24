@@ -71,6 +71,20 @@ export interface AchievementText {
 
 export type AchievementMessages = Record<AchievementKey, AchievementText>;
 
+export interface LandingMessages {
+  title: (appName: string) => string;
+  description: string;
+  sign_in: string;
+  heading: string;
+  intro: string;
+  create: string;
+  sign_in_note: string;
+  username_placeholder: string;
+  example_title: (appName: string) => string;
+  example_link: string;
+  features: { title: string; text: string }[];
+}
+
 export interface Messages extends TemplateMessages {
   achievements: AchievementMessages;
   achievement_found: string;
@@ -92,6 +106,8 @@ export interface Messages extends TemplateMessages {
   months: (count: number) => string;
   not_found_title: string;
   not_found_text: string;
+  not_found_home: string;
+  not_found_portfolio: string;
   failure_title: string;
   failure_text: string;
 }

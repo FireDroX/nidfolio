@@ -48,6 +48,22 @@ describe('validateEnvironment', () => {
     expect(problemsFor({ [key]: '  ' })).toEqual([`${key}: is required`]);
   });
 
+  it.each([undefined, '', '  ', 'firedrox'])(
+    'accepts %j as the example portfolio',
+    (value) => {
+      expect(problemsFor({ EXAMPLE_PORTFOLIO: value })).toEqual([]);
+    },
+  );
+
+  it.each(['FireDroX', 'ab', '-demo', 'admin', 'a/b'])(
+    'refuses %s as the example portfolio',
+    (value) => {
+      expect(problemsFor({ EXAMPLE_PORTFOLIO: value })).toEqual([
+        'EXAMPLE_PORTFOLIO: must be a valid username',
+      ]);
+    },
+  );
+
   it('refuses a well-known secret', () => {
     expect(problemsFor({ DB_PASSWORD: 'root' })).toEqual([
       'DB_PASSWORD: uses a well-known default value',

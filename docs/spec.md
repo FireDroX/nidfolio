@@ -32,6 +32,14 @@ Un pseudo compte 3 à 30 caractères parmi `a-z`, `0-9` et `-`, sans trait d'uni
 
 Les pseudos réservés sont refusés dans le code : `admin`, `api`, `app`, `assets`, `about`, `contact`, `login`, `logout`, `projects`, `settings`, `static`, `support`, `www`, etc.
 
+## Accueil du produit et page 404
+
+**Accueil** : `SITE_ORIGIN/`, facultativement avec `?lang=fr` ou `?lang=en`. La page présente le produit, mène à la connexion (`<APP_ORIGIN>/login`) et montre un exemple : le portfolio publié dont `EXAMPLE_PORTFOLIO` donne le pseudo, avec au plus trois projets, ceux mis en avant d'abord. Variable absente ou vide, portfolio inconnu, brouillon, suspendu ou illisible : la section disparaît et la page répond 200. Indexable, sans script, avec la CSP des portfolios sans nonce. Le nom et les domaines viennent de la configuration. C'est la seule adresse propre au produit sur ce domaine : aucun pseudo n'a besoin d'être réservé pour elle.
+
+**Langue** de l'accueil et de la 404 : `?lang` s'il vaut `fr` ou `en`, sinon l'en-tête `Accept-Language`, sinon le français.
+
+**404** : elle propose « Retour à l'accueil » (`/?lang=<langue>`). Sous un portfolio publié, « Voir ce portfolio » (`/<pseudo>?lang=<langue>`) vient en premier, que les achievements soient activés ou non ; jamais dans un aperçu. Un pseudo inconnu, réservé ou invalide, un brouillon et un portfolio suspendu répondent exactement la même chose : statut, en-têtes et contenu, où ni le pseudo ni l'adresse demandés ne sont écrits. Une erreur 5xx ne propose aucun lien.
+
 ## Architecture
 
 - `backend/` : NestJS + TypeORM + MariaDB 11, conventions de NestWiki. API sous `/api`, et rendu des portfolios.
@@ -372,7 +380,7 @@ Il échange deux évènements sur `window` :
 
 **Page.** Les cartes verrouillées, écrites par le serveur, montrent l'emoji, le nom et l'indice, jamais la description : c'est ce qui s'affiche sans JavaScript. `platform/achievements-page.js` les met ensuite à jour depuis le `localStorage`, et ajoute la carte Cheater une fois débloquée. `platform/achievements.css`, lié seulement quand le réglage est activé et avant le `style.css` du modèle, habille la notification et la page.
 
-**Lost Page.** La 404 d'une adresse située sous un portfolio publié, réglage activé, charge le script avec `page` à `not_found`. Un brouillon, un portfolio suspendu et un pseudo inconnu répondent exactement la même 404, sans script.
+**Lost Page.** La 404 d'une adresse située sous un portfolio publié, réglage activé, charge le script avec `page` à `not_found`, dans la langue de la [page 404](#accueil-du-produit-et-page-404). Un brouillon, un portfolio suspendu et un pseudo inconnu répondent exactement la même 404, sans script.
 
 ## Sécurité
 

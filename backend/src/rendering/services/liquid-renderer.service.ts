@@ -5,6 +5,7 @@ import { PLATFORM_ROOT } from '../../common/paths.js';
 import type { Origins } from '../../origins/origins.interface.js';
 import { LIQUID_LIMITS } from '../rendering.constants.js';
 import type { AchievementsContext } from '../achievements/achievements-context.js';
+import type { LandingContext } from '../interfaces/landing-context.interface.js';
 import type { SiteContext } from '../interfaces/site-context.interface.js';
 import type { ThemeColor } from '../theme/theme.interface.js';
 import { SiteAssetsService } from './site-assets.service.js';
@@ -18,11 +19,17 @@ export interface PlatformContext {
   preview: boolean;
 }
 
+export interface ErrorPageLink {
+  label: string;
+  url: string;
+}
+
 export interface ErrorPageContext {
   status: number;
   locale: string;
   title: string;
   text: string;
+  links: ErrorPageLink[];
   app_name: string;
 }
 
@@ -65,6 +72,10 @@ export class LiquidRendererService {
     return (await this.platformEngine.renderFile('error', context, {
       globals: { platform: { achievements } },
     })) as string;
+  }
+
+  async renderLanding(context: LandingContext): Promise<string> {
+    return (await this.platformEngine.renderFile('landing', context)) as string;
   }
 
   private templateEngine(slug: string): Liquid {

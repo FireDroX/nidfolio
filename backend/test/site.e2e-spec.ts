@@ -106,7 +106,6 @@ describe('portfolio pages', () => {
   });
 
   it.each([
-    '/',
     '/nobody',
     '/admin',
     '/Firedrox',
@@ -119,6 +118,70 @@ describe('portfolio pages', () => {
     const response = await visit(url);
     expect(response.status).toBe(404);
     expect(response.text).toContain('Page introuvable');
+  });
+
+  function linksOf(html: string): [string, string][] {
+    return [
+      ...html.matchAll(/<a class="link" href="([^"]*)">([^<]*)<\/a>/g),
+    ].map(([, url, label]) => [url, label]);
+  }
+
+  const HOME: [string, string] = ['/?lang=fr', 'Retour à l’accueil'];
+
+  it.each([
+    '/nobody',
+    '/admin',
+    '/Firedrox',
+    '/nobody/projects/unknown',
+    '/api/health',
+  ])('only offers the home page on the 404 of %s', async (url) => {
+    const { text } = await visit(url);
+    expect(linksOf(text)).toEqual([HOME]);
+    expect(text).not.toContain(url);
+  });
+
+  it.each([
+    '/demo/unknown',
+    '/demo/projects/unknown',
+    '/demo/projects/paires/extra',
+  ])('offers the portfolio first on the 404 of %s', async (url) => {
+    const { text } = await visit(url);
+    expect(linksOf(text)).toEqual([
+      ['/demo?lang=fr', 'Voir ce portfolio'],
+      HOME,
+    ]);
+    expect(text).not.toContain(url);
+  });
+
+  it.each([
+    ['/demo/unknown?lang=en', 'fr'],
+    ['/demo/unknown', 'en'],
+  ])('keeps the language of %s asked with %s', async (url, language) => {
+    const { headers, text } = await visit(url).set('Accept-Language', language);
+    expect(headers['content-language']).toBe('en');
+    expect(text).toContain('<html lang="en">');
+    expect(text).toContain('Page not found');
+    expect(linksOf(text)).toEqual([
+      ['/demo?lang=en', 'See this portfolio'],
+      ['/?lang=en', 'Back to the home page'],
+    ]);
+  });
+
+  it('answers the same 404 for every address without a portfolio', async () => {
+    const bodies = await Promise.all(
+      ['/nobody', '/admin', '/-x', '/nobody/unknown', '/demo-2/about'].map(
+        async (url) => (await visit(url)).text,
+      ),
+    );
+    expect(new Set(bodies).size).toBe(1);
+  });
+
+  it('offers no link on a failure', async () => {
+    await changeDemo({ config: { version: 1, colors: { dark: '</style>' } } });
+    const response = await visit('/demo');
+    expect(response.status).toBe(500);
+    expect(linksOf(response.text)).toEqual([]);
+    expect(response.text).not.toContain('<nav>');
   });
 
   it.each(['draft', 'suspended'] as const)(
@@ -391,9 +454,12 @@ describe('portfolio pages', () => {
       }
       await changeDemo({ config: { version: 1, achievements: false } });
       expect((await visit('/demo')).text).not.toContain('achievements');
-      expect((await visit('/demo/unknown')).text).toBe(
-        (await visit('/nobody')).text,
-      );
+      const lost = await visit('/demo/unknown');
+      expect(linksOf(lost.text)[0]).toEqual([
+        '/demo?lang=fr',
+        'Voir ce portfolio',
+      ]);
+      expect(lost.text).not.toContain('achievements');
     });
 
     it.each([
@@ -406,6 +472,10 @@ describe('portfolio pages', () => {
       const response = await visit(url);
       expect(response.status).toBe(404);
       expect(response.text).toMatch(ACHIEVEMENTS_SCRIPT);
+      expect(linksOf(response.text)).toEqual([
+        ['/demo?lang=fr', 'Voir ce portfolio'],
+        HOME,
+      ]);
       expect(readAchievements(response.text)).toMatchObject({
         portfolio: 'demo',
         page: 'not_found',
@@ -432,10 +502,13 @@ describe('portfolio pages', () => {
           '/achievements',
           '/projects/unknown',
         ]) {
-          const hidden = await answer(`/demo${path}`);
-          expect(hidden.code).toBe(404);
-          expect(hidden.text).not.toContain('achievements');
-          expect(hidden).toEqual(await answer(`/nobody${path}`));
+          for (const query of ['', '?lang=en']) {
+            const hidden = await answer(`/demo${path}${query}`);
+            expect(hidden.code).toBe(404);
+            expect(hidden.text).not.toContain('achievements');
+            expect(hidden.text).not.toContain('/demo');
+            expect(hidden).toEqual(await answer(`/nobody${path}${query}`));
+          }
         }
       },
     );
@@ -458,6 +531,7 @@ describe('portfolio pages', () => {
       expect(response.status).toBe(404);
       expect(response.text).toContain('Page introuvable');
       expect(response.text).not.toContain('achievements');
+      expect(linksOf(response.text)).toEqual([HOME]);
     });
   });
 });

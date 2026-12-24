@@ -46,7 +46,14 @@ function renderError(achievements: AchievementsContext | null) {
     new SiteAssetsService(ORIGINS, TEMPLATES_ROOT),
   );
   return renderer.renderError(
-    { status: 404, locale: 'en', title: 't', text: 't', app_name: 'Example' },
+    {
+      status: 404,
+      locale: 'en',
+      title: 't',
+      text: 't',
+      links: [],
+      app_name: 'Example',
+    },
     achievements,
   );
 }

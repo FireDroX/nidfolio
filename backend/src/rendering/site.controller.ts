@@ -82,7 +82,7 @@ export class SiteController {
     return this.send(response, query, username, 'achievements');
   }
 
-  @Get(['', '{*path}'])
+  @Get('{*path}')
   notFound(): never {
     throw new PageNotFoundException();
   }

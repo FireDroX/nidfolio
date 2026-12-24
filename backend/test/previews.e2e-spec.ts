@@ -572,6 +572,9 @@ describe('private preview', () => {
       expectPrivate(response);
       expect(response.text).toBe(reference.text);
     }
+    expect(reference.text.match(/<a [^>]*>/g)).toEqual([
+      '<a class="link" href="/?lang=fr">',
+    ]);
   });
 
   it('keeps five previews per account', async () => {

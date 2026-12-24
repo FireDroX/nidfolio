@@ -47,6 +47,11 @@ export interface RenderedPage {
   frameOrigin: string | null;
 }
 
+export interface NotFoundPortfolio {
+  username: string;
+  achievements: AchievementsContext | null;
+}
+
 interface PublishableContent {
   content: PortfolioContent;
   projects: Project[];
@@ -106,7 +111,7 @@ export class SitePagesService {
     });
   }
 
-  private async load(portfolio: Portfolio): Promise<PublishableContent> {
+  async load(portfolio: Portfolio): Promise<PublishableContent> {
     const [content, projects] = await Promise.all([
       this.portfolios.getContent(portfolio.id),
       this.projects.findPublished(portfolio.id),
@@ -179,27 +184,29 @@ export class SitePagesService {
     };
   }
 
-  async findNotFoundAchievements(
+  async findNotFoundPortfolio(
     username: string,
     locale: Locale,
-  ): Promise<AchievementsContext | null> {
+  ): Promise<NotFoundPortfolio | null> {
     const portfolio = await this.findPublished(username);
     if (portfolio === null) {
       return null;
     }
     const config = parsePortfolioConfig(portfolio.config);
-    if (!config.achievements) {
-      return null;
-    }
-    return toAchievementsContext({
-      portfolio,
-      config,
-      mode: this.readTheme(portfolio.template.slug, config).mode,
-      projects: await this.projects.findPublished(portfolio.id),
-      locale,
-      page: 'not_found',
-      projectSlug: null,
-    });
+    return {
+      username: portfolio.username,
+      achievements: config.achievements
+        ? toAchievementsContext({
+            portfolio,
+            config,
+            mode: this.readTheme(portfolio.template.slug, config).mode,
+            projects: await this.projects.findPublished(portfolio.id),
+            locale,
+            page: 'not_found',
+            projectSlug: null,
+          })
+        : null,
+    };
   }
 
   private async findPublished(username: string): Promise<Portfolio | null> {

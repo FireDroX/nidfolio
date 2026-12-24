@@ -92,6 +92,8 @@ export const FR: Messages = {
   not_found_title: 'Page introuvable',
   not_found_text:
     'Cette adresse ne mène à aucune page. Vérifiez-la, ou demandez le bon lien à la personne qui vous l’a donnée.',
+  not_found_home: 'Retour à l’accueil',
+  not_found_portfolio: 'Voir ce portfolio',
   failure_title: 'La page n’a pas pu s’afficher',
   failure_text:
     'Le problème vient de notre côté. Réessayez dans quelques minutes.',

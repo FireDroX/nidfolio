@@ -2,6 +2,13 @@
 
 Versions follow `0.<n>.<ticket>`: one patch version per Jira ticket.
 
+## 0.2.18 — 2026-12-24
+
+- The product now has a home page, in French and in English, that explains what you get and takes you to sign-in. It works without JavaScript, on a phone, in light and dark.
+- The home page can show a real published portfolio with up to three of its projects. ⚠️ To show it, set `EXAMPLE_PORTFOLIO` in `.env` to the username of a published portfolio (`firedrox` with the demo data).
+- The "page not found" page now offers a way back to the home page and, under a published portfolio, to that portfolio.
+- The "page not found" page follows the language of the address (`?lang=en`), not only that of your browser.
+
 ## 0.2.17 — 2026-12-24
 
 - Dashboard: a new Path page for your studies, jobs and goals, with their place, dates, description and technologies, in French and, if you wish, in English. A step can be marked as ongoing, and inconsistent dates are pointed out before anything is saved.
