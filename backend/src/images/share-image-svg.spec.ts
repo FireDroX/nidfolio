@@ -110,6 +110,33 @@ describe('writeShareImageSvg', () => {
     expect(rightmost(null)).toBeGreaterThan(800);
   });
 
+  it('prefers a smaller title to a word cut in two', () => {
+    const word = 'Développeur';
+    expect(faces.title.width(word, 88)).toBeGreaterThan(496);
+    expect(faces.title.width(word, 72)).toBeLessThanOrEqual(496);
+
+    const [{ d }] = pathsOf(
+      write({ title: word, picture: { key: 'a.webp', shape: 'thumbnail' } }),
+    );
+
+    expect(d).toBe(faces.title.outline(word, 80, 180, 72));
+  });
+
+  it('continues a title too wide for the smallest size', () => {
+    const word = 'Anticonstitutionnellement';
+    const { lines } = faces.title.wrap(word, 56, 496, 3);
+    const [{ d }] = pathsOf(
+      write({ title: word, picture: { key: 'a.webp', shape: 'thumbnail' } }),
+    );
+
+    expect(lines).toHaveLength(2);
+    expect(lines.join('')).toBe(word);
+    expect(d).toBe(
+      faces.title.outline(lines[0], 80, 165, 56) +
+        faces.title.outline(lines[1], 80, 228, 56),
+    );
+  });
+
   it.each(['red', '#FFF', '"/><image href="x'])(
     'refuses the colour %j',
     (ink) => {

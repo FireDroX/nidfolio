@@ -55,8 +55,18 @@ describe('TextOutlinerService', () => {
     ['line breaks and controls', ' Zoé\r\n\tMartin\u0000 ', 'Zoé Martin'],
     ['unknown accents', 'q\u030b x\u20e3', 'q x'],
     ['nothing drawable', '🚀 漢字', ''],
+    [
+      'emoji before commas',
+      'emoji 🚀, arabe عربي , puis',
+      'emoji, arabe, puis',
+    ],
   ])('removes the %s it cannot draw', (_, text, expected) => {
     expect(face.clean(text)).toBe(expected);
+  });
+
+  it('keeps the spaces before other punctuation', () => {
+    const text = 'Projet .NET : super ! Vraiment ? Oui ; non';
+    expect(face.clean(text)).toBe(text);
   });
 
   it('wraps on words and cuts the last line', () => {
@@ -72,17 +82,88 @@ describe('TextOutlinerService', () => {
     expect(face.wrap('Zoé Martin', 48, 500, 3)).toEqual({
       lines: ['Zoé Martin'],
       truncated: false,
+      splitsWord: false,
     });
-    expect(face.wrap('', 48, 500, 3)).toEqual({ lines: [], truncated: false });
+    expect(face.wrap('', 48, 500, 3)).toEqual({
+      lines: [],
+      truncated: false,
+      splitsWord: false,
+    });
     expect(face.wrap(SENTENCE, 48, 500, 0).lines).toEqual([]);
   });
 
-  it('cuts a word wider than a line and keeps the words after it', () => {
-    const { lines, truncated } = face.wrap(`${LONG_WORD} fin`, 56, 500, 3);
+  it('breaks a compound word after its hyphen without adding a space', () => {
+    const name = 'Éléonore-Françoise de la Très Longue Lignée';
+    const width = face.width('Françoise de', 88);
+
+    expect(face.wrap(name, 88, width, 5).lines.slice(0, 2)).toEqual([
+      'Éléonore-',
+      'Françoise de',
+    ]);
+    expect(face.wrap(name, 88, 5000, 1).lines).toEqual([name]);
+    expect(face.wrap('de -12', 88, face.width('de -', 88), 2).lines).toEqual([
+      'de',
+      '-12',
+    ]);
+  });
+
+  it('continues a word wider than a line without dropping any of it', () => {
+    const { lines, truncated, splitsWord } = face.wrap(
+      `${LONG_WORD} fin`,
+      56,
+      500,
+      10,
+    );
+
+    expect({ truncated, splitsWord }).toEqual({
+      truncated: false,
+      splitsWord: true,
+    });
+    expect(lines.length).toBeGreaterThan(2);
+    expect(lines.join('')).toBe(`${LONG_WORD} fin`);
+    for (const line of lines) {
+      expect(face.width(line, 56)).toBeLessThanOrEqual(500);
+    }
+  });
+
+  it('writes a single ellipsis, at the end of the last line', () => {
+    const { lines, truncated } = face.wrap('x'.repeat(300), 56, 500, 3);
 
     expect(truncated).toBe(true);
-    expect(lines).toEqual([expect.stringMatching(/^Anticonst.*…$/), 'fin']);
-    expect(face.width(lines[0], 56)).toBeLessThanOrEqual(500);
+    expect(lines).toEqual([
+      expect.stringMatching(/^x+$/),
+      expect.stringMatching(/^x+$/),
+      expect.stringMatching(/^x+…$/),
+    ]);
+    expect(face.width(lines[2], 56)).toBeLessThanOrEqual(500);
+  });
+
+  it.each([
+    ['between two words', `Zoé ${LONG_WORD}`, 'Zoé Antic', 'Zoé…'],
+    ['after a hyphen', 'Jean-Baptiste', 'Jean-Bapt', 'Jean…'],
+    ['at the last word that fits', 'un deux trois', 'un deux tr', 'un deux…'],
+    ['without doubling an ellipsis', 'Alors… voilà', 'Alors… vo', 'Alors…'],
+  ])('cuts the last line %s', (_, text, room, expected) => {
+    expect(face.wrap(text, 56, face.width(room, 56), 1)).toMatchObject({
+      lines: [expected],
+      truncated: true,
+    });
+  });
+
+  it('cuts inside a word only when it is alone and too wide', () => {
+    const [line] = face.wrap(LONG_WORD, 56, 500, 1).lines;
+
+    expect(line).toMatch(/^Anticonst\p{L}*…$/u);
+    expect(face.width(line, 56)).toBeLessThanOrEqual(500);
+  });
+
+  it('draws nothing when not even a letter fits', () => {
+    for (const maxLines of [1, 3]) {
+      expect(face.wrap('Zoé Martin', 56, 5, maxLines)).toMatchObject({
+        lines: [],
+        truncated: true,
+      });
+    }
   });
 
   it.each(FAMILIES)('never draws past the width in %s', async (family) => {

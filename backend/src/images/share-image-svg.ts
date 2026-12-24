@@ -67,10 +67,16 @@ function prepare(face: Typeface, text: string | null): string {
 }
 
 function fitTitle(face: Typeface, title: string, width: number) {
-  let fitted = { size: 0, lines: [] as string[], truncated: true };
+  let fitted = { size: 0, lines: [] as string[] };
   for (const { size, maxLines } of TITLE_SIZES) {
-    fitted = { size, ...face.wrap(title, size, width, maxLines) };
-    if (!fitted.truncated) {
+    const { lines, truncated, splitsWord } = face.wrap(
+      title,
+      size,
+      width,
+      maxLines,
+    );
+    fitted = { size, lines };
+    if (!truncated && !splitsWord) {
       break;
     }
   }

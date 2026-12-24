@@ -1,13 +1,22 @@
 import type { Font } from 'fontkit';
 
 const ELLIPSIS = '…';
-const TRAILING_PUNCTUATION = /[\s,;:.·-]+$/u;
+const TRAILING_PUNCTUATION = /[\s,;:.·…-]+$/u;
+const HYPHEN_BREAK = /(?<=[\p{L}\p{N}]\p{M}*[-‐])(?=[\p{L}\p{N}])/u;
 const SEGMENTER = new Intl.Segmenter('und', { granularity: 'grapheme' });
 
 export interface WrappedText {
   lines: string[];
   truncated: boolean;
+  splitsWord: boolean;
 }
+
+interface Piece {
+  text: string;
+  separator: '' | ' ';
+}
+
+type Fits = (line: string) => boolean;
 
 interface Run {
   font: Font;
@@ -16,6 +25,63 @@ interface Run {
 
 function splitGraphemes(text: string): string[] {
   return Array.from(SEGMENTER.segment(text), ({ segment }) => segment);
+}
+
+function splitPieces(text: string): Piece[] {
+  return text
+    .split(' ')
+    .filter(Boolean)
+    .flatMap((word) =>
+      word.split(HYPHEN_BREAK).map((part, index): Piece => ({
+        text: part,
+        separator: index ? '' : ' ',
+      })),
+    );
+}
+
+function joinPieces(pieces: Piece[]): string {
+  return pieces
+    .map(({ text, separator }, index) => (index ? separator + text : text))
+    .join('');
+}
+
+function countFitting(pieces: Piece[], fits: Fits): number {
+  let count = 0;
+  while (
+    count < pieces.length &&
+    fits(joinPieces(pieces.slice(0, count + 1)))
+  ) {
+    count += 1;
+  }
+  return count;
+}
+
+function longestStart(text: string, fits: Fits): string {
+  const graphemes = splitGraphemes(text);
+  let low = 0;
+  let high = graphemes.length;
+  while (low < high) {
+    const middle = Math.ceil((low + high) / 2);
+    if (fits(graphemes.slice(0, middle).join(''))) {
+      low = middle;
+    } else {
+      high = middle - 1;
+    }
+  }
+  return graphemes.slice(0, low).join('');
+}
+
+function addEllipsis(line: string): string {
+  return `${line.replace(TRAILING_PUNCTUATION, '')}${ELLIPSIS}`;
+}
+
+function cutLastLine(pieces: Piece[], fits: Fits): string {
+  const count = countFitting(pieces, (line) => fits(addEllipsis(line)));
+  return addEllipsis(
+    count
+      ? joinPieces(pieces.slice(0, count))
+      : longestStart(pieces[0].text, (start) => fits(`${start}${ELLIPSIS}`)),
+  );
 }
 
 function round(value: number): number {
@@ -42,6 +108,7 @@ export class Typeface {
       .map((grapheme) => this.toDrawable(grapheme))
       .join('')
       .replace(/ {2,}/g, ' ')
+      .replace(/ ,/g, ',')
       .trim();
   }
 
@@ -60,30 +127,33 @@ export class Typeface {
     maxLines: number,
   ): WrappedText {
     const fits = (line: string) => this.width(line, size) <= maxWidth;
-    const words = text.split(' ').filter(Boolean);
+    const pieces = splitPieces(text);
     const lines: string[] = [];
-    let truncated = false;
-    let start = 0;
-    while (start < words.length && lines.length < maxLines) {
-      let end = start;
-      while (
-        end < words.length &&
-        fits(words.slice(start, end + 1).join(' '))
-      ) {
-        end += 1;
-      }
-      const isLast = lines.length === maxLines - 1;
-      if (end === words.length || (!isLast && end > start)) {
-        lines.push(words.slice(start, end).join(' '));
-        start = end;
+    let splitsWord = false;
+    while (pieces.length && lines.length < maxLines) {
+      const count = countFitting(pieces, fits);
+      if (count === pieces.length) {
+        lines.push(joinPieces(pieces.splice(0)));
+      } else if (lines.length === maxLines - 1) {
+        const line = cutLastLine(pieces, fits);
+        if (fits(line)) {
+          lines.push(line);
+        }
+        break;
+      } else if (count) {
+        lines.push(joinPieces(pieces.splice(0, count)));
       } else {
-        const rest = isLast ? words.slice(start).join(' ') : words[start];
-        lines.push(this.cut(rest, fits));
-        truncated = true;
-        start += 1;
+        const [piece] = pieces;
+        const start = longestStart(piece.text, fits);
+        if (!start) {
+          break;
+        }
+        lines.push(start);
+        pieces[0] = { ...piece, text: piece.text.slice(start.length) };
+        splitsWord = true;
       }
     }
-    return { lines, truncated };
+    return { lines, truncated: pieces.length > 0, splitsWord };
   }
 
   outline(text: string, x: number, baseline: number, size: number): string {
@@ -110,29 +180,6 @@ export class Typeface {
       });
     }
     return data;
-  }
-
-  private cut(text: string, fits: (line: string) => boolean): string {
-    const graphemes = splitGraphemes(text);
-    const shorten = (count: number) => {
-      let kept = graphemes.slice(0, count).join('');
-      const wordStart = kept.lastIndexOf(' ');
-      if (graphemes[count] !== ' ' && wordStart > kept.length / 2) {
-        kept = kept.slice(0, wordStart);
-      }
-      return `${kept.replace(TRAILING_PUNCTUATION, '')}${ELLIPSIS}`;
-    };
-    let low = 0;
-    let high = graphemes.length;
-    while (low < high) {
-      const middle = Math.ceil((low + high) / 2);
-      if (fits(`${graphemes.slice(0, middle).join('')}${ELLIPSIS}`)) {
-        low = middle;
-      } else {
-        high = middle - 1;
-      }
-    }
-    return shorten(low);
   }
 
   private toDrawable(grapheme: string): string {
