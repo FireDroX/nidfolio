@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { setImmediate } from 'node:timers/promises';
 import { Client } from 'minio';
+import { StorageCheckFailedException } from '../../common/exceptions/storage/storage-check-failed.exception.js';
 import { StorageUnavailableException } from '../../common/exceptions/storage/storage-unavailable.exception.js';
 import { MinioStorageService } from './minio.storage.service.js';
 
@@ -98,6 +99,7 @@ async function closed(stream: fs.ReadStream): Promise<void> {
 
 describe('MinioStorageService', () => {
   const client = {
+    bucketExists: vi.fn(),
     putObject: vi.fn(),
     removeIncompleteUpload: vi.fn(),
     removeObjects: vi.fn(),
@@ -136,6 +138,15 @@ describe('MinioStorageService', () => {
   });
 
   afterAll(() => vi.restoreAllMocks());
+
+  it('reports a failed bucket check at start with its code only', async () => {
+    client.bucketExists.mockRejectedValue(
+      Object.assign(new Error('secret-from-a-vault'), { code: 'AccessDenied' }),
+    );
+    await expect(service.onModuleInit()).rejects.toThrow(
+      new StorageCheckFailedException({ code: 'AccessDenied' }),
+    );
+  });
 
   it('uploads a file from disk with its size and type', async () => {
     client.putObject.mockResolvedValue({});

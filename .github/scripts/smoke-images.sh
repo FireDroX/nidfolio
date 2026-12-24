@@ -18,6 +18,7 @@ BACKEND="$PREFIX-backend"
 FRONTEND="$PREFIX-frontend"
 MISSING="$PREFIX-missing"
 FAILING="$PREFIX-failing"
+STARTUP="$PREFIX-startup"
 CONTENT="$PREFIX-content"
 
 if docker ps -a --format '{{.Names}}' | grep -q "^$PREFIX-" \
@@ -73,7 +74,7 @@ cleanup() {
     docker logs --tail 80 "$FOCUS" 2>&1 | redact >&2 || true
   fi
   local name
-  for name in "$CONTENT" "$MISSING" "$FAILING" "$FRONTEND" "$BACKEND" "$STORAGE" "$DB"; do
+  for name in "$CONTENT" "$MISSING" "$FAILING" "$STARTUP" "$FRONTEND" "$BACKEND" "$STORAGE" "$DB"; do
     docker rm -fv "$name" > /dev/null 2>&1 || true
   done
   docker network rm "$NETWORK" > /dev/null 2>&1 || true
@@ -160,6 +161,10 @@ refuses_to_start() {
   done
 }
 
+has_stack_trace() {
+  grep -Eq '^[[:space:]]+at |node:internal|file:///' <<< "$1"
+}
+
 in_image() {
   local image=$1 script=$2
   shift 2
@@ -225,19 +230,21 @@ start_services() {
 }
 
 check_missing_variable() {
+  local logs
   FOCUS=$MISSING
   (
     unset JWT_ACCESS_SECRET
     run_backend "$MISSING"
   )
   refuses_to_start b "$MISSING"
-  docker logs "$MISSING" 2>&1 | grep -q 'JWT_ACCESS_SECRET: is required' \
+  logs=$(docker logs "$MISSING" 2>&1)
+  grep -q 'JWT_ACCESS_SECRET: is required' <<< "$logs" \
     || fail b "the logs do not name the missing variable"
   ok b "missing variable: exit code $(exit_code "$MISSING"), JWT_ACCESS_SECRET named, no secret value"
 }
 
 check_failing_migration() {
-  local port deadline status
+  local port deadline status logs
   FOCUS=$DB
   db_query 'CREATE DATABASE smoke_failing; CREATE TABLE smoke_failing.users (id INT)'
   port=$(node "$SCRIPTS/smoke-helper.mjs" free-port)
@@ -253,12 +260,43 @@ check_failing_migration() {
     sleep 0.1
   done
   refuses_to_start c "$FAILING"
-  docker logs "$FAILING" 2>&1 | grep -q 'Database migration failed, refusing to start: ' \
-    || fail c "the logs do not say that the migration failed"
-  if docker logs "$FAILING" 2>&1 | grep -q 'Nest'; then
+  logs=$(docker logs "$FAILING" 2>&1)
+  grep -Eq 'Database migration failed, refusing to start: CreateMvpSchema[0-9]+ failed with ER_TABLE_EXISTS_ERROR' <<< "$logs" \
+    || fail c "the logs do not name the failing migration and its error code"
+  if grep -Eiq 'already exists|CREATE TABLE|QueryFailedError' <<< "$logs"; then
+    fail c "the logs carry the SQL error"
+  fi
+  if has_stack_trace "$logs"; then
+    fail c "the logs carry a stack trace"
+  fi
+  if grep -q 'Nest' <<< "$logs"; then
     fail c "the application started although a migration fails"
   fi
-  ok c "failing migration: exit code $(exit_code "$FAILING"), clear error, never listened, no secret value"
+  ok c "failing migration: exit code $(exit_code "$FAILING"), migration and error code named, no SQL error or stack trace, never listened, no secret value"
+}
+
+check_failing_startup() {
+  local logs wrong_secret
+  FOCUS=$DB
+  db_query 'CREATE DATABASE smoke_startup'
+  wrong_secret=$(random_secret)
+  FOCUS=$STARTUP
+  (
+    export DB_DATABASE=smoke_startup MINIO_SECRET_KEY="$wrong_secret"
+    run_backend "$STARTUP"
+  )
+  refuses_to_start i "$STARTUP"
+  [ "$(exit_code "$STARTUP")" = 1 ] || fail i "the exit code is $(exit_code "$STARTUP")"
+  logs=$(docker logs "$STARTUP" 2>&1)
+  case $logs in
+    *"$wrong_secret"*) fail i "the storage secret is in the logs" ;;
+  esac
+  [ "$(grep -Ec '^Application failed to start: object storage check failed with [A-Za-z0-9_]+$' <<< "$logs")" = 1 ] \
+    || fail i "the logs do not say why the application failed to start"
+  if grep -q 'ERROR' <<< "$logs" || has_stack_trace "$logs"; then
+    fail i "the logs carry an error of the framework or a stack trace"
+  fi
+  ok i "failing start: exit code 1, one line, no stack trace, no secret value"
 }
 
 start_frontend() {
@@ -372,6 +410,7 @@ check_image_content
 start_services
 check_missing_variable
 check_failing_migration
+check_failing_startup
 start_frontend
 check_start
 check_portfolio
