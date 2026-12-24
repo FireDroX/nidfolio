@@ -24,7 +24,7 @@ import { MULTIPART_TYPE, multipart, partHeader } from './support/multipart.js';
 import { signIn } from './support/sign-in.js';
 import { openTestDatabase } from './support/test-database.js';
 import { openTestStorage } from './support/test-storage.js';
-import { buildZip } from './support/zip-builder.js';
+import { buildZip, zeroBomb } from './support/zip-builder.js';
 
 const APP = 'http://app.localhost:5173';
 const APP_HOST = 'app.localhost:5173';
@@ -32,6 +32,8 @@ const PROJECTS = '/api/portfolio/projects';
 const BUNDLE = `${PROJECTS}/bundle`;
 const ROUNDS = 5;
 const MEGABYTE = 1024 * 1024;
+const FREE_BUNDLE_BYTES = 50 * MEGABYTE;
+const HEAVY_TIMEOUT = 60_000;
 const TOO_LARGE = { error: 'The archive is too large', field: 'file' };
 const NO_STORAGE = { error: 'Storage limit reached' };
 const BUSY = { error: 'An upload is already in progress' };
@@ -442,6 +444,77 @@ describe('playable project uploads', () => {
       expect(refused.body).toEqual({ error: 'Project limit reached' });
       expect(await stored(account)).toEqual(files);
       await replace(account, project.publicId).expect(200);
+    });
+
+    describe('with the limits of the migrations', () => {
+      it(
+        'takes a free archive of 50 MiB, not one byte more',
+        async () => {
+          const account = await createAccount();
+          const overhead = page('x').length - 1;
+          const exact = page('x', FREE_BUNDLE_BYTES - overhead);
+          const over = page('x', FREE_BUNDLE_BYTES - overhead + 1);
+          expect(exact).toHaveLength(FREE_BUNDLE_BYTES);
+          expect(over).toHaveLength(FREE_BUNDLE_BYTES + 1);
+
+          const refused = await create(account, over);
+          expect(refused.status).toBe(413);
+          expect(refused.body).toEqual(TOO_LARGE);
+          await add(account, exact);
+        },
+        HEAVY_TIMEOUT,
+      );
+
+      it(
+        'takes 50 MiB of unpacked free files, not one byte more',
+        async () => {
+          const account = await createAccount();
+          const index = await zeroBomb('index.html', 50);
+
+          const refused = await create(
+            account,
+            buildZip([index, { name: 'extra.bin', content: 'x' }]),
+          );
+          expect(refused.status).toBe(413);
+          expect(refused.body).toEqual({
+            error: 'The unpacked files are too large',
+            field: 'file',
+          });
+          expect(await stored(account)).toEqual([]);
+          await add(account, buildZip([index]));
+        },
+        HEAVY_TIMEOUT,
+      );
+
+      it.each([
+        ['free', 100 * MEGABYTE],
+        ['pro', 500 * MEGABYTE],
+      ] as const)(
+        'stops the projects of a %s account at %s bytes',
+        async (plan, total) => {
+          const account = await createAccount();
+          await database.manager.update(User, account.id, { plan });
+          const first = await add(account);
+          await database.manager.update(Project, first.id, {
+            bundleBytes: String(total - 100),
+          });
+
+          const refused = await create(account, page('b', 101), { name: 'b' });
+          expect(refused.status).toBe(409);
+          expect(refused.body).toEqual(NO_STORAGE);
+          await add(account, page('b', 100), { name: 'b' });
+        },
+      );
+
+      it(
+        'takes from a pro account a project too large for a free one',
+        async () => {
+          const account = await createAccount();
+          await database.manager.update(User, account.id, { plan: 'pro' });
+          await add(account, buildZip([await zeroBomb('index.html', 51)]));
+        },
+        HEAVY_TIMEOUT,
+      );
     });
 
     it('lets only one of two simultaneous uploads through', async () => {

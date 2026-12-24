@@ -7,8 +7,8 @@ Un étudiant en informatique crée un vrai site portfolio en quelques minutes po
 | | Gratuit | Pro (après la bêta) |
 |---|---|---|
 | Projets | 5 | illimités |
-| Taille d'un projet | 25 Mo | 100 Mo |
-| Stockage | 100 Mo | 2 Go |
+| Taille d'un projet | 50 Mio | 250 Mio |
+| Stockage | 100 Mio | 500 Mio |
 | Modèle | au choix, couleurs et polices réglables | HTML/CSS modifiable, y compris via un MCP |
 
 Les limites viennent de la table `plans`, jamais du code.

@@ -2,6 +2,11 @@
 
 Versions follow `0.<n>.<ticket>`: one patch version per Jira ticket.
 
+## 0.2.24 — 2026-12-24
+
+- On the free plan, a playable project can now be 50 MB instead of 25 MB, for the ZIP archive and for the unpacked files alike. The limits of 100 MB in total and 5 projects do not change.
+- ⚠️ Run the database migrations when updating (the server image does it when it starts).
+
 ## 0.2.23 — 2026-12-24
 
 - Playable projects are now locked in: a project can no longer send requests to the internet, open windows, start downloads, change the address of your page, use the camera, microphone or location, or read your visitor's clipboard.

@@ -508,6 +508,13 @@ describe('the projects of an account', () => {
       await add(account, { name: 'c' });
     });
 
+    it('does not limit a pro account', async () => {
+      const account = await createAccount();
+      await database.manager.update(User, account.id, { plan: 'pro' });
+      await addNamed(account, 'a', 'b', 'c', 'd', 'e', 'f', 'g');
+      expect(await countOf(account)).toBe(7);
+    });
+
     it('does not exist when the plan says NULL', async () => {
       const account = await createAccount();
       await limitFreePlan(null);
