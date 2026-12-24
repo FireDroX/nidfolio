@@ -2,6 +2,15 @@
 
 Versions follow `0.<n>.<ticket>`: one patch version per Jira ticket.
 
+## 0.2.20 — 2026-12-24
+
+- Administration through the API: administrators can list the reports about portfolios and projects, filter them by state and close them. To everyone else, these routes do not exist.
+- Administrators can suspend a portfolio, with a reason: its pages, images, previews and playable projects are gone at the next visit. The owner can still sign in, read the reason, download their data and delete their account, but cannot publish or preview.
+- Lifting a suspension leaves the portfolio as a draft: its owner publishes it again when ready.
+- Deleting a portfolio, a project or an account no longer deletes the reports about it. A closed report is erased 30 days later; an open one is never erased automatically.
+- The first administrator is named with a command on the server, see the README, section "Administrators".
+- ⚠️ Run the database migrations when updating (the server image does it when it starts).
+
 ## 0.2.19 — 2026-12-24
 
 - Production Docker images: one for the server and one for the dashboard, built and tested on every change, and published to the GitHub container registry from `main` with the version and the commit.

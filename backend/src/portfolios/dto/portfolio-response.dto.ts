@@ -5,6 +5,7 @@ import type { PortfolioStatus } from '../entities/portfolio.entity.js';
 export class PortfolioResponseDto {
   username: string;
   status: PortfolioStatus;
+  suspensionReason: string | null;
   displayName: string;
   headline: LocalizedText;
   defaultLocale: Locale;

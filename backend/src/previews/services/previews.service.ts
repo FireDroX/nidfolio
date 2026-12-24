@@ -51,11 +51,20 @@ export class PreviewsService {
       appearance,
       current,
     );
-    return this.store.create({
+    const preview = this.store.create({
       userId: id,
       templateSlug: template?.slug ?? null,
       config,
     });
+    if ((await this.portfolios.getOwn(id)).status === 'suspended') {
+      this.store.delete(preview.token);
+      throw new PortfolioNotFoundException();
+    }
+    return preview;
+  }
+
+  revoke(userId: number): void {
+    this.store.deleteByUser(userId);
   }
 
   async find(token: string): Promise<PreviewedPortfolio | null> {

@@ -2,8 +2,12 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  JoinColumn,
+  ManyToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
+import { Portfolio } from '../../portfolios/entities/portfolio.entity.js';
+import { Project } from '../../projects/entities/project.entity.js';
 
 export type ReportReason =
   'phishing' | 'malware' | 'impersonation' | 'illegal' | 'other';
@@ -14,11 +18,38 @@ export class Report {
   @PrimaryGeneratedColumn({ type: 'int', unsigned: true })
   id: number;
 
-  @Column({ name: 'portfolio_id', type: 'int', unsigned: true })
-  portfolioId: number;
+  @Column({ name: 'portfolio_id', type: 'int', unsigned: true, nullable: true })
+  portfolioId: number | null;
+
+  @ManyToOne(() => Portfolio, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'portfolio_id' })
+  portfolio: Portfolio | null;
 
   @Column({ name: 'project_id', type: 'int', unsigned: true, nullable: true })
   projectId: number | null;
+
+  @ManyToOne(() => Project, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'project_id' })
+  project: Project | null;
+
+  @Column({ name: 'portfolio_username', type: 'varchar', length: 30 })
+  portfolioUsername: string;
+
+  @Column({
+    name: 'project_slug',
+    type: 'varchar',
+    length: 60,
+    nullable: true,
+  })
+  projectSlug: string | null;
+
+  @Column({
+    name: 'project_title',
+    type: 'varchar',
+    length: 120,
+    nullable: true,
+  })
+  projectTitle: string | null;
 
   @Column({
     type: 'enum',
@@ -38,4 +69,7 @@ export class Report {
 
   @CreateDateColumn({ name: 'created_at', type: 'datetime' })
   createdAt: Date;
+
+  @Column({ name: 'resolved_at', type: 'datetime', nullable: true })
+  resolvedAt: Date | null;
 }

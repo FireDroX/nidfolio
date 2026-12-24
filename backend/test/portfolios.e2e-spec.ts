@@ -304,6 +304,7 @@ describe('creating a portfolio', () => {
     const draft = {
       username: 'ada',
       status: 'draft',
+      suspensionReason: null,
       displayName: 'ada',
       headline: { fr: 'Bienvenue sur mon portfolio' },
       defaultLocale: 'fr',

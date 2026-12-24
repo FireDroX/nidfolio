@@ -237,8 +237,15 @@ describe('account export and deletion', () => {
       day: '2026-12-01',
       views: 3,
     });
+    const { id: projectId } = await database.manager.findOneByOrFail(Project, {
+      publicId: game.publicId,
+    });
     await database.manager.insert(Report, {
       portfolioId,
+      portfolioUsername: username,
+      projectId,
+      projectSlug: 'game',
+      projectTitle: `${username} game`,
       reason: 'other',
       message: 'reported by a visitor',
     });
@@ -259,7 +266,9 @@ describe('account export and deletion', () => {
       skills: await manager.countBy(Skill, where),
       projects: await manager.countBy(Project, where),
       dailyViews: await manager.countBy(DailyView, where),
-      reports: await manager.countBy(Report, where),
+      reports: await manager.countBy(Report, {
+        portfolioUsername: filled.username,
+      }),
     };
   }
 
@@ -295,6 +304,7 @@ describe('account export and deletion', () => {
     github = new FakeGithub();
     vi.stubGlobal('fetch', github.fetch);
     await database.manager.deleteAll(User);
+    await database.manager.deleteAll(Report);
     await emptyStorage();
   });
 
@@ -305,6 +315,7 @@ describe('account export and deletion', () => {
 
   afterAll(async () => {
     await database.manager.deleteAll(User);
+    await database.manager.deleteAll(Report);
     await emptyStorage();
     await app.close();
     await database.destroy();
@@ -594,9 +605,22 @@ describe('account export and deletion', () => {
           ),
         );
       }
-      expect(await countRows(student, filled)).toEqual(
-        Object.fromEntries(Object.keys(FULL_ROWS).map((table) => [table, 0])),
-      );
+      expect(await countRows(student, filled)).toEqual({
+        ...Object.fromEntries(
+          Object.keys(FULL_ROWS).map((table) => [table, 0]),
+        ),
+        reports: 1,
+      });
+      expect(
+        await database.manager.findOneByOrFail(Report, {
+          portfolioUsername: 'ada',
+        }),
+      ).toMatchObject({
+        portfolioId: null,
+        projectId: null,
+        projectSlug: 'game',
+        projectTitle: 'ada game',
+      });
       await api('get', '/api/auth/me', student.access).expect(401);
       await api('get', EXPORT, student.access).expect(401);
       await remove(student, 'ada').expect(401);
