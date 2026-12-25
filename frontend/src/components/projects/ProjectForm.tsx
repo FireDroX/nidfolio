@@ -97,6 +97,9 @@ export function ProjectForm({
     return Object.keys(patch).length > 0 ? collection.update(current.id, patch) : current
   }
 
+  const savedAlone = (draft: ProjectDraft) =>
+    draft.image && draft.image === sentImage.current ? labels.image.savedAlone : undefined
+
   const form = useEditForm<ProjectDraft>({
     initial: () => toDraft(item),
     isSame,
@@ -112,9 +115,11 @@ export function ProjectForm({
         ? { repository: bundleErrorText(error, true) }
         : { file: bundleErrorText(error) }
     },
+    describeRefusal: savedAlone,
     describeFailure: (error, draft) => {
-      if (draft.image && draft.image === sentImage.current) {
-        return `${labels.image.savedAlone} ${apiErrorText(error)}`
+      const alone = savedAlone(draft)
+      if (alone) {
+        return `${alone} ${apiErrorText(error)}`
       }
       if (error instanceof LimitReachedError) {
         return labels.limitReached

@@ -28,6 +28,7 @@ interface EditFormOptions<T> {
     error: ApiError,
   ) => FieldErrors | undefined
   describeFailure?: (error: ApiError, draft: T) => string | undefined
+  describeRefusal?: (draft: T) => string | undefined
   frozenWhileSaving?: boolean
 }
 
@@ -38,12 +39,14 @@ export function useEditForm<T>({
   save,
   mapServerError,
   describeFailure,
+  describeRefusal,
   frozenWhileSaving = false,
 }: EditFormOptions<T>) {
   const [saved, setSaved] = useState<T>(initial)
   const [draft, setDraft] = useState<T>(saved)
   const [errors, setErrors] = useState<FieldErrors>({})
   const [failure, setFailure] = useState<ApiError>()
+  const [refusalMessage, setRefusalMessage] = useState<string>()
   const [outcome, setOutcome] = useState<EditFormStatus['outcome']>()
   const [saving, setSaving] = useState(false)
   const sending = useRef(false)
@@ -60,6 +63,7 @@ export function useEditForm<T>({
       Object.fromEntries(Object.entries(previous).filter(([key]) => !cleared.includes(key))),
     )
     setFailure(undefined)
+    setRefusalMessage(undefined)
     setOutcome(undefined)
   }
 
@@ -74,6 +78,7 @@ export function useEditForm<T>({
       return
     }
     setFailure(undefined)
+    setRefusalMessage(undefined)
     setOutcome(undefined)
     const problems = validate(draft, saved)
     if (Object.keys(problems).length > 0) {
@@ -100,6 +105,7 @@ export function useEditForm<T>({
           ? mapServerError(apiError.field, submitted, saved, apiError.status, apiError)
           : undefined
       if (refused) {
+        setRefusalMessage(describeRefusal?.(submitted))
         showErrors(refused)
       } else {
         setFailure(apiError)
@@ -110,7 +116,7 @@ export function useEditForm<T>({
     }
   }
 
-  const failureMessage = failure && describeFailure?.(failure, draft)
+  const failureMessage = failure ? describeFailure?.(failure, draft) : refusalMessage
 
   return {
     draft,

@@ -261,6 +261,55 @@ describe('project thumbnail in the form', () => {
     expect(writes(calls)).toEqual([PUT, PATCH, PATCH])
   })
 
+  it('says the image was saved when the server refuses another field', async () => {
+    const { calls, replies, user } = await open(ORBITE, {
+      [PUT]: saved,
+      [PATCH]: json({ field: 'slug' }, 409),
+    })
+    const address = () => form().getByLabelText(projects.address)
+    const notice = () => form().queryByText(labels.savedAlone)
+    await edit(user)
+    await user.upload(input(), file())
+    await user.clear(address())
+    await user.type(address(), 'prise')
+
+    await user.click(saveButton())
+
+    expect(await form().findByText(projects.slugTaken)).toBeInTheDocument()
+    expect(notice()).toHaveAttribute('role', 'alert')
+    expect(address()).toHaveFocus()
+
+    await user.type(address(), '-2')
+    expect(notice()).not.toBeInTheDocument()
+
+    await user.click(saveButton())
+
+    expect(await form().findByText(projects.slugTaken)).toBeInTheDocument()
+    expect(notice()).toBeInTheDocument()
+    expect(writes(calls)).toEqual([PUT, PATCH, PATCH])
+
+    replies[PATCH] = json({ ...ORBITE, slug: 'libre', imageVersion: 'image-2' })
+    await user.clear(address())
+    await user.type(address(), 'libre')
+    await user.click(saveButton())
+
+    await waitFor(() => expect(queryForm()).not.toBeInTheDocument())
+  })
+
+  it('announces no saved image when only another field is refused', async () => {
+    const { calls, user } = await open(ILLUSTRATED, {
+      [PATCH]: json({ field: 'slug' }, 409),
+    })
+    await edit(user)
+    await user.type(form().getByLabelText(projects.address), '-2')
+
+    await user.click(saveButton())
+
+    expect(await form().findByText(projects.slugTaken)).toBeInTheDocument()
+    expect(form().queryByRole('alert')).not.toBeInTheDocument()
+    expect(writes(calls)).toEqual([PATCH])
+  })
+
   it.each<[string, Reply, string]>([
     ['400', json({ field: 'file' }, 400), labels.refused],
     ['413', json({ field: 'file' }, 413), labels.tooLarge],
