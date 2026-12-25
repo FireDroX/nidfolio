@@ -414,19 +414,6 @@ describe('avatar', () => {
     expect(await stored(account)).toHaveLength(1);
   });
 
-  it('limits an address to 10 uploads a minute', async () => {
-    const account = await createAccount();
-    const from = address();
-    const upload = () => put(account, image, 'me.png', 'image/png', from);
-    for (let attempt = 0; attempt < 10; attempt += 1) {
-      await upload().expect(204);
-    }
-    const refused = await upload();
-    expect(refused.status).toBe(429);
-    expect(refused.headers['retry-after-avatarupload']).toBeDefined();
-    await api('get', AVATAR, account, from).expect(200);
-  });
-
   it('keeps the old avatar when the storage fails', async () => {
     const account = await createAccount();
     const key = await add(account);

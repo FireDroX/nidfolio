@@ -1,17 +1,18 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
-import { ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AccountModule } from './account/account.module.js';
 import { AdminModule } from './admin/admin.module.js';
 import { ArchivesModule } from './archives/archives.module.js';
 import { AuthModule } from './auth/auth.module.js';
-import {
-  ApiThrottlerGuard,
-  RATE_LIMITS,
-} from './common/guards/api-throttler.guard.js';
 import { OriginGuard } from './common/guards/origin.guard.js';
+import {
+  ApiRateLimitGuard,
+  UsageRateLimitGuard,
+} from './common/guards/rate-limit.guard.js';
+import { RateLimitCounter } from './common/rate-limits/rate-limit-counter.js';
+import { RATE_LIMITS } from './common/rate-limits/rate-limits.js';
 import { validateEnvironment } from './config/env.validation.js';
 import { typeOrmConfig } from './config/typeorm.config.js';
 import { HealthModule } from './health/health.module.js';
@@ -36,7 +37,6 @@ import { ViewsModule } from './views/views.module.js';
       inject: [ConfigService],
       useFactory: typeOrmConfig,
     }),
-    ThrottlerModule.forRoot(RATE_LIMITS),
     OriginsModule,
     AuthModule,
     HealthModule,
@@ -53,8 +53,11 @@ import { ViewsModule } from './views/views.module.js';
     AdminModule,
   ],
   providers: [
-    { provide: APP_GUARD, useClass: ApiThrottlerGuard },
+    { provide: 'RateLimits', useValue: RATE_LIMITS },
+    RateLimitCounter,
+    { provide: APP_GUARD, useClass: ApiRateLimitGuard },
     { provide: APP_GUARD, useClass: OriginGuard },
+    { provide: APP_GUARD, useClass: UsageRateLimitGuard },
   ],
 })
 export class AppModule {}

@@ -334,7 +334,7 @@ describe('project thumbnail in the form', () => {
   it.each<[string, Reply, string]>([
     [
       '429',
-      status(429, { 'Retry-After-projectImageUpload': '30' }),
+      status(429, { 'Retry-After': '30' }),
       texts.apiErrors.rateLimited(30),
     ],
     ['503', status(503), texts.apiErrors.server],

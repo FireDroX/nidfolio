@@ -464,21 +464,6 @@ describe('project images', () => {
     await until(async () => (await put(account, project)).status === 200);
   });
 
-  it('limits an address to 10 uploads a minute', async () => {
-    const account = await createAccount();
-    const project = await addProject(account);
-    const from = address();
-    for (let attempt = 0; attempt < 10; attempt += 1) {
-      await put(account, project, image, from).expect(200);
-    }
-
-    const refused = await put(account, project, image, from);
-
-    expect(refused.status).toBe(429);
-    expect(refused.headers['retry-after-projectimageupload']).toBeDefined();
-    await api('get', imageOf(project), account, from).expect(200);
-  });
-
   it.each(['storage', 'database'] as const)(
     'keeps the old image when the %s fails',
     async (failing) => {

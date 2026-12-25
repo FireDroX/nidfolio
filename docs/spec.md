@@ -231,7 +231,7 @@ Une erreur a le corps `{error}`, avec `field` quand un champ est en cause :
 - 404 : compte sans portfolio ; `GET` sans avatar.
 - 409 : envoi déjà en cours.
 - 413 : fichier trop lourd, ou image de trop de pixels (`file`).
-- 429 : plus de 10 envois par minute depuis la même adresse.
+- 429 : limite d'envoi d'images du compte atteinte, partagée avec les vignettes (voir [Sécurité](#sécurité)).
 - 500 : stockage ou base en panne.
 - 503 : trop d'images en attente de traitement.
 
@@ -282,7 +282,7 @@ Les autres refus répondent 400 avec le champ en cause dans `field`, et un champ
 | `template` | slug d'un modèle au choix, comme à la création ; le modèle actuel est toujours accepté |
 | `config` | réglages complets (`portfolio-config.schema.json`), qui remplacent ceux enregistrés, sans fusion |
 
-La réponse est 201 avec `{url, expiresAt}` : l'adresse `<SITE_ORIGIN>/_preview/<jeton>` et sa date de fin, au format ISO 8601. Un champ inconnu, un modèle indisponible (`template`) ou des réglages invalides (`config`) reçoivent 400, et aucun aperçu n'est créé. Un compte sans portfolio, ou dont le portfolio est suspendu, reçoit 404. Rien n'est écrit en base.
+La réponse est 201 avec `{url, expiresAt}` : l'adresse `<SITE_ORIGIN>/_preview/<jeton>` et sa date de fin, au format ISO 8601. Un champ inconnu, un modèle indisponible (`template`) ou des réglages invalides (`config`) reçoivent 400, et aucun aperçu n'est créé. Un compte sans portfolio, ou dont le portfolio est suspendu, reçoit 404. Rien n'est écrit en base. Au-delà de la limite d'aperçus du compte (voir [Sécurité](#sécurité)), la route répond 429.
 
 L'aperçu a les mêmes pages que le portfolio public, sous `/_preview/<jeton>` au lieu de `/<pseudo>`, dans les deux langues. `?template=` y est toujours ignoré. Il suit le contenu enregistré au moment de chaque visite ; seuls le modèle et les réglages envoyés sont figés. Les projets masqués restent masqués. Les adresses canoniques, `hreflang`, `og:url` et `og:image` restent les adresses publiques.
 
@@ -356,7 +356,7 @@ L'image d'un projet, montrée dans les listes, sur sa page et sur son [image de 
 
 **Visibilité et cache.** `GET /api/portfolio/projects/<publicId>/image` la donne au propriétaire, projet masqué et portfolio en brouillon compris, avec `Cache-Control: no-store`. L'adresse publique ne répond que pour un projet publié d'un portfolio publié. L'aperçu la montre pour un brouillon, mais pas celle d'un projet masqué. Son adresse dans les pages porte `?v=<imageVersion>`, qui change à chaque remplacement, comme la version de l'image de partage.
 
-Erreurs : 400 (`file`) formulaire ou image refusés ; 404 projet inconnu, mal formé ou d'un autre compte, compte sans portfolio, ou `GET` sans vignette ; 409 envoi déjà en cours ; 413 (`file`) trop lourd ou trop de pixels ; 429 plus de 10 envois par minute depuis la même adresse ; 500 stockage ou base en panne ; 503 trop d'images en attente.
+Erreurs : 400 (`file`) formulaire ou image refusés ; 404 projet inconnu, mal formé ou d'un autre compte, compte sans portfolio, ou `GET` sans vignette ; 409 envoi déjà en cours ; 413 (`file`) trop lourd ou trop de pixels ; 429 limite d'envoi d'images du compte atteinte, partagée avec l'avatar (voir [Sécurité](#sécurité)) ; 500 stockage ou base en panne ; 503 trop d'images en attente.
 
 ### Import GitHub
 
@@ -418,7 +418,7 @@ Une erreur a le corps `{error}`, avec `field` quand un champ est en cause :
 - 404 : projet introuvable ; compte sans portfolio.
 - 409 : limite de projets atteinte, stockage plein, envoi déjà en cours, ou retrait des seuls fichiers d'un projet (sans `field`) ; slug déjà utilisé, choisi ou tiré du nom (`slug`).
 - 413 : archive, ou fichiers décompressés, au-delà de la limite de l'offre (`file`).
-- 429 : plus de 10 envois par minute depuis la même adresse.
+- 429 : limite d'envoi de projets du compte atteinte (voir [Sécurité](#sécurité)).
 - 503 : envoi commencé depuis plus d'une heure.
 
 Les refus d'un envoi ajoutent `code`, que le dashboard traduit, et `file` quand un nom de l'archive est en cause (200 caractères au plus) :
@@ -637,8 +637,7 @@ Le nonce ne sert qu'au bloc de variables CSS écrit par la plateforme. Aucun coo
 - `GET /api/auth/me` décrit le compte (`id`, `email`, `role`, `plan`, `signInMethods` : `provider` et `login` de chaque connexion liée, sans l'identifiant numérique du fournisseur), `POST /api/auth/refresh` renouvelle l'accès, `POST /api/auth/logout` ferme toutes les sessions du compte, sur tous les appareils : le numéro `users.session_version` augmente et il est comparé à chaque requête, sans requête SQL en plus. Un jeton déjà révoqué, falsifié ou expiré ne ferme rien. Le compte est relu en base à chaque requête : supprimé, il reçoit 401 ; un changement de rôle s'applique aussitôt. Une panne de la base répond 500 : la session reste ouverte et les cookies sont gardés, à la déconnexion aussi, pour pouvoir réessayer.
 - Limite connue : pas de rotation du jeton de rafraîchissement ni de détection de réutilisation. Un jeton volé sans déconnexion sert au plus 7 jours après la connexion, durée jamais prolongée.
 - Toute requête d'écriture sur `/api` exige un en-tête `Origin` exactement égal à `APP_ORIGIN` : absent, `null` ou différent, y compris depuis un autre sous-domaine, elle reçoit 403. Aucune route `GET` ne modifie de données, sauf le retour de GitHub, protégé par `state`.
-- Débit limité par adresse IP : 300 requêtes par minute sur l'ensemble de `/api`, 20 pour la connexion, 60 pour la vérification d'un pseudo, 5 pour la suppression du compte, 10 pour l'envoi d'un projet (création et remplacement ensemble), 10 pour l'envoi d'un avatar, 10 pour l'envoi d'une vignette, 10 pour l'import de dépôts GitHub, 30 pour la liste des dossiers d'un dépôt, 5 pour l'envoi d'un [signalement](#signaler), puis 429. Les [vues](#vues) sont limitées à part, à 60 par minute, sans entamer le quota de `/api`. Le serveur garde l'IP en mémoire, le temps de la limite, sans l'écrire ni la journaliser. `TRUST_PROXY_HOPS` donne le nombre de proxys devant le serveur (0 par défaut, 1 derrière un Cloudflare Tunnel) : seule l'adresse écrite par le proxy compte. Le nginx de l'image du dashboard transmet `X-Forwarded-For` sans y ajouter d'adresse et ne compte pas : la valeur est la même pour `/api` et pour les portfolios, qui ne passent pas par lui.
-- Deux écritures sont publiques. `POST <SITE_ORIGIN>/_views/<pseudo>` exige un en-tête `Origin` exactement égal à `SITE_ORIGIN` : absent, `null` ou différent, elle reçoit 403 sans rien lire en base. Une requête venue d'un autre site ne compte donc pas. `POST /api/reports` suit la règle de `/api` et demande en plus un jeton Turnstile.
+- Deux écritures sont publiques. `POST <SITE_ORIGIN>/_views/<pseudo>` exige un en-tête `Origin` exactement égal à `SITE_ORIGIN` : absent, `null` ou différent, elle reçoit 403 sans rien lire en base ni compter dans la [limite](#sécurité) des vues. Une requête venue d'un autre site ne compte donc pas. `POST /api/reports` suit la règle de `/api` et demande en plus un jeton Turnstile.
 - **Turnstile** : le serveur envoie à Cloudflare la clé secrète et le jeton, sans l'adresse IP du visiteur, et attend 10 secondes au plus. Tout ce qui n'est pas un succès refuse le signalement (panne, réponse illisible, secret refusé compris) ; le journal ne garde que les codes d'erreur, jamais le jeton, le secret ni la saisie. En production, le serveur refuse de démarrer sans `TURNSTILE_SITE_KEY` et `TURNSTILE_SECRET_KEY`, ou avec une clé de test de Cloudflare ; ailleurs, deux clés vides valent les clés de test.
 - Dashboard : `/login` et [`/report`](#signaler) sont les seules pages publiques ; `/`, `/profile`, `/path`, `/skills`, `/projects`, `/projects/import`, `/appearance`, `/account`, `/admin` et la page 404 du dashboard, affichée pour toute autre adresse, demandent une session.
 - Dashboard : `/onboarding` (choix du pseudo, puis du modèle) demande une session. Sans portfolio, toute page du dashboard y mène, sauf la page du compte `/account` et, pour un administrateur, `/admin`, et la navigation ne propose que ces pages ; avec un portfolio, elle n'est plus accessible et mène à `/`.
@@ -662,6 +661,35 @@ Le nonce ne sert qu'au bloc de variables CSS écrit par la plateforme. Aucun coo
   - Contraste : un avertissement, qui n'empêche jamais d'enregistrer, nomme chaque paire sous 4,5:1 (WCAG 2) : texte, texte secondaire et accent sur le fond et sur le fond des cartes. Une paire dont les deux couleurs ont les valeurs par défaut du modèle actuel n'est pas signalée, l'étudiant n'ayant choisi ni l'une ni l'autre ; dès que l'une des deux diffère, elle est vérifiée. Seules les palettes que le mode affiche sont vérifiées.
   - Aperçu : le [vrai rendu](#aperçu-privé) des réglages non enregistrés, en largeur ordinateur (1280 × 800) ou mobile (390 × 844), réduit à la place disponible. Il est recréé 600 ms après le dernier changement, pas après un simple enregistrement, et suspendu tant qu'un code couleur est invalide. Expiré ou en échec, il se recharge sans perdre les réglages. L'iframe est sur l'origine des portfolios, donc sans accès au dashboard, avec `referrerpolicy="no-referrer"`, `allow="fullscreen; gamepad; autoplay"` et `sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-pointer-lock allow-popups allow-popups-to-escape-sandbox allow-downloads"` : le lecteur des projets jouables ne peut pas avoir plus de droits que la page qui le contient. Jamais `allow-top-navigation`.
   - Publication : en brouillon, la future adresse et « Publier », indisponible tant que des réglages ne sont pas enregistrés ; ce qui manque est listé avec un lien vers `/profile`. Publié, l'adresse, « Copier mon lien » et « Dépublier » après confirmation. Suspendu : l'état est affiché, avec le motif quand l'API le donne, sans publication, dépublication ni aperçu ; les réglages restent modifiables.
+
+**Limites de débit**
+
+Au-delà d'une limite, la réponse est 429 avec `Retry-After`, le nombre de secondes à attendre, et le corps `{error: "Too many requests"}` (le même message en texte pour un fichier de projet). Les seuils se changent dans `backend/src/common/rate-limits/rate-limits.ts` ; ce tableau est identique au code, ce qu'un test vérifie.
+
+| Usage | Limite | Par | Code |
+|---|---|---|---|
+| API avec session | 300 par minute | compte | `apiAccount` |
+| API sans session | 300 par minute | adresse | `apiAddress` |
+| Connexion | 60 par minute | adresse | `signIn` |
+| Vérification de pseudo | 60 par minute | compte | `usernameCheck` |
+| Suppression du compte | 5 par minute | compte | `accountDeletion` |
+| Envoi de ZIP ou d'un dossier de dépôt (création et remplacement) | 10 par heure | compte | `projectUpload` |
+| Import GitHub | 30 par heure | compte | `githubImport` |
+| Dossiers d'un dépôt GitHub | 30 par minute | compte | `githubFolders` |
+| Envoi d'images (avatar et vignettes) | 30 par heure | compte | `imageUpload` |
+| Aperçus | 30 par minute | compte | `preview` |
+| Signalements | 10 par heure | adresse | `report` |
+| Vues | 120 par minute | adresse | `view` |
+| Fichiers de projet | 6 000 par minute | adresse | `projectFiles` |
+
+- Les deux premières lignes couvrent tout `/api` : une route qui exige une session est comptée par compte, une route publique par adresse, même si un cookie de session est envoyé. Les autres lignes s'y ajoutent pour leur usage, et une requête refusée par la limite de `/api` n'entame pas celle de l'usage. Les [vues](#vues) et les fichiers de projet sont hors de `/api` et n'ont que leur propre limite.
+- Une requête est d'abord comptée par la limite de `/api`, puis son `Origin` est vérifié, puis elle est comptée par la limite de son usage. Une écriture refusée pour son `Origin` (403) n'entame donc aucune limite d'usage ; sur `/api`, elle est toujours comptée par adresse, même avec un cookie de session, qui n'est pas lu.
+- Sur une route à session, une session absente, falsifiée, expirée, révoquée ou d'un compte supprimé est comptée par adresse et n'entame jamais le quota du compte.
+- Une session refusée parce qu'elle est révoquée ou que son compte est supprimé est retenue en mémoire (identifiant du compte et version de session) pendant 15 minutes, la durée d'un jeton d'accès, 10 000 au plus : la base n'est plus relue pour elle. Une nouvelle connexion a une autre version et n'est pas concernée.
+- La fenêtre est fixe : elle commence à la première requête et les suivantes ne la prolongent pas.
+- Le serveur garde l'adresse IP en mémoire seulement, le temps de la limite (une heure environ au plus), sans l'écrire ni la journaliser. Les adresses IPv6 sont regroupées par préfixe `/64`.
+- Chaque limite retient 20 000 clés au plus, puis oublie la plus ancienne. Les compteurs sont perdus au redémarrage et propres à un processus serveur.
+- `TRUST_PROXY_HOPS` donne le nombre de proxys devant le serveur (0 par défaut, 1 derrière un Cloudflare Tunnel) : seule l'adresse écrite par le proxy compte. Le nginx de l'image du dashboard transmet `X-Forwarded-For` sans y ajouter d'adresse et ne compte pas : la valeur est la même pour `/api` et pour les portfolios, qui ne passent pas par lui.
 
 **Projets jouables**
 

@@ -10,7 +10,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
-import { AvatarUploadRateLimit } from '../common/decorators/avatar-upload-rate-limit.decorator.js';
+import { RateLimit } from '../common/decorators/rate-limit.decorator.js';
 import { CurrentAccount } from '../common/decorators/current-account.decorator.js';
 import { SessionGuard } from '../common/guards/session.guard.js';
 import { StoredFileResponder } from '../storage/services/stored-file.responder.js';
@@ -38,7 +38,7 @@ export class AvatarController {
 
   @Put()
   @HttpCode(HttpStatus.NO_CONTENT)
-  @AvatarUploadRateLimit()
+  @RateLimit('imageUpload')
   async replace(
     @CurrentAccount() account: User,
     @Req() request: Request,

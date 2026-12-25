@@ -11,7 +11,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { CurrentAccount } from '../common/decorators/current-account.decorator.js';
-import { UsernameCheckRateLimit } from '../common/decorators/username-check-rate-limit.decorator.js';
+import { RateLimit } from '../common/decorators/rate-limit.decorator.js';
 import { SessionGuard } from '../common/guards/session.guard.js';
 import { SchemaValidationPipe } from '../common/pipes/schema-validation.pipe.js';
 import type { Origins } from '../origins/origins.interface.js';
@@ -44,7 +44,7 @@ export class PortfoliosController {
   ) {}
 
   @Get('username-availability')
-  @UsernameCheckRateLimit()
+  @RateLimit('usernameCheck')
   async usernameAvailability(
     @Query(new SchemaValidationPipe(USERNAME_AVAILABILITY_QUERY_SCHEMA))
     { username }: UsernameAvailabilityQueryDto,

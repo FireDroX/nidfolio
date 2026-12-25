@@ -1,10 +1,7 @@
 import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import type { Request } from 'express';
-import { SessionCookiesService } from '../../auth/services/session-cookies.service.js';
-import { SessionTokensService } from '../../auth/services/session-tokens.service.js';
-import { ACCESS_TOKEN_COOKIE } from '../../auth/session-cookies.js';
+import { RequestSessionsService } from '../../auth/services/request-sessions.service.js';
 import type { User } from '../../users/entities/user.entity.js';
-import { UsersService } from '../../users/services/users.service.js';
 import { InvalidSessionException } from '../exceptions/auth/invalid-session.exception.js';
 
 export interface AuthenticatedRequest extends Request {
@@ -13,25 +10,16 @@ export interface AuthenticatedRequest extends Request {
 
 @Injectable()
 export class SessionGuard implements CanActivate {
-  constructor(
-    private readonly sessionCookies: SessionCookiesService,
-    private readonly sessionTokens: SessionTokensService,
-    private readonly usersService: UsersService,
-  ) {}
+  constructor(private readonly sessions: RequestSessionsService) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
-    const session = await this.sessionTokens.readSession(
-      'access',
-      this.sessionCookies.read(request, ACCESS_TOKEN_COOKIE),
-    );
+    if (request.account) {
+      return true;
+    }
+    const session = await this.sessions.read(request);
     const account =
-      session === null
-        ? null
-        : await this.usersService.findBySession(
-            session.accountId,
-            session.version,
-          );
+      session === null ? null : await this.sessions.findAccount(session);
     if (!account) {
       throw new InvalidSessionException();
     }

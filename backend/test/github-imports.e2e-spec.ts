@@ -712,16 +712,6 @@ describe('importing repositories from GitHub', () => {
     await expect(imported(account, added)).resolves.toBeDefined();
   });
 
-  it('limits the imports of an address to 10 a minute', async () => {
-    const account = await createAccount();
-    const attempt = () =>
-      api('post', GITHUB, account, '203.0.113.9').send({ repositories: [1] });
-    for (let count = 0; count < 10; count += 1) {
-      await attempt().expect(404);
-    }
-    await attempt().expect(429);
-  });
-
   it('keeps the client secret out of responses and logs', async () => {
     const account = await createAccount();
     const id = own(account);

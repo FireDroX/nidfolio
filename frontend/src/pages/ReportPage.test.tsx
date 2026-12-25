@@ -346,7 +346,7 @@ describe('ReportPage', () => {
     ],
     [
       'the rate limit',
-      status(429, { 'Retry-After-report': '42' }),
+      status(429, { 'Retry-After': '42' }),
       en.errors.rateLimited(42),
     ],
     ['a rate limit without delay', status(429), en.errors.rateLimited()],

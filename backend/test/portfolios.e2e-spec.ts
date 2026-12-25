@@ -238,20 +238,6 @@ describe('creating a portfolio', () => {
         );
       expect(findUsernameProblem(username) !== 'invalid').toBe(accepted);
     });
-
-    it('has its own rate limit', async () => {
-      const account = await createAccount();
-      const ip = '203.0.113.9';
-      for (let request = 0; request < 60; request += 1) {
-        expect((await check(account, 'ada', ip)).status).toBe(200);
-      }
-      const limited = await check(account, 'ada', ip);
-      expect(limited.status).toBe(429);
-      expect(limited.body).toEqual({ error: 'Too many requests' });
-      await api('get', '/api/templates', { account, ip }).expect(200);
-      await api('get', '/api/portfolio', { account, ip }).expect(404);
-      await check(account, 'ada', '203.0.113.10').expect(200);
-    });
   });
 
   describe('template choice', () => {

@@ -1,3 +1,5 @@
+import { formatDelay } from '#lib/format-delay'
+
 const technologies = {
   label: 'Technologies',
   hint: 'Une par ligne, 20 au plus, de 40 caractères chacune au plus.',
@@ -859,7 +861,7 @@ export const texts = {
     rateLimited: (seconds?: number) =>
       seconds === undefined
         ? 'Trop de requêtes. Patientez un instant, puis réessayez.'
-        : `Trop de requêtes. Réessayez dans ${seconds} ${seconds > 1 ? 'secondes' : 'seconde'}.`,
+        : `Trop de requêtes. Réessayez dans ${formatDelay(seconds, 'seconde')}.`,
     tooLarge: 'Le fichier envoyé est trop volumineux.',
     server: 'Le serveur rencontre un problème. Réessayez dans quelques instants.',
     unexpected: 'Une erreur inattendue s’est produite. Réessayez.',

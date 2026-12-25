@@ -1,4 +1,5 @@
 import type { ReportReason } from '#api/reports'
+import { formatDelay } from '#lib/format-delay'
 
 export type ReportLanguage = 'fr' | 'en'
 
@@ -51,8 +52,8 @@ const fr = {
       'La vérification anti-robot est indisponible pour le moment. Réessayez dans quelques instants.',
     rateLimited: (seconds?: number) =>
       seconds
-        ? `Trop de signalements envoyés. Réessayez dans ${seconds} s.`
-        : 'Trop de signalements envoyés. Réessayez dans une minute.',
+        ? `Trop de signalements envoyés. Réessayez dans ${formatDelay(seconds, 'seconde')}.`
+        : 'Trop de signalements envoyés. Réessayez plus tard.',
     network: 'Le serveur est injoignable. Vérifiez votre connexion, puis réessayez.',
     invalid: 'Un champ n’est pas accepté. Vérifiez votre saisie, puis réessayez.',
     server: 'Le signalement n’a pas pu être enregistré. Réessayez dans quelques instants.',
@@ -107,8 +108,8 @@ const en: typeof fr = {
     challengeUnavailable: 'The robot check is unavailable for now. Try again in a moment.',
     rateLimited: (seconds) =>
       seconds
-        ? `Too many reports sent. Try again in ${seconds} s.`
-        : 'Too many reports sent. Try again in a minute.',
+        ? `Too many reports sent. Try again in ${formatDelay(seconds, 'second')}.`
+        : 'Too many reports sent. Try again later.',
     network: 'The server cannot be reached. Check your connection, then try again.',
     invalid: 'A field is not accepted. Check what you typed, then try again.',
     server: 'The report could not be saved. Try again in a moment.',

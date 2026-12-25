@@ -310,7 +310,7 @@ describe('AccountPage deletion', () => {
     ['a server error', status(500), `${deletion.failed} ${texts.apiErrors.server}`],
     [
       'a rate limit',
-      status(429, { 'Retry-After-accountDeletion': '42' }),
+      status(429, { 'Retry-After': '42' }),
       `${deletion.failed} ${texts.apiErrors.rateLimited(42)}`,
     ],
     ['a confirmation that no longer matches', mismatch, deletion.mismatch],

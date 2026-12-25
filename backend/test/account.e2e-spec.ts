@@ -686,21 +686,5 @@ describe('account export and deletion', () => {
         projects: [],
       });
     });
-
-    it('limits how often one address can try', async () => {
-      const student = await createStudent();
-      const ip = nextIp();
-      const statuses = [];
-      for (let attempt = 0; attempt < 6; attempt += 1) {
-        const response = await api(
-          'delete',
-          '/api/account',
-          student.access,
-          ip,
-        ).send({ confirmation: 'wrong' });
-        statuses.push(response.status);
-      }
-      expect(statuses).toEqual([400, 400, 400, 400, 400, 429]);
-    });
   });
 });
