@@ -119,6 +119,9 @@ export const LEGAL_EN: LegalMessages = {
               text(
                 'When you sign in, GitHub sends your profile and the list of your e-mail addresses. Only the data above is stored. The GitHub access token is not kept.',
               ),
+              text(
+                'When you import repositories, the server sends your numeric identifier to GitHub and reads your public repositories. Only those you choose become projects.',
+              ),
             ],
           },
           {
@@ -129,7 +132,7 @@ export const LEGAL_EN: LegalMessages = {
                 'the username, displayed name, headline, presentation, location and contact e-mail',
                 'availability: type of contract sought, date and length',
                 'links, background and skills',
-                'projects: name, page address, description, type, source (uploaded files or link), size of the files, technologies, contributors, repository and demo addresses, creation and change dates',
+                'projects: name, page address, description, type, source (uploaded files, link or GitHub repository), size of the files, technologies, contributors, repository and demo addresses, identifier of the imported GitHub repository, creation and change dates',
                 'settings: template, appearance, main language, displayed pages, published or featured projects and their order',
                 'the state of the portfolio (draft, published or suspended), creation and change dates, first publication date',
                 'the profile picture and the project files, images included',
@@ -260,7 +263,7 @@ export const LEGAL_EN: LegalMessages = {
               list(
                 'the publisher',
                 `the host of the server: ${host}`,
-                'GitHub, for signing in only',
+                'GitHub, for signing in and importing your public repositories',
                 'the provider of the contact mailbox, for the e-mails you send to it',
                 ...(networkProvider
                   ? [`${networkProvider}, which relays the connections`]
@@ -274,7 +277,7 @@ export const LEGAL_EN: LegalMessages = {
             title: 'Transfers outside the European Union',
             blocks: [
               text(
-                'GitHub is an American company. When you sign in, it can process your data in the United States.',
+                'GitHub is an American company. When you sign in or import repositories, it can process your data in the United States.',
               ),
               ...(networkProvider
                 ? [

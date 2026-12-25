@@ -284,6 +284,7 @@ describe('legal pages', () => {
       'fr',
       'gardée 6 mois au plus',
       'gardés 6 mois au plus après le dernier message',
+      'GitHub, pour la connexion et l’import de vos dépôts publics',
       'Transferts hors de l’Union européenne',
       'Exemple Réseau peut aussi traiter hors de l’Union européenne',
       'Le journal de ce relais',
@@ -293,6 +294,7 @@ describe('legal pages', () => {
       'en',
       'kept for 6 months at most.',
       'kept for 6 months at most after the last message',
+      'GitHub, for signing in and importing your public repositories',
       'Transfers outside the European Union',
       'Exemple Réseau can also process outside the European Union',
       'The log of this relay',
@@ -300,10 +302,19 @@ describe('legal pages', () => {
     ],
   ])(
     'states how long logs and e-mails are kept and which data leaves the EU in %s',
-    async (locale, logs, emails, transfers, relay, relayLog, noDuration) => {
+    async (
+      locale,
+      logs,
+      emails,
+      github,
+      transfers,
+      relay,
+      relayLog,
+      noDuration,
+    ) => {
       const direct = (await visit(`/privacy?lang=${locale}`)).text;
       const through = (await visit(`/privacy?lang=${locale}`, relayed)).text;
-      for (const fact of [logs, emails, `<h2>${transfers}</h2>`]) {
+      for (const fact of [logs, emails, github, `<h2>${transfers}</h2>`]) {
         expect(direct).toContain(fact);
       }
       expect(direct).not.toContain(noDuration);

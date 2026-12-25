@@ -18,6 +18,7 @@ import type {
 import { projectFolder } from '../project-folder.js';
 import { toProjectSlug } from '../project-slug.js';
 import { createPublicId } from '../public-id.js';
+import { isWebAddress } from '../web-address.js';
 
 function trimAll(values: string[]): string[] {
   return values.map((value) => value.trim());
@@ -28,11 +29,7 @@ function assertWebAddresses(
 ): void {
   for (const field of ['repoUrl', 'demoUrl'] as const) {
     const address = addresses[field];
-    if (typeof address !== 'string') {
-      continue;
-    }
-    const url = URL.parse(address);
-    if (url?.protocol !== 'https:' || url.username || url.password) {
+    if (typeof address === 'string' && !isWebAddress(address)) {
       throw new InvalidRequestException('Invalid field', field);
     }
   }

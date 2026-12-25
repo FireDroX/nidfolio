@@ -118,6 +118,9 @@ export const LEGAL_FR: LegalMessages = {
               text(
                 'À la connexion, GitHub transmet votre profil et la liste de vos adresses e-mail. Seules les données ci-dessus sont enregistrées. Le jeton d’accès de GitHub n’est pas conservé.',
               ),
+              text(
+                'Quand vous importez des dépôts, le serveur envoie à GitHub votre identifiant numérique et lit vos dépôts publics. Seuls ceux que vous choisissez deviennent des projets.',
+              ),
             ],
           },
           {
@@ -128,7 +131,7 @@ export const LEGAL_FR: LegalMessages = {
                 'le pseudo, le nom affiché, l’accroche, la présentation, le lieu et l’e-mail de contact',
                 'la disponibilité : type de contrat recherché, date et durée',
                 'les liens, le parcours et les compétences',
-                'les projets : nom, adresse de la page, description, type, origine (fichiers envoyés ou lien), taille des fichiers, technologies, contributeurs, adresses du dépôt et de la démo, dates de création et de modification',
+                'les projets : nom, adresse de la page, description, type, origine (fichiers envoyés, lien ou dépôt GitHub), taille des fichiers, technologies, contributeurs, adresses du dépôt et de la démo, identifiant du dépôt GitHub importé, dates de création et de modification',
                 'les réglages : modèle, apparence, langue principale, pages affichées, projets publiés ou mis en avant et leur ordre',
                 'l’état du portfolio (brouillon, publié ou suspendu), les dates de création et de modification, la date de première publication',
                 'la photo de profil et les fichiers des projets, images comprises',
@@ -262,7 +265,7 @@ export const LEGAL_FR: LegalMessages = {
               list(
                 'l’éditeur',
                 `l’hébergeur du serveur : ${host}`,
-                'GitHub, pour la connexion seulement',
+                'GitHub, pour la connexion et l’import de vos dépôts publics',
                 'le fournisseur de la boîte du contact, pour les e-mails que vous y envoyez',
                 ...(networkProvider
                   ? [`${networkProvider}, qui relaie les connexions`]
@@ -276,7 +279,7 @@ export const LEGAL_FR: LegalMessages = {
             title: 'Transferts hors de l’Union européenne',
             blocks: [
               text(
-                'GitHub est une société américaine. Quand vous vous connectez, elle peut traiter vos données aux États-Unis.',
+                'GitHub est une société américaine. Quand vous vous connectez ou importez des dépôts, elle peut traiter vos données aux États-Unis.',
               ),
               ...(networkProvider
                 ? [
