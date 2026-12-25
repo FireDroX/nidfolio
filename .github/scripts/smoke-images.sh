@@ -341,7 +341,7 @@ check_start() {
 }
 
 check_portfolio() {
-  local page stylesheet fonts font type
+  local page stylesheet fonts font type robots sitemap headers
   DB_HOST=127.0.0.1 DB_PORT="$DB_HOST_PORT" \
     MINIO_ENDPOINT=127.0.0.1 MINIO_PORT="$STORAGE_HOST_PORT" \
     pnpm --silent --dir "$ROOT" --filter backend seed:demo > /dev/null
@@ -367,7 +367,20 @@ check_portfolio() {
   type=$(curl -sf --max-time 10 -o /dev/null -w '%{content_type}' -H "Host: $SITE_HOST" "$BACKEND_URL/assets/platform/$font") \
     || fail e "$font did not answer 200"
   [ "$type" = font/woff2 ] || fail e "$font is served as $type"
-  ok e "portfolio: /firedrox, its stylesheet and its font answer 200"
+  robots=$(curl -sf --max-time 10 -H "Host: $SITE_HOST" "$BACKEND_URL/robots.txt") \
+    || fail e "/robots.txt did not answer 200"
+  grep -qxF "Sitemap: $SITE_ORIGIN/sitemap.xml" <<< "$robots" \
+    || fail e "/robots.txt does not give the sitemap"
+  sitemap=$(curl -sf --max-time 10 -H "Host: $SITE_HOST" "$BACKEND_URL/sitemap-1.xml") \
+    || fail e "/sitemap-1.xml did not answer 200"
+  grep -qF "<loc>$SITE_ORIGIN/firedrox</loc>" <<< "$sitemap" \
+    || fail e "the sitemap does not list /firedrox"
+  headers=$(curl -sfI --max-time 10 -H "Host: $SITE_HOST" "$BACKEND_URL/firedrox") \
+    || fail e "/firedrox did not answer 200 to HEAD"
+  if grep -qi '^X-Robots-Tag:' <<< "$headers"; then
+    fail e "/firedrox is kept out of search engines"
+  fi
+  ok e "portfolio: /firedrox, its stylesheet and its font answer 200, indexable and in the sitemap"
 }
 
 check_sharp() {
@@ -418,6 +431,7 @@ check_frontend() {
     'Referrer-Policy: strict-origin-when-cross-origin' \
     "Content-Security-Policy: frame-ancestors 'none'" \
     'Cache-Control: no-cache' \
+    'X-Robots-Tag: noindex, nofollow' \
     'Server: nginx'; do
     grep -qix "$path" <<< "$headers" || fail g "/login lacks the header $path"
   done
@@ -425,6 +439,8 @@ check_frontend() {
   headers=$(curl -sfI --max-time 10 "$FRONTEND_URL$asset" | tr -d '\r') || fail g "$asset did not answer 200"
   grep -qix 'Cache-Control: public, max-age=31536000, immutable' <<< "$headers" \
     || fail g "$asset is not cached as immutable"
+  grep -qix 'X-Robots-Tag: noindex, nofollow' <<< "$headers" \
+    || fail g "$asset is not kept out of search engines"
   [ "$(status_of "$FRONTEND_URL/assets/missing.js" "$APP_HOST")" = 404 ] \
     || fail g "a missing asset does not answer 404"
   wait_for 30 answers "$FRONTEND_URL/api/health" "$APP_HOST" \

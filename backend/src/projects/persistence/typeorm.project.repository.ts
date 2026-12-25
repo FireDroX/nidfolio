@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
   EntityManager,
+  In,
   QueryDeepPartialEntity,
   QueryFailedError,
   Repository,
@@ -24,6 +25,7 @@ import {
   ProjectChanges,
   ProjectRepository,
   PublishedPage,
+  PublishedSlug,
   ReplacedBundle,
 } from './project.repository.js';
 
@@ -48,6 +50,17 @@ export class TypeOrmProjectRepository implements ProjectRepository {
     return this.repository.find({
       where: { portfolioId, published: true },
       order: IN_ORDER,
+    });
+  }
+
+  findPublishedSlugs(portfolioIds: number[]): Promise<PublishedSlug[]> {
+    if (portfolioIds.length === 0) {
+      return Promise.resolve([]);
+    }
+    return this.repository.find({
+      select: { portfolioId: true, slug: true },
+      where: { portfolioId: In(portfolioIds), published: true },
+      order: { portfolioId: 'ASC', ...IN_ORDER },
     });
   }
 

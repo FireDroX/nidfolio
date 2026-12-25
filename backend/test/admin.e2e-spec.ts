@@ -673,12 +673,19 @@ describe('administration', () => {
         projectSlug: 'game',
         projectTitle: `${site.username} game`,
       });
+      const removed = await addReport({
+        ...target,
+        projectSlug: 'removed',
+        projectTitle: 'Removed game',
+      });
       const elsewhere = await addReport({ reporterEmail });
 
       const own = await list(reported);
       const byId = new Map(own.items.map((item) => [item.id, item]));
       expect(byId.get(whole)).not.toHaveProperty('reporterEmail');
       expect(byId.get(game)).not.toHaveProperty('reporterEmail');
+      expect(byId.get(removed)).toMatchObject({ project: { deleted: true } });
+      expect(byId.get(removed)).not.toHaveProperty('reporterEmail');
       expect(byId.get(elsewhere)).toMatchObject({ reporterEmail });
       for (const item of (await list(other)).items) {
         expect(item).toMatchObject({ reporterEmail });

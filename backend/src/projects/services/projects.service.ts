@@ -6,6 +6,7 @@ import type { Project } from '../entities/project.entity.js';
 import type {
   ProjectRepository,
   PublishedPage,
+  PublishedSlug,
 } from '../persistence/project.repository.js';
 
 function isServablePart(part: string, index: number, all: string[]): boolean {
@@ -36,6 +37,10 @@ export class ProjectsService {
 
   findPublished(portfolioId: number): Promise<Project[]> {
     return this.projects.findPublished(portfolioId);
+  }
+
+  findPublishedSlugs(portfolioIds: number[]): Promise<PublishedSlug[]> {
+    return this.projects.findPublishedSlugs(portfolioIds);
   }
 
   async getPublishedByPublicId(publicId: string): Promise<Project> {

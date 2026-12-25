@@ -2,7 +2,7 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
-## 0.4.12 — 2026-12-25
+## 0.5.1 — 2026-12-25
 
 - Visitors can report a portfolio or a project without an account, from a link at the bottom of every page. The form is in French and English: a reason, an optional message and an optional e-mail address.
 - A report keeps the username, and the address and title of the project, so it can still be examined after they are deleted.
@@ -10,6 +10,12 @@ Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 - Privacy: the e-mail address only serves to answer about the report, is never shown to the person reported and is erased with the report, 30 days after it has been handled. The legal pages say what a report stores.
 - API: the reports listed to administrators give the reporter's e-mail address, except to an administrator whose own portfolio is reported.
 - ⚠️ Before updating a production server, set `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` (a Turnstile widget restricted to the host of `APP_ORIGIN`), or it will not start. The database migration of this version must be applied: the server does it when it starts; otherwise run `pnpm --filter backend migration:run`.
+
+## 0.5.0 — 2026-12-25
+
+- Search engines can now find published portfolios: the site has a sitemap listing each published portfolio with its visible pages and projects, in their languages. Drafts, suspended portfolios, hidden pages and projects, the achievements page and previews are never listed. An unpublished portfolio leaves the sitemap within an hour.
+- The dashboard, the sign-in page and the addresses that serve playable projects ask search engines not to index them.
+- A server that does not run in production asks search engines to index nothing.
 
 ## 0.4.11 — 2026-12-25
 
