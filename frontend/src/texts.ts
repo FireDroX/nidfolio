@@ -291,12 +291,13 @@ export const texts = {
       `${quota}. Limite de votre offre atteinte, projets masqués compris : supprimez un projet pour en ajouter un autre.`,
     empty: 'Aucun projet pour le moment.',
     example:
-      'Vous pouvez ajouter un projet déjà en ligne : il vous faut son nom et l’adresse https de sa démo.',
+      'Vous pouvez ajouter un projet déjà en ligne, avec son nom et l’adresse https de sa démo, ou envoyer son ZIP pour le rendre jouable ici.',
     newHeading: 'Nouveau projet',
     editHeading: (name: string) => `Modifier : ${name}`,
     limitReached:
       'La limite de projets de votre offre est atteinte : celui-ci n’a pas été ajouté. Votre saisie reste dans le formulaire.',
     required: 'Obligatoire.',
+    requiredWithoutZip: 'Obligatoire sans ZIP.',
     name: 'Nom',
     nameRequired: 'Saisissez le nom du projet.',
     address: 'Adresse de la page',
@@ -334,6 +335,104 @@ export const texts = {
     featured: 'Mis en avant',
     feature: 'Mettre en avant',
     featureHint: 'La page d’accueil montre les trois premiers projets mis en avant.',
+    storage: (used: string, max: string) => `Espace utilisé : ${used} sur ${max}.`,
+    storageStale: 'L’espace utilisé n’a pas pu être mis à jour.',
+    bundle: {
+      field: 'Fichier ZIP',
+      optionalField: 'Fichier ZIP (facultatif)',
+      hint: (max: string) =>
+        `Un seul fichier ZIP, de ${max} au plus, avec index.html à la racine. Vous pouvez aussi le déposer ici.`,
+      chosen: (name: string, size: string) => `Fichier choisi : ${name} (${size}).`,
+      several: 'Déposez un seul fichier ZIP à la fois.',
+      notZip: 'Ce fichier n’est pas un ZIP. Choisissez une archive .zip.',
+      empty: 'Ce fichier est vide. Choisissez une archive ZIP.',
+      tooHeavy: (max: string) =>
+        `Ce ZIP dépasse ${max}. Retirez ou allégez des fichiers, puis recréez-le.`,
+      open: 'Envoyer un ZIP',
+      replace: 'Remplacer les fichiers',
+      currentStays: 'La version actuelle reste en ligne jusqu’à ce que la nouvelle soit prête.',
+      stillOnline: 'La version actuelle reste en ligne.',
+      send: 'Envoyer le fichier',
+      progress: 'Envoi du fichier',
+      amount: (sent: string, total: string) => `${sent} sur ${total}`,
+      sending: 'Envoi en cours…',
+      checking: 'Vérification en cours…',
+      cancelling: 'Annulation…',
+      cancel: 'Annuler l’envoi',
+      cancelled: 'Envoi annulé. Rien n’a été mis en ligne.',
+      cancelledReplace: 'Envoi annulé. La version actuelle reste en ligne.',
+      cancelledTooLate:
+        'L’annulation est arrivée trop tard : les nouveaux fichiers sont en place. Renvoyez le ZIP pour voir les ressources externes qu’il utilise.',
+      unconfirmed:
+        'L’envoi a été interrompu pendant la vérification : la nouvelle version est peut-être déjà en ligne. Pour le vérifier, essayez le projet dans l’aperçu ou sur sa page. Vous pouvez renvoyer le fichier sans risque.',
+      unconfirmedNoPage:
+        'L’envoi a été interrompu pendant la vérification : la nouvelle version est peut-être déjà enregistrée. Vous pouvez renvoyer le fichier sans risque.',
+      unreadable:
+        'Ce fichier a changé, a été déplacé ou ne peut plus être lu depuis que vous l’avez choisi. Choisissez-le de nouveau avant de l’envoyer.',
+      cancelUnconfirmed:
+        'L’annulation n’a pas pu être confirmée : le projet a peut-être été créé. Rechargez la page pour le vérifier.',
+      cancelFailed:
+        'L’envoi n’a pas pu être annulé : le projet a quand même été créé. Vous pouvez le supprimer.',
+      connectionLost:
+        'La connexion a été coupée à la fin de l’envoi, mais le projet est en ligne. Renvoyez le ZIP pour voir les ressources externes qu’il utilise.',
+      connectionLostNoPage:
+        'La connexion a été coupée à la fin de l’envoi, mais les fichiers sont en place. Renvoyez le ZIP pour voir les ressources externes qu’il utilise.',
+      done: 'Les fichiers sont en place.',
+      doneTryIt: 'Les fichiers sont en place. Vous pouvez essayer le projet juste en dessous.',
+      warnings: {
+        title: 'L’envoi a réussi, mais ces ressources externes seront bloquées :',
+        item: (file: string, url: string) => `${file} : ${url}`,
+        fix: 'Ajoutez ces fichiers dans le ZIP, appelez-les par leur chemin relatif, puis renvoyez-le.',
+      },
+      help: {
+        summary: 'Préparer le ZIP d’un projet compilé',
+        steps: [
+          'Construisez le projet, par exemple avec npm run build.',
+          'Ouvrez le dossier produit, souvent dist ou build.',
+          'Sélectionnez son contenu, pas le dossier lui-même, et compressez-le en ZIP : index.html doit être à la racine.',
+        ],
+        limits: (max: string) =>
+          `2 000 fichiers au plus, et ${max} au plus, une fois décompressés aussi.`,
+        offline:
+          'Un projet jouable n’a pas accès à Internet : les bibliothèques et les polices doivent être dans le ZIP, et une API externe ne répondra pas.',
+      },
+      refusals: {
+        missing_index: (file?: string) =>
+          file
+            ? `Tout est dans le dossier « ${file} » : compressez son contenu, pas le dossier lui-même.`
+            : 'Il manque index.html à la racine du ZIP. Ajoutez cette page, puis recréez le ZIP.',
+        too_many_files: () =>
+          'Le ZIP contient plus de 2 000 fichiers. Ne gardez que le résultat de la construction, sans node_modules.',
+        forbidden_file_type: (file?: string) =>
+          `Ce type de fichier n’est pas accepté : « ${file} ». Retirez-le, puis recréez le ZIP.`,
+        hidden_file: (file?: string) =>
+          `Les fichiers cachés, dont le nom commence par un point, ne sont pas acceptés : « ${file} ». Retirez-le, puis recréez le ZIP.`,
+        unsafe_path: (file?: string) =>
+          `Ce chemin n’est pas autorisé : « ${file} ». Renommez-le, puis recréez le ZIP.`,
+        path_too_long: (file?: string) =>
+          `Ce chemin est trop long ou trop profond : « ${file} ». Raccourcissez les noms ou retirez des dossiers.`,
+        symbolic_link: (file?: string) =>
+          `Les liens et les fichiers spéciaux ne sont pas acceptés : « ${file} ». Remplacez-le par le fichier lui-même.`,
+        encrypted_file: (file?: string) =>
+          `Ce fichier est chiffré : « ${file} ». Recréez le ZIP sans mot de passe.`,
+        duplicate_path: (file?: string) =>
+          `Ce nom apparaît deux fois : « ${file} ». N’en gardez qu’un, puis recréez le ZIP.`,
+        path_conflict: (file?: string) =>
+          `Un fichier et un dossier portent le même nom : « ${file} ». Renommez l’un des deux.`,
+        invalid_archive: () =>
+          'Ce ZIP est illisible ou abîmé. Recréez-le, puis envoyez-le de nouveau.',
+        archive_too_large: () =>
+          'Le ZIP dépasse la taille permise par votre offre. Retirez ou allégez des images, des sons ou des vidéos.',
+        extracted_too_large: () =>
+          'Une fois décompressés, vos fichiers dépassent la taille permise par votre offre. Retirez ou allégez les plus lourds.',
+        storage_limit_reached: () =>
+          'Votre espace de stockage est plein : supprimez un projet ou allégez celui-ci.',
+        upload_in_progress: () =>
+          'Un envoi est déjà en cours. Attendez qu’il se termine, puis réessayez.',
+        upload_expired: () =>
+          'L’envoi a pris plus d’une heure et a été abandonné. Recommencez avec une meilleure connexion.',
+      },
+    },
     publishFailed: (name: string, reason: string) =>
       `La publication de « ${name} » n’a pas changé. ${reason}`,
     featureFailed: (name: string, reason: string) =>

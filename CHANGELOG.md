@@ -2,6 +2,17 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
+## 0.4.8 — 2026-12-25
+
+- Dashboard: send a ZIP file to make a project playable, or replace its files, with the button or by dragging it onto the project. A file that is not a ZIP or is too large is refused before anything is sent, and one that changed or moved since you picked it has to be picked again.
+- Dashboard: a new project can be created from a ZIP alone, without a demo address.
+- Dashboard: the upload shows its progress, then the check of the files, and can be cancelled. When replacing files, the current version stays online until the new one is ready.
+- Dashboard: a refused ZIP comes with an explanation of what to fix, external resources that will be blocked are listed, and a short help says how to prepare the ZIP of a built project.
+- Dashboard: after a cut connection you can try again without creating the project twice.
+- Dashboard: the Projects page shows the storage you use and the limit of your plan.
+- If you leave while the server is still checking your files, nothing is put online.
+- API: the quota of the projects also gives the size limits and the storage used, and a refused upload carries a `code` naming the reason, with the file at fault.
+
 ## 0.4.7 — 2026-12-25
 
 - The home page of the dashboard now shows how many times the pages of your portfolio were viewed over the last 30 days. Every page displayed counts as one view, your own visits included. Link previews made by social networks and messaging apps do not count, and nothing is counted while your portfolio is a draft or suspended.

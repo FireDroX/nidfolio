@@ -1,30 +1,15 @@
-import { useId } from 'react'
-import {
-  createProject,
-  getProjectQuota,
-  listProjects,
-  removeProject,
-  reorderProjects,
-  updateProject,
-} from '#api/projects'
+import { useId, useRef } from 'react'
 import { CollectionList } from '#components/form/CollectionList'
 import { ProjectForm } from '#components/projects/ProjectForm'
 import { ProjectSummary } from '#components/projects/ProjectSummary'
 import { PublishedNotice } from '#components/PublishedNotice'
-import { useCollection } from '#hooks/useCollection'
+import { Alert } from '#components/ui/alert'
+import { Button } from '#components/ui/button'
 import { usePageTitle } from '#hooks/usePageTitle'
+import { useProjectBundles } from '#hooks/useProjectBundles'
+import { formatBytes } from '#lib/format-bytes'
 import { usePortfolio } from '../portfolio/usePortfolio'
 import { texts } from '../texts'
-
-const PROJECTS = {
-  list: listProjects,
-  create: createProject,
-  update: updateProject,
-  remove: removeProject,
-  reorder: reorderProjects,
-  max: getProjectQuota,
-  orderField: 'projects',
-}
 
 function quotaText(count: number, max: number | null) {
   const labels = texts.projects
@@ -37,7 +22,9 @@ function quotaText(count: number, max: number | null) {
 
 export function ProjectsPage() {
   const { portfolio } = usePortfolio()
-  const collection = useCollection(PROJECTS)
+  const bundles = useProjectBundles()
+  const { collection, quota } = bundles
+  const storageLine = useRef<HTMLParagraphElement>(null)
   const noticeId = useId()
   const defaultLocale = portfolio?.defaultLocale === 'en' ? 'en' : 'fr'
   const saveDescribedBy = portfolio?.status === 'published' ? noticeId : undefined
@@ -49,6 +36,31 @@ export function ProjectsPage() {
       <h1 className="text-2xl font-semibold">{labels.title}</h1>
       <p className="text-muted-foreground">{labels.intro}</p>
       <PublishedNotice id={noticeId} />
+      {quota && collection.state.status === 'ready' && (
+        <div className="flex flex-col items-start gap-2 text-sm">
+          <p ref={storageLine} tabIndex={-1}>
+            {labels.storage(
+              formatBytes(quota.usedStorageBytes, 1024),
+              formatBytes(quota.maxStorageBytes, 1024),
+            )}
+          </p>
+          {bundles.quotaStale && (
+            <>
+              <Alert variant="destructive">{labels.storageStale}</Alert>
+              <Button
+                variant="outline"
+                className="h-10"
+                onClick={() => {
+                  storageLine.current?.focus()
+                  bundles.refreshQuota()
+                }}
+              >
+                {texts.common.retry}
+              </Button>
+            </>
+          )}
+        </div>
+      )}
       <CollectionList
         collection={collection}
         labels={{
@@ -58,11 +70,11 @@ export function ProjectsPage() {
           example: labels.example,
         }}
         itemName={(project) => project.name}
-        renderSummary={(project) => <ProjectSummary project={project} collection={collection} />}
+        renderSummary={(project) => <ProjectSummary project={project} bundles={bundles} />}
         renderForm={(props) => (
           <ProjectForm
             {...props}
-            collection={collection}
+            bundles={bundles}
             portfolioUrl={portfolio?.url ?? ''}
             defaultLocale={defaultLocale}
             saveDescribedBy={saveDescribedBy}

@@ -56,8 +56,8 @@ export class ProjectsController {
   async quota(
     @CurrentAccount() account: User,
   ): Promise<ProjectQuotaResponseDto> {
-    await this.portfolios.getOwn(account.id);
-    return this.projects.getQuota(account.id);
+    const { id } = await this.portfolios.getOwn(account.id);
+    return this.projects.getQuota(account.id, id);
   }
 
   @Get(':publicId')

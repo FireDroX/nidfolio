@@ -80,6 +80,37 @@ describe('HttpExceptionFilter', () => {
     ]);
   });
 
+  it('gives the code and the file of an HTTP exception that has them', () => {
+    const exception = new BadRequestException({
+      message: 'This type of file is not allowed: run.exe',
+      field: 'file',
+      code: 'forbidden_file_type',
+      file: 'run.exe',
+    });
+    expect(answer(exception)).toEqual([
+      400,
+      {
+        error: 'This type of file is not allowed: run.exe',
+        field: 'file',
+        code: 'forbidden_file_type',
+        file: 'run.exe',
+      },
+    ]);
+  });
+
+  it.each([
+    new BadRequestException({ message: 'no', code: 42, file: ['a'] }),
+    Object.assign(new Error('no'), {
+      status: 400,
+      expose: true,
+      code: 'ERR_STREAM',
+      file: '/tmp/upload',
+    }),
+  ])('adds no code nor file otherwise', (exception) => {
+    const [, body] = answer(exception);
+    expect(JSON.parse(JSON.stringify(body))).toEqual({ error: 'no' });
+  });
+
   it('lists what is missing', () => {
     const exception = new ConflictException({
       message: 'Not ready',

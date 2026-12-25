@@ -6,6 +6,7 @@ import type { Project } from '#api/projects'
 import { Alert } from '#components/ui/alert'
 import { Button } from '#components/ui/button'
 import { apiErrorText } from '#lib/api-error-text'
+import { missingPageReason } from '#lib/project-page'
 import { usePortfolio } from '../../portfolio/usePortfolio'
 import { texts } from '../../texts'
 
@@ -46,19 +47,19 @@ export function ProjectLink({ project }: { project: Project }) {
   }
 
   const page = () => {
-    if (portfolio?.status === 'suspended') {
-      return <p className="text-sm text-muted-foreground">{labels.suspended}</p>
-    }
-    if (!project.published) {
-      return <p className="text-sm text-muted-foreground">{labels.hidden}</p>
-    }
-    if (portfolio?.config.pages?.projects === false) {
+    const reason = missingPageReason(portfolio, project)
+    if (reason) {
       return (
         <p className="text-sm text-muted-foreground">
-          {labels.pageHidden}{' '}
-          <Link to="/appearance" className="font-medium text-foreground underline">
-            {labels.appearance}
-          </Link>
+          {labels[reason]}
+          {reason === 'pageHidden' && (
+            <>
+              {' '}
+              <Link to="/appearance" className="font-medium text-foreground underline">
+                {labels.appearance}
+              </Link>
+            </>
+          )}
         </p>
       )
     }

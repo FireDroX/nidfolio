@@ -1,4 +1,4 @@
-import { apiRequest } from './client'
+import { apiRequest, apiUpload, type UploadOptions } from './client'
 import type { Locale } from './profile'
 
 export const PROJECT_TYPES = ['game', 'webapp', 'tool'] as const
@@ -26,6 +26,7 @@ export interface Project {
   repoUrl: string | null
   demoUrl: string | null
   url: string
+  playable: boolean
   published: boolean
   featured: boolean
 }
@@ -45,6 +46,27 @@ export interface ProjectPatch {
 
 export type ProjectInput = ProjectPatch & { name: string; demoUrl: string }
 
+export type BundleProjectInput = ProjectPatch & { name: string }
+
+export interface ProjectQuota {
+  maxProjects: number | null
+  maxBundleBytes: number
+  maxStorageBytes: number
+  usedStorageBytes: number
+}
+
+export interface ExternalResource {
+  file: string
+  url: string
+}
+
+export interface BundleResult {
+  project: Project
+  warnings: ExternalResource[]
+}
+
+export type BundleHandlers = Pick<UploadOptions, 'signal' | 'onProgress' | 'onSent'>
+
 type ProjectResponse = Omit<Project, 'id'> & { publicId: string }
 
 const PATH = '/api/portfolio/projects'
@@ -58,9 +80,38 @@ export async function listProjects(signal?: AbortSignal): Promise<Project[]> {
   return (await apiRequest<ProjectResponse[]>(PATH, { signal })).map(toProject)
 }
 
-export async function getProjectQuota(signal?: AbortSignal): Promise<number | null> {
-  const quota = await apiRequest<{ maxProjects: number | null }>(`${PATH}/quota`, { signal })
-  return quota.maxProjects
+export function getProjectQuota(signal?: AbortSignal): Promise<ProjectQuota> {
+  return apiRequest<ProjectQuota>(`${PATH}/quota`, { signal })
+}
+
+async function uploadBundle(
+  path: string,
+  method: UploadOptions['method'],
+  form: FormData,
+  handlers: BundleHandlers,
+): Promise<BundleResult> {
+  const { project, warnings } = await apiUpload<{
+    project: ProjectResponse
+    warnings: ExternalResource[]
+  }>(path, { method, form, ...handlers })
+  return { project: toProject(project), warnings }
+}
+
+export function createProjectWithBundle(
+  input: BundleProjectInput,
+  file: File,
+  handlers: BundleHandlers,
+) {
+  const form = new FormData()
+  form.append('project', JSON.stringify(input))
+  form.append('file', file)
+  return uploadBundle(`${PATH}/bundle`, 'POST', form, handlers)
+}
+
+export function replaceProjectBundle(id: string, file: File, handlers: BundleHandlers) {
+  const form = new FormData()
+  form.append('file', file)
+  return uploadBundle(`${PATH}/${id}/bundle`, 'PUT', form, handlers)
 }
 
 export async function createProject(input: ProjectInput): Promise<Project> {

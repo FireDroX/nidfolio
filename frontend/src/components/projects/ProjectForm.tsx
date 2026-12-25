@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useId, useRef } from 'react'
 import type { Locale } from '#api/profile'
 import {
   PROJECT_DESCRIPTION_MAX,
@@ -7,33 +7,39 @@ import {
   PROJECT_TYPES,
   PROJECT_URL_MAX,
   type Project,
-  type ProjectInput,
-  type ProjectPatch,
   type ProjectType,
 } from '#api/projects'
 import type { ItemFormProps } from '#components/form/CollectionList'
 import { EditSection } from '#components/form/EditSection'
 import { Field } from '#components/form/Field'
 import { TranslatedField } from '#components/form/TranslatedField'
+import { BundleHelp } from '#components/projects/BundleHelp'
+import { BundlePicker } from '#components/projects/BundlePicker'
+import { UnconfirmedCancelError, type Uncertainty } from '#components/projects/create-with-bundle'
 import {
   isSame,
   mapServerError,
   requiredAddresses,
+  toBundleInput,
   toDraft,
   toInput,
   toPatch,
   validate,
   type ProjectDraft,
 } from '#components/projects/project-draft'
+import { UploadProgress } from '#components/projects/UploadProgress'
 import { Input } from '#components/ui/input'
 import { NativeSelect } from '#components/ui/native-select'
 import { Textarea } from '#components/ui/textarea'
-import { LimitReachedError, type Collection } from '#hooks/useCollection'
+import { LimitReachedError } from '#hooks/useCollection'
 import { useEditForm } from '#hooks/useEditForm'
+import type { ProjectBundles } from '#hooks/useProjectBundles'
+import { UploadCancelledError, useUpload } from '#hooks/useUpload'
+import { bundleErrorText, isInterrupted } from '#lib/bundle-error-text'
 import { texts } from '../../texts'
 
 interface ProjectFormProps extends ItemFormProps<Project> {
-  collection: Collection<Project, ProjectInput, ProjectPatch>
+  bundles: ProjectBundles
   portfolioUrl: string
   defaultLocale: Locale
   saveDescribedBy?: string
@@ -41,7 +47,7 @@ interface ProjectFormProps extends ItemFormProps<Project> {
 
 export function ProjectForm({
   item,
-  collection,
+  bundles,
   portfolioUrl,
   defaultLocale,
   saveDescribedBy,
@@ -50,33 +56,64 @@ export function ProjectForm({
 }: ProjectFormProps) {
   const oldLinkId = useId()
   const labels = texts.projects
-  const required = requiredAddresses(item?.source)
+  const { collection } = bundles
+  const maxBytes = bundles.quota?.maxBundleBytes
+  const upload = useUpload()
+  const uncertainty = useRef<Uncertainty>({})
 
   const form = useEditForm<ProjectDraft>({
     initial: () => toDraft(item),
     isSame,
     validate: (draft) => validate(draft, item?.source),
-    mapServerError: (field, draft, saved, status) =>
-      mapServerError(field, draft, saved, defaultLocale, status),
-    describeFailure: (error) =>
-      error instanceof LimitReachedError ? labels.limitReached : undefined,
+    mapServerError: (field, draft, saved, status, error) =>
+      field === 'file'
+        ? { file: bundleErrorText(error) }
+        : mapServerError(field, draft, saved, defaultLocale, status),
+    describeFailure: (error, draft) => {
+      if (error instanceof LimitReachedError) {
+        return labels.limitReached
+      }
+      if (!draft.file) {
+        return undefined
+      }
+      if (error instanceof UploadCancelledError) {
+        return labels.bundle.cancelled
+      }
+      return error instanceof UnconfirmedCancelError
+        ? labels.bundle.cancelUnconfirmed
+        : bundleErrorText(error)
+    },
     frozenWhileSaving: true,
     save: async (draft, saved) => {
+      const { file } = draft
       const project = item
         ? await collection.update(item.id, toPatch(draft, saved))
-        : await collection.create(toInput(draft))
+        : file
+          ? await upload.run((handlers) =>
+              bundles.create(toBundleInput(draft), file, handlers, uncertainty.current),
+            )
+          : await collection.create(toInput(draft))
+      if (!project) {
+        return saved
+      }
       onSaved(project)
       return toDraft(project)
     },
   })
   const { draft, saved, errors, change } = form
+  const required = requiredAddresses(item?.source, draft.file)
+  const retrying = draft.file && form.failure && isInterrupted(form.failure)
   const movesPublishedPage = item?.published === true && draft.slug !== saved.slug
 
   const addressField = (field: 'demoUrl' | 'repoUrl', label: string, hint: string) => (
     <Field
       label={label}
       limit={{ value: draft[field].trim(), max: PROJECT_URL_MAX }}
-      hint={required[field] ? `${labels.required} ${hint}` : hint}
+      hint={
+        required[field]
+          ? `${!item && field === 'demoUrl' ? labels.requiredWithoutZip : labels.required} ${hint}`
+          : hint
+      }
       error={errors[field]}
     >
       {(control) => (
@@ -110,7 +147,9 @@ export function ProjectForm({
     <EditSection
       title={item ? labels.editHeading(item.name) : labels.newHeading}
       heading={item ? 'h3' : 'h2'}
-      saveLabel={item ? texts.collection.save : texts.collection.create}
+      saveLabel={
+        item ? texts.collection.save : retrying ? texts.common.retry : texts.collection.create
+      }
       saveDescribedBy={saveDescribedBy}
       form={form}
       onCancel={onCancel}
@@ -195,8 +234,28 @@ export function ProjectForm({
       />
       {listField('stack', labels.stack, labels.stackHint)}
       {listField('contributors', labels.contributors, labels.contributorsHint)}
+      {!item && maxBytes !== undefined && (
+        <>
+          <BundlePicker
+            label={labels.bundle.optionalField}
+            file={draft.file}
+            maxBytes={maxBytes}
+            error={errors.file}
+            frozen={form.saving}
+            onChange={(file) => change({ ...draft, file }, 'file', 'demoUrl')}
+          />
+          <BundleHelp maxBytes={maxBytes} />
+        </>
+      )}
       {addressField('demoUrl', labels.demo, labels.demoHint)}
       {addressField('repoUrl', labels.repository, labels.repositoryHint)}
+      <UploadProgress
+        state={upload.state}
+        onCancel={upload.cancel}
+        onCancelGone={() =>
+          form.formRef.current?.querySelector<HTMLElement>('[type="submit"]')?.focus()
+        }
+      />
     </EditSection>
   )
 }

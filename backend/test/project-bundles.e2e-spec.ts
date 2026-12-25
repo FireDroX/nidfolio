@@ -20,7 +20,12 @@ import type { StorageService } from '../src/storage/services/storage.service.js'
 import { User } from '../src/users/entities/user.entity.js';
 import { createTestApp } from './support/create-test-app.js';
 import { FakeGithub, profile } from './support/fake-github.js';
-import { MULTIPART_TYPE, multipart, partHeader } from './support/multipart.js';
+import {
+  fileForm,
+  MULTIPART_TYPE,
+  multipart,
+  partHeader,
+} from './support/multipart.js';
 import { signIn } from './support/sign-in.js';
 import { openTestDatabase } from './support/test-database.js';
 import { openTestStorage } from './support/test-storage.js';
@@ -34,9 +39,24 @@ const ROUNDS = 5;
 const MEGABYTE = 1024 * 1024;
 const FREE_BUNDLE_BYTES = 50 * MEGABYTE;
 const HEAVY_TIMEOUT = 60_000;
-const TOO_LARGE = { error: 'The archive is too large', field: 'file' };
-const NO_STORAGE = { error: 'Storage limit reached' };
-const BUSY = { error: 'An upload is already in progress' };
+const TOO_LARGE = {
+  error: 'The archive is too large',
+  field: 'file',
+  code: 'archive_too_large',
+};
+const UNPACKED_TOO_LARGE = {
+  error: 'The unpacked files are too large',
+  field: 'file',
+  code: 'extracted_too_large',
+};
+const NO_STORAGE = {
+  error: 'Storage limit reached',
+  code: 'storage_limit_reached',
+};
+const BUSY = {
+  error: 'An upload is already in progress',
+  code: 'upload_in_progress',
+};
 const NOT_FOUND = { error: 'Project not found' };
 
 interface Account {
@@ -397,6 +417,29 @@ describe('playable project uploads', () => {
       expect(full.body).toEqual(NO_STORAGE);
     });
 
+    it('tells the space used by the stored files', async () => {
+      const account = await createAccount();
+      await limit({ maxBundleBytes: 2000, maxStorageBytes: 3000 });
+      const project = await add(account, page('a', 600), {
+        name: 'a',
+        published: false,
+      });
+      const quota = async () =>
+        (await api('get', `${PROJECTS}/quota`, account).expect(200))
+          .body as object;
+      await expect(quota()).resolves.toMatchObject({
+        maxBundleBytes: 2000,
+        maxStorageBytes: 3000,
+        usedStorageBytes: 600,
+      });
+      await replace(account, project.publicId, page('a', 700)).expect(200);
+      await expect(quota()).resolves.toMatchObject({ usedStorageBytes: 700 });
+      await api('delete', `${PROJECTS}/${project.publicId}`, account).expect(
+        204,
+      );
+      await expect(quota()).resolves.toMatchObject({ usedStorageBytes: 0 });
+    });
+
     it('reads the size limits from the plan', async () => {
       const account = await createAccount();
       await limit({ maxBundleBytes: 500 });
@@ -416,10 +459,7 @@ describe('playable project uploads', () => {
       ]);
       const refused = await create(account, bomb);
       expect(refused.status).toBe(413);
-      expect(refused.body).toEqual({
-        error: 'The unpacked files are too large',
-        field: 'file',
-      });
+      expect(refused.body).toEqual(UNPACKED_TOO_LARGE);
       expect(await stored(account)).toEqual([]);
     });
 
@@ -476,10 +516,7 @@ describe('playable project uploads', () => {
             buildZip([index, { name: 'extra.bin', content: 'x' }]),
           );
           expect(refused.status).toBe(413);
-          expect(refused.body).toEqual({
-            error: 'The unpacked files are too large',
-            field: 'file',
-          });
+          expect(refused.body).toEqual(UNPACKED_TOO_LARGE);
           expect(await stored(account)).toEqual([]);
           await add(account, buildZip([index]));
         },
@@ -642,6 +679,89 @@ describe('playable project uploads', () => {
     );
   });
 
+  describe('a client that leaves while its files are verified', () => {
+    async function leaveDuringVerification(
+      account: Account,
+      path: string,
+      method: string,
+      body: Buffer,
+    ): Promise<void> {
+      const upload = appStorage.uploadFile.bind(appStorage);
+      const gate = Promise.withResolvers<void>();
+      const reached = Promise.withResolvers<void>();
+      const incoming = Promise.withResolvers<IncomingMessage>();
+      app.getHttpServer().once('request', incoming.resolve);
+      vi.spyOn(appStorage, 'uploadFile').mockImplementationOnce(
+        async (...args) => {
+          reached.resolve();
+          await gate.promise;
+          await upload(...args);
+        },
+      );
+      const sent = openUpload(account, path, method);
+      sent.answer.catch(() => undefined);
+      sent.upload.end(body);
+      await reached.promise;
+      const { socket } = await incoming.promise;
+
+      sent.upload.destroy();
+      await until(() => Promise.resolve(socket.destroyed));
+      gate.resolve();
+    }
+
+    const bundle = fileForm(page('<title>Two</title>'));
+
+    async function placeIsFree(account: Account): Promise<void> {
+      await until(
+        async () =>
+          (await create(account, Buffer.from('x'), { name: 'x' })).status !==
+          409,
+      );
+    }
+
+    it('creates no project and keeps no file', async () => {
+      const account = await createAccount();
+
+      await leaveDuringVerification(
+        account,
+        BUNDLE,
+        'POST',
+        multipart(
+          { name: 'project', content: '{"name":"Orbite"}' },
+          {
+            name: 'file',
+            filename: 'game.zip',
+            content: page('<title>One</title>'),
+          },
+        ),
+      );
+      await placeIsFree(account);
+
+      expect(
+        await database.manager.countBy(Project, {
+          portfolioId: account.portfolioId,
+        }),
+      ).toBe(0);
+      expect(await stored(account)).toEqual([]);
+    });
+
+    it('keeps the old version', async () => {
+      const account = await createAccount();
+      const project = await add(account);
+      const files = await stored(account);
+
+      await leaveDuringVerification(
+        account,
+        `${PROJECTS}/${project.publicId}/bundle`,
+        'PUT',
+        bundle,
+      );
+      await placeIsFree(account);
+
+      await expectUntouched(account, project, files);
+    });
+  });
+
   describe('too large', () => {
     it('answers 413 to an announced size before reading it', async () => {
       const account = await createAccount();
@@ -758,25 +878,35 @@ describe('playable project uploads', () => {
       [
         'a damaged archive',
         Buffer.from('not a zip'),
-        'The file is not a readable ZIP archive, or it is damaged',
+        {
+          error: 'The file is not a readable ZIP archive, or it is damaged',
+          code: 'invalid_archive',
+        },
       ],
       [
         'a forbidden file',
         zip({ 'index.html': 'x', 'run.exe': 'x' }),
-        'This type of file is not allowed: run.exe',
+        {
+          error: 'This type of file is not allowed: run.exe',
+          code: 'forbidden_file_type',
+          file: 'run.exe',
+        },
       ],
       [
         'no index',
         zip({ 'page.html': 'x' }),
-        'index.html is missing at the root of the archive',
+        {
+          error: 'index.html is missing at the root of the archive',
+          code: 'missing_index',
+        },
       ],
-    ])('keeps the old version after %s', async (_, archive, error) => {
+    ])('keeps the old version after %s', async (_, archive, refusal) => {
       const account = await createAccount();
       const project = await add(account);
       const files = await stored(account);
       const response = await replace(account, project.publicId, archive);
       expect(response.status).toBe(400);
-      expect(response.body).toEqual({ error, field: 'file' });
+      expect(response.body).toEqual({ ...refusal, field: 'file' });
       await expectUntouched(account, project, files);
     });
 

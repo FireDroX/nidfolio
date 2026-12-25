@@ -12,16 +12,19 @@ export function assertProjectPlace(
   }
 }
 
+export function usedStorage(projects: Pick<Project, 'bundleBytes'>[]): number {
+  return projects.reduce(
+    (sum, { bundleBytes }) => sum + Number(bundleBytes),
+    0,
+  );
+}
+
 export function assertStorageFits(
   { maxStorageBytes }: Plan,
   otherProjects: Pick<Project, 'bundleBytes'>[],
   addedBytes: number,
 ): void {
-  const used = otherProjects.reduce(
-    (sum, { bundleBytes }) => sum + Number(bundleBytes),
-    0,
-  );
-  if (used + addedBytes > Number(maxStorageBytes)) {
+  if (usedStorage(otherProjects) + addedBytes > Number(maxStorageBytes)) {
     throw new StorageLimitReachedException();
   }
 }

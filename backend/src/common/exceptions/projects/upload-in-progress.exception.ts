@@ -2,6 +2,9 @@ import { ConflictException } from '@nestjs/common';
 
 export class UploadInProgressException extends ConflictException {
   constructor() {
-    super('An upload is already in progress');
+    super({
+      message: 'An upload is already in progress',
+      code: 'upload_in_progress',
+    });
   }
 }

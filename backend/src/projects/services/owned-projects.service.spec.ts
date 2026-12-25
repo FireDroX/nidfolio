@@ -63,11 +63,26 @@ describe('OwnedProjectsService', () => {
   });
 
   it.each([5, 0, null])(
-    'gives the %j project limit of the plan, and nothing else of it',
+    'gives the %j project limit, the size limits and the space used',
     async (maxProjects) => {
-      projects.findPlan.mockResolvedValue({ code: 'free', maxProjects });
-      await expect(service.getQuota(3)).resolves.toStrictEqual({ maxProjects });
+      projects.findPlan.mockResolvedValue({
+        code: 'free',
+        maxProjects,
+        maxBundleBytes: '50',
+        maxStorageBytes: '100',
+      });
+      projects.findAll.mockResolvedValue([
+        { bundleBytes: '30', published: true },
+        { bundleBytes: '12', published: false },
+      ]);
+      await expect(service.getQuota(3, 7)).resolves.toStrictEqual({
+        maxProjects,
+        maxBundleBytes: 50,
+        maxStorageBytes: 100,
+        usedStorageBytes: 42,
+      });
       expect(projects.findPlan).toHaveBeenCalledExactlyOnceWith(3);
+      expect(projects.findAll).toHaveBeenCalledExactlyOnceWith(7);
     },
   );
 

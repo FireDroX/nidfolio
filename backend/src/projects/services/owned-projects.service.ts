@@ -15,6 +15,7 @@ import type {
   ProjectChanges,
   ProjectRepository,
 } from '../persistence/project.repository.js';
+import { usedStorage } from '../plan-limits.js';
 import { projectFolder } from '../project-folder.js';
 import { toProjectSlug } from '../project-slug.js';
 import { createPublicId } from '../public-id.js';
@@ -87,9 +88,20 @@ export class OwnedProjectsService {
     return project;
   }
 
-  async getQuota(userId: number): Promise<ProjectQuotaResponseDto> {
-    const { maxProjects } = await this.projects.findPlan(userId);
-    return { maxProjects };
+  async getQuota(
+    userId: number,
+    portfolioId: number,
+  ): Promise<ProjectQuotaResponseDto> {
+    const [plan, projects] = await Promise.all([
+      this.projects.findPlan(userId),
+      this.projects.findAll(portfolioId),
+    ]);
+    return {
+      maxProjects: plan.maxProjects,
+      maxBundleBytes: Number(plan.maxBundleBytes),
+      maxStorageBytes: Number(plan.maxStorageBytes),
+      usedStorageBytes: usedStorage(projects),
+    };
   }
 
   async create(portfolioId: number, input: CreateProjectDto): Promise<Project> {

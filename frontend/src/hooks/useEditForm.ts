@@ -20,8 +20,14 @@ interface EditFormOptions<T> {
   isSame: (draft: T, saved: T) => boolean
   validate: (draft: T, saved: T) => FieldErrors
   save: (draft: T, saved: T) => Promise<T>
-  mapServerError: (field: string, draft: T, saved: T, status?: number) => FieldErrors | undefined
-  describeFailure?: (error: ApiError) => string | undefined
+  mapServerError: (
+    field: string,
+    draft: T,
+    saved: T,
+    status: number | undefined,
+    error: ApiError,
+  ) => FieldErrors | undefined
+  describeFailure?: (error: ApiError, draft: T) => string | undefined
   frozenWhileSaving?: boolean
 }
 
@@ -90,8 +96,8 @@ export function useEditForm<T>({
     } catch (error) {
       const apiError = asApiError(error)
       const refused =
-        (apiError.status === 400 || apiError.status === 409) && apiError.field !== undefined
-          ? mapServerError(apiError.field, submitted, saved, apiError.status)
+        [400, 409, 413].includes(apiError.status ?? 0) && apiError.field !== undefined
+          ? mapServerError(apiError.field, submitted, saved, apiError.status, apiError)
           : undefined
       if (refused) {
         showErrors(refused)
@@ -104,7 +110,7 @@ export function useEditForm<T>({
     }
   }
 
-  const failureMessage = failure && describeFailure?.(failure)
+  const failureMessage = failure && describeFailure?.(failure, draft)
 
   return {
     draft,

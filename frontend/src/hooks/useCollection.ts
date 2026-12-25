@@ -264,6 +264,28 @@ export function useCollection<T extends { id: Id }, Input, Patch>(
     })
   }
 
+  const adopt = (item: T) =>
+    enqueue(async () => {
+      const known = latest.current.some((other) => other.id === item.id)
+      if (!known) {
+        confirmed.current = [...confirmed.current, item.id]
+      }
+      commit(
+        known
+          ? latest.current.map((other) => (other.id === item.id ? item : other))
+          : [...latest.current, item],
+      )
+    })
+
+  const merge = (id: T['id'], patch: Partial<T>) =>
+    enqueue(async () => {
+      commit(latest.current.map((item) => (item.id === id ? { ...item, ...patch } : item)))
+    })
+
+  const refresh = () => enqueue(() => reload().catch(() => undefined))
+
+  const gone = (id: T['id']) => enqueue(() => forget(id))
+
   const shown = items.map((item) =>
     overrides.has(item.id) ? { ...item, ...overrides.get(item.id) } : item,
   )
@@ -280,6 +302,10 @@ export function useCollection<T extends { id: Id }, Input, Patch>(
     isPending,
     remove,
     reorder,
+    adopt,
+    merge,
+    refresh,
+    gone,
   }
 }
 
