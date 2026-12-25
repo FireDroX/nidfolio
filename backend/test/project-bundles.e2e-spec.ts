@@ -11,6 +11,7 @@ import { runInNewContext } from 'node:vm';
 import request from 'supertest';
 import type { DataSource } from 'typeorm';
 import { StorageUnavailableException } from '../src/common/exceptions/storage/storage-unavailable.exception.js';
+import { MAX_UPLOAD_MS } from '../src/common/uploads/file-receiver.js';
 import { Plan } from '../src/plans/entities/plan.entity.js';
 import { Portfolio } from '../src/portfolios/entities/portfolio.entity.js';
 import type { ProjectBundleResponseDto } from '../src/projects/dto/project-bundle-response.dto.js';
@@ -627,6 +628,10 @@ describe('playable project uploads', () => {
         400,
       );
       await add(account, page('c'), { name: 'c' });
+    });
+
+    it('gives a slow upload as long as the server accepts one', () => {
+      expect(app.getHttpServer().requestTimeout).toBe(MAX_UPLOAD_MS);
     });
 
     it('frees the place when the client leaves', async () => {

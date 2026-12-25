@@ -7,14 +7,12 @@ import { StorageLimitReachedException } from '../../common/exceptions/projects/s
 import { UploadExpiredException } from '../../common/exceptions/projects/upload-expired.exception.js';
 import { UploadInProgressException } from '../../common/exceptions/projects/upload-in-progress.exception.js';
 import { StorageUnavailableException } from '../../common/exceptions/storage/storage-unavailable.exception.js';
+import { MAX_UPLOAD_MS } from '../../common/uploads/file-receiver.js';
 import type { PortfoliosService } from '../../portfolios/services/portfolios.service.js';
 import { STORAGE_TIMEOUT_MS } from '../../storage/with-time-limit.js';
 import type { Project } from '../entities/project.entity.js';
 import type { ProjectRepository } from '../persistence/project.repository.js';
-import {
-  MAX_UPLOAD_MS,
-  ProjectBundlesService,
-} from './project-bundles.service.js';
+import { ProjectBundlesService } from './project-bundles.service.js';
 
 const PUBLIC_ID = 'abcdefgh12345678';
 const OLD = `portfolios/1/projects/${PUBLIC_ID}/bundle-old`;

@@ -12,6 +12,8 @@ import { InvalidRequestException } from '../exceptions/validation/invalid-reques
 const FILE_PART = 'file';
 export const TEXT_PART_BYTES = 64 * 1024;
 export const FORM_OVERHEAD_BYTES = 128 * 1024;
+export const MAX_UPLOAD_MS = 60 * 60 * 1000;
+export const STALL_TIMEOUT_MS = 60_000;
 
 const logger = new Logger('FileReceiver');
 
@@ -143,7 +145,9 @@ export async function withReceivedFile<T>(
   const directory = await mkdtemp(join(tmpdir(), 'upload-'));
   try {
     const path = join(directory, 'received');
+    request.setTimeout(STALL_TIMEOUT_MS, () => request.destroy());
     const text = await readForm(request, form, path, rules);
+    request.setTimeout(0);
     return await use({ path, text });
   } finally {
     await rm(directory, { recursive: true, force: true }).catch(

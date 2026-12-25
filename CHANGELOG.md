@@ -2,6 +2,10 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
+## 0.4.9 — 2026-12-25
+
+- A ZIP file or a profile picture sent over a slow connection is no longer cut after 5 minutes: the upload can last up to one hour. If nothing arrives for one minute, it stops and you can try again.
+
 ## 0.4.8 — 2026-12-25
 
 - Dashboard: send a ZIP file to make a project playable, or replace its files, with the button or by dragging it onto the project. A file that is not a ZIP or is too large is refused before anything is sent, and one that changed or moved since you picked it has to be picked again.
