@@ -45,7 +45,7 @@ export const LEGAL_FR: LegalMessages = {
                 'Le contenu d’un portfolio (textes, images, projets) appartient à son auteur, pas à l’éditeur.',
               ),
               text(
-                `Le nom ${appName}, la présentation et le code du service relèvent de l’éditeur. Les polices et les icônes de tiers restent soumises à leurs propres licences.`,
+                `Le nom ${appName}, la présentation et le code du service appartiennent à l’éditeur. Les polices et les icônes de tiers restent soumises à leurs propres licences.`,
               ),
             ],
           },
@@ -128,7 +128,7 @@ export const LEGAL_FR: LegalMessages = {
                 'le pseudo, le nom affiché, l’accroche, la présentation, le lieu et l’e-mail de contact',
                 'la disponibilité : type de contrat recherché, date et durée',
                 'les liens, le parcours et les compétences',
-                'les projets : nom, adresse de la page, description, type, technologies, contributeurs, adresses du dépôt et de la démo',
+                'les projets : nom, adresse de la page, description, type, technologies, contributeurs, adresses du dépôt et de la démo, dates de création et de modification',
                 'les réglages : modèle, apparence, langue principale, pages affichées, projets publiés ou mis en avant et leur ordre',
                 'l’état du portfolio (brouillon, publié ou suspendu), les dates de création et de modification, la date de première publication',
                 'la photo de profil et les fichiers des projets, images comprises',
@@ -161,7 +161,7 @@ export const LEGAL_FR: LegalMessages = {
                 'Si votre portfolio est suspendu, le motif est enregistré avec lui jusqu’à la levée de la suspension ou la suppression du compte.',
               ),
               text(
-                'Chaque suspension ou levée de suspension écrit aussi une ligne dans le journal du serveur : identifiant de l’administrateur, identifiant du portfolio, date et motif. La suppression du compte n’efface pas cette ligne.',
+                'Chaque suspension ou levée de suspension écrit aussi une ligne dans le journal du serveur : identifiant de l’administrateur, identifiant du portfolio, date et motif. La suppression du compte n’efface pas cette ligne. Elle garde une trace des décisions. Le logiciel ne fixe aucune durée : elle reste jusqu’à ce que l’éditeur efface le journal.',
               ),
             ],
           },
@@ -272,7 +272,7 @@ export const LEGAL_FR: LegalMessages = {
                 'Supprimer : sur la même page, choisissez « Supprimer mon compte » et confirmez avec votre pseudo, ou avec votre e-mail si vous n’avez pas de portfolio. Le compte, le portfolio et leurs données sont effacés de la base de données immédiatement, les fichiers juste après.',
               ),
               text(
-                'Si le stockage ne répond pas à ce moment-là, les fichiers restants ne sont plus accessibles sur le site. Un nettoyage automatique est chargé de les effacer plus tard. Il ne prend que des fichiers de plus de 24 heures.',
+                'Si le stockage ne répond pas à ce moment-là, des fichiers peuvent y rester, mais ils ne sont plus accessibles sur le site. Un nettoyage automatique efface ceux de plus de 24 heures, une fois l’espace de stockage reconnu comme celui du service. Tant qu’il ne l’est pas, ces fichiers restent jusqu’à ce que l’éditeur les efface. Il en va de même pour les fichiers d’un projet ou une photo que vous supprimez ou remplacez.',
               ),
             ],
           },
@@ -302,7 +302,10 @@ export const LEGAL_FR: LegalMessages = {
               ),
               facts(contactFact(details)),
               text(
-                'Vous pouvez aussi déposer une réclamation auprès de la CNIL (www.cnil.fr). Les e-mails envoyés au contact servent seulement à vous répondre.',
+                'Vous pouvez aussi déposer une réclamation auprès de la CNIL (www.cnil.fr).',
+              ),
+              text(
+                'Les e-mails envoyés au contact servent à vous répondre et à traiter les signalements. Le logiciel ne fixe aucune durée : ils restent dans la boîte du contact jusqu’à ce que l’éditeur les efface.',
               ),
             ],
           },

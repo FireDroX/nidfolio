@@ -6,6 +6,9 @@ import {
   REFRESH_TOKEN_COOKIE,
 } from '../src/auth/session-cookies.js';
 import { PREVIEW_LIFETIME_MS } from '../src/previews/services/preview-store.service.js';
+import type { LegalPage } from '../src/rendering/interfaces/legal.interface.js';
+import { formatDay } from '../src/rendering/mappers/site-dates.js';
+import { LEGAL_UPDATED_ON } from '../src/rendering/rendering.constants.js';
 import { createTestApp } from './support/create-test-app.js';
 
 const ORIGINS = {
@@ -29,7 +32,11 @@ const TITLES = {
 };
 
 const CASES = Object.entries(TITLES).flatMap(([page, titles]) =>
-  Object.entries(titles).map(([locale, title]) => ({ page, locale, title })),
+  Object.entries(titles).map(([locale, title]) => ({
+    page: page as LegalPage,
+    locale: locale as 'fr' | 'en',
+    title,
+  })),
 );
 
 describe('legal pages', () => {
@@ -72,10 +79,9 @@ describe('legal pages', () => {
       expect(text).toContain(`<h1>${title}</h1>`);
       expect(text).toContain('<main id="content">');
       expect(text).toContain('<a class="skip" href="#content">');
+      const updatedOn = LEGAL_UPDATED_ON[page];
       expect(text).toContain(
-        locale === 'fr'
-          ? '<time datetime="2026-12-24">24 décembre 2026</time>'
-          : '<time datetime="2026-12-24">24 December 2026</time>',
+        `<time datetime="${updatedOn}">${formatDay(updatedOn, locale)}</time>`,
       );
       expect(text.split('French version prevails')).toHaveLength(
         locale === 'fr' ? 1 : 2,
@@ -219,6 +225,26 @@ describe('legal pages', () => {
       expect(text).toContain(fact);
     }
   });
+
+  it.each([
+    [
+      'fr',
+      'une fois l’espace de stockage reconnu comme celui du service. Tant qu’il ne l’est pas, ces fichiers restent jusqu’à ce que l’éditeur les efface.',
+      'Les e-mails envoyés au contact servent à vous répondre et à traiter les signalements.',
+    ],
+    [
+      'en',
+      'once the storage is recognised as the one of the service. Until then, these files stay until the publisher erases them.',
+      'E-mails sent to the contact are used to answer you and to handle reports.',
+    ],
+  ])(
+    'states when files are cleaned up and what contact e-mails are for in %s',
+    async (locale, cleanup, emails) => {
+      const { text } = await visit(`/privacy?lang=${locale}`);
+      expect(text).toContain(cleanup);
+      expect(text).toContain(emails);
+    },
+  );
 
   it('covers forbidden content, reports and suspension in the terms', async () => {
     const { text } = await visit('/terms?lang=fr');
