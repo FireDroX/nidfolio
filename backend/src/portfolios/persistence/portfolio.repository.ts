@@ -53,8 +53,17 @@ export type PortfolioChanges = ProfileChanges &
 
 export type NewLink = Pick<Link, 'kind' | 'label' | 'url'>;
 
+export type ListedPortfolio = Pick<
+  Portfolio,
+  'id' | 'username' | 'headline' | 'defaultLocale' | 'config'
+>;
+
 export interface PortfolioRepository {
   findPublishedByUsername(username: string): Promise<Portfolio | null>;
+  findPublishedAfter(
+    afterId: number,
+    limit: number,
+  ): Promise<ListedPortfolio[]>;
   findContent(portfolioId: number): Promise<PortfolioContent>;
   findByUserId(userId: number): Promise<Portfolio | null>;
   usernameExists(username: string): Promise<boolean>;

@@ -36,7 +36,7 @@ Les pseudos réservés sont refusés dans le code : `admin`, `api`, `app`, `asse
 
 ## Accueil du produit et page 404
 
-**Accueil** : `SITE_ORIGIN/`, facultativement avec `?lang=fr` ou `?lang=en`. La page présente le produit, mène à la connexion (`<APP_ORIGIN>/login`) et montre un exemple : le portfolio publié dont `EXAMPLE_PORTFOLIO` donne le pseudo, avec au plus trois projets, ceux mis en avant d'abord. Variable absente ou vide, portfolio inconnu, brouillon, suspendu ou illisible : la section disparaît et la page répond 200. Indexable, sans script, avec la CSP des portfolios sans nonce. Le nom et les domaines viennent de la configuration. Avec les pages légales, ce sont les seules adresses propres au produit sur ce domaine. La racine ne demande aucun pseudo réservé, et `legal`, `privacy` et `terms` font partie des pseudos réservés.
+**Accueil** : `SITE_ORIGIN/`, facultativement avec `?lang=fr` ou `?lang=en`. La page présente le produit, mène à la connexion (`<APP_ORIGIN>/login`) et montre un exemple : le portfolio publié dont `EXAMPLE_PORTFOLIO` donne le pseudo, avec au plus trois projets, ceux mis en avant d'abord. Variable absente ou vide, portfolio inconnu, brouillon, suspendu ou illisible : la section disparaît et la page répond 200. Indexable, sans script, avec la CSP des portfolios sans nonce. Le nom et les domaines viennent de la configuration. Avec les pages légales et les adresses d'[indexation](#indexation), ce sont les seules adresses propres au produit sur ce domaine. La racine ne demande aucun pseudo réservé, et `legal`, `privacy` et `terms` font partie des pseudos réservés.
 
 **Pages légales** : `SITE_ORIGIN/legal` (mentions légales), `/privacy` (confidentialité) et `/terms` (conditions d'utilisation), sans session et sans script. Langue, en-têtes, CSP, adresse canonique, alternates et absence de cookie : comme l'accueil. Le pied de page de l'accueil et de ces trois pages les lie, comme la page de connexion et toutes les pages du dashboard affiché avec une session (dans un nouvel onglet, en français). L'identité de l'éditeur vient de la configuration, jamais du dépôt : `LEGAL_PUBLISHER`, `LEGAL_CONTACT_EMAIL` (adresse e-mail valide, 254 caractères au plus) et `LEGAL_HOST`, obligatoires en production, où le serveur refuse de démarrer sans elles ; `LEGAL_NETWORK_PROVIDER`, facultative, nomme la société qui relaie le trafic devant le serveur, sur les mentions légales et la page de confidentialité. Hors production, une valeur absente s'affiche comme « non configuré » et la page répond 200. Chaque page affiche sa date de mise à jour (`LEGAL_UPDATED_ON`). La version française fait foi.
 
@@ -81,6 +81,22 @@ Rien n'est compté au chargement par le serveur : les pages chargent le script d
 | `GET /api/portfolio/views` | `{days: 30, total}` : les vues du portfolio du compte sur les 30 derniers jours, aujourd'hui compris. 401 sans session, 404 sans portfolio. Aucun identifiant n'est accepté |
 
 L'écriture est une seule instruction SQL, qui vérifie que le portfolio est publié et ajoute 1 à la ligne du jour : des vues simultanées ne se perdent pas, et un portfolio a au plus une ligne par jour. Un échec ne touche jamais la page : la route répond quand même 204 et le journal ne garde que le code de l'erreur.
+
+## Indexation
+
+| Route de `SITE_ORIGIN` | Réponse |
+|---|---|
+| `/robots.txt` | `User-agent: *` avec un `Disallow:` vide, puis, en production, `Sitemap: <SITE_ORIGIN>/sitemap.xml` |
+| `/sitemap.xml` | toujours un index des fichiers `<SITE_ORIGIN>/sitemap-<n>.xml`, `n` à partir de 1 |
+| `/sitemap-<n>.xml` | les adresses, 10 000 au plus par fichier ; 404 pour un fichier qui n'existe pas |
+
+Le sitemap contient les portfolios publiés, leurs pages visibles et, tant que la page `projects` est visible, leurs projets publiés. Rien d'autre : ni brouillon, ni portfolio suspendu, ni page ou projet masqué, ni achievements, ni aperçu, ni accueil du produit ou page légale. Un portfolio dont le pseudo est devenu réservé ou invalide est omis ; un portfolio aux réglages illisibles aussi, avec son identifiant dans le journal, sans faire échouer le sitemap.
+
+Chaque adresse est l'adresse canonique de la page dans une langue. Un portfolio en deux langues a une entrée par langue, et chaque entrée liste les deux en `hreflang`, la sienne comprise, sans `x-default`, comme les pages. Pas de `lastmod`.
+
+Le sitemap est généré à la première demande, par lots de portfolios, gardé compressé en mémoire et regénéré à la première demande une heure après le début de la génération précédente : un portfolio dépublié en sort au bout d'une heure au plus. Une génération échouée n'est pas gardée et une génération périmée n'est pas servie à sa place : la réponse est 500 et la demande suivante réessaie. Les fichiers sont envoyés en gzip au client qui l'accepte, avec `Cache-Control: no-cache`.
+
+`X-Robots-Tag: noindex, nofollow` est sur toutes les réponses de l'origine de l'application, page de connexion comprise, et de l'origine des projets, ainsi que sur celles d'un hôte inconnu. L'origine du site ne le porte que sous `/_preview`, sauf hors production, c'est-à-dire avec un `NODE_ENV` différent de `production`, où toutes ses réponses le portent : rien n'y est indexable. `robots.txt` ne bloque rien, ni hors production ni sous `/_preview` : un robot qui ne peut pas lire une page ne voit jamais son `noindex`.
 
 ## Architecture
 
@@ -570,7 +586,7 @@ Le nonce ne sert qu'au bloc de variables CSS écrit par la plateforme. Aucun coo
 - 5 aperçus par compte et 1 000 en tout : au-delà, le plus ancien est supprimé.
 - Le portfolio est relu en base à chaque requête. Jeton mal formé, inconnu ou expiré, compte supprimé ou portfolio suspendu : la même 404, sans le jeton dans la page. Un aperçu d'un portfolio suspendu est supprimé et ne revient pas si la suspension est levée.
 - Toutes les réponses sous `/_preview` portent `Cache-Control: no-store`, `Referrer-Policy: no-referrer` et `X-Robots-Tag: noindex, nofollow`, sauf le 400 d'une adresse mal encodée (`%` invalide), refusée avant d'atteindre l'aperçu et sans contenu privé. La CSP des pages est celle des pages publiques.
-- Un identifiant temporaire de projet ne donne accès qu'aux fichiers de ce projet, tant que l'aperçu vit, et ne révèle pas le jeton. Pour lui seul, `frame-ancestors` ajoute l'origine de l'application à celle du site, avec `Cache-Control: no-store` et `X-Robots-Tag: noindex, nofollow`. La politique des projets publiés ne change pas.
+- Un identifiant temporaire de projet ne donne accès qu'aux fichiers de ce projet, tant que l'aperçu vit, et ne révèle pas le jeton. Pour lui seul, `frame-ancestors` ajoute l'origine de l'application à celle du site, avec `Cache-Control: no-store`. La politique des projets publiés ne change pas. Comme toute réponse de l'origine des projets, il porte `X-Robots-Tag: noindex, nofollow` (voir [Indexation](#indexation)).
 
 **Connexion et session**
 - Connexion par GitHub uniquement (`user:email`). `GET /api/auth/github?redirect=<chemin>` envoie vers GitHub avec un `state` à usage unique et PKCE (S256), gardés 10 minutes dans un cookie signé. L'adresse de retour de l'application OAuth est `<APP_ORIGIN>/api/auth/github/callback`.

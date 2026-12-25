@@ -78,6 +78,49 @@ describe('createHostRouter', () => {
   });
 });
 
+describe('createHostRouter and search engines', () => {
+  function robotsTag(
+    host: string,
+    url: string,
+    origins: Origins,
+  ): string | undefined {
+    let tag: string | undefined;
+    const request = { headers: { host }, url, method: 'GET' } as Request;
+    const response = {
+      setHeader: (name: string, value: string) => {
+        if (name === 'X-Robots-Tag') {
+          tag = value;
+        }
+        return response;
+      },
+      removeHeader: () => response,
+      status: () => response,
+      json: () => response,
+    } as unknown as Response;
+    void createHostRouter(origins)(request, response, () => undefined);
+    return tag;
+  }
+
+  const production = { ...ORIGINS, isProduction: true };
+
+  it.each([
+    ['the application', 'app.localhost:5173', '/api/health'],
+    ['the application off its API', 'app.localhost:5173', '/'],
+    ['a project', `${PUBLIC_ID}.projects.localhost:3000`, '/'],
+    ['an unknown host', 'example.org', '/'],
+  ])('always keeps %s out of them', (_name, host, url) => {
+    expect(robotsTag(host, url, ORIGINS)).toBe('noindex, nofollow');
+    expect(robotsTag(host, url, production)).toBe('noindex, nofollow');
+  });
+
+  it('lets them index the site in production only', () => {
+    expect(robotsTag('localhost:3000', '/demo', ORIGINS)).toBe(
+      'noindex, nofollow',
+    );
+    expect(robotsTag('localhost:3000', '/demo', production)).toBeUndefined();
+  });
+});
+
 describe('createHostRouter with a single domain', () => {
   const at = (host: string, url = '/') => route(host, url, ONE_DOMAIN);
 

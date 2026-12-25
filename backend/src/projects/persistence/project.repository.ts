@@ -29,6 +29,8 @@ export interface PublishedPage {
   slug: string;
 }
 
+export type PublishedSlug = Pick<Project, 'portfolioId' | 'slug'>;
+
 export interface ReplacedBundle {
   project: Project;
   previousKey: string | null;
@@ -36,6 +38,7 @@ export interface ReplacedBundle {
 
 export interface ProjectRepository {
   findPublished(portfolioId: number): Promise<Project[]>;
+  findPublishedSlugs(portfolioIds: number[]): Promise<PublishedSlug[]>;
   findPublishedByPublicId(publicId: string): Promise<Project | null>;
   findPublishedPage(publicId: string): Promise<PublishedPage | null>;
   findAll(portfolioId: number): Promise<Project[]>;

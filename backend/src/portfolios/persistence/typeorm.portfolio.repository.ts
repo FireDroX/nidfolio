@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import {
   EntityManager,
   FindOptionsWhere,
+  MoreThan,
   QueryDeepPartialEntity,
   QueryFailedError,
   Repository,
@@ -16,6 +17,7 @@ import { PathStep } from '../entities/path-step.entity.js';
 import { Portfolio } from '../entities/portfolio.entity.js';
 import { Skill } from '../entities/skill.entity.js';
 import {
+  ListedPortfolio,
   NewLink,
   NewPortfolio,
   PortfolioChanges,
@@ -38,6 +40,24 @@ export class TypeOrmPortfolioRepository implements PortfolioRepository {
     return this.portfolios.findOne({
       where: { username, status: 'published' },
       relations: { template: true },
+    });
+  }
+
+  findPublishedAfter(
+    afterId: number,
+    limit: number,
+  ): Promise<ListedPortfolio[]> {
+    return this.portfolios.find({
+      select: {
+        id: true,
+        username: true,
+        headline: true,
+        defaultLocale: true,
+        config: true,
+      },
+      where: { id: MoreThan(afterId), status: 'published' },
+      order: { id: 'ASC' },
+      take: limit,
     });
   }
 
