@@ -20,7 +20,12 @@ import type { ProjectRepository } from '../src/projects/persistence/project.repo
 import type { StorageService } from '../src/storage/services/storage.service.js';
 import { User } from '../src/users/entities/user.entity.js';
 import { createTestApp } from './support/create-test-app.js';
-import { FakeGithub, profile } from './support/fake-github.js';
+import {
+  FakeGithub,
+  type FakeRepository,
+  profile,
+  repository,
+} from './support/fake-github.js';
 import {
   fileForm,
   MULTIPART_TYPE,
@@ -1090,6 +1095,109 @@ describe('playable project uploads', () => {
       }
       await send('post').expect(429);
       await send('put').expect(429);
+    });
+  });
+
+  describe('from a GitHub repository', () => {
+    function own(account: Account, changes: Partial<FakeRepository> = {}) {
+      const id = account.id * 100;
+      github.addRepositories(
+        repository(id, accounts, {
+          tree: ['docs/index.html'],
+          archive: zip({
+            'repo-1a2b/README.md': 'read me',
+            'repo-1a2b/docs/index.html': '<title>Docs</title>',
+            'repo-1a2b/docs/CNAME': 'example.org',
+          }),
+          ...changes,
+        }),
+      );
+      return id;
+    }
+
+    const folders = (account: Account, id: number | string) =>
+      api('get', `${PROJECTS}/github/${id}/folders`, account);
+
+    const createFrom = (account: Account, repositoryId: number) =>
+      api('post', `${BUNDLE}/github`, account).send({
+        project: { name: 'Orbite' },
+        repositoryId,
+        folder: 'docs',
+      });
+
+    const replaceFrom = (
+      account: Account,
+      publicId: string,
+      repositoryId: number,
+      folder = 'docs',
+    ) =>
+      api('put', `${PROJECTS}/${publicId}/bundle/github`, account).send({
+        repositoryId,
+        folder,
+      });
+
+    it('lists the folders, then creates and plays the project', async () => {
+      const account = await createAccount();
+      const id = own(account);
+      const listed = await folders(account, id).expect(200);
+      expect(listed.body).toEqual({ folders: ['docs'], truncated: false });
+
+      const response = await createFrom(account, id).expect(201);
+      const body = response.body as ProjectBundleResponseDto;
+      expect(body.ignored).toEqual(['CNAME']);
+      const project = await read(body.project.publicId);
+      expect(project.source).toBe('static');
+      expect(project.repoUrl).toMatch(`/repository-${id}`);
+      expect((await play(project)).text).toContain('<title>Docs</title>');
+      expect(github.downloads.map(({ url }) => url)).toEqual([
+        expect.stringMatching(
+          /^https:\/\/codeload\.github\.com\/.+\/zip\/HEAD$/,
+        ),
+      ]);
+    });
+
+    it('replaces the files and keeps the source', async () => {
+      const account = await createAccount();
+      const linked = await addLink(account);
+      await replaceFrom(account, linked.publicId, own(account)).expect(200);
+      await expect(read(linked.publicId)).resolves.toMatchObject({
+        source: 'link',
+        repoUrl: null,
+      });
+    });
+
+    it('keeps the current version after a failure', async () => {
+      const account = await createAccount();
+      const project = await add(account);
+      const files = await stored(account);
+      const id = own(account);
+      const missing = await replaceFrom(account, project.publicId, id, 'src');
+      expect(missing.status).toBe(400);
+      expect(missing.body).toMatchObject({ code: 'missing_index' });
+      github.addRepositories(repository(id, accounts, { archive: null }));
+      await replaceFrom(account, project.publicId, id).expect(404);
+      await expectUntouched(account, project, files);
+    });
+
+    it('refuses what is not a public repository of the account', async () => {
+      const account = await createAccount();
+      const id = own(account, { private: true });
+      await folders(account, id).expect(404);
+      await createFrom(account, id).expect(404);
+      await folders(account, 'abc').expect(404);
+      await api('get', `${PROJECTS}/github/${id}/folders`).expect(401);
+      expect(github.downloads).toEqual([]);
+    });
+
+    it('refuses an unknown field', async () => {
+      const account = await createAccount();
+      const response = await api('post', `${BUNDLE}/github`, account).send({
+        project: { name: 'Orbite' },
+        repositoryId: 1,
+        folder: '',
+        url: 'https://example.org',
+      });
+      expect(response.body).toMatchObject({ field: 'url' });
     });
   });
 });

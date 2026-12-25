@@ -17,6 +17,7 @@ import { InvalidArchiveException } from '../common/exceptions/archives/invalid-a
 import { TooManyFilesException } from '../common/exceptions/archives/too-many-files.exception.js';
 import { ArchivePaths } from './archive-paths.js';
 import type { ArchiveLimits, ExtractedFile } from './archives.interface.js';
+import type { RepositoryFolder } from './repository-folder.js';
 
 const ENTRIES_PER_ALLOWED_FILE = 4;
 const MAX_EXTRA_FIELD_BYTES = 1024;
@@ -87,11 +88,14 @@ async function listFiles(
   zip: ZipFile,
   size: number,
   limits: ArchiveLimits,
+  folder?: RepositoryFolder,
 ): Promise<ArchiveFile[]> {
-  if (zip.entryCount > limits.files * ENTRIES_PER_ALLOWED_FILE) {
+  const maxEntries = limits.files * ENTRIES_PER_ALLOWED_FILE;
+  if (!folder && zip.entryCount > maxEntries) {
     throw new TooManyFilesException();
   }
-  const paths = new ArchivePaths(limits.pathLength);
+  const paths = new ArchivePaths(limits.pathLength, folder);
+  let entries = 0;
   const files: ArchiveFile[] = [];
   let compressedBytes = 0;
   for await (const entry of zip.eachEntry()) {
@@ -103,7 +107,14 @@ async function listFiles(
     ) {
       throw new InvalidArchiveException();
     }
-    const path = paths.accept(entry);
+    const name = paths.relativeName(entry);
+    if (name === null) {
+      continue;
+    }
+    if (++entries > maxEntries) {
+      throw new TooManyFilesException();
+    }
+    const path = paths.accept(entry, name);
     if (path === null) {
       continue;
     }
@@ -184,6 +195,7 @@ export async function extractArchive(
   archivePath: string,
   directory: string,
   limits: ArchiveLimits,
+  folder?: RepositoryFolder,
 ): Promise<ExtractedFile[]> {
   const handle = await open(archivePath, 'r');
   try {
@@ -201,7 +213,7 @@ export async function extractArchive(
         validateEntrySizes: false,
       },
     );
-    const files = await listFiles(zip, size, limits);
+    const files = await listFiles(zip, size, limits, folder);
     const extracted: ExtractedFile[] = [];
     let budget = limits.extractedBytes;
     for (const [index, { path, entry }] of files.entries()) {

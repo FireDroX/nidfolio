@@ -1,8 +1,11 @@
+import { stat, writeFile } from 'node:fs/promises';
+import { dirname } from 'node:path';
 import { Logger } from '@nestjs/common';
 import { fakeUpload, fileForm } from '../../../test/support/multipart.js';
 import { MemoryStorage } from '../../../test/support/memory-storage.js';
 import { buildZip } from '../../../test/support/zip-builder.js';
 import { ArchivesService } from '../../archives/services/archives.service.js';
+import { ArchiveTooLargeException } from '../../common/exceptions/archives/archive-too-large.exception.js';
 import { StorageLimitReachedException } from '../../common/exceptions/projects/storage-limit-reached.exception.js';
 import { UploadExpiredException } from '../../common/exceptions/projects/upload-expired.exception.js';
 import { UploadInProgressException } from '../../common/exceptions/projects/upload-in-progress.exception.js';
@@ -12,6 +15,7 @@ import type { PortfoliosService } from '../../portfolios/services/portfolios.ser
 import { STORAGE_TIMEOUT_MS } from '../../storage/with-time-limit.js';
 import type { Project } from '../entities/project.entity.js';
 import type { ProjectRepository } from '../persistence/project.repository.js';
+import type { GithubImportsService } from './github-imports.service.js';
 import { ProjectBundlesService } from './project-bundles.service.js';
 
 const PUBLIC_ID = 'abcdefgh12345678';
@@ -30,6 +34,7 @@ describe('ProjectBundlesService', () => {
     replaceBundle: vi.fn(),
   };
   const portfolios = { getOwn: vi.fn() };
+  const imports = { downloadRepository: vi.fn() };
   let storage: MemoryStorage;
   let service: ProjectBundlesService;
 
@@ -59,6 +64,7 @@ describe('ProjectBundlesService', () => {
       projects as unknown as ProjectRepository,
       portfolios as unknown as PortfoliosService,
       new ArchivesService(storage),
+      imports as unknown as GithubImportsService,
     );
   });
 
@@ -231,5 +237,39 @@ describe('ProjectBundlesService', () => {
       'Invalid upload',
     );
     await expect(replace()).resolves.toBeDefined();
+  });
+
+  describe('from a repository', () => {
+    const fromRepository = () =>
+      service.replaceFromRepository(1, PUBLIC_ID, fakeUpload(Buffer.alloc(0)), {
+        repositoryId: 11,
+        folder: '',
+      });
+
+    it('downloads nothing when the storage is full', async () => {
+      projects.findAll.mockResolvedValue([
+        PROJECT,
+        { ...PROJECT, publicId: 'other', bundleBytes: '1000' },
+      ]);
+      await expect(fromRepository()).rejects.toThrow(
+        StorageLimitReachedException,
+      );
+      expect(imports.downloadRepository).not.toHaveBeenCalled();
+    });
+
+    it('keeps the old version and no archive when the download fails', async () => {
+      let target = '';
+      imports.downloadRepository.mockImplementation(
+        async (_user, _repository, path: string) => {
+          target = path;
+          await writeFile(path, 'partial');
+          throw new ArchiveTooLargeException();
+        },
+      );
+      await expect(fromRepository()).rejects.toMatchObject({ status: 413 });
+      await expect(stat(dirname(target))).rejects.toThrow('ENOENT');
+      expect(projects.replaceBundle).not.toHaveBeenCalled();
+      expect(keys()).toEqual([`${OLD}/index.html`]);
+    });
   });
 });

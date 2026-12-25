@@ -1,10 +1,13 @@
 import { useId, useRef } from 'react'
+import { Link, useLocation } from 'react-router'
 import { CollectionList } from '#components/form/CollectionList'
+import { ImportOutcomes } from '#components/projects/ImportOutcomes'
 import { ProjectForm } from '#components/projects/ProjectForm'
 import { ProjectSummary } from '#components/projects/ProjectSummary'
 import { PublishedNotice } from '#components/PublishedNotice'
 import { Alert } from '#components/ui/alert'
 import { Button } from '#components/ui/button'
+import type { ImportOutcome } from '#hooks/useGithubImport'
 import { usePageTitle } from '#hooks/usePageTitle'
 import { useProjectBundles } from '#hooks/useProjectBundles'
 import { formatBytes } from '#lib/format-bytes'
@@ -26,6 +29,9 @@ export function ProjectsPage() {
   const { collection, quota } = bundles
   const storageLine = useRef<HTMLParagraphElement>(null)
   const noticeId = useId()
+  const importHeadingId = useId()
+  const location = useLocation()
+  const imported = (location.state as { imported?: ImportOutcome[] } | null)?.imported
   const defaultLocale = portfolio?.defaultLocale === 'en' ? 'en' : 'fr'
   const saveDescribedBy = portfolio?.status === 'published' ? noticeId : undefined
   const labels = texts.projects
@@ -36,6 +42,9 @@ export function ProjectsPage() {
       <h1 className="text-2xl font-semibold">{labels.title}</h1>
       <p className="text-muted-foreground">{labels.intro}</p>
       <PublishedNotice id={noticeId} />
+      <Button asChild variant="outline" className="h-10 self-start">
+        <Link to="/projects/import">{texts.githubImport.title}</Link>
+      </Button>
       {quota && collection.state.status === 'ready' && (
         <div className="flex flex-col items-start gap-2 text-sm">
           <p ref={storageLine} tabIndex={-1}>
@@ -60,6 +69,17 @@ export function ProjectsPage() {
             </>
           )}
         </div>
+      )}
+      {imported && (
+        <section
+          aria-labelledby={importHeadingId}
+          className="flex flex-col gap-2 rounded-lg border p-3 text-sm"
+        >
+          <h2 id={importHeadingId} className="text-lg font-semibold">
+            {texts.githubImport.result}
+          </h2>
+          <ImportOutcomes outcomes={imported} />
+        </section>
       )}
       <CollectionList
         collection={collection}

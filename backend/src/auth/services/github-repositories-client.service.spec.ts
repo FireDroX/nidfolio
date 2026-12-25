@@ -1,5 +1,9 @@
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { ArchiveTooLargeException } from '../../common/exceptions/archives/archive-too-large.exception.js';
 import { GithubOutageException } from '../../common/exceptions/projects/github-outage.exception.js';
 import { GithubRateLimitedException } from '../../common/exceptions/projects/github-rate-limited.exception.js';
 import { GithubTimeoutException } from '../../common/exceptions/projects/github-timeout.exception.js';
@@ -465,5 +469,138 @@ describe('GithubRepositoriesClient', () => {
     vi.advanceTimersByTime(1);
     await expect(list()).resolves.toMatchObject({ repositories: [] });
     expect(calls).toHaveLength(3);
+  });
+
+  describe('site folders and archive', () => {
+    const ARCHIVE = 'https://codeload.github.com/ada/repo-11/zip/HEAD';
+    let directory: string;
+
+    const folders = () => client.findSiteFolders('7', 11, signal);
+    const download = (maxBytes = 100) =>
+      client.downloadArchive(
+        '7',
+        11,
+        join(directory, 'a.zip'),
+        maxBytes,
+        signal,
+      );
+    const tree = (paths: string[], truncated = false) => ({
+      tree: paths.map((path) => ({ path, type: 'blob' })),
+      truncated,
+    });
+
+    function hosting(answer: Response, details: object = {}) {
+      github((url) =>
+        url === `${API}/repositories/11`
+          ? json(repository(11, details))
+          : answer,
+      );
+    }
+
+    beforeEach(async () => {
+      directory = await mkdtemp(join(tmpdir(), 'client-'));
+    });
+
+    afterEach(async () => {
+      await rm(directory, { recursive: true, force: true });
+    });
+
+    it('lists the folders that hold an index.html, the usual ones first', async () => {
+      hosting(
+        json(
+          tree([
+            'index.html',
+            'a/b/index.html',
+            'z/index.html',
+            'public/index.html',
+            'docs/index.html',
+            '.github/index.html',
+            'node_modules/x/index.html',
+            'src/main.ts',
+          ]),
+        ),
+      );
+      await expect(folders()).resolves.toEqual({
+        folders: ['docs', 'public', '', 'z', 'a/b'],
+        truncated: false,
+      });
+      expect(urls()[1]).toBe(
+        `${API}/repositories/11/git/trees/HEAD?recursive=1`,
+      );
+    });
+
+    it('caps the list and says so', async () => {
+      hosting(
+        json(tree(Array.from({ length: 101 }, (_, n) => `f${n}/index.html`))),
+      );
+      const found = await folders();
+      expect(found?.folders).toHaveLength(100);
+      expect(found?.truncated).toBe(true);
+    });
+
+    it.each([404, 409])('has no folder when the tree is a %s', async (code) => {
+      hosting(json({}, code));
+      await expect(folders()).resolves.toEqual({
+        folders: [],
+        truncated: false,
+      });
+    });
+
+    it.each([
+      ['private', { private: true }],
+      ['of another account', { owner: { id: 8 } }],
+    ])('reads nothing more of a repository %s', async (_, details) => {
+      hosting(json(tree(['index.html'])), details);
+      await expect(folders()).resolves.toBeNull();
+      await expect(download()).resolves.toBeNull();
+      expect(urls()).toEqual(Array(2).fill(`${API}/repositories/11`));
+    });
+
+    it('refuses a malformed tree', async () => {
+      hosting(json({ tree: [{ path: 1, type: 'blob' }], truncated: false }));
+      await expect(folders()).rejects.toThrow(GithubOutageException);
+    });
+
+    it('downloads from an address of its own, without credentials', async () => {
+      hosting(new Response('archive'));
+      await expect(download()).resolves.toEqual({
+        url: 'https://github.com/ada/repo-11',
+      });
+      const [url, init] = calls[1];
+      expect(url).toBe(ARCHIVE);
+      expect(init.headers).toEqual({ 'User-Agent': 'Example' });
+      expect(init.redirect).toBe('error');
+      await expect(readFile(join(directory, 'a.zip'), 'utf8')).resolves.toBe(
+        'archive',
+      );
+    });
+
+    it.each([
+      'https://github.com/ada/..',
+      'https://github.com/ada/repo/more',
+      'https://github.com/ada/repo?x',
+    ])('does not build an address from %s', async (url) => {
+      hosting(new Response('archive'), { html_url: url });
+      await expect(download()).rejects.toThrow(GithubOutageException);
+      expect(calls).toHaveLength(1);
+    });
+
+    it('stops past the size limit', async () => {
+      hosting(new Response('archive'));
+      await expect(download(3)).rejects.toThrow(ArchiveTooLargeException);
+    });
+
+    it.each([
+      [429, GithubRateLimitedException],
+      [500, GithubOutageException],
+    ])('reports a %s of the download', async (code, error) => {
+      hosting(new Response(null, { status: code }));
+      await expect(download()).rejects.toThrow(error);
+    });
+
+    it('finds nothing when the archive is missing', async () => {
+      hosting(new Response(null, { status: 404 }));
+      await expect(download()).resolves.toBeNull();
+    });
   });
 });

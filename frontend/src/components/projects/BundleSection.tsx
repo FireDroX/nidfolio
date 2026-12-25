@@ -4,6 +4,9 @@ import { asApiError, type ApiError } from '#api/client'
 import type { Project } from '#api/projects'
 import { BundleHelp } from '#components/projects/BundleHelp'
 import { BundlePicker } from '#components/projects/BundlePicker'
+import { FolderPicker, type RepositoryChoice } from '#components/projects/FolderPicker'
+import { chosenSource } from '#components/projects/project-draft'
+import { SourceChoice } from '#components/projects/SourceChoice'
 import { UploadProgress } from '#components/projects/UploadProgress'
 import { Alert } from '#components/ui/alert'
 import { Button } from '#components/ui/button'
@@ -11,6 +14,7 @@ import { UnconfirmedReplacementError, type ProjectBundles } from '#hooks/useProj
 import { useUnsavedChanges } from '#hooks/useUnsavedChanges'
 import { UploadCancelledError, useUpload } from '#hooks/useUpload'
 import { bundleErrorText, isInterrupted } from '#lib/bundle-error-text'
+import { githubReasonText } from '#lib/github-reason-text'
 import { missingPageReason } from '#lib/project-page'
 import { usePortfolio } from '../../portfolio/usePortfolio'
 import { texts } from '../../texts'
@@ -23,10 +27,13 @@ interface BundleSectionProps {
 
 export function BundleSection({ project, bundles, maxBytes }: BundleSectionProps) {
   const labels = texts.projects.bundle
-  const { id, name, playable } = project
+  const { id, name, playable, repoUrl } = project
+  const initialFiles = repoUrl?.startsWith('https://github.com/') ? 'repository' : 'zip'
   const { portfolio } = usePortfolio()
   const [open, setOpen] = useState(false)
+  const [files, setFiles] = useState<'repository' | 'zip'>(initialFiles)
   const [file, setFile] = useState<File | null>(null)
+  const [repository, setRepository] = useState<RepositoryChoice | null>(null)
   const [failure, setFailure] = useState<ApiError>()
   const upload = useUpload()
   const section = useRef<HTMLDivElement>(null)
@@ -38,22 +45,26 @@ export function BundleSection({ project, bundles, maxBytes }: BundleSectionProps
   const unconfirmed = refused instanceof UnconfirmedReplacementError
   const action = playable ? labels.replace : labels.open
   const noPage = missingPageReason(portfolio, project) !== undefined
+  const source = chosenSource(files, file, repository)
+  const fromRepository = files === 'repository'
   useUnsavedChanges(file !== null)
 
   const reset = () => {
+    setFiles(initialFiles)
+    setRepository(null)
     setFile(null)
     setFailure(undefined)
   }
 
   const send = async (event: FormEvent) => {
     event.preventDefault()
-    if (!file || upload.busy) {
+    if (!source || upload.busy) {
       return
     }
     setFailure(undefined)
     try {
       const sent = await upload.run(async (handlers) => {
-        await bundles.replace(id, file, handlers)
+        await bundles.replace(id, source, handlers)
         return true
       })
       if (!sent) {
@@ -99,17 +110,40 @@ export function BundleSection({ project, bundles, maxBytes }: BundleSectionProps
           className="flex w-full flex-col gap-3"
         >
           {playable && <p className="text-sm">{labels.currentStays}</p>}
-          <BundlePicker
-            label={labels.field}
-            file={file}
-            maxBytes={maxBytes}
+          <SourceChoice
+            options={['repository', 'zip']}
+            value={files}
             frozen={upload.busy}
             onChange={(next) => {
-              setFile(next)
+              setFiles(next)
               setFailure(undefined)
             }}
           />
-          <BundleHelp maxBytes={maxBytes} />
+          {fromRepository ? (
+            <FolderPicker
+              value={repository}
+              preferredUrl={repoUrl}
+              frozen={upload.busy}
+              onChange={(next) => {
+                setRepository(next)
+                setFailure(undefined)
+              }}
+            />
+          ) : (
+            <>
+              <BundlePicker
+                label={labels.field}
+                file={file}
+                maxBytes={maxBytes}
+                frozen={upload.busy}
+                onChange={(next) => {
+                  setFile(next)
+                  setFailure(undefined)
+                }}
+              />
+              <BundleHelp maxBytes={maxBytes} />
+            </>
+          )}
           <UploadProgress
             state={upload.state}
             onCancel={upload.cancel}
@@ -124,17 +158,20 @@ export function BundleSection({ project, bundles, maxBytes }: BundleSectionProps
                 ? noPage
                   ? labels.unconfirmedNoPage
                   : labels.unconfirmed
-                : bundleErrorText(refused)}
-              {!unconfirmed && playable && isInterrupted(refused) && ` ${labels.stillOnline}`}
+                : bundleErrorText(refused, fromRepository)}
+              {!unconfirmed &&
+                playable &&
+                (isInterrupted(refused) || githubReasonText(refused.reason)) &&
+                ` ${labels.stillOnline}`}
             </Alert>
           )}
           <Button
             ref={submit}
             type="submit"
             className="h-10 self-start aria-disabled:opacity-50"
-            aria-disabled={!file || upload.busy}
+            aria-disabled={!source || upload.busy}
           >
-            {refused ? texts.common.retry : labels.send}
+            {refused ? texts.common.retry : fromRepository ? labels.folder.send : labels.send}
           </Button>
         </form>
       )}
@@ -161,6 +198,16 @@ export function BundleSection({ project, bundles, maxBytes }: BundleSectionProps
             ))}
           </ul>
           <p>{labels.warnings.fix}</p>
+        </Alert>
+      )}
+      {outcome?.ignored !== undefined && outcome.ignored.length > 0 && (
+        <Alert className="wrap-anywhere">
+          <p className="font-medium">{labels.ignored}</p>
+          <ul className="list-disc pl-5">
+            {outcome.ignored.map((ignored) => (
+              <li key={ignored}>{ignored}</li>
+            ))}
+          </ul>
         </Alert>
       )}
     </div>

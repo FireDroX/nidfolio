@@ -10,10 +10,13 @@ import {
   PROJECT_URL_MAX,
   type Project,
   type BundleProjectInput,
+  type BundleSource,
   type ProjectInput,
   type ProjectPatch,
   type ProjectType,
 } from '#api/projects'
+import type { RepositoryChoice } from '#components/projects/FolderPicker'
+import type { FileSource } from '#components/projects/SourceChoice'
 import type { FieldErrors } from '#hooks/useEditForm'
 import { addressError } from '#lib/address-error'
 import { lengthError } from '#lib/length-error'
@@ -32,7 +35,9 @@ export interface ProjectDraft {
   contributors: string
   demoUrl: string
   repoUrl: string
+  files: FileSource
   file: File | null
+  repository: RepositoryChoice | null
 }
 
 const BLANK: ProjectDraft = {
@@ -44,7 +49,9 @@ const BLANK: ProjectDraft = {
   contributors: '',
   demoUrl: '',
   repoUrl: '',
+  files: 'none',
   file: null,
+  repository: null,
 }
 
 export function toDraft(project?: Project): ProjectDraft {
@@ -61,7 +68,9 @@ export function toDraft(project?: Project): ProjectDraft {
     contributors: contributors.join('\n'),
     demoUrl: demoUrl ?? '',
     repoUrl: repoUrl ?? '',
+    files: 'none',
     file: null,
+    repository: null,
   }
 }
 
@@ -110,11 +119,27 @@ export function toBundleInput(draft: ProjectDraft): BundleProjectInput {
   return { ...toPatch(draft, BLANK), name: draft.name }
 }
 
-export const isSame = (draft: ProjectDraft, saved: ProjectDraft) =>
-  draft.file === saved.file && Object.keys(toPatch(draft, saved)).length === 0
+export function chosenSource(
+  files: FileSource,
+  file: File | null,
+  repository: RepositoryChoice | null,
+): BundleSource | null {
+  if (files === 'zip') {
+    return file
+  }
+  if (files !== 'repository' || !repository || repository.folder === null) {
+    return null
+  }
+  return { repositoryId: repository.repositoryId, folder: repository.folder }
+}
 
-export const requiredAddresses = (source: Project['source'] | undefined, file: File | null) => ({
-  demoUrl: source === 'link' || (source === undefined && file === null),
+export const isSame = (draft: ProjectDraft, saved: ProjectDraft) =>
+  draft.file === saved.file &&
+  draft.repository === saved.repository &&
+  Object.keys(toPatch(draft, saved)).length === 0
+
+export const requiredAddresses = (source: Project['source'] | undefined, files: FileSource) => ({
+  demoUrl: source === 'link' || (source === undefined && files === 'none'),
   repoUrl: source === 'github',
 })
 
@@ -141,7 +166,7 @@ function slugProblem(slug: string, editing: boolean) {
 }
 
 export function validate(draft: ProjectDraft, source?: Project['source']) {
-  const required = requiredAddresses(source, draft.file)
+  const required = requiredAddresses(source, draft.files)
   const problems: Record<string, string | undefined> = {
     name: draft.name.trim()
       ? lengthError(draft.name, PROJECT_NAME_MAX)
@@ -167,6 +192,14 @@ export function validate(draft: ProjectDraft, source?: Project['source']) {
       draft.description[locale],
       PROJECT_DESCRIPTION_MAX,
     )
+  }
+  if (source === undefined && draft.files !== 'none') {
+    const missing = !chosenSource(draft.files, draft.file, draft.repository)
+    if (missing && draft.files === 'zip') {
+      problems.file = texts.projects.bundle.missingFile
+    } else if (missing) {
+      problems.repository = texts.projects.bundle.folder.missing
+    }
   }
   const errors: FieldErrors = {}
   for (const [key, problem] of Object.entries(problems)) {

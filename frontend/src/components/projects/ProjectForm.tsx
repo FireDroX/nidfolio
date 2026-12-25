@@ -15,8 +15,11 @@ import { Field } from '#components/form/Field'
 import { TranslatedField } from '#components/form/TranslatedField'
 import { BundleHelp } from '#components/projects/BundleHelp'
 import { BundlePicker } from '#components/projects/BundlePicker'
+import { FolderPicker, type RepositoryChoice } from '#components/projects/FolderPicker'
+import { SourceChoice } from '#components/projects/SourceChoice'
 import { UnconfirmedCancelError, type Uncertainty } from '#components/projects/create-with-bundle'
 import {
+  chosenSource,
   isSame,
   mapServerError,
   requiredAddresses,
@@ -67,13 +70,15 @@ export function ProjectForm({
     validate: (draft) => validate(draft, item?.source),
     mapServerError: (field, draft, saved, status, error) =>
       field === 'file'
-        ? { file: bundleErrorText(error) }
+        ? draft.files === 'repository'
+          ? { repository: bundleErrorText(error, true) }
+          : { file: bundleErrorText(error) }
         : mapServerError(field, draft, saved, defaultLocale, status),
     describeFailure: (error, draft) => {
       if (error instanceof LimitReachedError) {
         return labels.limitReached
       }
-      if (!draft.file) {
+      if (!chosenSource(draft.files, draft.file, draft.repository)) {
         return undefined
       }
       if (error instanceof UploadCancelledError) {
@@ -81,16 +86,16 @@ export function ProjectForm({
       }
       return error instanceof UnconfirmedCancelError
         ? labels.bundle.cancelUnconfirmed
-        : bundleErrorText(error)
+        : bundleErrorText(error, draft.files === 'repository')
     },
     frozenWhileSaving: true,
     save: async (draft, saved) => {
-      const { file } = draft
+      const source = chosenSource(draft.files, draft.file, draft.repository)
       const project = item
         ? await collection.update(item.id, toPatch(draft, saved))
-        : file
+        : source
           ? await upload.run((handlers) =>
-              bundles.create(toBundleInput(draft), file, handlers, uncertainty.current),
+              bundles.create(toBundleInput(draft), source, handlers, uncertainty.current),
             )
           : await collection.create(toInput(draft))
       if (!project) {
@@ -101,9 +106,18 @@ export function ProjectForm({
     },
   })
   const { draft, saved, errors, change } = form
-  const required = requiredAddresses(item?.source, draft.file)
-  const retrying = draft.file && form.failure && isInterrupted(form.failure)
+  const required = requiredAddresses(item?.source, draft.files)
+  const retrying =
+    chosenSource(draft.files, draft.file, draft.repository) &&
+    form.failure &&
+    isInterrupted(form.failure)
   const movesPublishedPage = item?.published === true && draft.slug !== saved.slug
+
+  const chooseRepository = (repository: RepositoryChoice | null) => {
+    const filled = draft.repoUrl.trim() && draft.repoUrl !== draft.repository?.url
+    const repoUrl = filled || !repository ? draft.repoUrl : repository.url
+    change({ ...draft, repository, repoUrl }, 'repository', 'repoUrl', 'demoUrl')
+  }
 
   const addressField = (field: 'demoUrl' | 'repoUrl', label: string, hint: string) => (
     <Field
@@ -111,7 +125,7 @@ export function ProjectForm({
       limit={{ value: draft[field].trim(), max: PROJECT_URL_MAX }}
       hint={
         required[field]
-          ? `${!item && field === 'demoUrl' ? labels.requiredWithoutZip : labels.required} ${hint}`
+          ? `${!item && field === 'demoUrl' ? labels.requiredWithoutFile : labels.required} ${hint}`
           : hint
       }
       error={errors[field]}
@@ -236,15 +250,35 @@ export function ProjectForm({
       {listField('contributors', labels.contributors, labels.contributorsHint)}
       {!item && maxBytes !== undefined && (
         <>
-          <BundlePicker
-            label={labels.bundle.optionalField}
-            file={draft.file}
-            maxBytes={maxBytes}
-            error={errors.file}
+          <SourceChoice
+            options={['none', 'repository', 'zip']}
+            value={draft.files}
             frozen={form.saving}
-            onChange={(file) => change({ ...draft, file }, 'file', 'demoUrl')}
+            onChange={(files) =>
+              change({ ...draft, files }, 'file', 'repository', 'demoUrl')
+            }
           />
-          <BundleHelp maxBytes={maxBytes} />
+          {draft.files === 'repository' && (
+            <FolderPicker
+              value={draft.repository}
+              error={errors.repository}
+              frozen={form.saving}
+              onChange={chooseRepository}
+            />
+          )}
+          {draft.files === 'zip' && (
+            <>
+              <BundlePicker
+                label={labels.bundle.field}
+                file={draft.file}
+                maxBytes={maxBytes}
+                error={errors.file}
+                frozen={form.saving}
+                onChange={(file) => change({ ...draft, file }, 'file', 'demoUrl')}
+              />
+              <BundleHelp maxBytes={maxBytes} />
+            </>
+          )}
         </>
       )}
       {addressField('demoUrl', labels.demo, labels.demoHint)}

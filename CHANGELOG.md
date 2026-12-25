@@ -2,6 +2,12 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
+## 0.4.10 — 2026-12-25
+
+- Dashboard: import your public GitHub repositories as projects from the Projects page. Search them by name and pick the ones to add, with their description, language and last update; those already imported are marked, and the selection stops at the places left in your plan.
+- Dashboard: each repository comes with its result (imported, already there or refused, with the reason). If GitHub is unavailable or its limit is reached, your selection is kept so you can try again.
+- Dashboard: a project can be made playable from a folder of one of your public GitHub repositories, or from a ZIP file as before, both when creating it and later. Only folders with an index.html are offered. Hidden files are left out, as are files of a type that is not accepted, which are listed.
+
 ## 0.4.9 — 2026-12-25
 
 - A ZIP file or a profile picture sent over a slow connection is no longer cut after 5 minutes: the upload can last up to one hour. If nothing arrives for one minute, it stops and you can try again.

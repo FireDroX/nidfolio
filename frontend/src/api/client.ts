@@ -14,6 +14,8 @@ export interface ApiErrorDetails {
   missing?: string[]
   code?: string
   file?: string
+  reason?: string
+  results?: unknown
 }
 
 export class ApiError extends Error {
@@ -24,6 +26,8 @@ export class ApiError extends Error {
   readonly missing?: string[]
   readonly code?: string
   readonly file?: string
+  readonly reason?: string
+  readonly results?: unknown
 
   constructor(kind: ApiErrorKind, status?: number, details: ApiErrorDetails = {}) {
     super(`API request failed: ${kind}`)
@@ -35,6 +39,8 @@ export class ApiError extends Error {
     this.missing = details.missing
     this.code = details.code
     this.file = details.file
+    this.reason = details.reason
+    this.results = details.results
   }
 }
 
@@ -362,7 +368,7 @@ async function toApiError(response: Response): Promise<ApiError> {
     return new ApiError('forbidden', status)
   }
   if (status === 404) {
-    return new ApiError('notFound', status)
+    return new ApiError('notFound', status, await readErrorBody(response))
   }
   if (status === 429) {
     const seconds = Number(
@@ -371,7 +377,9 @@ async function toApiError(response: Response): Promise<ApiError> {
         headers.get('Retry-After-usernameCheck') ??
         headers.get('Retry-After-accountDeletion') ??
         headers.get('Retry-After-avatarUpload') ??
-        headers.get('Retry-After-projectUpload'),
+        headers.get('Retry-After-projectUpload') ??
+        headers.get('Retry-After-githubImport') ??
+        headers.get('Retry-After-githubFolders'),
     )
     const retryAfterSeconds = seconds > 0 ? Math.ceil(seconds) : undefined
     return new ApiError('rateLimited', status, { retryAfterSeconds })
@@ -384,12 +392,16 @@ async function toApiError(response: Response): Promise<ApiError> {
 async function readErrorBody(response: Response): Promise<ApiErrorDetails> {
   const text = (value: unknown) => (typeof value === 'string' ? value : undefined)
   try {
-    const body = (await response.json()) as Partial<Record<keyof ApiErrorDetails, unknown>> | null
+    const body = (await response.json()) as Partial<
+      Record<keyof ApiErrorDetails | 'error', unknown>
+    > | null
     const missing = response.status === 409 ? body?.missing : undefined
     return {
       field: text(body?.field),
       code: text(body?.code),
       file: text(body?.file),
+      reason: text(body?.error),
+      results: body?.results,
       missing:
         Array.isArray(missing) && missing.every((item) => typeof item === 'string')
           ? missing
