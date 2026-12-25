@@ -258,12 +258,14 @@ Toutes ces routes exigent une session, sinon 401. Le portfolio est toujours celu
 | `POST /api/portfolio/projects/bundle` (formulaire) | 201 et `{project, warnings}` : un projet jouable créé à partir d'un ZIP |
 | `PUT /api/portfolio/projects/<publicId>/bundle` (formulaire) | 200 et `{project, warnings}` : les fichiers jouables ajoutés ou remplacés |
 | `DELETE /api/portfolio/projects/<publicId>/bundle` | 204 : les fichiers jouables retirés |
+| `GET /api/portfolio/projects/github` | `{repositories, truncated}` : les dépôts publics du compte GitHub lié ([import](#import-github)) |
+| `POST /api/portfolio/projects/github` avec `{repositories: [<id>, …]}` | `{results}` : un projet créé par dépôt importé ([import](#import-github)) |
 
 Un projet contient `publicId`, `slug`, `name`, `description`, `type`, `source`, `stack`, `contributors`, `repoUrl`, `demoUrl`, `url` (adresse de sa page), `playable` (il a des fichiers jouables), `published`, `featured`, `createdAt` et `updatedAt`.
 
 | Champ | Règle |
 |---|---|
-| `source` | obligatoire sur `POST /api/portfolio/projects`, `link` seul ; `static` pour un projet créé à partir d'un ZIP ; ne change qu'au retrait des fichiers d'un projet `static` |
+| `source` | obligatoire sur `POST /api/portfolio/projects`, `link` seul ; `static` pour un projet créé à partir d'un ZIP ; `github` pour un dépôt importé ; ne change qu'au retrait des fichiers d'un projet `static` |
 | `name` | obligatoire à la création ; 1 à 120 caractères, pas seulement des espaces, sans caractère de contrôle |
 | `demoUrl` | adresse ; obligatoire à la création d'un projet `link`, facultative avec un ZIP |
 | `repoUrl` | adresse, ou `null` |
@@ -287,6 +289,27 @@ Les espaces autour de `name` et des éléments de `stack` et `contributors` sont
 **Projet masqué.** Sa page, son image et ses fichiers répondent 404 dès la requête suivante : l'image est servie avec `Cache-Control: no-cache`.
 
 **Suppression.** La ligne est supprimée, puis les fichiers du projet sur le S3. Si le stockage est en panne, la réponse reste 204 et l'échec est journalisé.
+
+### Import GitHub
+
+**Compte.** Les dépôts sont ceux du compte GitHub lié à la session, retrouvé par son identifiant numérique, même après un changement de pseudo. Aucune des deux routes n'accepte de pseudo. Sans compte GitHub lié : 409 `No GitHub account linked`.
+
+**Liste.** Les dépôts publics dont le compte est propriétaire, le plus récemment poussé d'abord, 500 au plus (5 pages de 100) ; `truncated` vaut `true` s'il y en a d'autres. Chacun a `id` (nombre), `name`, `description` et `language` (texte ou `null`), `url`, `fork`, `pushedAt` (date ISO ou `null`) et `imported`, calculé à chaque requête à partir des projets du compte. La liste de GitHub est gardée 5 minutes en mémoire (200 comptes au plus), une seule demande à la fois par compte, et un échec n'est jamais gardé.
+
+**Import.** `repositories` contient 1 à 30 identifiants, entiers de 1 à 9 007 199 254 740 991, sans doublon ; tout autre champ est refusé (400). Les dépôts sont traités l'un après l'autre, dans l'ordre envoyé, et chacun est relu auprès de GitHub. La réponse est `{results, error?}`, avec pour chaque dépôt `{id, status: 201, project}` ou `{id, status, error}`. Elle vaut 201 dès qu'un projet est créé ; sinon son statut et son `error` sont ceux du premier résultat.
+
+| `status` | `error` |
+|---|---|
+| 404 | `Repository not found` : privé, supprimé, bloqué ou d'un autre propriétaire, sans distinction |
+| 409 | `Repository already imported` : un dépôt ne donne qu'un projet par portfolio, même avec des demandes simultanées |
+| 409 | `Project limit reached` : même limite et même verrou que l'ajout d'un projet |
+| 503 | `GitHub rate limit reached, try again later`, `GitHub took too long to answer` ou `GitHub is unavailable` |
+
+Après un 503 ou la limite de projets, les dépôts restants ne sont pas tentés et reçoivent la même erreur. Chaque projet est créé en une transaction : aucun n'est créé à moitié.
+
+**Projet créé.** `source` vaut `github`, `repoUrl` est l'adresse du dépôt, `stack` ses langages (le plus utilisé d'abord), `type` `null`, `contributors` vide, `published` `true` et `featured` `false`. La description va sous la langue par défaut du portfolio ; absente ou blanche, elle reste `{}`. Les textes de GitHub sont coupés aux longueurs du tableau ci-dessus, les caractères de contrôle remplacés par des espaces (les retours à la ligne restent permis dans la description) et échappés à l'affichage comme les autres. L'adresse de démo du dépôt devient `demoUrl` seulement si elle respecte la règle des adresses ; sinon `demoUrl` vaut `null`. Si le slug tiré du nom est pris, les 8 premiers caractères du `publicId` lui sont ajoutés.
+
+**GitHub.** Les requêtes partent du serveur avec les identifiants de l'application OAuth (`GITHUB_CLIENT_ID` et `GITHUB_CLIENT_SECRET`). Une requête est abandonnée après 10 secondes, la liste après 30 secondes et un import après 45 secondes, sans nouvel essai. Un 403 de GitHub est une limite de débit si ses en-têtes (`x-ratelimit-remaining` à 0, `retry-after`) ou son message le disent. Sinon il vaut `Repository not found` seulement quand GitHub déclare le dépôt bloqué ; tout autre 403, même illisible, est une panne (503). Après une limite de débit de GitHub, le serveur ne l'appelle plus pour les dépôts avant le délai qu'il indique (`retry-after`, ou la remise à zéro du quota quand celui-ci est épuisé ; 60 secondes à défaut, 1 heure au plus) et répond aussitôt 503.
 
 ### Fichiers jouables
 
@@ -511,12 +534,13 @@ Le nonce ne sert qu'au bloc de variables CSS écrit par la plateforme. Aucun coo
 - Connexion par GitHub uniquement (`user:email`). `GET /api/auth/github?redirect=<chemin>` envoie vers GitHub avec un `state` à usage unique et PKCE (S256), gardés 10 minutes dans un cookie signé. L'adresse de retour de l'application OAuth est `<APP_ORIGIN>/api/auth/github/callback`.
 - Le compte est retrouvé par l'identifiant numérique GitHub. À la première connexion, il est créé avec l'e-mail principal et vérifié. Un e-mail déjà pris est refusé, jamais rattaché automatiquement.
 - Aucun jeton GitHub n'est conservé, journalisé ni renvoyé.
+- Les dépôts publics sont lus avec les identifiants de l'application, côté serveur seulement : le secret n'est jamais journalisé ni renvoyé, et aucune adresse reçue de GitHub n'est appelée.
 - Après connexion, la redirection ne mène qu'à une page du dashboard, sinon à `/`. Un échec renvoie vers `<APP_ORIGIN>/login?error=<code>` : `invalid_state`, `access_denied`, `invalid_code`, `github_unavailable`, `email_unverified`, `email_taken`, `server_error`.
 - Cookies `httpOnly`, `SameSite=Lax`, chemin `/`, sans attribut `Domain` : `accessToken` (15 minutes), `refreshToken` (7 jours) et `oauthState` (10 minutes). En production, ou dès que `APP_ORIGIN` est en https, ils sont `Secure` et leur nom est préfixé par `__Host-` ; un cookie de même nom sans ce préfixe est ignoré : un sous-domaine ne peut pas imposer une session. Les cookies de session ne contiennent que l'identifiant du compte et son numéro de version de session.
 - `GET /api/auth/me` décrit le compte (`id`, `email`, `role`, `plan`, `signInMethods` : `provider` et `login` de chaque connexion liée, sans l'identifiant numérique du fournisseur), `POST /api/auth/refresh` renouvelle l'accès, `POST /api/auth/logout` ferme toutes les sessions du compte, sur tous les appareils : le numéro `users.session_version` augmente et il est comparé à chaque requête, sans requête SQL en plus. Un jeton déjà révoqué, falsifié ou expiré ne ferme rien. Le compte est relu en base à chaque requête : supprimé, il reçoit 401 ; un changement de rôle s'applique aussitôt. Une panne de la base répond 500 : la session reste ouverte et les cookies sont gardés, à la déconnexion aussi, pour pouvoir réessayer.
 - Limite connue : pas de rotation du jeton de rafraîchissement ni de détection de réutilisation. Un jeton volé sans déconnexion sert au plus 7 jours après la connexion, durée jamais prolongée.
 - Toute requête d'écriture sur `/api` exige un en-tête `Origin` exactement égal à `APP_ORIGIN` : absent, `null` ou différent, y compris depuis un autre sous-domaine, elle reçoit 403. Aucune route `GET` ne modifie de données, sauf le retour de GitHub, protégé par `state`.
-- Débit limité par adresse IP : 300 requêtes par minute sur l'ensemble de `/api`, 20 pour la connexion, 60 pour la vérification d'un pseudo, 5 pour la suppression du compte, 10 pour l'envoi d'un projet (création et remplacement ensemble), 10 pour l'envoi d'un avatar, puis 429. L'IP reste en mémoire. `TRUST_PROXY_HOPS` donne le nombre de proxys devant le serveur (0 par défaut, 1 derrière un Cloudflare Tunnel) : seule l'adresse écrite par le proxy compte.
+- Débit limité par adresse IP : 300 requêtes par minute sur l'ensemble de `/api`, 20 pour la connexion, 60 pour la vérification d'un pseudo, 5 pour la suppression du compte, 10 pour l'envoi d'un projet (création et remplacement ensemble), 10 pour l'envoi d'un avatar, 10 pour l'import de dépôts GitHub, puis 429. L'IP reste en mémoire. `TRUST_PROXY_HOPS` donne le nombre de proxys devant le serveur (0 par défaut, 1 derrière un Cloudflare Tunnel) : seule l'adresse écrite par le proxy compte.
 - Dashboard : `/login` est la seule page publique ; `/`, `/profile`, `/path`, `/skills`, `/projects`, `/appearance`, `/account` et la page 404 du dashboard, affichée pour toute autre adresse, demandent une session.
 - Dashboard : `/onboarding` (choix du pseudo, puis du modèle) demande une session. Sans portfolio, toute page du dashboard y mène, sauf la page du compte `/account`, et la navigation ne propose que ces deux pages ; avec un portfolio, elle n'est plus accessible et mène à `/`.
 - Sans session, une page du dashboard mène à `/login?redirect=<chemin>`, validé comme par le serveur ; `/login` y est en plus refusé, pour éviter une boucle. Après une déconnexion volontaire, l'adresse est `/login` seule.

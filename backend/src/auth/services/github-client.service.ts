@@ -1,16 +1,19 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHash } from 'node:crypto';
+import { GithubRequestError } from '../../common/exceptions/auth/github-request.error.js';
 import { GithubUnavailableException } from '../../common/exceptions/auth/github-unavailable.exception.js';
 import { InvalidCodeException } from '../../common/exceptions/auth/invalid-code.exception.js';
 import type { Origins } from '../../origins/origins.interface.js';
 import type { GithubIdentity } from '../../users/interfaces/github-identity.interface.js';
+import {
+  GITHUB_API_URL,
+  githubApiHeaders,
+  requestGithub,
+} from './github-http.js';
 
 const AUTHORIZE_URL = 'https://github.com/login/oauth/authorize';
 const TOKEN_URL = 'https://github.com/login/oauth/access_token';
-const API_URL = 'https://api.github.com';
-const API_VERSION = '2022-11-28';
-const TIMEOUT_MS = 10_000;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
@@ -102,33 +105,20 @@ export class GithubClient {
   }
 
   private readApi(path: string, token: string): Promise<unknown> {
-    return this.requestJson(`${API_URL}${path}`, {
-      headers: {
-        Accept: 'application/vnd.github+json',
-        Authorization: `Bearer ${token}`,
-        'User-Agent': this.origins.appName,
-        'X-GitHub-Api-Version': API_VERSION,
-      },
+    return this.requestJson(`${GITHUB_API_URL}${path}`, {
+      headers: githubApiHeaders(this.origins.appName, `Bearer ${token}`),
     });
   }
 
   private async requestJson(url: string, init: RequestInit): Promise<unknown> {
-    let response: Response | undefined;
     try {
-      response = await fetch(url, {
-        ...init,
-        redirect: 'error',
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      });
-      if (response.ok) {
-        return await response.json();
+      return (await requestGithub(url, init)).body;
+    } catch (error) {
+      if (error instanceof GithubRequestError) {
+        throw this.unavailable(error.detail);
       }
-    } catch {
-      throw this.unavailable(
-        response ? `status ${response.status}, unreadable answer` : 'no answer',
-      );
+      throw error;
     }
-    throw this.unavailable(`status ${response.status}`);
   }
 
   private toIdentity(user: unknown, emails: unknown): GithubIdentity {

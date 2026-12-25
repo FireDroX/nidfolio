@@ -5,17 +5,16 @@ import {
 } from '../../portfolios/entities/localized-text.js';
 import type { ProjectType } from '../entities/project.entity.js';
 import { SLUG_LENGTH } from '../project-slug.js';
+import { URL_LENGTH, WEB_ADDRESS } from '../web-address.js';
 
-const NAME_LENGTH = 120;
-const DESCRIPTION_LENGTH = 5000;
-const URL_LENGTH = 500;
-const MAX_TECHNOLOGIES = 20;
-const TECHNOLOGY_LENGTH = 40;
+export const NAME_LENGTH = 120;
+export const DESCRIPTION_LENGTH = 5000;
+export const MAX_TECHNOLOGIES = 20;
+export const TECHNOLOGY_LENGTH = 40;
 const MAX_CONTRIBUTORS = 20;
 const CONTRIBUTOR_LENGTH = 80;
 const PLAIN_TEXT = String.raw`^(?=.*\S)[^\p{Cc}\p{Cs}]+$`;
 const WELL_FORMED = String.raw`^[^\p{Cs}]*$`;
-const WEB_ADDRESS = String.raw`^https://[^\s\p{Cc}\\]+$`;
 
 function text(maxLength: number) {
   return { type: 'string', minLength: 1, maxLength, pattern: PLAIN_TEXT };

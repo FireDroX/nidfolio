@@ -1,5 +1,5 @@
 import { SLUG_PATTERN } from '../common/variables.global.js';
-import { toProjectSlug } from './project-slug.js';
+import { toDistinctSlug, toProjectSlug } from './project-slug.js';
 
 const PUBLIC_ID = 'abcdefgh12345678';
 
@@ -38,5 +38,16 @@ describe('toProjectSlug', () => {
       expect(slug).toMatch(SLUG_PATTERN);
       expect(slug.length).toBeLessThanOrEqual(60);
     }
+  });
+});
+
+describe('toDistinctSlug', () => {
+  it.each([
+    ['orbite', 'orbite-abcdefgh'],
+    ['a'.repeat(60), `${'a'.repeat(51)}-abcdefgh`],
+    [`${'a'.repeat(50)}-bbbb`, `${'a'.repeat(50)}-abcdefgh`],
+  ])('adds the identifier to %j within the limit', (slug, distinct) => {
+    expect(toDistinctSlug(slug, PUBLIC_ID)).toBe(distinct);
+    expect(distinct).toMatch(SLUG_PATTERN);
   });
 });
