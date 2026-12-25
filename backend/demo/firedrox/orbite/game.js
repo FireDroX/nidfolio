@@ -338,6 +338,7 @@ for (const node of document.querySelectorAll("[data-t]")) {
   node.textContent = texts[node.dataset.t];
 }
 showScores();
+document.body.classList.add("ready");
 
 window.addEventListener("pointerdown", (event) => {
   event.preventDefault();

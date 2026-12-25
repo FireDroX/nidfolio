@@ -2,6 +2,16 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
+## 0.5.3 — 2026-12-25
+
+- Portfolios: “Made with” at the bottom of every page is now a link to the product, in the language of the page.
+- Accessibility: headings follow each other in order, project pictures have a text alternative, and the open menu keeps the keyboard focus. The default light accent of the Signature template is slightly darker, and a few texts are easier to read.
+- Accessibility: when your system asks for less motion, the Signature template now stops its animations, which it used to keep.
+- Phones and zoom: long words, long names and very full portfolios no longer push a page wider than the screen, and the project terminal fits its window.
+- Loading: pages no longer jump while pictures, fonts and playable projects load, and pictures further down are loaded later.
+- A portfolio with very little content no longer shows empty rows or a button to projects that do not exist, and its contact page says that no contact details were added. Project cards show eight technologies and count the others.
+- The achievement notification moves to the top of the screen while a link of the footer has the keyboard focus, instead of covering it.
+
 ## 0.5.2 — 2026-12-25
 
 - Dashboard: administrators get an Administration page listing the reports, filtered by status, each with its reason, date, target and the number of reports on that same target. Other accounts do not see it.

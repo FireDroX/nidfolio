@@ -1,6 +1,6 @@
 {%- if stack.size > 0 -%}
 <ul class="tech-stack {{ class }}" aria-label="{{ t.project_stack }}">
-  {% for name in stack %}{% assign icon = name | tech_icon %}<li><span class="tech-pill">{% if icon %}{% render 'platform/icon', name: icon %}{% endif %}{{ name }}</span></li>
-  {% endfor %}
+  {% assign shown = limit | default: stack.size %}{% for name in stack limit: shown %}{% assign icon = name | tech_icon %}<li><span class="tech-pill">{% if icon %}{% render 'platform/icon', name: icon %}{% endif %}{{ name }}</span></li>
+  {% endfor %}{% if stack.size > shown %}<li><span class="tech-pill">+{{ stack.size | minus: shown }}</span></li>{% endif %}
 </ul>
 {%- endif -%}

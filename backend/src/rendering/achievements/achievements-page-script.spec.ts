@@ -80,7 +80,6 @@ beforeAll(async () => {
       ...Object.fromEntries(
         TEMPLATE_MESSAGE_KEYS.map((key) => [key, TEXTS[key]]),
       ),
-      made_with: 'made',
     },
     nav: [{ key: 'home', url: '/firedrox', label: 'Home', current: false }],
     page: {
@@ -96,11 +95,13 @@ beforeAll(async () => {
     profile: { name: 'Adrien', headline: 'h' },
     achievements: { total: cards.length, items: cards },
     report: null,
+    product: { name: 'Example', url: 'u', label: 'made' },
   } as unknown as SiteContext;
   html = await renderer.renderPage('minimal', context, {
     nonce: 'n',
     theme_css: '',
     theme_colors: [],
+    fonts: [],
     achievements: null,
     preview: false,
   });

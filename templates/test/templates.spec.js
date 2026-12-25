@@ -27,6 +27,40 @@ function readAll(slug, extension) {
     .map((file) => [path.relative(ROOT, file), readFileSync(file, "utf8")]);
 }
 
+function reducedMotionBlocks(css) {
+  return css
+    .split(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{/)
+    .slice(1)
+    .map((rest) => {
+      let depth = 1;
+      let end = 0;
+      while (depth > 0 && end < rest.length) {
+        depth += { "{": 1, "}": -1 }[rest[end]] ?? 0;
+        end += 1;
+      }
+      return rest.slice(0, end);
+    });
+}
+
+function contrast(first, second) {
+  const luminance = (color) =>
+    [0.2126, 0.7152, 0.0722].reduce((total, weight, channel) => {
+      const value =
+        parseInt(color.slice(1 + channel * 2, 3 + channel * 2), 16) / 255;
+      return (
+        total +
+        weight *
+          (value <= 0.04045
+            ? value / 12.92
+            : ((value + 0.055) / 1.055) ** 2.4)
+      );
+    }, 0);
+  const [light, dark] = [luminance(first), luminance(second)].sort(
+    (a, b) => b - a,
+  );
+  return (light + 0.05) / (dark + 0.05);
+}
+
 it("finds the templates", () => {
   expect(slugs).not.toHaveLength(0);
 });
@@ -74,6 +108,68 @@ describe.each(slugs)("template %s", (slug) => {
     expect(
       layout.split("{% render 'platform/report-link', report: report %}"),
     ).toHaveLength(2);
+  });
+
+  it("links to the product once, in the footer", () => {
+    const tag = "{% render 'platform/product-link', product: product %}";
+    const layout = readFileSync(path.join(ROOT, slug, "layout.liquid"), "utf8");
+    expect(layout.split(tag)).toHaveLength(2);
+    expect(layout.match(/<footer[\s\S]*<\/footer>/)[0]).toContain(tag);
+  });
+
+  it("gives every image a text, its size and a loading priority", () => {
+    for (const [file, source] of readAll(slug, ".liquid")) {
+      const images =
+        source.match(/<img\b(?:\{\{[\s\S]*?\}\}|\{%[\s\S]*?%\}|[^>])*>/g) ?? [];
+      expect(images, file).toHaveLength(source.split("<img").length - 1);
+      for (const image of images) {
+        for (const attribute of [/\salt="/, /\swidth="\d/, /\sheight="\d/]) {
+          expect(image, file).toMatch(attribute);
+        }
+        expect(
+          image.match(/\s(?:loading="lazy"|fetchpriority="high")/g),
+          `${file}: ${image}`,
+        ).toHaveLength(1);
+      }
+    }
+  });
+
+  it("has no broken selector and stops moving on request", () => {
+    for (const [file, source] of readAll(slug, ".css")) {
+      expect(source, file).not.toMatch(/(?:^|[{}])\s*,/);
+      if (/(?:animation|transition)(?:-[a-z]+)?\s*:/.test(source)) {
+        const everything = reducedMotionBlocks(source).filter((block) =>
+          /(?:^|\})\s*\*\s*,[^{}]*\{[^}]*animation-duration[^}]*transition-duration/.test(
+            block,
+          ),
+        );
+        expect(everything, file).not.toHaveLength(0);
+      }
+    }
+  });
+
+  it("is readable with its default colours", () => {
+    const { colors } = JSON.parse(
+      readFileSync(path.join(ROOT, slug, "theme.json"), "utf8"),
+    );
+    for (const [scheme, { bg, surface, ink, muted, accent }] of Object.entries(
+      colors,
+    )) {
+      for (const [name, text, background] of [
+        ["ink on bg", ink, bg],
+        ["ink on surface", ink, surface],
+        ["muted on bg", muted, bg],
+        ["muted on surface", muted, surface],
+        ["accent on bg", accent, bg],
+        ["accent on surface", accent, surface],
+        ["bg on accent", bg, accent],
+      ]) {
+        expect(
+          contrast(text, background),
+          `${scheme}: ${name}`,
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+    }
   });
 
   it.each([

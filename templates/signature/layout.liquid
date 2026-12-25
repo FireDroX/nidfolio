@@ -36,7 +36,7 @@
         <p class="footer__lede">{{ profile.headline }}</p>
       </div>
       <div class="span-3 footer__col">
-        <h3>{{ t.footer_navigation }}</h3>
+        <h2>{{ t.footer_navigation }}</h2>
         <ul>
           {% for item in nav %}<li><a href="{{ item.url }}">{{ item.label }}</a></li>
           {% endfor %}
@@ -44,7 +44,7 @@
       </div>
       {% if profile.email or links.size > 0 -%}
       <div class="span-3 footer__col">
-        <h3>{{ t.footer_contact }}</h3>
+        <h2>{{ t.footer_contact }}</h2>
         <ul>
           {% if profile.email %}<li><a href="mailto:{{ profile.email }}">{{ profile.email }}</a></li>{% endif %}
           {% for link in links limit: 4 %}<li><a href="{{ link.url }}" target="_blank" rel="noopener noreferrer">{{ link.label }}</a></li>
@@ -55,7 +55,7 @@
     </div>
     <div class="footer__legal">
       <span data-pl-copyright>&copy; {{ 'now' | date: '%Y' }} {{ profile.name }}</span>
-      <span>{{ t.made_with }}</span>
+      {% render 'platform/product-link', product: product %}
       {% render 'platform/report-link', report: report %}
     </div>
   </div>

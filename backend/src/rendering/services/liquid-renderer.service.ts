@@ -16,6 +16,7 @@ export interface PlatformContext {
   nonce: string;
   theme_css: string;
   theme_colors: ThemeColor[];
+  fonts: string[];
   achievements: AchievementsContext | null;
   preview: boolean;
 }

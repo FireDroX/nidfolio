@@ -19,7 +19,7 @@
         </div>
       </header>
       {% if project.player_url %}{% render 'platform/project-player', project: project %}
-      {% elsif project.image_url %}<div class="project-stage__picture"><img src="{{ project.image_url }}" alt=""></div>{% endif %}
+      {% elsif project.image_url %}<div class="project-stage__picture"><img src="{{ project.image_url }}" alt="{{ project.image_alt }}" width="640" height="400" fetchpriority="high"></div>{% endif %}
     </div>
   </div>
 </section>
@@ -45,7 +45,7 @@
           <a class="btn btn--secondary" href="{{ projects_page.url }}">{{ t.project_back }}</a>
         </div>
       </div>
-      {% if project.player_url and project.image_url %}<div class="card project-about__thumb span-6 start-7"><img src="{{ project.image_url }}" alt="" loading="lazy" decoding="async"></div>{% endif %}
+      {% if project.player_url and project.image_url %}<div class="card project-about__thumb span-6 start-7"><img src="{{ project.image_url }}" alt="{{ project.image_alt }}" width="640" height="400" loading="lazy" decoding="async"></div>{% endif %}
     </div>
   </div>
 </section>

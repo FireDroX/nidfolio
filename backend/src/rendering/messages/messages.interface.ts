@@ -40,6 +40,7 @@ export const TEMPLATE_MESSAGE_KEYS = [
   'contact_text',
   'contact_mail',
   'contact_links',
+  'contact_empty',
   'footer_contact',
   'footer_navigation',
   'player_reload',
@@ -114,6 +115,7 @@ export interface Messages extends TemplateMessages {
   share_alt_portfolio: (name: string, headline: string) => string;
   share_alt_project: (project: string, author: string) => string;
   player_title: (name: string) => string;
+  image_alt: (name: string) => string;
   terminal_total: (count: number) => string;
   project_count: (count: number) => string;
   project_types: Record<ProjectType, string>;

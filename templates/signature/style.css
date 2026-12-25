@@ -717,24 +717,6 @@ html[data-buttons="pill"] {
     height: 20px;
   }
 }
-@media (scripting: none) and (max-width: 1023px) {
-  .nav__links {
-    display: flex;
-    overflow-x: auto;
-    scrollbar-width: none;
-    margin-right: var(--s-3);
-    padding-right: var(--s-2);
-    border-right: 1px solid var(--line);
-  }
-  .nav__toggle {
-    display: none;
-  }
-}
-@media (scripting: none) and (max-width: 639px) {
-  .nav__links {
-    display: none;
-  }
-}
 @media (min-width: 1024px) {
   .nav--centre .nav__bar {
     display: grid;
@@ -764,7 +746,7 @@ html[data-buttons="pill"] {
 .footer .grid {
   row-gap: var(--s-7);
 }
-.footer :is(h3):not(.closing__cta *) {
+.footer :is(h2):not(.closing__cta *) {
   font: 500 var(--t-small)/1.4 var(--font-text);
   letter-spacing: 0;
   color: var(--muted);
@@ -833,9 +815,9 @@ html[data-buttons="pill"] {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  ,
-  ::before,
-  ::after {
+  *,
+  *::before,
+  *::after {
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
@@ -934,8 +916,8 @@ h3 {
   align-content: center;
 }
 .hero-text.hero__grid {
-  grid-template-rows: minmax(0, 1fr);
-  align-content: stretch;
+  grid-template-rows: auto;
+  align-content: center;
 }
 .hero__facts {
   display: grid;
@@ -1128,7 +1110,7 @@ html .btn {
     transform var(--m-press) var(--m-ease);
 }
 html .btn--primary:hover {
-  background: color-mix(in oklab, var(--action) 84%, var(--bg));
+  background: color-mix(in oklab, var(--action) 84%, var(--ink));
 }
 html .btn--secondary:hover {
   background: color-mix(in oklab, var(--bg) 92%, var(--ink));
@@ -1234,7 +1216,7 @@ html :is(.m-zoom img) {
     transition-property: color, opacity, background-color, border-color;
   }
   html .btn--primary:active {
-    background: color-mix(in oklab, var(--action) 74%, var(--bg));
+    background: color-mix(in oklab, var(--action) 74%, var(--ink));
   }
   html .btn--secondary:active {
     background: color-mix(in oklab, var(--bg) 86%, var(--ink));
@@ -1297,6 +1279,13 @@ body {
   font-size: var(--t-small);
 }
 
+.home-hero .home-online {
+  width: fit-content;
+  padding: var(--s-1) var(--s-3);
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--bg) 80%, transparent);
+}
+
 .home-online > span {
   width: 8px;
   height: 8px;
@@ -1339,6 +1328,10 @@ body {
 .home-hero .hero__lead,
 .home-hero .hero__facts {
   text-shadow: none;
+}
+
+.home-hero .hero__facts dt {
+  color: var(--ink);
 }
 
 .home-hero .hero__lead {
@@ -1462,6 +1455,10 @@ main > section#selection {
   .home-contact__grid {
     align-items: center;
   }
+
+  .home-contact__grid:has(li:nth-child(6)) {
+    align-items: start;
+  }
 }
 
 .home-contact .closing__cta > .btn {
@@ -1579,12 +1576,12 @@ main > section#selection {
 
 .project-about__thumb img {
   display: block;
-  width: auto;
-  max-width: 100%;
+  width: 100%;
   height: auto;
+  aspect-ratio: 16 / 10;
   max-height: min(480px, 55vh);
   max-height: min(480px, 55svh);
-  object-fit: contain;
+  object-fit: scale-down;
   border-radius: var(--r-sm);
 }
 
@@ -1964,6 +1961,7 @@ main > section#parcours {
 
 .project-card__media {
   position: relative;
+  max-height: calc(var(--thumb) * 1.5);
   background: var(--surface);
 }
 
@@ -2125,6 +2123,10 @@ main > section#parcours {
     overflow: hidden;
   }
 
+  body:has(.nav__sheet[open]) :is(main, .footer, .skip-link) {
+    visibility: hidden;
+  }
+
   .nav__lang {
     justify-self: start;
   }
@@ -2223,7 +2225,7 @@ main > section.hero > .wrap {
 }
 
 .about-portrait {
-  align-self: center;
+  align-self: start;
   width: 100%;
   aspect-ratio: 1;
   border-radius: var(--r-lg);
@@ -2497,4 +2499,37 @@ main > section.achievements-collection {
   height: 8px;
   border-radius: 50%;
   background: var(--ok);
+}
+
+body {
+  overflow-wrap: anywhere;
+}
+
+.footer .nav__logo {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.footer .nav__name {
+  white-space: normal;
+}
+
+.footer ul {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.footer__legal > * {
+  min-width: 0;
+}
+
+.contributor-avatars b {
+  flex: none;
+}
+
+.contributor-avatars li {
+  max-width: 100%;
+}
+
+.about-stack__group li > span {
+  min-width: 0;
 }

@@ -26,7 +26,7 @@
 </main>
 <footer class="bottom">
   <p data-pl-copyright>&copy; {{ 'now' | date: '%Y' }} {{ profile.name }}</p>
-  <p>{{ t.made_with }}</p>
+  {% render 'platform/product-link', product: product %}
   {% render 'platform/report-link', report: report %}
 </footer>
 </body>

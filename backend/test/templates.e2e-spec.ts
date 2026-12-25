@@ -6,12 +6,40 @@ import { Portfolio } from '../src/portfolios/entities/portfolio.entity.js';
 import { Skill } from '../src/portfolios/entities/skill.entity.js';
 import { Project } from '../src/projects/entities/project.entity.js';
 import { createTestApp } from './support/create-test-app.js';
-import { type DemoContent, openDemoContent } from './support/seed-demos.js';
+import { parseDocument } from './support/parse-document.js';
+import {
+  DEMOS,
+  type DemoContent,
+  openDemoContent,
+} from './support/seed-demos.js';
 
 const HOSTILE = `"><script>alert(1)</script>`;
 const ESCAPED = '&lt;script&gt;alert(1)&lt;/script&gt;';
 const PLATFORM_SCRIPT =
   /<script type="module" src="\/assets\/platform\/[\w-]+\.js\?v=\w+"><\/script>/g;
+
+function expectOutline(html: string, url: string): void {
+  const page = parseDocument(html, 'text/html');
+  const levels = Array.from(
+    page.querySelectorAll('h1, h2, h3, h4, h5, h6'),
+    ({ tagName }) => Number(tagName.slice(1)),
+  );
+  expect(
+    levels.filter((level) => level === 1),
+    url,
+  ).toHaveLength(1);
+  levels.forEach((level, index) => {
+    expect(level, `${url}: ${levels.join('')}`).toBeLessThanOrEqual(
+      (levels[index - 1] ?? 0) + 1,
+    );
+  });
+  const links = page.querySelectorAll('footer a.pl-product');
+  expect(links, url).toHaveLength(1);
+  expect(links[0].getAttribute('href'), url).toBe(
+    'http://localhost:3000/?lang=fr',
+  );
+  expect(links[0].textContent, url).toBe('Portfolio créé avec Example');
+}
 
 describe.each(['signature', 'minimal'])('template %s', (template) => {
   let app: NestExpressApplication;
@@ -75,6 +103,22 @@ describe.each(['signature', 'minimal'])('template %s', (template) => {
       const html = await visit(url);
       for (const text of texts) {
         expect(html, url).toContain(text);
+      }
+    }
+  });
+
+  it('orders the headings and links to the product on every page', async () => {
+    for (const { profile, projects } of DEMOS) {
+      const base = `/${profile.username}`;
+      for (const url of [
+        base,
+        `${base}/about`,
+        `${base}/projects`,
+        ...projects.map(({ slug }) => `${base}/projects/${slug}`),
+        `${base}/contact`,
+        ...(profile.username === 'firedrox' ? [`${base}/achievements`] : []),
+      ]) {
+        expectOutline(await visit(url), url);
       }
     }
   });
@@ -183,7 +227,12 @@ describe.each(['signature', 'minimal'])('template %s', (template) => {
       const html = await visit(`/demo${page}`);
       expect(html).toContain('Léa Moreau');
       expect(html).not.toMatch(/href=""|src=""|mailto:"/);
+      expect(html).not.toMatch(/class="btn-row">\s*<\/div>/);
+      expectOutline(html, page);
     }
+    expect(await visit('/demo/contact')).toContain(
+      'Aucun moyen de contact n’a encore été ajouté.',
+    );
   });
 
   it('renders without the optional pages', async () => {

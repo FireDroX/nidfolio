@@ -17,11 +17,11 @@
           <span class="home-hero__role">{{ profile.headline }}</span>
         </h1>
         {% if profile.bio %}<p class="hero__lead">{{ profile.bio }}</p>{% endif %}
-        <div class="btn-row">
+        {% if projects.size > 0 or contact_page %}<div class="btn-row">
           {% if projects.size > 0 %}<a class="btn btn--primary" href="{{ projects_page.url }}">{{ t.view_projects }}</a>
           {% if contact_page %}<a class="btn btn--secondary" href="{{ contact_page.url }}">{{ t.contact_title }}</a>{% endif -%}
           {% elsif contact_page %}<a class="btn btn--primary" href="{{ contact_page.url }}">{{ t.contact_title }}</a>{% endif %}
-        </div>
+        </div>{% endif %}
       </div>
       {% if school or skills.size > 0 or availability or profile.location -%}
       <dl class="hero__facts" aria-label="{{ t.facts_label }}">
@@ -56,7 +56,7 @@
         <div class="panel panel--top">{% render 'partials/thumbnail', project: project %}</div>
         <h3>{{ project.name }}</h3>
         <p>{{ project.description | paragraphs | first }}</p>
-        {% render 'partials/tech-stack', stack: project.stack, class: 'preview__stack' %}
+        {% render 'partials/tech-stack', stack: project.stack, class: 'preview__stack', limit: 8 %}
         <span class="preview__badge">{% if project.playable %}<i aria-hidden="true"></i>{{ t.playable }}{% else %}{{ project.type_label | default: project.date_label }}{% endif %}</span>
       </a></li>
       {% endfor %}
