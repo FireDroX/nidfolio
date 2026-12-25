@@ -5,7 +5,10 @@ import {
 } from '../../portfolios/entities/localized-text.js';
 import type { Portfolio } from '../../portfolios/entities/portfolio.entity.js';
 
-export function listLocales({ headline, defaultLocale }: Portfolio): Locale[] {
+export function listLocales({
+  headline,
+  defaultLocale,
+}: Pick<Portfolio, 'headline' | 'defaultLocale'>): Locale[] {
   return LOCALES.filter(
     (locale) => locale === defaultLocale || headline[locale]?.trim(),
   );

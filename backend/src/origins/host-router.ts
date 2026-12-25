@@ -3,6 +3,7 @@ import helmet from 'helmet';
 import {
   PROJECTS_ROUTE,
   PUBLIC_ID_PATTERN,
+  ROBOTS_POLICY,
   SITE_ROUTE,
 } from '../common/variables.global.js';
 import type { Origins } from './origins.interface.js';
@@ -31,6 +32,10 @@ export function createHostRouter(origins: Origins): RequestHandler {
     const notFound = () => {
       response.status(404).json(NOT_FOUND);
     };
+
+    if (hostname !== origins.site.hostname || !origins.isProduction) {
+      response.setHeader('X-Robots-Tag', ROBOTS_POLICY);
+    }
 
     if (hostname === origins.site.hostname) {
       if (!isPath) {

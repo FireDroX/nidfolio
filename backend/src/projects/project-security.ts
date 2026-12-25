@@ -1,5 +1,3 @@
-import { ROBOTS_POLICY } from '../common/variables.global.js';
-
 export const PROJECT_SANDBOX =
   'allow-scripts allow-forms allow-modals allow-pointer-lock';
 
@@ -25,14 +23,12 @@ const PERMISSIONS_POLICY = DENIED_FEATURES.map(
 interface ProjectPolicy {
   origin: string;
   ancestors: string;
-  preview: boolean;
   fetchMetadata: boolean;
 }
 
 export function writeProjectHeaders({
   origin,
   ancestors,
-  preview,
   fetchMetadata,
 }: ProjectPolicy): Record<string, string> {
   return {
@@ -51,6 +47,5 @@ export function writeProjectHeaders({
     'Origin-Agent-Cluster': '?1',
     'Referrer-Policy': 'no-referrer',
     'X-Content-Type-Options': 'nosniff',
-    ...(preview && { 'X-Robots-Tag': ROBOTS_POLICY }),
   };
 }

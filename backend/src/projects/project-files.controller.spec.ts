@@ -80,7 +80,6 @@ describe('ProjectFilesController', () => {
         writeProjectHeaders({
           origin: ORIGIN,
           ancestors: 'http://site.localhost',
-          preview: false,
           fetchMetadata: false,
         }),
       ],
@@ -106,7 +105,6 @@ describe('ProjectFilesController', () => {
       writeProjectHeaders({
         origin: ORIGIN,
         ancestors: 'http://site.localhost http://app.localhost',
-        preview: true,
         fetchMetadata: true,
       }),
     );

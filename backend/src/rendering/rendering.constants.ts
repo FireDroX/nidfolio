@@ -14,6 +14,12 @@ export const LEGAL_UPDATED_ON = {
   terms: '2026-12-24',
 } as const;
 
+export const SITEMAP_LIFETIME_MS = 60 * 60 * 1000;
+
+export const SITEMAP_BATCH = 200;
+
+export const SITEMAP_FILE_ADDRESSES = 10_000;
+
 export const SHARE_CACHE_BYTES = 32 * 1024 * 1024;
 
 export const SHARE_PICTURE_TIMEOUT_MS = 10_000;

@@ -45,7 +45,8 @@ import {
   readGithubLogin,
 } from './site-links.js';
 import {
-  publicAddresses,
+  pagePath,
+  publicPageUrl,
   shareImagePath,
   type SiteAddresses,
 } from './site-addresses.js';
@@ -71,13 +72,11 @@ export interface SiteContextSource {
 export class SiteContextMapper {
   private readonly locale: Locale;
   private readonly messages: Messages;
-  private readonly published: SiteAddresses;
 
   private constructor(private readonly source: SiteContextSource) {
     const { portfolio, requestedLocale } = source;
     this.locale = resolveLocale(portfolio, requestedLocale);
     this.messages = MESSAGES[this.locale];
-    this.published = publicAddresses(portfolio.username);
   }
 
   static toContext(source: SiteContextSource): SiteContext | null {
@@ -146,16 +145,9 @@ export class SiteContextMapper {
     return localize(text, this.locale, this.source.portfolio.defaultLocale);
   }
 
-  private pagePath(
-    key: SitePageKey,
-    basePath = this.source.addresses.basePath,
-  ): string {
-    if (key === 'home') {
-      return basePath;
-    }
-    return key === 'project'
-      ? `${basePath}/projects/${this.source.projectSlug}`
-      : `${basePath}/${key}`;
+  private pagePath(key: SitePageKey): string {
+    const { addresses, projectSlug } = this.source;
+    return pagePath(addresses.basePath, key, projectSlug);
   }
 
   private withQuery(pathname: string, locale: Locale = this.locale): string {
@@ -170,14 +162,15 @@ export class SiteContextMapper {
   }
 
   private canonicalUrl(locale: Locale): string {
-    const url = new URL(
-      this.pagePath(this.source.pageKey, this.published.basePath),
-      this.source.origins.site,
-    );
-    if (locale !== this.source.portfolio.defaultLocale) {
-      url.searchParams.set('lang', locale);
-    }
-    return url.href;
+    const { portfolio, origins, pageKey, projectSlug } = this.source;
+    return publicPageUrl({
+      site: origins.site,
+      username: portfolio.username,
+      pageKey,
+      projectSlug,
+      locale,
+      defaultLocale: portfolio.defaultLocale,
+    });
   }
 
   private toLocales(): LocaleOption[] {

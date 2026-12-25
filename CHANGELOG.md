@@ -2,12 +2,18 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
-## 0.4.12 — 2026-12-25
+## 0.5.2 — 2026-12-25
 
 - Dashboard: administrators get an Administration page listing the reports, filtered by status, each with its reason, date, target and the number of reports on that same target. Other accounts do not see it.
 - Dashboard: an administrator can classify a report, suspend the reported portfolio with a reason that its owner will see, and lift a suspension.
 - Dashboard: what a visitor or an owner typed is shown as plain text, never as a link. The reported pages open in a new tab, and a deleted target gets no link and no suspension, since its username may have been taken by someone else.
 - API: each report now gives `targetReports`, the number of reports on the same target.
+
+## 0.5.0 — 2026-12-25
+
+- Search engines can now find published portfolios: the site has a sitemap listing each published portfolio with its visible pages and projects, in their languages. Drafts, suspended portfolios, hidden pages and projects, the achievements page and previews are never listed. An unpublished portfolio leaves the sitemap within an hour.
+- The dashboard, the sign-in page and the addresses that serve playable projects ask search engines not to index them.
+- A server that does not run in production asks search engines to index nothing.
 
 ## 0.4.11 — 2026-12-25
 

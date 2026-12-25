@@ -26,6 +26,7 @@ describe('PortfoliosService', () => {
   const service = new PortfoliosService(
     {
       findPublishedByUsername,
+      findPublishedAfter: vi.fn(),
       findContent: vi.fn(),
       findByUserId,
       usernameExists,
