@@ -74,7 +74,10 @@ function toRequestError(response: Response, body: unknown): GithubRequestError {
   );
 }
 
-function unanswered(error: unknown, response?: Response): GithubRequestError {
+function unanswered(error: unknown, response?: Response): Error {
+  if (error instanceof HttpException) {
+    return error;
+  }
   return new GithubRequestError(
     (error as Error | null)?.name === 'TimeoutError'
       ? 'timeout'
@@ -123,7 +126,6 @@ export async function downloadGithubFile(
   } catch (error) {
     if (
       error instanceof ArchiveTooLargeException ||
-      error instanceof HttpException ||
       (error as NodeJS.ErrnoException).syscall !== undefined
     ) {
       throw error;

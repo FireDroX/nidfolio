@@ -599,16 +599,33 @@ describe('GithubRepositoriesClient', () => {
       await expect(download()).rejects.toThrow(error);
     });
 
-    it('does not report an outage when the download is given up', async () => {
-      const warn = vi.spyOn(Logger.prototype, 'warn');
+    describe('given up by the client', () => {
       const reason = new InvalidRequestException('Incomplete upload', 'file');
-      hosting(
-        new Response(
-          new ReadableStream({ start: (body) => body.error(reason) }),
-        ),
-      );
-      await expect(download()).rejects.toBe(reason);
-      expect(warn).not.toHaveBeenCalled();
+      const refuse = () => {
+        throw reason;
+      };
+
+      it.each<[string, Answer]>([
+        ['the repository is read', refuse],
+        [
+          'the archive is requested',
+          (url) => (url === ARCHIVE ? refuse() : json(repository(11))),
+        ],
+        [
+          'the archive is downloaded',
+          (url) =>
+            url === ARCHIVE
+              ? new Response(
+                  new ReadableStream({ start: (body) => body.error(reason) }),
+                )
+              : json(repository(11)),
+        ],
+      ])('reports no outage while %s', async (_step, answer) => {
+        const warn = vi.spyOn(Logger.prototype, 'warn');
+        github(answer);
+        await expect(download()).rejects.toBe(reason);
+        expect(warn).not.toHaveBeenCalled();
+      });
     });
 
     it('finds nothing when the archive is missing', async () => {

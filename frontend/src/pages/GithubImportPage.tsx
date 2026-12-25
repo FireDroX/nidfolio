@@ -59,7 +59,7 @@ function RepositoryRow({ repository, checked, disabled, onToggle }: RepositoryRo
     <li className="min-w-0 border-b py-1">
       <label
         className={cn(
-          'flex min-h-10 items-start gap-3 rounded-lg px-2 py-2',
+          'group flex min-h-10 items-start gap-3 rounded-lg px-2 py-2',
           disabled ? 'cursor-not-allowed' : 'cursor-pointer hover:bg-muted has-checked:bg-muted',
         )}
       >
@@ -76,7 +76,13 @@ function RepositoryRow({ repository, checked, disabled, onToggle }: RepositoryRo
           <span id={nameId} className="font-medium wrap-anywhere">
             {name}
           </span>
-          <span id={detailsId} className="flex flex-col gap-1 text-sm text-muted-foreground">
+          <span
+            id={detailsId}
+            className={cn(
+              'flex flex-col gap-1 text-sm text-muted-foreground',
+              !disabled && 'group-hover:text-foreground group-has-checked:text-foreground',
+            )}
+          >
             {imported && <Badge variant="secondary">{labels.imported}</Badge>}
             {description && <span className="wrap-anywhere">{description}</span>}{' '}
             <span className="flex flex-wrap gap-x-3">
