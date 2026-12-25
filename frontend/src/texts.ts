@@ -346,12 +346,18 @@ export const texts = {
         'L’annulation est arrivée trop tard : les nouveaux fichiers sont en place. Renvoyez le ZIP pour voir les ressources externes qu’il utilise.',
       unconfirmed:
         'L’envoi a été interrompu pendant la vérification : la nouvelle version est peut-être déjà en ligne. Pour le vérifier, essayez le projet dans l’aperçu ou sur sa page. Vous pouvez renvoyer le fichier sans risque.',
+      unconfirmedNoPage:
+        'L’envoi a été interrompu pendant la vérification : la nouvelle version est peut-être déjà enregistrée. Vous pouvez renvoyer le fichier sans risque.',
+      unreadable:
+        'Ce fichier a changé, a été déplacé ou ne peut plus être lu depuis que vous l’avez choisi. Choisissez-le de nouveau avant de l’envoyer.',
       cancelUnconfirmed:
         'L’annulation n’a pas pu être confirmée : le projet a peut-être été créé. Rechargez la page pour le vérifier.',
       cancelFailed:
         'L’envoi n’a pas pu être annulé : le projet a quand même été créé. Vous pouvez le supprimer.',
       connectionLost:
         'La connexion a été coupée à la fin de l’envoi, mais le projet est en ligne. Renvoyez le ZIP pour voir les ressources externes qu’il utilise.',
+      connectionLostNoPage:
+        'La connexion a été coupée à la fin de l’envoi, mais les fichiers sont en place. Renvoyez le ZIP pour voir les ressources externes qu’il utilise.',
       done: 'Les fichiers sont en place.',
       doneTryIt: 'Les fichiers sont en place. Vous pouvez essayer le projet juste en dessous.',
       warnings: {

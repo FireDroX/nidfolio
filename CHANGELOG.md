@@ -4,7 +4,7 @@ Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
 ## 0.4.4 — 2026-12-24
 
-- Dashboard: send a ZIP file to make a project playable, or replace its files, with the button or by dragging it onto the project. A file that is not a ZIP or is too large is refused before anything is sent.
+- Dashboard: send a ZIP file to make a project playable, or replace its files, with the button or by dragging it onto the project. A file that is not a ZIP or is too large is refused before anything is sent, and one that changed or moved since you picked it has to be picked again.
 - Dashboard: a new project can be created from a ZIP alone, without a demo address.
 - Dashboard: the upload shows its progress, then the check of the files, and can be cancelled. When replacing files, the current version stays online until the new one is ready.
 - Dashboard: a refused ZIP comes with an explanation of what to fix, external resources that will be blocked are listed, and a short help says how to prepare the ZIP of a built project.

@@ -60,6 +60,10 @@ const sendButton = (scope: Scope, name = bundle.send) => scope.getByRole('button
 const cancelButton = (scope: Scope) => scope.getByRole('button', { name: bundle.cancel })
 const count = (calls: string[], call: string) => calls.filter((other) => other === call).length
 const storageLine = (used: string) => screen.getByText(labels.storage(used, '100 Mo'))
+const breakFiles = () =>
+  vi
+    .spyOn(Blob.prototype, 'arrayBuffer')
+    .mockRejectedValue(new DOMException('The file changed', 'NotReadableError'))
 
 async function choose(user: Page['user'], input: HTMLElement, file = zipFile()) {
   await user.upload(input, file)
@@ -330,6 +334,35 @@ describe('replacing the files of a project', () => {
     expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(2)
   })
 
+  it('asks to pick a changed file again, without sending it', async () => {
+    const page = await open()
+    await sendOn(page, 'Atlas', bundle.replace)
+    const scope = panel('Atlas', bundle.replace)
+    await page.uploads[0].respond(400, { error: 'no', field: 'file', code: 'missing_index' })
+
+    const broken = breakFiles()
+    await page.user.click(await scope.findByRole('button', { name: texts.common.retry }))
+
+    await waitFor(() => expect(scope.getByRole('alert').textContent).toBe(bundle.unreadable))
+    expect(page.uploads).toHaveLength(1)
+
+    broken.mockRestore()
+    await choose(page.user, fileInput(scope))
+    expect(scope.queryByRole('alert')).not.toBeInTheDocument()
+    await page.user.click(sendButton(scope))
+    await waitFor(() => expect(page.uploads).toHaveLength(2))
+  })
+
+  it('blames a file that changed while being sent, not the connection', async () => {
+    const page = await open()
+    await sendOn(page)
+
+    breakFiles()
+    await page.uploads[0].fail()
+
+    expect((await panel().findByRole('alert')).textContent).toBe(bundle.unreadable)
+  })
+
   it('reloads the list when the project is gone', async () => {
     const page = await open()
     await sendOn(page)
@@ -468,6 +501,56 @@ describe('an upload stopped after everything was sent', () => {
     await stopDuringCheck(page, panel(), stop)
 
     await expectUnconfirmed(panel())
+  })
+
+  it('does not say nothing is online when a later upload is cancelled', async () => {
+    const page = await open()
+    await sendOn(page)
+    await stopDuringCheck(page, panel(), cut)
+    await expectUnconfirmed(panel())
+    await page.user.click(sendButton(panel(), texts.common.retry))
+    await waitFor(() => expect(page.uploads).toHaveLength(2))
+
+    cancelButton(panel()).focus()
+    await page.user.keyboard('{Enter}')
+
+    await waitFor(() => expect(page.uploads[1].aborted).toBe(true))
+    await expectUnconfirmed(panel())
+    expect(sendButton(panel(), texts.common.retry)).toHaveFocus()
+  })
+
+  it.each([
+    ['a hidden project', { published: false }, {}],
+    ['a hidden Projects page', {}, { config: { version: 1, pages: { projects: false } } }],
+    ['a suspended portfolio', {}, { status: 'suspended' }],
+  ])('promises no page to try for %s', async (_, changes, portfolioChanges) => {
+    const orbite = { ...ORBITE, ...changes }
+    const page = await open(
+      { 'GET /api/portfolio': json({ ...PORTFOLIO, ...portfolioChanges }) },
+      [orbite],
+    )
+    await sendOn(page)
+    await stopDuringCheck(page, panel(), cut)
+
+    expect((await panel().findByRole('alert')).textContent).toBe(bundle.unconfirmedNoPage)
+  })
+
+  it.each([
+    ['a hidden project', { published: false }, {}],
+    ['a hidden Projects page', {}, { config: { version: 1, pages: { projects: false } } }],
+    ['a suspended portfolio', {}, { status: 'suspended' }],
+  ])('promises no page online for %s', async (_, changes, portfolioChanges) => {
+    const orbite = { ...ORBITE, ...changes }
+    const page = await open(
+      { 'GET /api/portfolio': json({ ...PORTFOLIO, ...portfolioChanges }) },
+      [orbite],
+    )
+    await sendOn(page)
+
+    page.replies[READ] = json([{ ...orbite, playable: true }])
+    await stopDuringCheck(page, panel(), cut)
+
+    expect(await card('Orbite').findByText(bundle.connectionLostNoPage)).toBeInTheDocument()
   })
 
   it('keeps the explanation of a refusal', async () => {
@@ -718,6 +801,28 @@ describe('creating a project from a ZIP', () => {
 
     expect(await card('Delta').findByText(bundle.connectionLost)).toBeInTheDocument()
     expect(count(page.calls, CREATE)).toBe(2)
+  })
+
+  it('asks to pick a changed file again, still looking for an earlier attempt', async () => {
+    const page = await open()
+    await startCreation(page)
+    await settle(() => page.uploads[0].fail())
+
+    const broken = breakFiles()
+    await page.user.click(await newForm().findByRole('button', { name: texts.common.retry }))
+
+    await waitFor(() =>
+      expect(newForm().getByRole('alert')).toHaveTextContent(bundle.unreadable),
+    )
+    expect(count(page.calls, CREATE)).toBe(1)
+
+    broken.mockRestore()
+    reread(page, [...PROJECTS, DELTA])
+    await choose(page.user, fileInput(newForm(), bundle.optionalField))
+    await page.user.click(newForm().getByRole('button', { name: collection.create }))
+
+    expect(await card('Delta').findByText(bundle.connectionLost)).toBeInTheDocument()
+    expect(count(page.calls, CREATE)).toBe(1)
   })
 
   it('is only aborted when cancelled while sending', async () => {

@@ -42,6 +42,12 @@ export function asApiError(error: unknown): ApiError {
   return error instanceof ApiError ? error : new ApiError('unexpected')
 }
 
+export class UnreadableFileError extends ApiError {
+  constructor() {
+    super('unexpected')
+  }
+}
+
 export interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   body?: unknown
@@ -231,7 +237,36 @@ async function send(path: string, { method = 'GET', body, signal }: RequestOptio
   }
 }
 
-function sendUpload(path: string, { method, form, signal, onProgress, onSent }: UploadOptions) {
+async function sendUpload(path: string, options: UploadOptions) {
+  await assertReadable(options.form)
+  let sent = false
+  const onSent = () => {
+    sent = true
+    options.onSent?.()
+  }
+  try {
+    return await transmit(path, { ...options, onSent })
+  } catch (error) {
+    if (!sent && asApiError(error).kind === 'network') {
+      await assertReadable(options.form)
+    }
+    throw error
+  }
+}
+
+async function assertReadable(form: FormData) {
+  for (const value of form.values()) {
+    if (typeof value !== 'string') {
+      try {
+        await value.slice(0, 1).arrayBuffer()
+      } catch {
+        throw new UnreadableFileError()
+      }
+    }
+  }
+}
+
+function transmit(path: string, { method, form, signal, onProgress, onSent }: UploadOptions) {
   return new Promise<Response>((resolve, reject) => {
     const cancelled = () => new DOMException('The upload was cancelled', 'AbortError')
     if (signal?.aborted) {

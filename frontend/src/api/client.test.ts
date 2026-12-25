@@ -9,6 +9,7 @@ import {
   DOWNLOAD_STALL_MS,
   onSessionLost,
   UPLOAD_STALL_MS,
+  UnreadableFileError,
 } from './client'
 
 const ok: Reply = () => Response.json({ value: 1 })
@@ -424,24 +425,37 @@ describe('apiUpload', () => {
   const UPLOAD = 'PUT /api/thing'
   const form = new FormData()
 
-  function start(options: Partial<Parameters<typeof apiUpload>[1]> = {}, replies = {}) {
+  async function start(options: Partial<Parameters<typeof apiUpload>[1]> = {}, replies = {}) {
     const { calls } = stubApi(replies)
     const uploads = stubXhr(calls)
     const result = apiUpload('/api/thing', { method: 'PUT', form, ...options })
     result.catch(() => undefined)
+    await new Promise<void>((resolve) => queueMicrotask(resolve))
     return { calls, uploads, result }
   }
+
+  const withFile = () => {
+    const body = new FormData()
+    body.append('project', '{}')
+    body.append('file', new File(['PK'], 'game.zip'))
+    return body
+  }
+  const breakFiles = () =>
+    vi
+      .spyOn(Blob.prototype, 'arrayBuffer')
+      .mockRejectedValue(new DOMException('The file changed', 'NotReadableError'))
 
   afterEach(() => {
     unsubscribe?.()
     vi.useRealTimers()
     vi.unstubAllGlobals()
+    vi.restoreAllMocks()
   })
 
   it('sends the form, telling how far it has gone, and returns the answer', async () => {
     const onProgress = vi.fn()
     const onSent = vi.fn()
-    const { uploads, result } = start({ onProgress, onSent })
+    const { uploads, result } = await start({ onProgress, onSent })
 
     uploads[0].progress(3, 9)
     uploads[0].sent()
@@ -454,7 +468,7 @@ describe('apiUpload', () => {
   })
 
   it('refreshes the session on a 401, then sends the form again', async () => {
-    const { calls, uploads, result } = start({}, { [REFRESH]: status(204) })
+    const { calls, uploads, result } = await start({}, { [REFRESH]: status(204) })
 
     await uploads[0].respond(401)
     await vi.waitFor(() => expect(uploads).toHaveLength(2))
@@ -466,7 +480,7 @@ describe('apiUpload', () => {
 
   it('declares the session lost when it cannot be refreshed', async () => {
     const lost = listen()
-    const { uploads, result } = start({}, { [REFRESH]: status(401) })
+    const { uploads, result } = await start({}, { [REFRESH]: status(401) })
 
     await uploads[0].respond(401)
 
@@ -476,7 +490,7 @@ describe('apiUpload', () => {
 
   it('closes the connection when the caller aborts', async () => {
     const caller = new AbortController()
-    const { uploads, result } = start({ signal: caller.signal })
+    const { uploads, result } = await start({ signal: caller.signal })
 
     caller.abort()
 
@@ -488,14 +502,14 @@ describe('apiUpload', () => {
     const caller = new AbortController()
     caller.abort()
 
-    const { calls, result } = start({ signal: caller.signal })
+    const { calls, result } = await start({ signal: caller.signal })
 
     await expect(result).rejects.toMatchObject({ name: 'AbortError' })
     expect(calls).toEqual([])
   })
 
   it('reports a network failure', async () => {
-    const { uploads, result } = start()
+    const { uploads, result } = await start()
 
     await uploads[0].fail()
 
@@ -507,7 +521,7 @@ describe('apiUpload', () => {
     [503, 'server', { code: 'upload_expired' }],
     [409, 'unexpected', { code: 'storage_limit_reached' }],
   ])('maps a %i like any request', async (code, kind, body) => {
-    const { uploads, result } = start()
+    const { uploads, result } = await start()
 
     await uploads[0].respond(code, { error: 'no', ...body })
 
@@ -515,7 +529,7 @@ describe('apiUpload', () => {
   })
 
   it('reads the delay of a rate limit from the headers', async () => {
-    const { uploads, result } = start()
+    const { uploads, result } = await start()
 
     await uploads[0].respond(429, undefined, { 'Retry-After-projectUpload': '17' })
 
@@ -523,7 +537,7 @@ describe('apiUpload', () => {
   })
 
   it('reports a successful answer that is not JSON', async () => {
-    const { uploads, result } = start()
+    const { uploads, result } = await start()
 
     await uploads[0].respond(200)
 
@@ -533,7 +547,7 @@ describe('apiUpload', () => {
   it('gives up when nothing moves while sending', async () => {
     vi.useFakeTimers()
     const failed = vi.fn()
-    const { uploads, result } = start()
+    const { uploads, result } = await start()
     result.catch(failed)
 
     await vi.advanceTimersByTimeAsync(UPLOAD_STALL_MS - 1)
@@ -548,7 +562,7 @@ describe('apiUpload', () => {
 
   it('waits for the answer as long as it takes once everything is sent', async () => {
     vi.useFakeTimers()
-    const { uploads, result } = start()
+    const { uploads, result } = await start()
 
     uploads[0].sent()
     await vi.advanceTimersByTimeAsync(UPLOAD_STALL_MS * 10)
@@ -557,5 +571,40 @@ describe('apiUpload', () => {
     await expect(result).resolves.toEqual({ value: 1 })
     expect(uploads[0].aborted).toBe(false)
     expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('sends nothing when the file can no longer be read', async () => {
+    breakFiles()
+
+    const { calls, result } = await start({ form: withFile() })
+
+    await expect(result).rejects.toBeInstanceOf(UnreadableFileError)
+    expect(calls).toEqual([])
+  })
+
+  it('blames the file when it stopped being readable during a send that failed', async () => {
+    const { uploads, result } = await start({ form: withFile() })
+    await vi.waitFor(() => expect(uploads).toHaveLength(1))
+
+    breakFiles()
+    await uploads[0].fail()
+
+    await expect(result).rejects.toBeInstanceOf(UnreadableFileError)
+  })
+
+  it.each([
+    ['a file still readable', false],
+    ['a failure once everything is sent', true],
+  ])('reports a network failure for %s', async (_, everythingSent) => {
+    const { uploads, result } = await start({ form: withFile() })
+    await vi.waitFor(() => expect(uploads).toHaveLength(1))
+
+    if (everythingSent) {
+      uploads[0].sent()
+      breakFiles()
+    }
+    await uploads[0].fail()
+
+    await expect(result).rejects.toMatchObject({ kind: 'network' })
   })
 })

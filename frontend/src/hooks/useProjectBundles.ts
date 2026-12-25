@@ -148,6 +148,9 @@ export function useProjectBundles() {
         setOutcome(id, await confirmReplacement(id, wasPlayable, handlers.signal))
         return
       }
+      if (aborted && !wasPlayable && unconfirmed.current.has(id)) {
+        throw new UnconfirmedReplacementError()
+      }
       if (!aborted && asApiError(error).status === 404) {
         await collection.gone(id)
       }

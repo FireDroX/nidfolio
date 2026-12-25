@@ -37,6 +37,7 @@ export function BundleSection({ project, bundles, maxBytes }: BundleSectionProps
   const refused = cancelled ? undefined : failure
   const unconfirmed = refused instanceof UnconfirmedReplacementError
   const action = playable ? labels.replace : labels.open
+  const noPage = missingPageReason(portfolio, project) !== undefined
   useUnsavedChanges(file !== null)
 
   const reset = () => {
@@ -119,7 +120,11 @@ export function BundleSection({ project, bundles, maxBytes }: BundleSectionProps
           </p>
           {refused && (
             <Alert variant="destructive" className="wrap-anywhere">
-              {unconfirmed ? labels.unconfirmed : bundleErrorText(refused)}
+              {unconfirmed
+                ? noPage
+                  ? labels.unconfirmedNoPage
+                  : labels.unconfirmed
+                : bundleErrorText(refused)}
               {!unconfirmed && playable && isInterrupted(refused) && ` ${labels.stillOnline}`}
             </Alert>
           )}
@@ -138,10 +143,12 @@ export function BundleSection({ project, bundles, maxBytes }: BundleSectionProps
           (outcome.cancelledTooLate
             ? labels.cancelledTooLate
             : outcome.connectionLost
-              ? labels.connectionLost
+              ? noPage
+                ? labels.connectionLostNoPage
+                : labels.connectionLost
               : outcome.cancelFailed
                 ? labels.cancelFailed
-                : missingPageReason(portfolio, project)
+                : noPage
                   ? labels.done
                   : labels.doneTryIt)}
       </p>

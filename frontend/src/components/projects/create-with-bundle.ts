@@ -1,4 +1,4 @@
-import { ApiError, asApiError, isAbortError } from '#api/client'
+import { ApiError, asApiError, isAbortError, UnreadableFileError } from '#api/client'
 import {
   createProjectWithBundle,
   listProjects,
@@ -75,6 +75,9 @@ export async function createWithBundle(
       throw error
     }
     const failure = asApiError(error)
+    if (failure instanceof UnreadableFileError) {
+      throw failure
+    }
     if (!aborted && !isInterrupted(failure)) {
       if (failure.code !== 'upload_in_progress') {
         uncertainty.knownIds = undefined
