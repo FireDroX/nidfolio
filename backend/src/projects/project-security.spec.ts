@@ -23,7 +23,6 @@ describe('writeProjectHeaders', () => {
   const headers = writeProjectHeaders({
     origin: ORIGIN,
     ancestors: 'https://example.org',
-    preview: false,
     fetchMetadata: true,
   });
 
@@ -52,34 +51,16 @@ describe('writeProjectHeaders', () => {
     });
   });
 
-  it.each([
-    ['a published project', false],
-    ['a preview', true],
-  ])(
-    'leaves the connection allowlist out without fetch metadata for %s',
-    (_name, preview) => {
-      const without = writeProjectHeaders({
-        origin: ORIGIN,
-        ancestors: 'https://example.org',
-        preview,
-        fetchMetadata: false,
-      });
-      expect(without).not.toHaveProperty('Connection-Allowlist');
-      expect(without['Content-Security-Policy']).toBe(
-        headers['Content-Security-Policy'],
-      );
-    },
-  );
-
-  it('keeps a preview out of search engines', () => {
-    expect(
-      writeProjectHeaders({
-        origin: ORIGIN,
-        ancestors: 'https://example.org https://app.example.org',
-        preview: true,
-        fetchMetadata: true,
-      })['X-Robots-Tag'],
-    ).toBe('noindex, nofollow');
+  it('leaves the connection allowlist out without fetch metadata', () => {
+    const without = writeProjectHeaders({
+      origin: ORIGIN,
+      ancestors: 'https://example.org',
+      fetchMetadata: false,
+    });
+    expect(without).not.toHaveProperty('Connection-Allowlist');
+    expect(without['Content-Security-Policy']).toBe(
+      headers['Content-Security-Policy'],
+    );
   });
 
   it('never gives a project its own origin back', () => {

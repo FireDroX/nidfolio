@@ -12,6 +12,8 @@ import { ShareImagesService } from './services/share-images.service.js';
 import { SiteAssetsService } from './services/site-assets.service.js';
 import { SiteImagesService } from './services/site-images.service.js';
 import { SitePagesService } from './services/site-pages.service.js';
+import { SitemapService } from './services/sitemap.service.js';
+import { IndexingController } from './indexing.controller.js';
 import { LandingController } from './landing.controller.js';
 import { LegalController } from './legal.controller.js';
 import { PreviewPagesController } from './preview-pages.controller.js';
@@ -32,6 +34,7 @@ import { SiteController } from './site.controller.js';
     LegalController,
     SiteAssetsController,
     PreviewPagesController,
+    IndexingController,
     SiteController,
   ],
   providers: [
@@ -42,6 +45,7 @@ import { SiteController } from './site.controller.js';
     SiteAssetsService,
     SiteImagesService,
     SitePagesService,
+    SitemapService,
   ],
 })
 export class RenderingModule {}

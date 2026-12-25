@@ -18,6 +18,7 @@ import { CONFIG_MAX_LENGTH } from '../appearance.constants.js';
 import type { UsernameStatus } from '../dto/username-availability-response.dto.js';
 import type { Portfolio } from '../entities/portfolio.entity.js';
 import type {
+  ListedPortfolio,
   PortfolioChanges,
   PortfolioContent,
   PortfolioRepository,
@@ -104,6 +105,13 @@ export class PortfoliosService {
       throw new PortfolioNotFoundException();
     }
     return portfolio;
+  }
+
+  findPublishedAfter(
+    afterId: number,
+    limit: number,
+  ): Promise<ListedPortfolio[]> {
+    return this.portfolios.findPublishedAfter(afterId, limit);
   }
 
   async getUsernameStatus(username: string): Promise<UsernameStatus> {

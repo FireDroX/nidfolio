@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common/constants.js';
 import { SITE_ROUTE } from '../common/variables.global.js';
 import { findUsernameProblem } from '../portfolios/username-rules.js';
+import { IndexingController } from './indexing.controller.js';
 import { SiteViewsController } from '../views/site-views.controller.js';
 import { ViewsModule } from '../views/views.module.js';
 import { LandingController } from './landing.controller.js';
@@ -61,6 +62,7 @@ describe('addresses of the portfolio site', () => {
         LegalController,
         SiteAssetsController,
         PreviewPagesController,
+        IndexingController,
         SiteController,
         SiteViewsController,
       ]),
@@ -80,6 +82,9 @@ describe('addresses of the portfolio site', () => {
         'legal',
         'privacy',
         'terms',
+        'robots.txt',
+        'sitemap.xml',
+        'sitemap-:page.xml',
       ]),
     );
     for (const segment of literals) {

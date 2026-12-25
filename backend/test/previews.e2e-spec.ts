@@ -283,7 +283,7 @@ describe('private preview', () => {
       `; frame-ancestors ${SITE}; sandbox `,
     );
     expect(published.headers['cache-control']).toBe('no-cache');
-    expect(published.headers['x-robots-tag']).toBeUndefined();
+    expect(published.headers['x-robots-tag']).toBe('noindex, nofollow');
   });
 
   it('keeps every internal link inside the preview, in both languages', async () => {
