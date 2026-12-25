@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react'
-import { asApiError, isAbortError } from '#api/client'
+import { ApiError, asApiError, isAbortError } from '#api/client'
 import {
   createProject,
   getProjectQuota,
@@ -14,18 +14,27 @@ import {
 } from '#api/projects'
 import {
   createWithBundle,
+  waitForServer,
   type BundleCreation,
   type Uncertainty,
 } from '#components/projects/create-with-bundle'
 import { LimitReachedError, useCollection } from '#hooks/useCollection'
+import { isInterrupted } from '#lib/bundle-error-text'
 
-export type BundleOutcome = Omit<BundleCreation, 'project'>
+export type BundleOutcome = Omit<BundleCreation, 'project'> & { cancelledTooLate?: boolean }
+
+export class UnconfirmedReplacementError extends ApiError {
+  constructor() {
+    super('network')
+  }
+}
 
 export function useProjectBundles() {
   const [quota, setQuota] = useState<ProjectQuota>()
   const [quotaStale, setQuotaStale] = useState(false)
   const [outcomes, setOutcomes] = useState<ReadonlyMap<string, BundleOutcome>>(new Map())
   const latestRead = useRef(0)
+  const unconfirmed = useRef(new Set<string>())
 
   const readQuota = useCallback(async (signal?: AbortSignal) => {
     const read = ++latestRead.current
@@ -102,14 +111,44 @@ export function useProjectBundles() {
     }
   }
 
+  const confirmReplacement = async (
+    id: string,
+    wasPlayable: boolean,
+    signal: AbortSignal,
+  ): Promise<BundleOutcome> => {
+    await waitForServer()
+    const loaded = await collection.refresh()
+    const becomingPlayableProves = !wasPlayable && !unconfirmed.current.has(id)
+    if (becomingPlayableProves && loaded?.list.find((item) => item.id === id)?.playable) {
+      return signal.aborted
+        ? { warnings: [], cancelledTooLate: true }
+        : { warnings: [], connectionLost: true }
+    }
+    unconfirmed.current.add(id)
+    throw new UnconfirmedReplacementError()
+  }
+
   const replace = async (id: string, file: File, handlers: Required<BundleHandlers>) => {
     setOutcome(id)
+    const wasPlayable = collection.items.some((item) => item.id === id && item.playable)
+    let sent = false
     try {
-      const { project, warnings } = await replaceProjectBundle(id, file, handlers)
+      const { project, warnings } = await replaceProjectBundle(id, file, {
+        ...handlers,
+        onSent: () => {
+          sent = true
+          handlers.onSent()
+        },
+      })
       await collection.merge(id, { playable: project.playable, source: project.source })
       setOutcome(id, { warnings })
     } catch (error) {
-      if (!isAbortError(error) && asApiError(error).status === 404) {
+      const aborted = isAbortError(error)
+      if (sent && (aborted || isInterrupted(asApiError(error)))) {
+        setOutcome(id, await confirmReplacement(id, wasPlayable, handlers.signal))
+        return
+      }
+      if (!aborted && asApiError(error).status === 404) {
         await collection.gone(id)
       }
       throw error

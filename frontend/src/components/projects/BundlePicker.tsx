@@ -82,7 +82,13 @@ export function BundlePicker({ label, file, maxBytes, error, frozen, onChange }:
         aria-describedby={message ? `${hintId} ${errorId}` : hintId}
         aria-invalid={Boolean(message)}
         aria-disabled={frozen || undefined}
-        onClick={(event) => frozen && event.preventDefault()}
+        onClick={(event) => {
+          if (frozen) {
+            event.preventDefault()
+          } else {
+            event.currentTarget.value = ''
+          }
+        }}
         onChange={(event) => void choose([...(event.target.files ?? [])])}
       />
       <p id={hintId} className="text-sm text-muted-foreground">

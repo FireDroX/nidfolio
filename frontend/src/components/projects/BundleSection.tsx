@@ -7,10 +7,12 @@ import { BundlePicker } from '#components/projects/BundlePicker'
 import { UploadProgress } from '#components/projects/UploadProgress'
 import { Alert } from '#components/ui/alert'
 import { Button } from '#components/ui/button'
-import type { ProjectBundles } from '#hooks/useProjectBundles'
+import { UnconfirmedReplacementError, type ProjectBundles } from '#hooks/useProjectBundles'
 import { useUnsavedChanges } from '#hooks/useUnsavedChanges'
 import { UploadCancelledError, useUpload } from '#hooks/useUpload'
 import { bundleErrorText, isInterrupted } from '#lib/bundle-error-text'
+import { missingPageReason } from '#lib/project-page'
+import { usePortfolio } from '../../portfolio/usePortfolio'
 import { texts } from '../../texts'
 
 interface BundleSectionProps {
@@ -22,6 +24,7 @@ interface BundleSectionProps {
 export function BundleSection({ project, bundles, maxBytes }: BundleSectionProps) {
   const labels = texts.projects.bundle
   const { id, name, playable } = project
+  const { portfolio } = usePortfolio()
   const [open, setOpen] = useState(false)
   const [file, setFile] = useState<File | null>(null)
   const [failure, setFailure] = useState<ApiError>()
@@ -32,6 +35,7 @@ export function BundleSection({ project, bundles, maxBytes }: BundleSectionProps
   const outcome = bundles.outcomes.get(id)
   const cancelled = failure instanceof UploadCancelledError
   const refused = cancelled ? undefined : failure
+  const unconfirmed = refused instanceof UnconfirmedReplacementError
   const action = playable ? labels.replace : labels.open
   useUnsavedChanges(file !== null)
 
@@ -115,8 +119,8 @@ export function BundleSection({ project, bundles, maxBytes }: BundleSectionProps
           </p>
           {refused && (
             <Alert variant="destructive" className="wrap-anywhere">
-              {bundleErrorText(refused)}
-              {playable && isInterrupted(refused) && ` ${labels.stillOnline}`}
+              {unconfirmed ? labels.unconfirmed : bundleErrorText(refused)}
+              {!unconfirmed && playable && isInterrupted(refused) && ` ${labels.stillOnline}`}
             </Alert>
           )}
           <Button
@@ -131,11 +135,15 @@ export function BundleSection({ project, bundles, maxBytes }: BundleSectionProps
       )}
       <p role="status" className="text-sm empty:sr-only">
         {outcome &&
-          (outcome.connectionLost
-            ? labels.connectionLost
-            : outcome.cancelFailed
-              ? labels.cancelFailed
-              : labels.done)}
+          (outcome.cancelledTooLate
+            ? labels.cancelledTooLate
+            : outcome.connectionLost
+              ? labels.connectionLost
+              : outcome.cancelFailed
+                ? labels.cancelFailed
+                : missingPageReason(portfolio, project)
+                  ? labels.done
+                  : labels.doneTryIt)}
       </p>
       {outcome && outcome.warnings.length > 0 && (
         <Alert className="wrap-anywhere">

@@ -12,6 +12,8 @@ import { isInterrupted } from '#lib/bundle-error-text'
 
 export const SETTLE_MS = 1000
 
+export const waitForServer = () => new Promise<void>((resolve) => setTimeout(resolve, SETTLE_MS))
+
 export interface BundleCreation {
   project: Project
   warnings: ExternalResource[]
@@ -91,7 +93,7 @@ async function settle(
   knownIds: ReadonlySet<string>,
   failure: ApiError,
 ): Promise<BundleCreation> {
-  await new Promise((resolve) => setTimeout(resolve, SETTLE_MS))
+  await waitForServer()
   const listed = await listProjects().catch(() => undefined)
   if (!listed) {
     throw signal.aborted ? new UnconfirmedCancelError() : failure

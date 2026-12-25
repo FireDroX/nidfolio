@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SETTLE_MS } from '#components/projects/create-with-bundle'
-import { account, offline, status, stubApi, type Reply } from '../test/api'
+import { account, offline, PORTFOLIO, status, stubApi, type Reply } from '../test/api'
 import { renderApp } from '../test/app'
 import { json, project, quotaOf } from '../test/projects'
 import { stubXhr } from '../test/xhr'
@@ -163,6 +163,32 @@ describe('choosing a ZIP', () => {
     expect(calls.filter((call) => !call.startsWith('GET '))).toEqual([])
   })
 
+  it.each([
+    ['a click', (page: Page) => page.user.click(fileInput(panel()))],
+    [
+      'the keyboard',
+      async (page: Page) => {
+        fileInput(panel()).focus()
+        await page.user.keyboard('{Enter}')
+      },
+    ],
+  ])('lets the same path be picked again after %s, keeping the chosen file', async (_, reopen) => {
+    const page = await open()
+    await page.user.click(openButton())
+    await choose(page.user, fileInput(panel()))
+    expect(fileInput(panel()).files).toHaveLength(1)
+
+    await reopen(page)
+
+    expect(fileInput(panel()).files).toHaveLength(0)
+    expect(panel().getByText(bundle.chosen('game.zip', '8 o'))).toBeInTheDocument()
+    expect(sendButton(panel())).toHaveAttribute('aria-disabled', 'false')
+
+    await choose(page.user, fileInput(panel()), zipFile('game.zip', 'PK\u0003\u0004rebuilt'))
+    await page.user.click(sendButton(panel()))
+    expect((page.uploads[0].form!.get('file') as File).size).toBe(11)
+  })
+
   it('explains how to prepare the ZIP of a built project', async () => {
     const { user } = await open()
 
@@ -192,7 +218,7 @@ describe('replacing the files of a project', () => {
     replies[QUOTA] = quotaOf({ usedStorageBytes: MEGABYTE })
     await uploads[0].respond(200, uploaded(ORBITE))
 
-    expect(await card('Orbite').findByText(bundle.done)).toHaveAttribute('role', 'status')
+    expect(await card('Orbite').findByText(bundle.doneTryIt)).toHaveAttribute('role', 'status')
     expect(screen.queryByRole('form')).not.toBeInTheDocument()
     expect(openButton('Orbite', bundle.replace)).toHaveFocus()
     await waitFor(() => expect(storageLine('1 Mo')).toBeInTheDocument())
@@ -214,25 +240,24 @@ describe('replacing the files of a project', () => {
   })
 
   it.each([
-    ['while sending', false],
-    ['while checking', true],
-  ])('can be cancelled %s', async (_, sent) => {
+    ['Atlas', bundle.replace, bundle.cancelledReplace],
+    ['Orbite', bundle.open, bundle.cancelled],
+  ])('can be cancelled while sending the files of %s', async (name, action, message) => {
     const page = await open()
-    await sendOn(page, 'Atlas', bundle.replace)
-    const scope = panel('Atlas', bundle.replace)
-    if (sent) {
-      page.uploads[0].sent()
-    }
+    await sendOn(page, name, action)
+    const scope = panel(name, action)
+    const reads = count(page.calls, READ)
 
     cancelButton(scope).focus()
     await page.user.keyboard('{Enter}')
 
-    expect(await scope.findByText(bundle.cancelledReplace)).toHaveAttribute('role', 'status')
+    expect(await scope.findByText(message)).toHaveAttribute('role', 'status')
     expect(page.uploads[0].aborted).toBe(true)
     expect(sendButton(scope)).toHaveFocus()
     expect(scope.getByText(bundle.chosen('game.zip', '8 o'))).toBeInTheDocument()
     expect(scope.queryByRole('progressbar')).not.toBeInTheDocument()
     expect(count(page.calls, QUOTA)).toBeGreaterThan(1)
+    expect(count(page.calls, READ)).toBe(reads)
   })
 
   it('asks before leaving while a file is being sent, and stops it when left', async () => {
@@ -283,23 +308,25 @@ describe('replacing the files of a project', () => {
     ])
     expect(warning).toHaveTextContent(bundle.warnings.fix)
     expect(within(warning).queryByRole('link')).not.toBeInTheDocument()
-    expect(card('Orbite').getByText(bundle.done)).toBeInTheDocument()
+    expect(card('Orbite').getByText(bundle.doneTryIt)).toBeInTheDocument()
   })
 
-  it('reports a cut connection and sends again on demand', async () => {
+  it('reports a connection cut while sending and sends again on demand', async () => {
     const page = await open()
     await sendOn(page, 'Atlas', bundle.replace)
     const scope = panel('Atlas', bundle.replace)
+    const reads = count(page.calls, READ)
 
     await page.uploads[0].fail()
 
     expect(await scope.findByRole('alert')).toHaveTextContent(
       `${texts.apiErrors.network} ${bundle.stillOnline}`,
     )
+    expect(count(page.calls, READ)).toBe(reads)
     await page.user.click(sendButton(scope, texts.common.retry))
     await page.uploads[1].respond(200, uploaded(ATLAS))
 
-    expect(await card('Atlas').findByText(bundle.done)).toBeInTheDocument()
+    expect(await card('Atlas').findByText(bundle.doneTryIt)).toBeInTheDocument()
     expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(2)
   })
 
@@ -322,7 +349,7 @@ describe('replacing the files of a project', () => {
     vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window)
     await sendOn(page)
     await page.uploads[0].respond(200, uploaded(ORBITE))
-    await card('Orbite').findByText(bundle.done)
+    await card('Orbite').findByText(bundle.doneTryIt)
 
     await page.user.click(screen.getByRole('button', toggleName(labels.link.preview, 'Orbite')))
 
@@ -345,6 +372,140 @@ describe('replacing the files of a project', () => {
     expect(published).not.toBeChecked()
     expect(page.calls).toContain(patch)
     expect(cancelButton(panel())).toBeInTheDocument()
+  })
+})
+
+describe('an upload stopped after everything was sent', () => {
+  const ONLINE = [{ ...ORBITE, playable: true }, ATLAS]
+  type Stop = (page: Page, scope: Scope) => unknown
+  const cancel: Stop = (_, scope) => {
+    cancelButton(scope).focus()
+    fireEvent.click(cancelButton(scope))
+  }
+  const cut: Stop = (page) => page.uploads.at(-1)!.fail()
+  const gatewayTimeout: Stop = (page) => page.uploads.at(-1)!.respond(504)
+
+  async function stopDuringCheck(page: Page, scope: Scope, stop: Stop) {
+    page.uploads.at(-1)!.sent()
+    await settle(() => stop(page, scope))
+  }
+
+  async function expectUnconfirmed(scope: Scope) {
+    expect((await scope.findByRole('alert')).textContent).toBe(bundle.unconfirmed)
+    expect(scope.queryByText(bundle.cancelled)).not.toBeInTheDocument()
+    expect(scope.queryByText(bundle.cancelledReplace)).not.toBeInTheDocument()
+    expect(sendButton(scope, texts.common.retry)).toHaveAttribute('aria-disabled', 'false')
+    expect(scope.getByText(bundle.chosen('game.zip', '8 o'))).toBeInTheDocument()
+  }
+
+  it.each([
+    ['a cancel', cancel],
+    ['a cut connection', cut],
+    ['a gateway timeout', gatewayTimeout],
+  ])('reloads the project and claims nothing about a replacement after %s', async (_, stop) => {
+    const page = await open()
+    await sendOn(page, 'Atlas', bundle.replace)
+    const scope = panel('Atlas', bundle.replace)
+    const reads = count(page.calls, READ)
+
+    await stopDuringCheck(page, scope, stop)
+
+    await expectUnconfirmed(scope)
+    expect(count(page.calls, READ)).toBe(reads + 1)
+    expect(card('Atlas').queryByText(bundle.doneTryIt)).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['a cancel', cancel, bundle.cancelledTooLate],
+    ['a cut connection', cut, bundle.connectionLost],
+  ])('states that a first ZIP was saved despite %s', async (_, stop, message) => {
+    const page = await open()
+    await sendOn(page)
+
+    page.replies[READ] = json(ONLINE)
+    await stopDuringCheck(page, panel(), stop)
+
+    expect(await card('Orbite').findByText(message)).toHaveAttribute('role', 'status')
+    expect(screen.queryByRole('form')).not.toBeInTheDocument()
+    expect(openButton('Orbite', bundle.replace)).toBeInTheDocument()
+  })
+
+  it.each([
+    ['a cancel', cancel],
+    ['a cut connection', cut],
+  ])('claims nothing about a first ZIP not seen online after %s', async (_, stop) => {
+    const page = await open()
+    await sendOn(page)
+
+    await stopDuringCheck(page, panel(), stop)
+
+    await expectUnconfirmed(panel())
+  })
+
+  it('does not take the files of an earlier unconfirmed upload for the latest ones', async () => {
+    const page = await open()
+    await sendOn(page)
+    await stopDuringCheck(page, panel(), cut)
+    await expectUnconfirmed(panel())
+    await page.user.click(sendButton(panel(), texts.common.retry))
+    await waitFor(() => expect(page.uploads).toHaveLength(2))
+
+    page.replies[READ] = json(ONLINE)
+    await stopDuringCheck(page, panel(), cancel)
+
+    await expectUnconfirmed(panel('Orbite', bundle.replace))
+    expect(card('Orbite').queryByText(bundle.cancelledTooLate)).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['a cancel', cancel],
+    ['a cut connection', cut],
+  ])('stays unsure when the project cannot be reloaded after %s', async (_, stop) => {
+    const page = await open()
+    await sendOn(page)
+
+    page.replies[READ] = offline
+    await stopDuringCheck(page, panel(), stop)
+
+    await expectUnconfirmed(panel())
+  })
+
+  it('keeps the explanation of a refusal', async () => {
+    const page = await open()
+    await sendOn(page)
+    const reads = count(page.calls, READ)
+    page.uploads[0].sent()
+
+    await page.uploads[0].respond(503, { error: 'no', code: 'upload_expired' })
+
+    expect(await panel().findByRole('alert')).toHaveTextContent(bundle.refusals.upload_expired())
+    expect(count(page.calls, READ)).toBe(reads)
+  })
+})
+
+describe('the invitation to try the project', () => {
+  it.each([
+    ['a hidden project', { published: false }, {}, texts.projects.link.hidden],
+    [
+      'a hidden Projects page',
+      {},
+      { config: { version: 1, pages: { projects: false } } },
+      texts.projects.link.pageHidden,
+    ],
+    ['a suspended portfolio', {}, { status: 'suspended' }, texts.projects.link.suspended],
+  ])('is left out for %s', async (_, changes, portfolioChanges, reason) => {
+    const hidden = { ...ORBITE, ...changes }
+    const page = await open(
+      { 'GET /api/portfolio': json({ ...PORTFOLIO, ...portfolioChanges }) },
+      [hidden],
+    )
+    await sendOn(page)
+
+    await page.uploads[0].respond(200, uploaded(hidden))
+
+    expect(await card('Orbite').findByText(bundle.done)).toHaveAttribute('role', 'status')
+    expect(card('Orbite').queryByText(bundle.doneTryIt)).not.toBeInTheDocument()
+    expect(card('Orbite').getByText(reason, { exact: false })).toBeInTheDocument()
   })
 })
 
@@ -420,7 +581,7 @@ describe('creating a project from a ZIP', () => {
     expect(await card('Delta').findByRole('alert')).toHaveTextContent(
       'https://cdn.example.com/a.js',
     )
-    expect(card('Delta').getByText(bundle.done)).toBeInTheDocument()
+    expect(card('Delta').getByText(bundle.doneTryIt)).toBeInTheDocument()
     expect(screen.queryByRole('form')).not.toBeInTheDocument()
     expect(screen.getByRole('button', toggleName(collection.edit, 'Delta'))).toHaveFocus()
     expect(count(page.calls, QUOTA)).toBeGreaterThan(1)
@@ -533,7 +694,7 @@ describe('creating a project from a ZIP', () => {
     await waitFor(() => expect(page.uploads).toHaveLength(2))
     await page.uploads[1].respond(201, uploaded(DELTA))
 
-    expect(await card('Delta').findByText(bundle.done)).toBeInTheDocument()
+    expect(await card('Delta').findByText(bundle.doneTryIt)).toBeInTheDocument()
     expect(count(page.calls, CREATE)).toBe(2)
   })
 
