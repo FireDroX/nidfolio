@@ -86,38 +86,61 @@ describe('findExternalUrls', () => {
     ).toEqual([URL_A, long.slice(0, 500)]);
   });
 
-  const SIZE = 2 * 1024 * 1024;
-  const fill = (unit: string): string =>
-    unit.repeat(Math.ceil(SIZE / unit.length)).slice(0, SIZE);
+  const SIZE = 512 * 1024;
+  const GROWTH = 8;
+  const TOLERANCE = 3;
+  const NEGLIGIBLE_MS = 5;
+  const ATTEMPTS = 3;
+  type Content = (size: number) => string;
+
+  const fill =
+    (unit: string, start = '', end = ''): Content =>
+    (size) =>
+      `${start}${unit.repeat(Math.ceil(size / unit.length)).slice(0, size)}${end}`;
+
+  function scanTime(content: string, kind: 'html' | 'css'): number {
+    const started = performance.now();
+    findExternalUrls(content, kind);
+    return performance.now() - started;
+  }
+
+  function growsWithSize(content: Content, kind: 'html' | 'css'): boolean {
+    const short = content(SIZE / GROWTH);
+    const long = content(SIZE);
+    for (let attempt = 0; attempt < ATTEMPTS; attempt += 1) {
+      const reference = Math.max(scanTime(short, kind), NEGLIGIBLE_MS);
+      if (scanTime(long, kind) < reference * GROWTH * TOLERANCE) {
+        return true;
+      }
+    }
+    return false;
+  }
 
   it.each([
     ['unfinished tags', fill('<img ')],
     ['unfinished comments', fill('<!--')],
     ['unfinished style comments', fill('/*')],
-    ['spaces after url(', `url(${fill(' ')}`],
+    ['spaces after url(', fill(' ', 'url(')],
     ['many url(', fill('url( ')],
-    ['one unclosed double quote', `<img src="${fill('a ')}`],
-    ['one unclosed single quote', `url('${fill('a')}`],
+    ['one unclosed double quote', fill('a ', '<img src="')],
+    ['one unclosed single quote', fill('a', "url('")],
     ['unclosed quotes', fill('<img src="')],
     ['unclosed addresses', fill('from "//')],
-    ['spaces after from', `from${fill(' ')}`],
-    ['spaces after an attribute', `<img a${fill(' ')}`],
+    ['spaces after from', fill(' ', 'from')],
+    ['spaces after an attribute', fill(' ', '<img a')],
     ['many import maps', fill('<script type=importmap>')],
-    ['many attributes', `<img ${fill('a ')}>`],
-    ['many equal signs', `<img ${fill('=')}`],
-    ['spaces after an equal sign', `<img a=${fill(' ')}`],
-    ['many unclosed values', `<img ${fill('a="')}`],
+    ['many attributes', fill('a ', '<img ', '>')],
+    ['many equal signs', fill('=', '<img ')],
+    ['spaces after an equal sign', fill(' ', '<img a=')],
+    ['many unclosed values', fill('a="', '<img ')],
     ['tags inside quoted values', fill('<img a="')],
     ['tags inside quoted values ending in >', fill(`<img a=">" b='<img c="`)],
   ])(
-    'reads %s in a bounded time',
+    'reads %s in a time proportional to its size',
     (_, content) => {
-      for (const kind of ['html', 'css'] as const) {
-        const started = performance.now();
-        findExternalUrls(content, kind);
-        expect(performance.now() - started).toBeLessThan(2000);
-      }
+      expect(growsWithSize(content, 'html')).toBe(true);
+      expect(growsWithSize(content, 'css')).toBe(true);
     },
-    10000,
+    60000,
   );
 });
