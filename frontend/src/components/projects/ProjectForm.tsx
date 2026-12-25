@@ -1,4 +1,5 @@
 import { useId, useRef } from 'react'
+import { ApiError, asApiError } from '#api/client'
 import type { Locale } from '#api/profile'
 import {
   PROJECT_DESCRIPTION_MAX,
@@ -16,6 +17,7 @@ import { TranslatedField } from '#components/form/TranslatedField'
 import { BundleHelp } from '#components/projects/BundleHelp'
 import { BundlePicker } from '#components/projects/BundlePicker'
 import { FolderPicker, type RepositoryChoice } from '#components/projects/FolderPicker'
+import { ProjectImageField } from '#components/projects/ProjectImageField'
 import { SourceChoice } from '#components/projects/SourceChoice'
 import { UnconfirmedCancelError, type Uncertainty } from '#components/projects/create-with-bundle'
 import {
@@ -38,6 +40,7 @@ import { LimitReachedError } from '#hooks/useCollection'
 import { useEditForm } from '#hooks/useEditForm'
 import type { ProjectBundles } from '#hooks/useProjectBundles'
 import { UploadCancelledError, useUpload } from '#hooks/useUpload'
+import { apiErrorText } from '#lib/api-error-text'
 import { bundleErrorText, isInterrupted } from '#lib/bundle-error-text'
 import { texts } from '../../texts'
 
@@ -46,6 +49,14 @@ interface ProjectFormProps extends ItemFormProps<Project> {
   portfolioUrl: string
   defaultLocale: Locale
   saveDescribedBy?: string
+}
+
+function imageRefusal(status: number | undefined) {
+  const labels = texts.projects.image
+  if (status === 413) {
+    return labels.tooLarge
+  }
+  return status === 409 ? labels.inProgress : labels.refused
 }
 
 export function ProjectForm({
@@ -63,18 +74,53 @@ export function ProjectForm({
   const maxBytes = bundles.quota?.maxBundleBytes
   const upload = useUpload()
   const uncertainty = useRef<Uncertainty>({})
+  const sentImage = useRef<File>(null)
+
+  const sendImage = async (id: string, file: File) => {
+    try {
+      await bundles.saveImage(id, file)
+    } catch (failure) {
+      const { kind, status, code } = asApiError(failure)
+      if (status === 413 || code === 'upload_in_progress') {
+        throw new ApiError(kind, status, { field: 'file' })
+      }
+      throw failure
+    }
+    sentImage.current = file
+  }
+
+  const saveChanges = async (current: Project, draft: ProjectDraft, saved: ProjectDraft) => {
+    if (draft.image && draft.image !== sentImage.current) {
+      await sendImage(current.id, draft.image)
+    }
+    const patch = toPatch(draft, saved)
+    return Object.keys(patch).length > 0 ? collection.update(current.id, patch) : current
+  }
+
+  const savedAlone = (draft: ProjectDraft) =>
+    draft.image && draft.image === sentImage.current ? labels.image.savedAlone : undefined
 
   const form = useEditForm<ProjectDraft>({
     initial: () => toDraft(item),
     isSame,
     validate: (draft) => validate(draft, item?.source),
-    mapServerError: (field, draft, saved, status, error) =>
-      field === 'file'
-        ? draft.files === 'repository'
-          ? { repository: bundleErrorText(error, true) }
-          : { file: bundleErrorText(error) }
-        : mapServerError(field, draft, saved, defaultLocale, status),
+    mapServerError: (field, draft, saved, status, error) => {
+      if (field !== 'file') {
+        return mapServerError(field, draft, saved, defaultLocale, status)
+      }
+      if (item) {
+        return { image: imageRefusal(status) }
+      }
+      return draft.files === 'repository'
+        ? { repository: bundleErrorText(error, true) }
+        : { file: bundleErrorText(error) }
+    },
+    describeRefusal: savedAlone,
     describeFailure: (error, draft) => {
+      const alone = savedAlone(draft)
+      if (alone) {
+        return `${alone} ${apiErrorText(error)}`
+      }
       if (error instanceof LimitReachedError) {
         return labels.limitReached
       }
@@ -92,7 +138,7 @@ export function ProjectForm({
     save: async (draft, saved) => {
       const source = chosenSource(draft.files, draft.file, draft.repository)
       const project = item
-        ? await collection.update(item.id, toPatch(draft, saved))
+        ? await saveChanges(item, draft, saved)
         : source
           ? await upload.run((handlers) =>
               bundles.create(toBundleInput(draft), source, handlers, uncertainty.current),
@@ -283,6 +329,24 @@ export function ProjectForm({
       )}
       {addressField('demoUrl', labels.demo, labels.demoHint)}
       {addressField('repoUrl', labels.repository, labels.repositoryHint)}
+      {item ? (
+        <ProjectImageField
+          file={draft.image}
+          present={item.imageVersion !== null}
+          error={errors.image}
+          frozen={form.saving}
+          onChange={(image) => change({ ...draft, image }, 'image')}
+          remove={() => bundles.removeImage(item.id)}
+          onRemoved={() => {
+            if (draft.image && draft.image === sentImage.current) {
+              change({ ...draft, image: null }, 'image')
+            }
+            sentImage.current = null
+          }}
+        />
+      ) : (
+        <p className="text-sm text-muted-foreground">{labels.image.creationHint}</p>
+      )}
       <UploadProgress
         state={upload.state}
         onCancel={upload.cancel}

@@ -159,6 +159,52 @@ describe('ImageEncoderService', () => {
     expect((await sharp(output).metadata()).orientation).toBeUndefined();
   });
 
+  const INSIDE = { width: 1600, height: 1600, fit: 'inside' } as const;
+
+  it.each([
+    ['wide', 3200, 1000, 1600, 500],
+    ['tall', 1000, 4000, 400, 1600],
+    ['small', 300, 200, 300, 200],
+    ['one pixel wide', 1, 16_384, 1, 1600],
+  ])(
+    'fits a %s image inside the box without crop nor enlargement',
+    async (_, width, height, expectedWidth, expectedHeight) => {
+      const output = await encode(await picture('png', width, height), INSIDE);
+
+      await expect(sharp(output).metadata()).resolves.toMatchObject({
+        format: 'webp',
+        width: expectedWidth,
+        height: expectedHeight,
+      });
+    },
+  );
+
+  it('keeps the whole image, upright and without metadata, when fitting', async () => {
+    const sideways = await canvas(3200, 1600)
+      .composite([
+        {
+          input: await canvas(1600, 1600, '#00f').png().toBuffer(),
+          left: 0,
+          top: 0,
+        },
+      ])
+      .jpeg()
+      .withExif({ IFD0: { Copyright: 'Ada' } })
+      .withMetadata({ orientation: 6 })
+      .toBuffer();
+
+    const output = await encode(sideways, INSIDE);
+
+    const metadata = await sharp(output).metadata();
+    expect(metadata).toMatchObject({ width: 800, height: 1600 });
+    expect([metadata.exif, metadata.orientation]).toEqual([
+      undefined,
+      undefined,
+    ]);
+    await expect(colourAt(output, 400, 5)).resolves.toBe('blue');
+    await expect(colourAt(output, 400, 1590)).resolves.not.toBe('blue');
+  });
+
   it.each(['jpeg', 'png', 'webp'] as const)(
     'keeps no metadata of a %s, position included',
     async (format) => {

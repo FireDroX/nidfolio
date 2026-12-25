@@ -1,3 +1,4 @@
+import { keyVersion } from '../../storage/key-version.js';
 import type { ProjectResponseDto } from '../dto/project-response.dto.js';
 import type { Project } from '../entities/project.entity.js';
 
@@ -14,6 +15,7 @@ export function toProjectResponse(
     repoUrl,
     demoUrl,
     bundleKey,
+    imageKey,
     published,
     featured,
     createdAt,
@@ -35,6 +37,7 @@ export function toProjectResponse(
     demoUrl,
     url: new URL(`${username}/projects/${slug}`, site).href,
     playable: bundleKey !== null,
+    imageVersion: imageKey === null ? null : keyVersion(imageKey),
     published,
     featured,
     createdAt,

@@ -2,6 +2,7 @@ import type { Project } from '#api/projects'
 import { SwitchField } from '#components/appearance/SwitchField'
 import { BundleSection } from '#components/projects/BundleSection'
 import { ProjectLink } from '#components/projects/ProjectLink'
+import { ProjectThumbnail } from '#components/projects/ProjectThumbnail'
 import { Badge } from '#components/ui/badge'
 import type { ProjectBundles } from '#hooks/useProjectBundles'
 import { texts } from '../../texts'
@@ -14,12 +15,13 @@ interface ProjectSummaryProps {
 export function ProjectSummary({ project, bundles }: ProjectSummaryProps) {
   const labels = texts.projects
   const { collection, quota } = bundles
-  const { id, name, type, published, featured } = project
+  const { id, name, type, published, featured, imageVersion } = project
 
   return (
     <div className="flex flex-col gap-2">
       <h2 className="font-semibold">{name}</h2>
       {type && <p className="text-sm text-muted-foreground">{labels.types[type]}</p>}
+      {imageVersion && <ProjectThumbnail id={id} name={name} version={imageVersion} />}
       <p className="flex flex-wrap gap-2">
         <Badge variant={published ? 'default' : 'secondary'}>
           {published ? labels.published : labels.hidden}

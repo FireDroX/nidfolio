@@ -15,6 +15,7 @@ const LINK: CreateProjectDto = {
 describe('OwnedProjectsService', () => {
   const projects = {
     findPublished: vi.fn(),
+    findPublishedSlugs: vi.fn(),
     findPublishedByPublicId: vi.fn(),
     findPublishedPage: vi.fn(),
     findAll: vi.fn(),
@@ -24,6 +25,7 @@ describe('OwnedProjectsService', () => {
     update: vi.fn(),
     reorder: vi.fn(),
     delete: vi.fn(),
+    updateImage: vi.fn(),
     findPlan: vi.fn(),
     createWithBundle: vi.fn(),
     replaceBundle: vi.fn(),

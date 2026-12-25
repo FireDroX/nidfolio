@@ -57,6 +57,11 @@ export interface ProjectRepository {
   ): Promise<Project>;
   reorder(portfolioId: number, publicIds: string[]): Promise<Project[]>;
   delete(portfolioId: number, publicId: string): Promise<void>;
+  updateImage(
+    portfolioId: number,
+    publicId: string,
+    change: (current: string | null) => string | null,
+  ): Promise<string | null>;
   findPlan(userId: number): Promise<Plan>;
   createWithBundle(
     portfolioId: number,

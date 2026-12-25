@@ -378,6 +378,7 @@ async function toApiError(response: Response): Promise<ApiError> {
         headers.get('Retry-After-accountDeletion') ??
         headers.get('Retry-After-avatarUpload') ??
         headers.get('Retry-After-projectUpload') ??
+        headers.get('Retry-After-projectImageUpload') ??
         headers.get('Retry-After-githubImport') ??
         headers.get('Retry-After-githubFolders'),
     )

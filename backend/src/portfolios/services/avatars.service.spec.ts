@@ -11,6 +11,7 @@ import { PortfolioNotFoundException } from '../../common/exceptions/portfolios/p
 import { UploadInProgressException } from '../../common/exceptions/projects/upload-in-progress.exception.js';
 import { StorageUnavailableException } from '../../common/exceptions/storage/storage-unavailable.exception.js';
 import { ImageEncoderService } from '../../images/services/image-encoder.service.js';
+import { StoredImagesService } from '../../images/services/stored-images.service.js';
 import type { Mock } from 'vitest';
 import type { TemplatesService } from '../../templates/services/templates.service.js';
 import { STORAGE_TIMEOUT_MS } from '../../storage/with-time-limit.js';
@@ -89,8 +90,7 @@ describe('AvatarsService', () => {
     service = new AvatarsService(
       new PortfoliosService(repository, {} as TemplatesService),
       repository,
-      storage,
-      images,
+      new StoredImagesService(storage, images),
     );
   });
 
@@ -222,7 +222,7 @@ describe('AvatarsService', () => {
 
     expect(keys()).toEqual([OLD_KEY, newKey()]);
     expect(logged).toEqual([
-      'An avatar could not be confirmed, its file is left to the cleanup: ECONNREFUSED',
+      'An image could not be confirmed, its file is left to the cleanup: ECONNREFUSED',
     ]);
   });
 
@@ -240,7 +240,7 @@ describe('AvatarsService', () => {
     await replace();
 
     expect(deletions).toHaveBeenCalledTimes(3);
-    expect(logged).toEqual(['A discarded avatar could not be deleted']);
+    expect(logged).toEqual(['A discarded image could not be deleted']);
   });
 
   it('works on one image at a time per account, then lets go', async () => {

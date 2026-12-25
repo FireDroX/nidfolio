@@ -337,6 +337,31 @@ export const texts = {
     featureHint: 'La page d’accueil montre les trois premiers projets mis en avant.',
     storage: (used: string, max: string) => `Espace utilisé : ${used} sur ${max}.`,
     storageStale: 'L’espace utilisé n’a pas pu être mis à jour.',
+    image: {
+      label: 'Vignette',
+      hint: 'JPEG, PNG, WebP ou GIF, 10 Mo au plus. L’image est gardée en entier, mais rognée dans les listes : le format paysage (16:10) convient le mieux.',
+      creationHint: 'Une fois le projet créé, ajoutez sa vignette avec « Modifier ».',
+      currentAlt: (name: string) => `Vignette du projet ${name}`,
+      previewAlt: 'Aperçu de la nouvelle vignette',
+      loadFailed: 'La vignette n’a pas pu être chargée.',
+      empty: 'Ce fichier est vide. Choisissez une image.',
+      tooHeavy: 'Cette image dépasse 10 Mo. Choisissez-en une plus légère.',
+      undisplayable:
+        'Votre navigateur ne peut pas afficher cette image. Choisissez une image JPEG, PNG, WebP ou GIF.',
+      refused: 'Ce fichier n’est pas une image JPEG, PNG, WebP ou GIF lisible.',
+      tooLarge: 'Cette image dépasse 10 Mo, 25 millions de pixels ou 16 384 pixels de côté.',
+      inProgress:
+        'Un envoi de vignette est déjà en cours. Attendez qu’il se termine, puis réessayez.',
+      savedAlone: 'La vignette est enregistrée, mais pas le reste.',
+      remove: 'Retirer la vignette',
+      removeTitle: 'Retirer la vignette ?',
+      removeWarning: 'Le projet s’affichera sans vignette. Cette suppression est définitive.',
+      removeConfirm: 'Retirer',
+      cancel: 'Annuler',
+      removing: 'Retrait en cours…',
+      removed: 'Vignette retirée.',
+      notRemoved: 'La vignette n’a pas été retirée.',
+    },
     bundle: {
       field: 'Fichier ZIP',
       source: {

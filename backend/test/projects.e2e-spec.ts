@@ -255,6 +255,7 @@ describe('the projects of an account', () => {
       demoUrl: LINK.demoUrl,
       url: `http://localhost:3000/${account.username}/projects/orbite`,
       playable: false,
+      imageVersion: null,
       published: true,
       featured: true,
       createdAt: expect.any(String) as string,

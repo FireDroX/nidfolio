@@ -1,4 +1,3 @@
-import path from 'node:path';
 import {
   SHARE_IMAGE_HEIGHT,
   SHARE_IMAGE_WIDTH,
@@ -14,6 +13,7 @@ import type { PortfolioContent } from '../../portfolios/persistence/portfolio.re
 import type { Project } from '../../projects/entities/project.entity.js';
 import type { Origins } from '../../origins/origins.interface.js';
 import { projectOrigin } from '../../origins/origins.factory.js';
+import { keyVersion } from '../../storage/key-version.js';
 import {
   type AvailabilityContext,
   type ContributorContext,
@@ -283,7 +283,7 @@ export class SiteContextMapper {
   private mediaUrl(pathname: string, key: string | null): string | null {
     return key === null
       ? null
-      : `${pathname}?v=${encodeURIComponent(path.parse(key).name)}`;
+      : `${pathname}?v=${encodeURIComponent(keyVersion(key))}`;
   }
 
   private imageUrl({ publicId, imageKey }: Project): string | null {

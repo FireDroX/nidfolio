@@ -2,11 +2,18 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
-## 0.4.11 — 2026-12-25
+## 0.4.12 — 2026-12-25
 
 - Search engines can now find published portfolios: the site has a sitemap listing each published portfolio with its visible pages and projects, in their languages. Drafts, suspended portfolios, hidden pages and projects, the achievements page and previews are never listed. An unpublished portfolio leaves the sitemap within an hour.
 - The dashboard, the sign-in page and the addresses that serve playable projects ask search engines not to index them.
 - A server that does not run in production asks search engines to index nothing.
+
+## 0.4.11 — 2026-12-25
+
+- Dashboard: add, replace or remove the picture of a project from its edit form, with a preview before it is saved. It is shown in your project lists, on the project page and in the image made for link previews, and a new picture appears straight away.
+- Pictures follow the same rules as the avatar: JPEG, PNG, WebP or GIF, 10 MB at most, no SVG, and their metadata (GPS position included) is removed. The whole picture is kept, without enlarging a small one; lists crop it, so a landscape picture (16:10) works best.
+- The picture of a hidden project or of a draft portfolio is visible to you only.
+- Minimal template: a small or tall project picture is no longer enlarged to the full width of the page.
 
 ## 0.4.10 — 2026-12-25
 

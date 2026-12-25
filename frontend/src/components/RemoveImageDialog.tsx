@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react'
 import { asApiError, type ApiError } from '#api/client'
-import { removeAvatar } from '#api/profile'
 import { Alert } from '#components/ui/alert'
 import {
   AlertDialog,
@@ -12,22 +11,33 @@ import {
 } from '#components/ui/alert-dialog'
 import { Button } from '#components/ui/button'
 import { apiErrorText } from '#lib/api-error-text'
-import { texts } from '../../texts'
 
-interface RemoveAvatarDialogProps {
+interface RemoveImageDialogProps {
+  labels: {
+    remove: string
+    removeTitle: string
+    removeWarning: string
+    removeConfirm: string
+    removing: string
+    cancel: string
+    inProgress: string
+    notRemoved: string
+  }
   present: boolean
   disabled: boolean
+  remove: () => Promise<void>
   onRemoved: () => void
   focusAfterRemoval: () => void
 }
 
-export function RemoveAvatarDialog({
+export function RemoveImageDialog({
+  labels,
   present,
   disabled,
+  remove,
   onRemoved,
   focusAfterRemoval,
-}: RemoveAvatarDialogProps) {
-  const labels = texts.profile.avatar
+}: RemoveImageDialogProps) {
   const [open, setOpen] = useState(false)
   const [removing, setRemoving] = useState(false)
   const [error, setError] = useState<ApiError>()
@@ -52,7 +62,7 @@ export function RemoveAvatarDialog({
     setRemoving(true)
     setError(undefined)
     try {
-      await removeAvatar()
+      await remove()
       removed.current = true
       setOpen(false)
       onRemoved()
@@ -68,7 +78,12 @@ export function RemoveAvatarDialog({
     <AlertDialog open={open} onOpenChange={changeOpen}>
       {present && (
         <AlertDialogTrigger asChild>
-          <Button variant="destructive" className="h-10 self-start" disabled={disabled}>
+          <Button
+            type="button"
+            variant="destructive"
+            className="h-10 self-start"
+            disabled={disabled}
+          >
             {labels.remove}
           </Button>
         </AlertDialogTrigger>
@@ -97,6 +112,7 @@ export function RemoveAvatarDialog({
         <div className="flex flex-wrap justify-between gap-3">
           <AlertDialogCancel asChild>
             <Button
+              type="button"
               variant="outline"
               className="h-10 aria-disabled:opacity-50"
               aria-disabled={removing}
@@ -105,6 +121,7 @@ export function RemoveAvatarDialog({
             </Button>
           </AlertDialogCancel>
           <Button
+            type="button"
             variant="destructive"
             className="h-10 aria-disabled:opacity-50"
             aria-disabled={removing}
