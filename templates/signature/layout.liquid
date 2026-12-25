@@ -56,6 +56,7 @@
     <div class="footer__legal">
       <span data-pl-copyright>&copy; {{ 'now' | date: '%Y' }} {{ profile.name }}</span>
       <span>{{ t.made_with }}</span>
+      {% render 'platform/report-link', report: report %}
     </div>
   </div>
 </footer>

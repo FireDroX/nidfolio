@@ -8,6 +8,7 @@ export class ReportResponseDto {
   id: number;
   reason: ReportReason;
   message: string | null;
+  reporterEmail?: string | null;
   status: ReportStatus;
   createdAt: string;
   resolvedAt: string | null;

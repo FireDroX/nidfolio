@@ -324,6 +324,54 @@ describe('legal pages', () => {
     },
   );
 
+  it.each([
+    [
+      'fr',
+      [
+        '<h2>Signalements</h2>',
+        'une copie du pseudo, de l’adresse de la page et du titre du projet signalé',
+        'n’est jamais montrée à la personne signalée',
+        'Jusqu’à 30 jours après le traitement du signalement.',
+        'le service Turnstile de la société Cloudflare',
+        'Cloudflare, pour le contrôle anti-robot de la page de signalement',
+        'Cloudflare est une société américaine.',
+        'Signalements et contrôle anti-robot',
+      ],
+    ],
+    [
+      'en',
+      [
+        '<h2>Reports</h2>',
+        'a copy of the username, page address and title of the reported project',
+        'is never shown to the person reported',
+        'Until 30 days after the report is handled.',
+        'the Turnstile service of the company Cloudflare',
+        'Cloudflare, for the robot check of the report page',
+        'Cloudflare is an American company.',
+        'Reports and robot check',
+      ],
+    ],
+  ])(
+    'says what a report stores and who checks the visitor in %s',
+    async (locale, facts) => {
+      const { text } = await visit(`/privacy?lang=${locale}`);
+      for (const fact of facts) {
+        expect(text).toContain(fact);
+      }
+    },
+  );
+
+  it.each([
+    ['fr', 'Utilisez le lien « Signaler » en bas de chaque portfolio'],
+    ['en', 'Use the “Report” link at the bottom of each portfolio'],
+  ])('points to the report link in %s', async (locale, sentence) => {
+    for (const page of ['legal', 'terms']) {
+      const { text } = await visit(`/${page}?lang=${locale}`);
+      expect(text, page).toContain(sentence);
+      expect(text, page).toContain('mailto:contact@example.org');
+    }
+  });
+
   it('covers forbidden content, reports and suspension in the terms', async () => {
     const { text } = await visit('/terms?lang=fr');
     for (const title of [

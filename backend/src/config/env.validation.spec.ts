@@ -22,6 +22,8 @@ function validConfig(): Record<string, unknown> {
     LEGAL_PUBLISHER: 'Camille Exemple',
     LEGAL_CONTACT_EMAIL: 'contact@example.org',
     LEGAL_HOST: 'Exemple Hébergement, Paris, France',
+    TURNSTILE_SITE_KEY: '0x4AAAAAAAexampleSiteKey',
+    TURNSTILE_SECRET_KEY: '0x4AAAAAAAexampleSecretKey',
   };
 }
 
@@ -74,6 +76,53 @@ describe('validateEnvironment', () => {
           expect(problemsFor({ [key]: value, NODE_ENV })).toEqual([]);
         }
       }
+    },
+  );
+
+  it.each(['TURNSTILE_SITE_KEY', 'TURNSTILE_SECRET_KEY'])(
+    'requires %s in production, and outside it once the other is set',
+    (key) => {
+      for (const value of [undefined, '  ']) {
+        for (const NODE_ENV of [undefined, 'development', 'production']) {
+          expect(problemsFor({ [key]: value, NODE_ENV })).toEqual([
+            `${key}: is required`,
+          ]);
+        }
+      }
+    },
+  );
+
+  it('accepts no Turnstile key at all outside production only', () => {
+    const none = {
+      TURNSTILE_SITE_KEY: '',
+      TURNSTILE_SECRET_KEY: undefined,
+    };
+    for (const NODE_ENV of [undefined, 'development', 'test']) {
+      expect(problemsFor({ ...none, NODE_ENV })).toEqual([]);
+    }
+    expect(problemsFor({ ...none, NODE_ENV: 'production' })).toEqual([
+      'TURNSTILE_SITE_KEY: is required',
+      'TURNSTILE_SECRET_KEY: is required',
+    ]);
+  });
+
+  it.each([
+    ['TURNSTILE_SITE_KEY', '1x00000000000000000000AA'],
+    ['TURNSTILE_SITE_KEY', '2x00000000000000000000AB'],
+    ['TURNSTILE_SITE_KEY', '1x00000000000000000000BB'],
+    ['TURNSTILE_SITE_KEY', '3x00000000000000000000FF'],
+    ['TURNSTILE_SECRET_KEY', '1x0000000000000000000000000000000AA'],
+    ['TURNSTILE_SECRET_KEY', '2x0000000000000000000000000000000AA'],
+    ['TURNSTILE_SECRET_KEY', ' 3x0000000000000000000000000000000AA '],
+  ])(
+    'refuses in production only the test %s %s, without printing it',
+    (key, value) => {
+      expect(problemsFor({ [key]: value, NODE_ENV: 'production' })).toEqual([
+        `${key}: is a Turnstile test key`,
+      ]);
+      expect(problemsFor({ [key]: value, NODE_ENV: 'development' })).toEqual(
+        [],
+      );
     },
   );
 

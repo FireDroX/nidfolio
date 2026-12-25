@@ -11,7 +11,7 @@ export const LEGAL_PAGES = ['legal', 'privacy', 'terms'] as const;
 export const LEGAL_UPDATED_ON = {
   legal: '2026-12-25',
   privacy: '2026-12-25',
-  terms: '2026-12-24',
+  terms: '2026-12-25',
 } as const;
 
 export const SITEMAP_LIFETIME_MS = 60 * 60 * 1000;

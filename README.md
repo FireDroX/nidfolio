@@ -62,6 +62,17 @@ The portfolios' origin serves a legal notice (`/legal`), a privacy page (`/priva
 
 Outside production, a missing value is shown as "not configured". Read the three pages before putting a site online. Backups are not part of this project: the privacy page says deleted data can remain up to 30 days in the server's backups, so the server has to keep them no longer than that.
 
+## Reports
+
+Every page of a portfolio links to a report form on the application (`<APP_ORIGIN>/report`), protected by Cloudflare Turnstile. For production, create a widget in the Cloudflare dashboard under Turnstile, restricted to the host of `APP_ORIGIN`, then set:
+
+| Variable | Value |
+|---|---|
+| `TURNSTILE_SITE_KEY` | site key of the widget, required in production |
+| `TURNSTILE_SECRET_KEY` | secret key of the widget, required in production |
+
+Outside production, leave both empty to use Cloudflare's test keys, which accept every visitor. In production, the server does not start without both keys or with a test key.
+
 ## Administrators
 
 There is no administrator at first, and no route names one. Sign in once with the account, then run on the server:
@@ -112,7 +123,7 @@ docker build -f frontend/Dockerfile -t nidfolio-frontend \
   --build-arg APP_NAME=Nidfolio --build-arg SITE_ORIGIN=https://example.org .
 ```
 
-The server requires `APP_NAME`, `APP_ORIGIN`, `SITE_ORIGIN`, `PROJECTS_ORIGIN`, `DB_HOST`, `DB_USERNAME`, `DB_PASSWORD`, `DB_DATABASE`, `MINIO_ENDPOINT`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `MINIO_BUCKET`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `LEGAL_PUBLISHER`, `LEGAL_CONTACT_EMAIL` and `LEGAL_HOST`. `PORT`, `DB_PORT`, `MINIO_PORT`, `MINIO_USE_SSL`, `TRUST_PROXY_HOPS` and `LEGAL_NETWORK_PROVIDER` are optional. See `.env.example`. `PROJECTS_ORIGIN` can be the same as `SITE_ORIGIN`: each playable project is then served on a direct subdomain of the portfolios' domain, so the DNS record and the TLS certificate must cover `*.<domain>`. The images run in production mode, where `PROJECTS_ORIGIN` must not be a subdomain of `APP_ORIGIN`.
+The server requires `APP_NAME`, `APP_ORIGIN`, `SITE_ORIGIN`, `PROJECTS_ORIGIN`, `DB_HOST`, `DB_USERNAME`, `DB_PASSWORD`, `DB_DATABASE`, `MINIO_ENDPOINT`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `MINIO_BUCKET`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `LEGAL_PUBLISHER`, `LEGAL_CONTACT_EMAIL`, `LEGAL_HOST`, `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`. `PORT`, `DB_PORT`, `MINIO_PORT`, `MINIO_USE_SSL`, `TRUST_PROXY_HOPS` and `LEGAL_NETWORK_PROVIDER` are optional. See `.env.example`. `PROJECTS_ORIGIN` can be the same as `SITE_ORIGIN`: each playable project is then served on a direct subdomain of the portfolios' domain, so the DNS record and the TLS certificate must cover `*.<domain>`. The images run in production mode, where `PROJECTS_ORIGIN` must not be a subdomain of `APP_ORIGIN`.
 
 The server applies the pending migrations before it listens. If one fails, or if a variable is missing, the container stops with an error.
 

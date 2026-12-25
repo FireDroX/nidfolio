@@ -248,6 +248,7 @@ describe('account export and deletion', () => {
       projectTitle: `${username} game`,
       reason: 'other',
       message: 'reported by a visitor',
+      reporterEmail: 'visitor@example.org',
     });
     return { portfolioId, username, avatarKey, game, hidden, linked };
   }
@@ -420,6 +421,7 @@ describe('account export and deletion', () => {
         'avatar-',
         '0a1b2c3d4e5f',
         'reported by a visitor',
+        'visitor@example.org',
         'grace',
         other.email,
         other.login,

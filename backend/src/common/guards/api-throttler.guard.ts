@@ -11,6 +11,7 @@ import { GITHUB_FOLDERS_RATE_LIMIT } from '../decorators/github-folders-rate-lim
 import { GITHUB_IMPORT_RATE_LIMIT } from '../decorators/github-import-rate-limit.decorator.js';
 import { PROJECT_IMAGE_UPLOAD_RATE_LIMIT } from '../decorators/project-image-upload-rate-limit.decorator.js';
 import { PROJECT_UPLOAD_RATE_LIMIT } from '../decorators/project-upload-rate-limit.decorator.js';
+import { REPORT_RATE_LIMIT } from '../decorators/report-rate-limit.decorator.js';
 import { SIGN_IN_RATE_LIMIT } from '../decorators/sign-in-rate-limit.decorator.js';
 import { USERNAME_CHECK_RATE_LIMIT } from '../decorators/username-check-rate-limit.decorator.js';
 import { VIEW_RATE_LIMIT } from '../decorators/view-rate-limit.decorator.js';
@@ -29,6 +30,7 @@ export const RATE_LIMITS: ThrottlerModuleOptions = {
     { name: GITHUB_IMPORT_RATE_LIMIT, ttl: 60_000, limit: 10 },
     { name: GITHUB_FOLDERS_RATE_LIMIT, ttl: 60_000, limit: 30 },
     { name: VIEW_RATE_LIMIT, ttl: 60_000, limit: 60 },
+    { name: REPORT_RATE_LIMIT, ttl: 60_000, limit: 5 },
   ],
 };
 

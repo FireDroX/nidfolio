@@ -48,9 +48,11 @@ function toContext(config: PortfolioConfig, requestedLocale: string | null) {
     addresses: publicAddresses('firedrox'),
     origins: {
       appName: 'Example',
+      app: new URL('http://app.localhost'),
       site: new URL('http://site.localhost'),
     } as never,
     today: '2026-12-22',
+    isPreview: false,
   });
 }
 
@@ -107,6 +109,7 @@ describe('preview addresses', () => {
   const TOKEN = 't'.repeat(43);
   const origins = {
     appName: 'Example',
+    app: new URL('http://app.localhost'),
     site: new URL('http://site.localhost'),
     projects: new URL('http://projects.localhost'),
   } as never;
@@ -115,6 +118,7 @@ describe('preview addresses', () => {
     addresses: SiteAddresses,
     requestedLocale = 'en',
     pageKey: 'project' | 'home' = 'project',
+    isPreview = false,
   ) {
     return SiteContextMapper.toContext({
       portfolio: { ...PORTFOLIO, avatarKey: 'portfolios/1/avatar-0a.png' },
@@ -129,13 +133,16 @@ describe('preview addresses', () => {
       addresses,
       origins,
       today: '2026-12-22',
+      isPreview,
     })!;
   }
 
   const published = toProjectPage(publicAddresses('firedrox'));
-  const preview = toProjectPage(
-    previewAddresses(TOKEN, new Map([[PROJECT.publicId, 'zzzzzzzz00000000']])),
+  const inPreview = previewAddresses(
+    TOKEN,
+    new Map([[PROJECT.publicId, 'zzzzzzzz00000000']]),
   );
+  const preview = toProjectPage(inPreview, 'en', 'project', true);
 
   it('keeps every link, image and player inside the preview', () => {
     const base = `/_preview/${TOKEN}`;
@@ -164,6 +171,27 @@ describe('preview addresses', () => {
       published.locales.map(({ canonical_url }) => canonical_url),
     );
     expect(JSON.stringify(preview.page)).not.toContain(TOKEN);
+  });
+
+  it.each([
+    ['fr', 'home', 'Signaler ce portfolio', ''],
+    ['en', 'home', 'Report this portfolio', ''],
+    ['fr', 'project', 'Signaler ce projet', '&project=game'],
+    ['en', 'project', 'Report this project', '&project=game'],
+  ] as const)(
+    'links the report page from the %s %s page',
+    (locale, pageKey, label, project) => {
+      const addresses = publicAddresses('firedrox');
+      expect(toProjectPage(addresses, locale, pageKey).report).toEqual({
+        url: `http://app.localhost/report?portfolio=firedrox${project}&lang=${locale}`,
+        label,
+      });
+    },
+  );
+
+  it('offers no report link in a preview', () => {
+    expect(preview.report).toBeNull();
+    expect(toProjectPage(inPreview, 'fr', 'home', true).report).toBeNull();
   });
 
   it('leaves the public addresses as they were', () => {

@@ -21,6 +21,31 @@
   white-space: nowrap;
 }
 
+.pl-report {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  color: var(--muted);
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.pl-report:hover {
+  color: var(--ink);
+}
+
+.pl-report:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 639px) {
+  .pl-report {
+    min-height: 44px;
+  }
+}
+
 .pl-window {
   min-width: 0;
   overflow: clip;

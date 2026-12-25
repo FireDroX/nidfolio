@@ -26,6 +26,7 @@ import {
   type ProfileContext,
   type ProjectContext,
   type ProjectSummaryContext,
+  type ReportLinkContext,
   type SiteContext,
   type SitePageKey,
   type SkillGroupContext,
@@ -67,6 +68,7 @@ export interface SiteContextSource {
   addresses: SiteAddresses;
   origins: Origins;
   today: string;
+  isPreview: boolean;
 }
 
 export class SiteContextMapper {
@@ -138,6 +140,7 @@ export class SiteContextMapper {
       projects: projects.map((item) => this.toProjectSummary(item)),
       project: projectContext,
       achievements: null,
+      report: this.toReportLink(project),
     };
   }
 
@@ -171,6 +174,25 @@ export class SiteContextMapper {
       locale,
       defaultLocale: portfolio.defaultLocale,
     });
+  }
+
+  private toReportLink(shown: Project | undefined): ReportLinkContext | null {
+    const { portfolio, origins, isPreview } = this.source;
+    if (isPreview) {
+      return null;
+    }
+    const url = new URL('/report', origins.app);
+    url.searchParams.set('portfolio', portfolio.username);
+    if (shown) {
+      url.searchParams.set('project', shown.slug);
+    }
+    url.searchParams.set('lang', this.locale);
+    return {
+      url: url.href,
+      label: shown
+        ? this.messages.report_project
+        : this.messages.report_portfolio,
+    };
   }
 
   private toLocales(): LocaleOption[] {

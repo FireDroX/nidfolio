@@ -5,6 +5,7 @@ import {
   PROJECT_DESCRIPTION_MAX,
   PROJECT_NAME_MAX,
   PROJECT_SLUG_MAX,
+  PROJECT_SLUG_PATTERN,
   PROJECT_TECHNOLOGIES_MAX,
   PROJECT_TECHNOLOGY_MAX,
   PROJECT_URL_MAX,
@@ -23,7 +24,6 @@ import { lengthError } from '#lib/length-error'
 import { linesError, parseLines } from '#lib/line-list'
 import { texts } from '../../texts'
 
-const SLUG_PATTERN = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/
 const ADDRESS_PATTERN = /^https:\/\/[^\s\p{Cc}\\]+$/u
 
 export interface ProjectDraft {
@@ -165,7 +165,7 @@ function slugProblem(slug: string, editing: boolean) {
   }
   return (
     lengthError(slug, PROJECT_SLUG_MAX) ??
-    (SLUG_PATTERN.test(slug) ? undefined : texts.projects.slugFormat)
+    (PROJECT_SLUG_PATTERN.test(slug) ? undefined : texts.projects.slugFormat)
   )
 }
 

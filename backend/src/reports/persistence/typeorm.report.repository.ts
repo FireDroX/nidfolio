@@ -3,16 +3,38 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { LessThan, Not, Repository } from 'typeorm';
 import { Report } from '../entities/report.entity.js';
 import {
+  NewReport,
   ReportOutcome,
   ReportQuery,
   ReportRepository,
 } from './report.repository.js';
+
+const RECORD_PORTFOLIO_REPORT = String.raw`INSERT INTO reports (portfolio_id, portfolio_username, reason, message, reporter_email)
+SELECT id, username, ?, ?, ? FROM portfolios WHERE username = ? AND status = 'published'`;
+
+const RECORD_PROJECT_REPORT = String.raw`INSERT INTO reports (portfolio_id, project_id, portfolio_username, project_slug, project_title, reason, message, reporter_email)
+SELECT portfolios.id, projects.id, portfolios.username, projects.slug, projects.name, ?, ?, ?
+FROM portfolios JOIN projects ON projects.portfolio_id = portfolios.id
+WHERE portfolios.username = ? AND portfolios.status = 'published' AND projects.slug = ? AND projects.published`;
 
 @Injectable()
 export class TypeOrmReportRepository implements ReportRepository {
   constructor(
     @InjectRepository(Report) private readonly reports: Repository<Report>,
   ) {}
+
+  async record({
+    username,
+    projectSlug,
+    reason,
+    message,
+    reporterEmail,
+  }: NewReport): Promise<void> {
+    const values = [reason, message, reporterEmail, username];
+    await (projectSlug === null
+      ? this.reports.query(RECORD_PORTFOLIO_REPORT, values)
+      : this.reports.query(RECORD_PROJECT_REPORT, [...values, projectSlug]));
+  }
 
   findPage({
     status,

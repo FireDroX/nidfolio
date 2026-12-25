@@ -3,6 +3,7 @@ import {
   CONTACT_EMAIL_PATTERN,
   KNOWN_DEFAULT_SECRETS,
   PUBLIC_ID_PATTERN,
+  TURNSTILE_TEST_KEY_PATTERN,
 } from '../common/variables.global.js';
 import { findUsernameProblem } from '../portfolios/username-rules.js';
 
@@ -28,6 +29,8 @@ const LEGAL_KEYS = [
   'LEGAL_CONTACT_EMAIL',
   'LEGAL_HOST',
 ] as const;
+
+const TURNSTILE_KEYS = ['TURNSTILE_SITE_KEY', 'TURNSTILE_SECRET_KEY'] as const;
 
 const MAX_EMAIL_LENGTH = 254;
 
@@ -94,6 +97,23 @@ function legalProblems(config: RawEnvironment): string[] {
   return isAddress
     ? missing
     : [...missing, 'LEGAL_CONTACT_EMAIL: must be an e-mail address'];
+}
+
+function turnstileProblems(config: RawEnvironment): string[] {
+  const isProduction = config.NODE_ENV === 'production';
+  const isUnset = TURNSTILE_KEYS.every(
+    (key) => readValue(config, key) === undefined,
+  );
+  if (!isProduction && isUnset) {
+    return [];
+  }
+  return TURNSTILE_KEYS.flatMap((key) => {
+    const problems = requiredSecret(config, key);
+    const isTestKey =
+      isProduction &&
+      TURNSTILE_TEST_KEY_PATTERN.test(readValue(config, key) ?? '');
+    return isTestKey ? [`${key}: is a Turnstile test key`] : problems;
+  });
 }
 
 function portProblems(config: RawEnvironment, key: string): string[] {
@@ -166,6 +186,7 @@ export function validateEnvironment(config: RawEnvironment): RawEnvironment {
     ...proxyHopsProblems(config),
     ...examplePortfolioProblems(config),
     ...legalProblems(config),
+    ...turnstileProblems(config),
   ];
   if (problems.length > 0) {
     throw new InvalidEnvironmentException(problems);

@@ -62,7 +62,7 @@ export const LEGAL_EN: LegalMessages = {
             title: 'Reporting content',
             blocks: [
               text(
-                'Write to the contact below with the address of the page and the reason for the report.',
+                'Use the “Report” link at the bottom of each portfolio and project, or write to the contact below with the address of the page and the reason for the report.',
               ),
               facts(contactFact(details)),
             ],
@@ -170,6 +170,36 @@ export const LEGAL_EN: LegalMessages = {
             ],
           },
           {
+            title: 'Reports',
+            blocks: [
+              text(
+                'Anyone can report a portfolio or a project, without an account. We store:',
+              ),
+              list(
+                'a copy of the username, page address and title of the reported project',
+                'the reason, and the message if you write one',
+                'your e-mail address, if you give it',
+                'the date of the report, its state and the date it was handled',
+              ),
+              facts(
+                {
+                  label: 'Purpose',
+                  text: 'To examine the reported content and decide what to do.',
+                },
+                {
+                  label: 'Kept',
+                  text: 'Until 30 days after the report is handled. An open report is kept until it is handled.',
+                },
+              ),
+              text(
+                'The e-mail address is optional. It only serves to answer you about this report and is never shown to the person reported.',
+              ),
+              text(
+                'On the report page only, the Turnstile service of the company Cloudflare tells human visitors from robots. For this, Cloudflare processes your IP address and information about your browser, under its own privacy policy.',
+              ),
+            ],
+          },
+          {
             title: 'Technical data',
             blocks: [
               text(
@@ -268,6 +298,7 @@ export const LEGAL_EN: LegalMessages = {
                 `the host of the server: ${host}`,
                 'GitHub, for signing in and importing your public repositories',
                 'the provider of the contact mailbox, for the e-mails you send to it',
+                'Cloudflare, for the robot check of the report page',
                 ...(networkProvider
                   ? [`${networkProvider}, which relays the connections`]
                   : []),
@@ -281,6 +312,9 @@ export const LEGAL_EN: LegalMessages = {
             blocks: [
               text(
                 'GitHub is an American company. When you sign in or import repositories, it can process your data in the United States.',
+              ),
+              text(
+                'Cloudflare is an American company. On the report page, it can process your IP address and the information about your browser in the United States.',
               ),
               ...(networkProvider
                 ? [
@@ -326,6 +360,10 @@ export const LEGAL_EN: LegalMessages = {
                 },
                 {
                   label: 'Security, logs, moderation and e-mails received',
+                  text: 'Legitimate interest.',
+                },
+                {
+                  label: 'Reports and robot check',
                   text: 'Legitimate interest.',
                 },
               ),
@@ -418,7 +456,7 @@ export const LEGAL_EN: LegalMessages = {
             title: 'Reporting content',
             blocks: [
               text(
-                'Write to the contact below with the address of the page and the reason. The publisher examines the report and decides what to do. Abusive reports are not accepted.',
+                'Use the “Report” link at the bottom of each portfolio and project, or write to the contact below with the address of the page and the reason. The publisher examines the report and decides what to do. Abusive reports are not accepted.',
               ),
               facts(contactFact(details)),
             ],

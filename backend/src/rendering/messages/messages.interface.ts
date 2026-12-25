@@ -109,6 +109,8 @@ export interface Messages extends TemplateMessages {
   nav_projects: string;
   nav_contact: string;
   made_with: (appName: string) => string;
+  report_portfolio: string;
+  report_project: string;
   share_alt_portfolio: (name: string, headline: string) => string;
   share_alt_project: (project: string, author: string) => string;
   player_title: (name: string) => string;

@@ -380,7 +380,8 @@ async function toApiError(response: Response): Promise<ApiError> {
         headers.get('Retry-After-projectUpload') ??
         headers.get('Retry-After-projectImageUpload') ??
         headers.get('Retry-After-githubImport') ??
-        headers.get('Retry-After-githubFolders'),
+        headers.get('Retry-After-githubFolders') ??
+        headers.get('Retry-After-report'),
     )
     const retryAfterSeconds = seconds > 0 ? Math.ceil(seconds) : undefined
     return new ApiError('rateLimited', status, { retryAfterSeconds })

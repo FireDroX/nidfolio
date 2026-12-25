@@ -15,6 +15,8 @@ export const KNOWN_DEFAULT_SECRETS: readonly string[] = [
   'ci-jwt-refresh-secret-not-for-production',
 ];
 
+export const TURNSTILE_TEST_KEY_PATTERN = /^[123]x0+[A-F]{2}$/;
+
 export const RESERVED_USERNAMES: ReadonlySet<string> = new Set([
   'about',
   'account',
