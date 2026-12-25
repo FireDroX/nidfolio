@@ -152,6 +152,25 @@ export class TypeOrmProjectRepository implements ProjectRepository {
     });
   }
 
+  updateImage(
+    portfolioId: number,
+    publicId: string,
+    change: (current: string | null) => string | null,
+  ): Promise<string | null> {
+    return this.write(portfolioId, async (manager) => {
+      const { id, imageKey } = await this.findOwned(
+        manager,
+        portfolioId,
+        publicId,
+      );
+      const next = change(imageKey);
+      if (next !== imageKey) {
+        await manager.update(Project, id, { imageKey: next });
+      }
+      return next;
+    });
+  }
+
   findPlan(userId: number): Promise<Plan> {
     return this.findPlanWith(this.repository.manager, userId);
   }

@@ -388,6 +388,7 @@ describe('importing repositories from GitHub', () => {
             demoUrl: 'https://example.com/orbite',
             url: `http://localhost:3000/${account.username}/projects/orbite`,
             playable: false,
+            imageVersion: null,
             published: true,
             featured: false,
             createdAt: expect.any(String) as string,

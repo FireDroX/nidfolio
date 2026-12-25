@@ -13,6 +13,7 @@ export const project = (publicId: string, name: string, changes: object = {}) =>
   demoUrl: 'https://example.com/demo' as string | null,
   url: `https://sites.example.test/ada/projects/${name.toLowerCase()}`,
   playable: false,
+  imageVersion: null as string | null,
   published: true,
   featured: false,
   createdAt: '2026-12-01T10:00:00.000Z',

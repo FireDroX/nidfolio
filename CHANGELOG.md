@@ -2,6 +2,13 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
+## 0.4.11 — 2026-12-25
+
+- Dashboard: add, replace or remove the picture of a project from its edit form, with a preview before it is saved. It is shown in your project lists, on the project page and in the image made for link previews, and a new picture appears straight away.
+- Pictures follow the same rules as the avatar: JPEG, PNG, WebP or GIF, 10 MB at most, no SVG, and their metadata (GPS position included) is removed. The whole picture is kept, without enlarging a small one; lists crop it, so a landscape picture (16:10) works best.
+- The picture of a hidden project or of a draft portfolio is visible to you only.
+- Minimal template: a small or tall project picture is no longer enlarged to the full width of the page.
+
 ## 0.4.10 — 2026-12-25
 
 - Dashboard: import your public GitHub repositories as projects from the Projects page. Search them by name and pick the ones to add, with their description, language and last update; those already imported are marked, and the selection stops at the places left in your plan.

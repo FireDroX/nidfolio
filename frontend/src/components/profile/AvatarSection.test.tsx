@@ -1,7 +1,8 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { MAX_AVATAR_BYTES, type Profile } from '#api/profile'
+import type { Profile } from '#api/profile'
+import { MAX_IMAGE_BYTES } from '#lib/image-file'
 import { account, deferred, offline, status, stubApi, type Reply } from '../../test/api'
 import { renderApp } from '../../test/app'
 import { texts } from '../../texts'
@@ -222,7 +223,7 @@ describe('AvatarSection', () => {
 
   it.each([
     ['an empty file', 0, labels.empty],
-    ['a file over 10 MiB', MAX_AVATAR_BYTES + 1, labels.tooHeavy],
+    ['a file over 10 MiB', MAX_IMAGE_BYTES + 1, labels.tooHeavy],
   ])('refuses %s without sending it', async (_, size, message) => {
     const { calls, user } = await open(false)
 
@@ -236,7 +237,7 @@ describe('AvatarSection', () => {
 
   it('accepts a file of exactly 10 MiB', async () => {
     const { user } = await open(false)
-    await choose(user, file(MAX_AVATAR_BYTES))
+    await choose(user, file(MAX_IMAGE_BYTES))
     expect(preview()).toBeInTheDocument()
   })
 

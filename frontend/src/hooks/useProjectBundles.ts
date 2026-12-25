@@ -5,8 +5,10 @@ import {
   getProjectQuota,
   listProjects,
   removeProject,
+  removeProjectImage,
   reorderProjects,
   replaceProjectBundle,
+  saveProjectImage,
   updateProject,
   type BundleHandlers,
   type BundleProjectInput,
@@ -163,6 +165,26 @@ export function useProjectBundles() {
     }
   }
 
+  const changeImage = async (id: string, change: () => Promise<string | null>) => {
+    try {
+      await collection.merge(id, { imageVersion: await change() })
+    } catch (error) {
+      if (asApiError(error).status === 404) {
+        await collection.gone(id)
+      }
+      throw error
+    }
+  }
+
+  const saveImage = (id: string, file: File) =>
+    changeImage(id, async () => (await saveProjectImage(id, file)).imageVersion)
+
+  const removeImage = (id: string) =>
+    changeImage(id, async () => {
+      await removeProjectImage(id)
+      return null
+    })
+
   return {
     collection: { ...collection, remove },
     quota,
@@ -171,6 +193,8 @@ export function useProjectBundles() {
     outcomes,
     create,
     replace,
+    saveImage,
+    removeImage,
   }
 }
 

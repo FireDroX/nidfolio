@@ -359,7 +359,12 @@ dt,
 }
 
 .picture {
-  width: 100%;
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 80vh;
+  max-height: 80svh;
   border: 1px solid var(--rule);
 }
 

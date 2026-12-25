@@ -3,8 +3,6 @@ import { apiBlob, apiRequest } from './client'
 export const LOCALES = ['fr', 'en'] as const
 export const LOOKING_FOR = ['internship', 'apprenticeship', 'job', 'freelance'] as const
 export const LINK_KINDS = ['github', 'linkedin', 'website', 'other'] as const
-export const AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'] as const
-export const MAX_AVATAR_BYTES = 10 * 1024 * 1024
 
 export type Locale = (typeof LOCALES)[number]
 export type LookingFor = (typeof LOOKING_FOR)[number]

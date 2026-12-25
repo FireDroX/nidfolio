@@ -1,7 +1,7 @@
 import { useId, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { asApiError, type ApiError } from '#api/client'
-import { AVATAR_TYPES, MAX_AVATAR_BYTES, saveAvatar, type Profile } from '#api/profile'
-import { RemoveAvatarDialog } from '#components/profile/RemoveAvatarDialog'
+import { removeAvatar, saveAvatar, type Profile } from '#api/profile'
+import { RemoveImageDialog } from '#components/RemoveImageDialog'
 import { Alert } from '#components/ui/alert'
 import { Button } from '#components/ui/button'
 import { Input } from '#components/ui/input'
@@ -9,6 +9,7 @@ import { useAvatar } from '#hooks/useAvatar'
 import { useBlobImage } from '#hooks/useBlobImage'
 import { useUnsavedChanges } from '#hooks/useUnsavedChanges'
 import { apiErrorText } from '#lib/api-error-text'
+import { IMAGE_TYPES, imageFileProblem } from '#lib/image-file'
 import { texts } from '../../texts'
 
 interface AvatarSectionProps {
@@ -74,10 +75,9 @@ export function AvatarSection({ profile, saveDescribedBy }: AvatarSectionProps) 
     const file = event.target.files?.[0]
     setError(undefined)
     setOutcome(undefined)
-    if (file?.size === 0) {
-      reject(labels.empty)
-    } else if (file && file.size > MAX_AVATAR_BYTES) {
-      reject(labels.tooHeavy)
+    const problem = file && imageFileProblem(file)
+    if (problem) {
+      reject(labels[problem])
     } else {
       setChosen(file)
     }
@@ -158,7 +158,7 @@ export function AvatarSection({ profile, saveDescribedBy }: AvatarSectionProps) 
             ref={input}
             id={inputId}
             type="file"
-            accept={AVATAR_TYPES.join(',')}
+            accept={IMAGE_TYPES.join(',')}
             aria-describedby={error ? `${hintId} ${errorId}` : hintId}
             className="h-auto py-2"
             onClick={(event) => saving && event.preventDefault()}
@@ -207,7 +207,9 @@ export function AvatarSection({ profile, saveDescribedBy }: AvatarSectionProps) 
           {saving ? labels.saving : chosen ? labels.ready : outcome}
         </p>
       </form>
-      <RemoveAvatarDialog
+      <RemoveImageDialog
+        labels={labels}
+        remove={removeAvatar}
         present={current.state.status !== 'none'}
         disabled={saving}
         onRemoved={() => {
