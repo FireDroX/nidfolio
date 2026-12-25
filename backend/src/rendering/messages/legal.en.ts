@@ -129,7 +129,7 @@ export const LEGAL_EN: LegalMessages = {
                 'the username, displayed name, headline, presentation, location and contact e-mail',
                 'availability: type of contract sought, date and length',
                 'links, background and skills',
-                'projects: name, page address, description, type, technologies, contributors, repository and demo addresses, creation and change dates',
+                'projects: name, page address, description, type, source (uploaded files or link), size of the files, technologies, contributors, repository and demo addresses, creation and change dates',
                 'settings: template, appearance, main language, displayed pages, published or featured projects and their order',
                 'the state of the portfolio (draft, published or suspended), creation and change dates, first publication date',
                 'the profile picture and the project files, images included',
@@ -162,7 +162,7 @@ export const LEGAL_EN: LegalMessages = {
                 'If your portfolio is suspended, the reason is stored with it until the suspension is lifted or the account is deleted.',
               ),
               text(
-                'Each suspension or lifting also writes a line in the server log: administrator identifier, portfolio identifier, date and reason. Deleting the account does not erase this line. It keeps a record of the decisions. The software sets no duration: it stays until the publisher erases the log.',
+                'Each suspension or lifting also writes a line in the server log: administrator identifier, portfolio identifier, date and reason. Deleting the account does not erase this line. This line serves to keep a record of the decisions. The software sets no duration: it stays until the publisher erases the log.',
               ),
             ],
           },
@@ -186,6 +186,12 @@ export const LEGAL_EN: LegalMessages = {
               ),
               text(
                 'The server that shows the portfolios and projects does not record the IP address or the browser of their visitors.',
+              ),
+              text(
+                'If the files of a deleted project cannot be erased, the server log keeps the public identifier of that project, to diagnose the failure. The software sets no duration: this line stays until the publisher erases the log.',
+              ),
+              text(
+                'The sharing images of your portfolio are kept in memory only, until others replace them or the server restarts.',
               ),
               ...(networkProvider
                 ? [
@@ -252,6 +258,7 @@ export const LEGAL_EN: LegalMessages = {
                 'the publisher',
                 `the host of the server: ${host}`,
                 'GitHub, for signing in only',
+                'the provider of the contact mailbox, for the e-mails you send to it',
                 ...(networkProvider
                   ? [`${networkProvider}, which relays the connections`]
                   : []),
@@ -270,7 +277,7 @@ export const LEGAL_EN: LegalMessages = {
                 'Delete: on the same page, choose “Supprimer mon compte” (Delete my account) and confirm with your username, or with your e-mail if you have no portfolio. The account, the portfolio and their data are erased from the database at once, the files right after.',
               ),
               text(
-                'If the storage does not answer at that moment, files may remain in it, but they are no longer reachable on the site. An automatic cleanup erases those more than 24 hours old, once the storage is recognised as the one of the service. Until then, these files stay until the publisher erases them. The same applies to the files of a project or a picture you delete or replace.',
+                'If the storage does not answer at that moment, files may remain in it, but they are no longer reachable on the site. An automatic cleanup erases those more than 24 hours old, once the storage is recognised as belonging to the service. Until then, these files stay until the publisher erases them. The same applies to the files of a project or a picture you delete or replace.',
               ),
             ],
           },
@@ -291,7 +298,7 @@ export const LEGAL_EN: LegalMessages = {
                   text: 'Performance of the service you ask for, described by the terms of use.',
                 },
                 {
-                  label: 'Security, logs and moderation',
+                  label: 'Security, logs, moderation and e-mails received',
                   text: 'Legitimate interest.',
                 },
               ),

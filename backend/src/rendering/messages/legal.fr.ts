@@ -128,7 +128,7 @@ export const LEGAL_FR: LegalMessages = {
                 'le pseudo, le nom affiché, l’accroche, la présentation, le lieu et l’e-mail de contact',
                 'la disponibilité : type de contrat recherché, date et durée',
                 'les liens, le parcours et les compétences',
-                'les projets : nom, adresse de la page, description, type, technologies, contributeurs, adresses du dépôt et de la démo, dates de création et de modification',
+                'les projets : nom, adresse de la page, description, type, origine (fichiers envoyés ou lien), taille des fichiers, technologies, contributeurs, adresses du dépôt et de la démo, dates de création et de modification',
                 'les réglages : modèle, apparence, langue principale, pages affichées, projets publiés ou mis en avant et leur ordre',
                 'l’état du portfolio (brouillon, publié ou suspendu), les dates de création et de modification, la date de première publication',
                 'la photo de profil et les fichiers des projets, images comprises',
@@ -161,7 +161,7 @@ export const LEGAL_FR: LegalMessages = {
                 'Si votre portfolio est suspendu, le motif est enregistré avec lui jusqu’à la levée de la suspension ou la suppression du compte.',
               ),
               text(
-                'Chaque suspension ou levée de suspension écrit aussi une ligne dans le journal du serveur : identifiant de l’administrateur, identifiant du portfolio, date et motif. La suppression du compte n’efface pas cette ligne. Elle garde une trace des décisions. Le logiciel ne fixe aucune durée : elle reste jusqu’à ce que l’éditeur efface le journal.',
+                'Chaque suspension ou levée de suspension écrit aussi une ligne dans le journal du serveur : identifiant de l’administrateur, identifiant du portfolio, date et motif. La suppression du compte n’efface pas cette ligne. Cette ligne sert à garder une trace des décisions. Le logiciel ne fixe aucune durée : elle reste jusqu’à ce que l’éditeur efface le journal.',
               ),
             ],
           },
@@ -188,6 +188,12 @@ export const LEGAL_FR: LegalMessages = {
               ),
               text(
                 'Le serveur qui affiche les portfolios et les projets n’enregistre ni l’adresse IP ni le navigateur de leurs visiteurs.',
+              ),
+              text(
+                'Si les fichiers d’un projet supprimé ne peuvent pas être effacés, le journal du serveur garde l’identifiant public de ce projet, pour diagnostiquer la panne. Le logiciel ne fixe aucune durée : cette ligne reste jusqu’à ce que l’éditeur efface le journal.',
+              ),
+              text(
+                'Les images de partage de votre portfolio sont gardées en mémoire seulement, jusqu’à ce que d’autres les remplacent ou que le serveur redémarre.',
               ),
               ...(networkProvider
                 ? [
@@ -254,6 +260,7 @@ export const LEGAL_FR: LegalMessages = {
                 'l’éditeur',
                 `l’hébergeur du serveur : ${host}`,
                 'GitHub, pour la connexion seulement',
+                'le fournisseur de la boîte du contact, pour les e-mails que vous y envoyez',
                 ...(networkProvider
                   ? [`${networkProvider}, qui relaie les connexions`]
                   : []),
@@ -293,7 +300,7 @@ export const LEGAL_FR: LegalMessages = {
                   text: 'L’exécution du service que vous demandez, décrit par les conditions d’utilisation.',
                 },
                 {
-                  label: 'Sécurité, journaux et modération',
+                  label: 'Sécurité, journaux, modération et e-mails reçus',
                   text: 'L’intérêt légitime.',
                 },
               ),

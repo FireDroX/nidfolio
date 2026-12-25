@@ -234,7 +234,7 @@ describe('legal pages', () => {
     ],
     [
       'en',
-      'once the storage is recognised as the one of the service. Until then, these files stay until the publisher erases them.',
+      'once the storage is recognised as belonging to the service. Until then, these files stay until the publisher erases them.',
       'E-mails sent to the contact are used to answer you and to handle reports.',
     ],
   ])(
@@ -243,6 +243,39 @@ describe('legal pages', () => {
       const { text } = await visit(`/privacy?lang=${locale}`);
       expect(text).toContain(cleanup);
       expect(text).toContain(emails);
+    },
+  );
+
+  it.each([
+    [
+      'fr',
+      [
+        'type, origine (fichiers envoyés ou lien), taille des fichiers, technologies',
+        'Cette ligne sert à garder une trace des décisions.',
+        'le journal du serveur garde l’identifiant public de ce projet',
+        'Les images de partage de votre portfolio sont gardées en mémoire seulement',
+        'le fournisseur de la boîte du contact',
+        'Sécurité, journaux, modération et e-mails reçus',
+      ],
+    ],
+    [
+      'en',
+      [
+        'type, source (uploaded files or link), size of the files, technologies',
+        'This line serves to keep a record of the decisions.',
+        'the server log keeps the public identifier of that project',
+        'The sharing images of your portfolio are kept in memory only',
+        'the provider of the contact mailbox',
+        'Security, logs, moderation and e-mails received',
+      ],
+    ],
+  ])(
+    'lists the data that is stored and who gets it in %s',
+    async (locale, facts) => {
+      const { text } = await visit(`/privacy?lang=${locale}`);
+      for (const fact of facts) {
+        expect(text).toContain(fact);
+      }
     },
   );
 
