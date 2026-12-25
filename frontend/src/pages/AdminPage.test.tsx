@@ -24,6 +24,7 @@ const ALL = 'GET /api/admin/reports?page=1'
 const RESOLVE = 'POST /api/admin/reports/1/resolve'
 const SUSPEND = 'PUT /api/admin/portfolios/7/suspension'
 const LIFT = 'DELETE /api/admin/portfolios/7/suspension'
+const REFRESH = 'POST /api/auth/refresh'
 
 const labels = texts.admin
 const admin: Reply = () => Response.json({ ...ACCOUNT, role: 'admin' })
@@ -78,6 +79,17 @@ const showTab = () =>
   })
 const count = (calls: string[], call: string) => calls.filter((entry) => entry === call).length
 const adminCalls = (calls: string[]) => calls.filter((call) => call.includes('/api/admin/'))
+
+function expireAccess(replies: Record<string, Reply>, renewed: Record<string, Reply>) {
+  replies[ME] = status(401)
+  for (const call of Object.keys(renewed)) {
+    replies[call] = status(404)
+  }
+  replies[REFRESH] = () => {
+    Object.assign(replies, { [ME]: admin }, renewed)
+    return new Response(null, { status: 204 })
+  }
+}
 
 const navigation = () => screen.getByRole('navigation', { name: texts.layout.navigation })
 const adminLink = () => within(navigation()).queryByRole('link', { name: labels.title })
@@ -184,14 +196,18 @@ describe('AdminPage', () => {
       ).toEqual([texts.layout.onboarding, texts.layout.account, labels.title])
     })
 
-    it('goes back to the dashboard when the list answers that it does not exist', async () => {
-      const { calls } = stubApi({ [ME]: admin, [LIST]: status(404) })
+    it('goes back to the dashboard when the role is withdrawn before the list answers', async () => {
+      const { replies } = stubApi({ [ME]: admin })
+      replies[LIST] = () => {
+        replies[ME] = account
+        return new Response(null, { status: 404 })
+      }
       const { address } = renderApp('/admin')
 
       await screen.findByRole('heading', { name: texts.home.heading })
 
       expect(address()).toBe('/')
-      expect(count(calls, ME)).toBeGreaterThan(1)
+      expect(adminLink()).not.toBeInTheDocument()
     })
 
     it('goes back to the dashboard once the role is withdrawn', async () => {
@@ -552,13 +568,14 @@ describe('AdminPage', () => {
     })
 
     it('says that the report is gone once the list has answered', async () => {
-      const { replies } = await openDetail({ [RESOLVE]: status(404) })
+      const { calls, replies } = await openDetail({ [RESOLVE]: status(404) })
       replies[LIST] = listOf([])
 
       await userEvent.click(button(labels.markActioned))
 
       await expectNotice(labels.reportGone)
       expect(screen.getByText(labels.emptyOpen)).toBeInTheDocument()
+      expect(count(calls, RESOLVE)).toBe(2)
     })
 
     it('says that the list could not be checked after a missing report', async () => {
@@ -571,14 +588,16 @@ describe('AdminPage', () => {
       expect(item()).toBeInTheDocument()
     })
 
-    it('goes back to the dashboard when the list is gone as well', async () => {
-      const { replies, address } = await openDetail({ [RESOLVE]: status(404) })
+    it('goes back to the dashboard without sending again once the role is withdrawn', async () => {
+      const { calls, replies, address } = await openDetail({ [RESOLVE]: status(404) })
+      replies[ME] = account
       replies[LIST] = status(404)
 
       await userEvent.click(button(labels.markActioned))
 
       await screen.findByRole('heading', { name: texts.home.heading })
       expect(address()).toBe('/')
+      expect(count(calls, RESOLVE)).toBe(1)
     })
   })
 
@@ -694,13 +713,14 @@ describe('AdminPage', () => {
     })
 
     it('says that the portfolio is gone once the list has answered', async () => {
-      const { replies } = await openSuspension({ [SUSPEND]: status(404) })
+      const { calls, replies } = await openSuspension({ [SUSPEND]: status(404) })
       replies[LIST] = listOf([])
 
       await suspendWith('Hameçonnage')
 
       await expectNotice(labels.portfolioGone)
       expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+      expect(count(calls, SUSPEND)).toBe(2)
     })
 
     it('clears the message when another action starts', async () => {
@@ -760,6 +780,130 @@ describe('AdminPage', () => {
 
       await expectNotice(labels.lift.done('grace'))
       expect(count(calls, LIFT)).toBe(2)
+    })
+  })
+
+  describe('expired access', () => {
+    it.each([
+      ['the filter', DISMISSED, '/admin?status=dismissed'],
+      ['the page', PAGE_2, '/admin?page=2'],
+    ])('renews it and loads the list after a change of %s', async (_, call, expected) => {
+      const { calls, replies, address } = await open({
+        [LIST]: listOf([report()], { total: 21 }),
+      })
+      expireAccess(replies, {
+        [call]: listOf([report({ id: 2, reason: 'malware' })], { total: 21, page: 2 }),
+      })
+
+      if (call === PAGE_2) {
+        await userEvent.click(screen.getByRole('button', { name: labels.next }))
+      } else {
+        await userEvent.selectOptions(filter(), 'dismissed')
+      }
+
+      await screen.findByRole('listitem', { name: `${labels.reasons.malware} · @grace` })
+      expect(address()).toBe(expected)
+      expect(count(calls, call)).toBe(2)
+      expect(count(calls, REFRESH)).toBe(1)
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+
+    it('renews it and classifies the report', async () => {
+      const { calls, bodies, replies, address } = await openDetail()
+      expireAccess(replies, { [RESOLVE]: resolved(), [LIST]: listOf([]) })
+
+      await userEvent.click(button(labels.markActioned))
+
+      await screen.findByText(labels.emptyOpen)
+      await expectNotice(labels.classified.actioned)
+      expect(address()).toBe('/admin')
+      expect(count(calls, RESOLVE)).toBe(2)
+      expect(bodies).toEqual([{ outcome: 'actioned' }, { outcome: 'actioned' }])
+    })
+
+    it('renews it and suspends once with the typed reason', async () => {
+      const { calls, bodies, replies } = await openSuspension()
+      const suspended = vi.fn(suspension('suspended'))
+      expireAccess(replies, {
+        [SUSPEND]: suspended,
+        [LIST]: listOf([report({ portfolio: portfolioIn('suspended') })]),
+      })
+
+      await suspendWith('Hameçonnage')
+
+      await expectNotice(`${labels.suspend.done('grace')} ${labels.suspend.stillOpen}`)
+      expect(suspended).toHaveBeenCalledOnce()
+      expect(count(calls, SUSPEND)).toBe(2)
+      expect(bodies).toEqual([{ reason: 'Hameçonnage' }, { reason: 'Hameçonnage' }])
+    })
+
+    it('renews it and lifts the suspension', async () => {
+      const { calls, replies } = await openDetail({
+        [LIST]: listOf([report({ portfolio: portfolioIn('suspended') })]),
+      })
+      await userEvent.click(button(labels.lift.open))
+      expireAccess(replies, { [LIFT]: suspension('draft'), [LIST]: listOf([report()]) })
+
+      await userEvent.click(inDialog().getByRole('button', { name: labels.lift.confirm }))
+
+      await expectNotice(labels.lift.done('grace'))
+      expect(count(calls, LIFT)).toBe(2)
+    })
+
+    it('leads to the sign-in and back to the page once the session is over', async () => {
+      const { calls, replies, address } = await openSuspension()
+      replies[SUSPEND] = status(404)
+      replies[ME] = status(401)
+      replies[REFRESH] = status(401)
+
+      await suspendWith('Hameçonnage')
+
+      await screen.findByText(texts.login.expired)
+      expect(address()).toBe('/login?redirect=%2Fadmin')
+      expect(count(calls, SUSPEND)).toBe(1)
+    })
+
+    it('keeps the reason when the account cannot be checked', async () => {
+      const { calls, replies, address } = await openSuspension({ [SUSPEND]: status(404) })
+      replies[ME] = offline
+
+      await suspendWith('Hameçonnage')
+
+      expect(inDialog().getByRole('alert')).toHaveTextContent(
+        `${texts.apiErrors.network} ${labels.retrySafe}`,
+      )
+      expect(reasonField()).toHaveValue('Hameçonnage')
+      expect(address()).toBe('/admin')
+      expect(count(calls, SUSPEND)).toBe(1)
+
+      replies[ME] = admin
+      replies[SUSPEND] = suspension('suspended')
+      await userEvent.click(inDialog().getByRole('button', { name: labels.suspend.confirm }))
+
+      await expectNotice(`${labels.suspend.done('grace')} ${labels.suspend.stillOpen}`)
+    })
+
+    it.each([
+      ['the account cannot be reached', offline, texts.apiErrors.network, 1],
+      ['the account check fails', status(500), texts.apiErrors.server, 1],
+      ['an administrator still gets a 404', admin, texts.apiErrors.notFound, 2],
+    ])('offers to load the list again when %s', async (_, me, message, sent) => {
+      const { calls, replies, address } = await open()
+      replies[ME] = me
+      replies[DISMISSED] = status(404)
+
+      await userEvent.selectOptions(filter(), 'dismissed')
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(message)
+      await settle()
+      expect(count(calls, DISMISSED)).toBe(sent)
+      expect(address()).toBe('/admin?status=dismissed')
+
+      replies[ME] = admin
+      replies[DISMISSED] = listOf([])
+      await userEvent.click(screen.getByRole('button', { name: texts.common.retry }))
+
+      expect(await screen.findByText(labels.empty)).toBeInTheDocument()
     })
   })
 

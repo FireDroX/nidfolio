@@ -1,4 +1,5 @@
-import { apiRequest } from './client'
+import { getAccount } from './auth'
+import { ApiError, apiRequest, asApiError, type RequestOptions } from './client'
 import type { Portfolio } from './portfolio'
 
 export type ReportReason = 'phishing' | 'malware' | 'impersonation' | 'illegal' | 'other'
@@ -37,6 +38,27 @@ export interface Suspension {
   suspensionReason: string | null
 }
 
+export class AdminRoleLostError extends ApiError {
+  constructor() {
+    super('notFound', 404)
+  }
+}
+
+async function adminRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  try {
+    return await apiRequest<T>(path, options)
+  } catch (error) {
+    if (asApiError(error).kind !== 'notFound') {
+      throw error
+    }
+    const { role } = await getAccount(options.signal)
+    if (role !== 'admin') {
+      throw new AdminRoleLostError()
+    }
+    return apiRequest<T>(path, options)
+  }
+}
+
 const suspensionPath = (portfolioId: number) => `/api/admin/portfolios/${portfolioId}/suspension`
 
 export function getReports(
@@ -45,20 +67,20 @@ export function getReports(
 ): Promise<ReportPage> {
   const query = new URLSearchParams(status ? { status } : undefined)
   query.set('page', String(page))
-  return apiRequest<ReportPage>(`/api/admin/reports?${query}`, { signal })
+  return adminRequest<ReportPage>(`/api/admin/reports?${query}`, { signal })
 }
 
 export function resolveReport(id: number, outcome: ReportOutcome): Promise<Report> {
-  return apiRequest<Report>(`/api/admin/reports/${id}/resolve`, {
+  return adminRequest<Report>(`/api/admin/reports/${id}/resolve`, {
     method: 'POST',
     body: { outcome },
   })
 }
 
 export function suspendPortfolio(portfolioId: number, reason: string): Promise<Suspension> {
-  return apiRequest<Suspension>(suspensionPath(portfolioId), { method: 'PUT', body: { reason } })
+  return adminRequest<Suspension>(suspensionPath(portfolioId), { method: 'PUT', body: { reason } })
 }
 
 export function liftSuspension(portfolioId: number): Promise<Suspension> {
-  return apiRequest<Suspension>(suspensionPath(portfolioId), { method: 'DELETE' })
+  return adminRequest<Suspension>(suspensionPath(portfolioId), { method: 'DELETE' })
 }

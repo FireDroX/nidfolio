@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { getReports, type Report, type ReportPage, type ReportStatus } from '#api/admin'
+import {
+  AdminRoleLostError,
+  getReports,
+  type Report,
+  type ReportPage,
+  type ReportStatus,
+} from '#api/admin'
 import { asApiError, type ApiError } from '#api/client'
 
 interface Result {
@@ -30,7 +36,7 @@ export function useReports(status: ReportStatus | undefined, page: number) {
         return
       }
       const failure = asApiError(error)
-      if (failure.kind === 'notFound') {
+      if (failure instanceof AdminRoleLostError) {
         setWithdrawn(true)
       }
       setResult((previous) =>
