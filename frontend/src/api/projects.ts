@@ -1,4 +1,4 @@
-import { apiRequest, apiUpload, asApiError, type UploadOptions } from './client'
+import { apiBlob, apiRequest, apiUpload, asApiError, type UploadOptions } from './client'
 import type { Locale } from './profile'
 
 export const PROJECT_TYPES = ['game', 'webapp', 'tool'] as const
@@ -28,6 +28,7 @@ export interface Project {
   demoUrl: string | null
   url: string
   playable: boolean
+  imageVersion: string | null
   published: boolean
   featured: boolean
 }
@@ -188,6 +189,20 @@ export async function updateProject(id: string, patch: ProjectPatch): Promise<Pr
 
 export function removeProject(id: string): Promise<void> {
   return apiRequest<void>(`${PATH}/${id}`, { method: 'DELETE' })
+}
+
+export function getProjectImage(id: string, signal: AbortSignal): Promise<Blob> {
+  return apiBlob(`${PATH}/${id}/image`, { signal })
+}
+
+export function saveProjectImage(id: string, file: File): Promise<{ imageVersion: string }> {
+  const body = new FormData()
+  body.append('file', file)
+  return apiRequest<{ imageVersion: string }>(`${PATH}/${id}/image`, { method: 'PUT', body })
+}
+
+export function removeProjectImage(id: string): Promise<void> {
+  return apiRequest<void>(`${PATH}/${id}/image`, { method: 'DELETE' })
 }
 
 export async function reorderProjects(ids: string[]): Promise<Project[]> {

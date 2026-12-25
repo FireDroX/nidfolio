@@ -38,6 +38,7 @@ export interface ProjectDraft {
   files: FileSource
   file: File | null
   repository: RepositoryChoice | null
+  image: File | null
 }
 
 const BLANK: ProjectDraft = {
@@ -52,6 +53,7 @@ const BLANK: ProjectDraft = {
   files: 'none',
   file: null,
   repository: null,
+  image: null,
 }
 
 export function toDraft(project?: Project): ProjectDraft {
@@ -71,6 +73,7 @@ export function toDraft(project?: Project): ProjectDraft {
     files: 'none',
     file: null,
     repository: null,
+    image: null,
   }
 }
 
@@ -136,6 +139,7 @@ export function chosenSource(
 export const isSame = (draft: ProjectDraft, saved: ProjectDraft) =>
   draft.file === saved.file &&
   draft.repository === saved.repository &&
+  draft.image === saved.image &&
   Object.keys(toPatch(draft, saved)).length === 0
 
 export const requiredAddresses = (source: Project['source'] | undefined, files: FileSource) => ({

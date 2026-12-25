@@ -14,6 +14,7 @@ export class ProjectResponseDto {
   demoUrl: string | null;
   url: string;
   playable: boolean;
+  imageVersion: string | null;
   published: boolean;
   featured: boolean;
   createdAt: Date;

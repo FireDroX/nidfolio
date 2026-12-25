@@ -24,6 +24,7 @@ describe('OwnedProjectsService', () => {
     update: vi.fn(),
     reorder: vi.fn(),
     delete: vi.fn(),
+    updateImage: vi.fn(),
     findPlan: vi.fn(),
     createWithBundle: vi.fn(),
     replaceBundle: vi.fn(),
