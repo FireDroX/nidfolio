@@ -11,6 +11,7 @@ import { SymbolicLinkException } from '../common/exceptions/archives/symbolic-li
 import { UnsafePathException } from '../common/exceptions/archives/unsafe-path.exception.js';
 import { isSafeSegment } from '../common/safe-segment.js';
 import { ALLOWED_EXTENSIONS } from './allowed-extensions.js';
+import type { RepositoryFolder } from './repository-folder.js';
 
 const MAX_FOLDER_DEPTH = 32;
 const MAX_NORMALIZATION_SHRINK = 3;
@@ -31,8 +32,7 @@ function decodeName(entry: Entry): string {
   }
 }
 
-function readName(entry: Entry, maxBytes: number): string {
-  const decoded = decodeName(entry);
+function readName(decoded: string, maxBytes: number): string {
   if (Buffer.byteLength(decoded) > maxBytes * MAX_NORMALIZATION_SHRINK) {
     throw new PathTooLongException(decoded);
   }
@@ -72,11 +72,22 @@ export class ArchivePaths {
   private readonly folders = new Map<string, string>();
   private readonly folderEntries = new Set<string>();
 
-  constructor(private readonly maxBytes: number) {}
+  constructor(
+    private readonly maxBytes: number,
+    private readonly folder?: RepositoryFolder,
+  ) {}
 
-  accept(entry: Entry): string | null {
-    const name = readName(entry, this.maxBytes);
+  relativeName(entry: Entry): string | null {
+    const decoded = decodeName(entry);
+    return this.folder ? this.folder.within(decoded.normalize('NFC')) : decoded;
+  }
+
+  accept(entry: Entry, relativeName = decodeName(entry)): string | null {
+    const name = readName(relativeName, this.maxBytes);
     const segments = readSegments(name);
+    if (this.folder && !segments.every(isSafeSegment)) {
+      return null;
+    }
     assertRegular(entry, name);
     if (entry.isEncrypted()) {
       throw new EncryptedFileException(name);
@@ -99,10 +110,14 @@ export class ArchivePaths {
     }
     this.addFile(path, folded);
     const extension = posix.extname(path).slice(1).toLowerCase();
-    if (!ALLOWED_EXTENSIONS.has(extension)) {
+    if (ALLOWED_EXTENSIONS.has(extension)) {
+      return path;
+    }
+    if (!this.folder) {
       throw new ForbiddenFileTypeException(path);
     }
-    return path;
+    this.folder.ignore(path);
+    return null;
   }
 
   private addAncestors(path: string, folded: string): void {

@@ -10,6 +10,7 @@ import {
   updateProject,
   type BundleHandlers,
   type BundleProjectInput,
+  type BundleSource,
   type ProjectQuota,
 } from '#api/projects'
 import {
@@ -90,18 +91,19 @@ export function useProjectBundles() {
 
   const create = async (
     input: BundleProjectInput,
-    file: File,
+    source: BundleSource,
     handlers: Required<BundleHandlers>,
     uncertainty: Uncertainty,
   ) => {
     try {
-      const { project, ...outcome } = await createWithBundle(input, file, handlers, uncertainty)
+      const { project, ...outcome } = await createWithBundle(input, source, handlers, uncertainty)
       await collection.adopt(project)
       setOutcome(project.id, outcome)
       return project
     } catch (error) {
-      const { status, code, field } = asApiError(error)
-      if (status === 409 && code === undefined && field === undefined) {
+      const { status, code, field, reason } = asApiError(error)
+      const unlinked = reason === 'No GitHub account linked'
+      if (status === 409 && code === undefined && field === undefined && !unlinked) {
         await collection.refresh()
         throw new LimitReachedError()
       }
@@ -128,12 +130,12 @@ export function useProjectBundles() {
     throw new UnconfirmedReplacementError()
   }
 
-  const replace = async (id: string, file: File, handlers: Required<BundleHandlers>) => {
+  const replace = async (id: string, source: BundleSource, handlers: Required<BundleHandlers>) => {
     setOutcome(id)
     const wasPlayable = collection.items.some((item) => item.id === id && item.playable)
     let sent = false
     try {
-      const { project, warnings } = await replaceProjectBundle(id, file, {
+      const { project, warnings, ignored } = await replaceProjectBundle(id, source, {
         ...handlers,
         onSent: () => {
           sent = true
@@ -141,7 +143,7 @@ export function useProjectBundles() {
         },
       })
       await collection.merge(id, { playable: project.playable, source: project.source })
-      setOutcome(id, { warnings })
+      setOutcome(id, { warnings, ignored })
     } catch (error) {
       const aborted = isAbortError(error)
       if (sent && (aborted || isInterrupted(asApiError(error)))) {
@@ -151,7 +153,8 @@ export function useProjectBundles() {
       if (aborted && !wasPlayable && unconfirmed.current.has(id)) {
         throw new UnconfirmedReplacementError()
       }
-      if (!aborted && asApiError(error).status === 404) {
+      const { status, reason } = asApiError(error)
+      if (!aborted && status === 404 && reason !== 'Repository not found') {
         await collection.gone(id)
       }
       throw error

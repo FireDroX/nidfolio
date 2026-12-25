@@ -30,6 +30,7 @@ describe('GithubImportsService', () => {
   const github = {
     listPublicRepositories: vi.fn(),
     findPublicRepository: vi.fn(),
+    downloadArchive: vi.fn(),
   };
   const users = { findOauthAccounts: vi.fn() };
   const projects = { findAll: vi.fn(), createFromGithub: vi.fn() };
@@ -78,6 +79,21 @@ describe('GithubImportsService', () => {
     }
     expect(github.listPublicRepositories).not.toHaveBeenCalled();
     expect(github.findPublicRepository).not.toHaveBeenCalled();
+  });
+
+  it('passes on that the client gave the download up', async () => {
+    const client = new AbortController();
+    github.downloadArchive.mockImplementation(
+      (_account, _id, _target, _maxBytes, signal: AbortSignal) => {
+        expect(signal.aborted).toBe(false);
+        client.abort('left');
+        expect(signal.reason).toBe('left');
+        return Promise.resolve(repository(11));
+      },
+    );
+    await expect(
+      service.downloadRepository(1, 11, 'a.zip', 100, client.signal),
+    ).resolves.toBe('https://github.com/ada/repo-11');
   });
 
   it('marks what is imported at every request, from the same list', async () => {

@@ -291,13 +291,13 @@ export const texts = {
       `${quota}. Limite de votre offre atteinte, projets masqués compris : supprimez un projet pour en ajouter un autre.`,
     empty: 'Aucun projet pour le moment.',
     example:
-      'Vous pouvez ajouter un projet déjà en ligne, avec son nom et l’adresse https de sa démo, ou envoyer son ZIP pour le rendre jouable ici.',
+      'Vous pouvez ajouter un projet déjà en ligne, avec son nom et l’adresse https de sa démo, ou le rendre jouable ici à partir d’un dossier d’un dépôt GitHub ou d’un ZIP.',
     newHeading: 'Nouveau projet',
     editHeading: (name: string) => `Modifier : ${name}`,
     limitReached:
       'La limite de projets de votre offre est atteinte : celui-ci n’a pas été ajouté. Votre saisie reste dans le formulaire.',
     required: 'Obligatoire.',
-    requiredWithoutZip: 'Obligatoire sans ZIP.',
+    requiredWithoutFile: 'Obligatoire sans fichier.',
     name: 'Nom',
     nameRequired: 'Saisissez le nom du projet.',
     address: 'Adresse de la page',
@@ -339,7 +339,41 @@ export const texts = {
     storageStale: 'L’espace utilisé n’a pas pu être mis à jour.',
     bundle: {
       field: 'Fichier ZIP',
-      optionalField: 'Fichier ZIP (facultatif)',
+      source: {
+        legend: 'Fichiers du projet',
+        none: 'Aucun fichier, seulement un lien',
+        repository: 'Un dossier d’un dépôt GitHub',
+        zip: 'Un fichier ZIP',
+      },
+      missingFile: 'Choisissez un fichier ZIP.',
+      folder: {
+        repository: 'Dépôt GitHub',
+        choose: 'Choisissez un dépôt',
+        folder: 'Dossier à publier',
+        root: 'Racine du dépôt',
+        hint: 'Seuls les dossiers qui contiennent un index.html sont proposés.',
+        truncated: 'La liste des dossiers est incomplète.',
+        loading: 'Chargement de vos dépôts…',
+        searching: 'Recherche des dossiers…',
+        empty:
+          'Aucun dépôt public sur votre compte GitHub. Vous pouvez envoyer un fichier ZIP à la place.',
+        none: 'Aucun dossier de ce dépôt ne contient d’index.html. Un site construit par GitHub Actions sans être enregistré dans le dépôt n’y est pas. Vous pouvez envoyer un fichier ZIP à la place.',
+        orZip: 'Vous pouvez aussi envoyer un fichier ZIP.',
+        missing: 'Choisissez un dépôt et un dossier.',
+        send: 'Publier le dossier',
+      },
+      folderRefusals: {
+        archive_too_large: () =>
+          'Le dépôt entier dépasse la taille permise par votre offre : il est téléchargé en totalité, même pour un seul dossier.',
+        extracted_too_large: () =>
+          'Les fichiers du dossier dépassent la taille permise par votre offre. Retirez ou allégez les plus lourds.',
+        too_many_files: () => 'Le dossier contient trop de fichiers : 2 000 au plus.',
+        missing_index: () => 'Il manque index.html dans le dossier choisi.',
+        invalid_archive: () => 'Le dépôt n’a pas pu être lu. Réessayez.',
+      },
+      folderFile: (file: string) =>
+        `Un fichier du dossier n’est pas accepté : « ${file} ». Corrigez-le dans le dépôt, puis réessayez.`,
+      ignored: 'Ces fichiers n’ont pas été mis en ligne, leur type n’est pas accepté :',
       hint: (max: string) =>
         `Un seul fichier ZIP, de ${max} au plus, avec index.html à la racine. Vous pouvez aussi le déposer ici.`,
       chosen: (name: string, size: string) => `Fichier choisi : ${name} (${size}).`,
@@ -348,7 +382,7 @@ export const texts = {
       empty: 'Ce fichier est vide. Choisissez une archive ZIP.',
       tooHeavy: (max: string) =>
         `Ce ZIP dépasse ${max}. Retirez ou allégez des fichiers, puis recréez-le.`,
-      open: 'Envoyer un ZIP',
+      open: 'Rendre jouable',
       replace: 'Remplacer les fichiers',
       currentStays: 'La version actuelle reste en ligne jusqu’à ce que la nouvelle soit prête.',
       stillOnline: 'La version actuelle reste en ligne.',
@@ -362,11 +396,11 @@ export const texts = {
       cancelled: 'Envoi annulé. Rien n’a été mis en ligne.',
       cancelledReplace: 'Envoi annulé. La version actuelle reste en ligne.',
       cancelledTooLate:
-        'L’annulation est arrivée trop tard : les nouveaux fichiers sont en place. Renvoyez le ZIP pour voir les ressources externes qu’il utilise.',
+        'L’annulation est arrivée trop tard : les nouveaux fichiers sont en place. Renvoyez les fichiers pour voir les ressources externes qu’il utilise.',
       unconfirmed:
-        'L’envoi a été interrompu pendant la vérification : la nouvelle version est peut-être déjà en ligne. Pour le vérifier, essayez le projet dans l’aperçu ou sur sa page. Vous pouvez renvoyer le fichier sans risque.',
+        'L’envoi a été interrompu pendant la vérification : la nouvelle version est peut-être déjà en ligne. Pour le vérifier, essayez le projet dans l’aperçu ou sur sa page. Vous pouvez recommencer sans risque.',
       unconfirmedNoPage:
-        'L’envoi a été interrompu pendant la vérification : la nouvelle version est peut-être déjà enregistrée. Vous pouvez renvoyer le fichier sans risque.',
+        'L’envoi a été interrompu pendant la vérification : la nouvelle version est peut-être déjà enregistrée. Vous pouvez recommencer sans risque.',
       unreadable:
         'Ce fichier a changé, a été déplacé ou ne peut plus être lu depuis que vous l’avez choisi. Choisissez-le de nouveau avant de l’envoyer.',
       cancelUnconfirmed:
@@ -374,15 +408,15 @@ export const texts = {
       cancelFailed:
         'L’envoi n’a pas pu être annulé : le projet a quand même été créé. Vous pouvez le supprimer.',
       connectionLost:
-        'La connexion a été coupée à la fin de l’envoi, mais le projet est en ligne. Renvoyez le ZIP pour voir les ressources externes qu’il utilise.',
+        'La connexion a été coupée à la fin de l’envoi, mais le projet est en ligne. Renvoyez les fichiers pour voir les ressources externes qu’il utilise.',
       connectionLostNoPage:
-        'La connexion a été coupée à la fin de l’envoi, mais les fichiers sont en place. Renvoyez le ZIP pour voir les ressources externes qu’il utilise.',
+        'La connexion a été coupée à la fin de l’envoi, mais les fichiers sont en place. Renvoyez les fichiers pour voir les ressources externes qu’il utilise.',
       done: 'Les fichiers sont en place.',
       doneTryIt: 'Les fichiers sont en place. Vous pouvez essayer le projet juste en dessous.',
       warnings: {
         title: 'L’envoi a réussi, mais ces ressources externes seront bloquées :',
         item: (file: string, url: string) => `${file} : ${url}`,
-        fix: 'Ajoutez ces fichiers dans le ZIP, appelez-les par leur chemin relatif, puis renvoyez-le.',
+        fix: 'Ajoutez ces fichiers au projet, appelez-les par leur chemin relatif, puis envoyez-le de nouveau.',
       },
       help: {
         summary: 'Préparer le ZIP d’un projet compilé',
@@ -449,6 +483,47 @@ export const texts = {
       blocked:
         'Votre navigateur a bloqué le nouvel onglet. Autorisez les fenêtres pour ce site, puis réessayez.',
       failed: (reason: string) => `L’aperçu n’a pas pu s’ouvrir. ${reason}`,
+    },
+  },
+  githubImport: {
+    title: 'Importer depuis GitHub',
+    intro:
+      'Choisissez les dépôts publics de votre compte GitHub à ajouter à vos projets. Chaque projet importé est publié : vous pourrez ensuite le modifier ou le masquer.',
+    back: 'Retour aux projets',
+    loading: 'Chargement de vos dépôts…',
+    empty:
+      'Aucun dépôt public à importer. Seuls les dépôts publics dont votre compte GitHub lié est propriétaire sont listés : ni les dépôts privés, ni ceux d’une organisation.',
+    addByHand: 'Ajouter un projet à la main',
+    search: 'Rechercher par nom',
+    noMatch: 'Aucun dépôt ne correspond à cette recherche.',
+    list: 'Dépôts à importer',
+    imported: 'Déjà importé',
+    updated: (date: string) => `Mis à jour le ${date}`,
+    truncated: 'Seuls les 500 dépôts mis à jour le plus récemment sont affichés.',
+    quota: (remaining: number, max: number) =>
+      `Il vous reste ${remaining} ${remaining > 1 ? 'places' : 'place'} sur les ${max} de votre offre, projets masqués compris.`,
+    full: 'Limite de votre offre atteinte, projets masqués compris : supprimez un projet pour en importer un.',
+    perImport: (max: number) => `${max} dépôts au plus par import.`,
+    selected: (count: number, cap: number) =>
+      `${count} ${count > 1 ? 'dépôts sélectionnés' : 'dépôt sélectionné'} sur ${cap}${cap > 0 && count >= cap ? ' : maximum atteint' : ''}.`,
+    submit: 'Importer la sélection',
+    importing: 'Import en cours…',
+    interrupted: 'L’import n’est pas terminé. Les dépôts à réessayer restent sélectionnés.',
+    nothingImported: 'Aucun projet n’a été importé.',
+    uncertain:
+      'Certains dépôts sont peut-être déjà importés. Réessayer est sans risque : un dépôt n’est jamais importé deux fois.',
+    result: 'Résultat de l’import',
+    statuses: { imported: 'importé', present: 'déjà présent', refused: 'refusé' },
+    refused: 'Ce dépôt n’a pas pu être importé.',
+    reasons: {
+      'Repository not found':
+        'Dépôt introuvable : privé, supprimé, bloqué ou appartenant à un autre compte.',
+      'Project limit reached': 'La limite de projets de votre offre est atteinte.',
+      'No GitHub account linked': 'Aucun compte GitHub n’est lié à votre compte.',
+      'GitHub rate limit reached, try again later':
+        'La limite de requêtes de GitHub est atteinte. Réessayez plus tard.',
+      'GitHub took too long to answer': 'GitHub a mis trop de temps à répondre.',
+      'GitHub is unavailable': 'GitHub est indisponible pour le moment.',
     },
   },
   appearance: {

@@ -3,6 +3,7 @@ import { RequireSession } from '#components/RequireSession'
 import { AccountPage } from '#pages/AccountPage'
 import { AppearancePage } from '#pages/AppearancePage'
 import { CrashPage } from '#pages/CrashPage'
+import { GithubImportPage } from '#pages/GithubImportPage'
 import { HomePage } from '#pages/HomePage'
 import { LoginPage } from '#pages/LoginPage'
 import { NotFoundPage } from '#pages/NotFoundPage'
@@ -25,6 +26,7 @@ export const routes: RouteObject[] = [
           { path: '/path', element: <PathPage /> },
           { path: '/skills', element: <SkillsPage /> },
           { path: '/projects', element: <ProjectsPage /> },
+          { path: '/projects/import', element: <GithubImportPage /> },
           { path: '/appearance', element: <AppearancePage /> },
           { path: '/account', element: <AccountPage /> },
           { path: '/onboarding', element: <OnboardingPage /> },

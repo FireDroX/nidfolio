@@ -7,6 +7,7 @@ import {
 import type { Request } from 'express';
 import { ACCOUNT_DELETION_RATE_LIMIT } from '../decorators/account-deletion-rate-limit.decorator.js';
 import { AVATAR_UPLOAD_RATE_LIMIT } from '../decorators/avatar-upload-rate-limit.decorator.js';
+import { GITHUB_FOLDERS_RATE_LIMIT } from '../decorators/github-folders-rate-limit.decorator.js';
 import { GITHUB_IMPORT_RATE_LIMIT } from '../decorators/github-import-rate-limit.decorator.js';
 import { PROJECT_UPLOAD_RATE_LIMIT } from '../decorators/project-upload-rate-limit.decorator.js';
 import { SIGN_IN_RATE_LIMIT } from '../decorators/sign-in-rate-limit.decorator.js';
@@ -24,6 +25,7 @@ export const RATE_LIMITS: ThrottlerModuleOptions = {
     { name: PROJECT_UPLOAD_RATE_LIMIT, ttl: 60_000, limit: 10 },
     { name: AVATAR_UPLOAD_RATE_LIMIT, ttl: 60_000, limit: 10 },
     { name: GITHUB_IMPORT_RATE_LIMIT, ttl: 60_000, limit: 10 },
+    { name: GITHUB_FOLDERS_RATE_LIMIT, ttl: 60_000, limit: 30 },
     { name: VIEW_RATE_LIMIT, ttl: 60_000, limit: 60 },
   ],
 };

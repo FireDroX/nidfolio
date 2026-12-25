@@ -76,10 +76,14 @@ async function sendOn(page: Page, name = 'Orbite', action = bundle.open) {
   await page.user.click(sendButton(panel(name, action)))
 }
 
+const chooseZip = (user: Page['user']) =>
+  user.click(newForm().getByRole('radio', { name: bundle.source.zip }))
+
 async function startCreation(page: Page, file = zipFile()) {
   await page.user.click(screen.getByRole('button', { name: labels.add }))
+  await chooseZip(page.user)
   await page.user.type(newForm().getByLabelText(labels.name), 'Delta')
-  await choose(page.user, fileInput(newForm(), bundle.optionalField), file)
+  await choose(page.user, fileInput(newForm(), bundle.field), file)
   await page.user.click(newForm().getByRole('button', { name: collection.create }))
   await waitFor(() => expect(page.uploads).toHaveLength(1))
 }
@@ -109,6 +113,8 @@ describe('choosing a ZIP', () => {
     openButton().focus()
     await user.keyboard('{Enter}')
     expect(openButton()).toHaveAttribute('aria-expanded', 'true')
+    await user.tab()
+    expect(panel().getByRole('radio', { name: bundle.source.zip })).toHaveFocus()
     await user.tab()
     expect(fileInput(panel())).toHaveFocus()
     await choose(user, fileInput(panel()))
@@ -639,10 +645,11 @@ describe('creating a project from a ZIP', () => {
     const page = await open()
     await page.user.click(screen.getByRole('button', { name: labels.add }))
     const demo = () => newForm().getByLabelText(labels.demo)
-    expect(demo()).toHaveAccessibleDescription(expect.stringContaining(labels.requiredWithoutZip))
-    await choose(page.user, fileInput(newForm(), bundle.optionalField))
+    expect(demo()).toHaveAccessibleDescription(expect.stringContaining(labels.requiredWithoutFile))
+    await chooseZip(page.user)
+    await choose(page.user, fileInput(newForm(), bundle.field))
     expect(demo()).not.toHaveAccessibleDescription(
-      expect.stringContaining(labels.requiredWithoutZip),
+      expect.stringContaining(labels.requiredWithoutFile),
     )
 
     await page.user.type(newForm().getByLabelText(labels.name), 'Delta')
@@ -673,7 +680,8 @@ describe('creating a project from a ZIP', () => {
   it('counts a chosen file as unsaved', async () => {
     const page = await open()
     await page.user.click(screen.getByRole('button', { name: labels.add }))
-    await choose(page.user, fileInput(newForm(), bundle.optionalField))
+    await chooseZip(page.user)
+    await choose(page.user, fileInput(newForm(), bundle.field))
 
     await page.user.click(screen.getByRole('link', { name: texts.layout.home }))
 
@@ -689,7 +697,7 @@ describe('creating a project from a ZIP', () => {
 
     await page.uploads[0].respond(code, { error: 'no', field: 'file', code: reason })
 
-    const input = fileInput(newForm(), bundle.optionalField)
+    const input = fileInput(newForm(), bundle.field)
     await waitFor(() => expect(input).toHaveAttribute('aria-invalid', 'true'))
     expect(input).toHaveAccessibleDescription(expect.stringContaining(message))
     expect(input).toHaveFocus()
@@ -715,8 +723,9 @@ describe('creating a project from a ZIP', () => {
   it('does not send when the list cannot be read first', async () => {
     const page = await open()
     await page.user.click(screen.getByRole('button', { name: labels.add }))
+    await chooseZip(page.user)
     await page.user.type(newForm().getByLabelText(labels.name), 'Delta')
-    await choose(page.user, fileInput(newForm(), bundle.optionalField))
+    await choose(page.user, fileInput(newForm(), bundle.field))
 
     page.replies[READ] = offline
     await page.user.click(newForm().getByRole('button', { name: collection.create }))
@@ -818,7 +827,7 @@ describe('creating a project from a ZIP', () => {
 
     broken.mockRestore()
     reread(page, [...PROJECTS, DELTA])
-    await choose(page.user, fileInput(newForm(), bundle.optionalField))
+    await choose(page.user, fileInput(newForm(), bundle.field))
     await page.user.click(newForm().getByRole('button', { name: collection.create }))
 
     expect(await card('Delta').findByText(bundle.connectionLost)).toBeInTheDocument()

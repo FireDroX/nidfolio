@@ -955,4 +955,76 @@ describe('ArchivesService', () => {
       );
     });
   });
+
+  describe('a folder of a repository', () => {
+    const LINK = 0o120000;
+
+    function repositoryZip(...entries: ZipEntrySpec[]): Buffer {
+      return buildZip([{ name: 'repo-1a2b/' }, ...entries]);
+    }
+
+    const file = (name: string, more: Partial<ZipEntrySpec> = {}) => ({
+      name: `repo-1a2b/${name}`,
+      content: 'x',
+      ...more,
+    });
+
+    async function publish(zip: Buffer, folder: string) {
+      const path = await workspace.write(zip);
+      return service.store(path, 'projects/1', LIMITS, undefined, folder);
+    }
+
+    it('keeps the files of the folder, whatever is outside it', async () => {
+      const zip = repositoryZip(
+        file('.env'),
+        file('run.exe'),
+        file('a\\b'),
+        file('link', { mode: LINK }),
+        { name: '../evil.js', content: 'x' },
+        file('docs/'),
+        file('docs/index.html'),
+        file('docs/js/app.js'),
+        file('docs/.nojekyll'),
+        file('docs/.well/a.txt'),
+        file('docs/CNAME'),
+        file('docs/main.ts'),
+      );
+      const stored = await publish(zip, 'docs');
+      expect(storedNames(stored.key)).toEqual(['index.html', 'js/app.js']);
+      expect(stored.ignored).toEqual(['CNAME', 'main.ts']);
+      expect(stored.bytes).toBe(2);
+    });
+
+    it('takes the root without the folder added by GitHub', async () => {
+      const stored = await publish(repositoryZip(file('index.html')), '');
+      expect(storedNames(stored.key)).toEqual(['index.html']);
+    });
+
+    it('refuses a symbolic link inside the folder', async () => {
+      const zip = repositoryZip(
+        file('docs/index.html'),
+        file('docs/link', { mode: LINK }),
+      );
+      await expect(publish(zip, 'docs')).rejects.toMatchObject({
+        code: 'symbolic_link',
+        file: 'link',
+      });
+    });
+
+    it('asks for an index.html in the folder', async () => {
+      const zip = repositoryZip(file('index.html'), file('docs/a.js'));
+      await expect(publish(zip, 'docs')).rejects.toMatchObject({
+        code: 'missing_index',
+      });
+    });
+
+    it('leaves a ZIP as before', async () => {
+      await expectRefused(
+        withIndex({ name: 'main.ts' }),
+        'forbidden_file_type',
+        'main.ts',
+      );
+      await expect(store(withIndex())).resolves.toMatchObject({ ignored: [] });
+    });
+  });
 });

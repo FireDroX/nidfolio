@@ -1,4 +1,7 @@
 import { HttpException, Inject, Injectable, Logger } from '@nestjs/common';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { Request } from 'express';
 import type {
   ArchiveWarning,
@@ -26,11 +29,16 @@ import {
   CREATE_BUNDLE_PROJECT_SCHEMA,
   type CreateBundleProjectDto,
 } from '../dto/create-project.dto.js';
+import type {
+  CreateFromRepositoryDto,
+  ReplaceFromRepositoryDto,
+} from '../dto/github-bundle.dto.js';
 import type { Project, ProjectSource } from '../entities/project.entity.js';
 import type { ProjectRepository } from '../persistence/project.repository.js';
 import { assertProjectPlace, assertStorageFits } from '../plan-limits.js';
 import { projectFolder } from '../project-folder.js';
 import { createPublicId } from '../public-id.js';
+import { GithubImportsService } from './github-imports.service.js';
 import { assertPublicId, toNewProject } from './owned-projects.service.js';
 
 const MAX_FILES = 2000;
@@ -40,6 +48,25 @@ export interface UploadedBundle {
   project: Project;
   username: string;
   warnings: ArchiveWarning[];
+  ignored: string[];
+}
+
+interface Target {
+  id: number;
+  username: string;
+  maxBytes: number;
+}
+
+function uploadRules(maxBytes: number, textPart: 'project' | null) {
+  return {
+    maxBytes,
+    textPart,
+    tooLarge: () => new BundleTooLargeException(),
+  };
+}
+
+function incompleteUpload(): InvalidRequestException {
+  return new InvalidRequestException('Incomplete upload', 'file');
 }
 
 function assertStillWanted(request: Request, startedAt: number): void {
@@ -47,7 +74,7 @@ function assertStillWanted(request: Request, startedAt: number): void {
     throw new UploadExpiredException();
   }
   if (request.socket.destroyed) {
-    throw new InvalidRequestException('Incomplete upload', 'file');
+    throw incompleteUpload();
   }
 }
 
@@ -100,38 +127,41 @@ export class ProjectBundlesService {
     private readonly projects: ProjectRepository,
     private readonly portfolios: PortfoliosService,
     private readonly archives: ArchivesService,
+    private readonly imports: GithubImportsService,
   ) {}
 
   create(userId: number, request: Request): Promise<UploadedBundle> {
     return this.timed(userId, request, async (assertWanted) => {
-      const { id, username } = await this.portfolios.getOwn(userId);
-      const projects = await this.projects.findAll(id);
-      const plan = await this.projects.findPlan(userId);
-      assertProjectPlace(plan, projects.length);
-      assertStorageFits(plan, projects, 1);
-      const rules = {
-        maxBytes: Number(plan.maxBundleBytes),
-        textPart: 'project',
-        tooLarge: () => new BundleTooLargeException(),
-      };
-      return withReceivedFile(request, rules, async (received) => {
-        const publicId = createPublicId();
-        const project = toNewProject(
-          parseProject(received.text!),
-          publicId,
-          'static',
-        );
-        const stored = await this.store(
-          received.path,
-          projectFolder(id, publicId),
-          rules.maxBytes,
-          assertWanted,
-        );
-        const created = await this.commit(stored, assertWanted, () =>
-          this.projects.createWithBundle(id, project, stored),
-        );
-        return { project: created, username, warnings: stored.warnings };
-      });
+      const target = await this.findNewTarget(userId);
+      const rules = uploadRules(target.maxBytes, 'project');
+      return withReceivedFile(request, rules, ({ path, text }) =>
+        this.publishNew(target, path, parseProject(text!), assertWanted),
+      );
+    });
+  }
+
+  createFromRepository(
+    userId: number,
+    request: Request,
+    { project, repositoryId, folder }: CreateFromRepositoryDto,
+  ): Promise<UploadedBundle> {
+    return this.timed(userId, request, async (assertWanted) => {
+      const input = projectPipe.transform(project);
+      const target = await this.findNewTarget(userId);
+      return this.withRepository(
+        userId,
+        request,
+        repositoryId,
+        target.maxBytes,
+        (path, url) =>
+          this.publishNew(
+            target,
+            path,
+            { ...input, repoUrl: input.repoUrl ?? url },
+            assertWanted,
+            folder,
+          ),
+      );
     });
   }
 
@@ -141,38 +171,30 @@ export class ProjectBundlesService {
     request: Request,
   ): Promise<UploadedBundle> {
     return this.timed(userId, request, async (assertWanted) => {
-      const { id, username } = await this.portfolios.getOwn(userId);
-      const projects = await this.projects.findAll(id);
-      if (!projects.some((project) => project.publicId === publicId)) {
-        throw new ProjectNotFoundException();
-      }
-      const plan = await this.projects.findPlan(userId);
-      const others = projects.filter(
-        (project) => project.publicId !== publicId,
+      const target = await this.findExistingTarget(userId, publicId);
+      const rules = uploadRules(target.maxBytes, null);
+      return withReceivedFile(request, rules, ({ path }) =>
+        this.publishReplacement(target, publicId, path, assertWanted),
       );
-      assertStorageFits(plan, others, 1);
-      const rules = {
-        maxBytes: Number(plan.maxBundleBytes),
-        textPart: null,
-        tooLarge: () => new BundleTooLargeException(),
-      };
-      return withReceivedFile(request, rules, async ({ path }) => {
-        const stored = await this.store(
-          path,
-          projectFolder(id, publicId),
-          rules.maxBytes,
-          assertWanted,
-        );
-        const { project, previousKey } = await this.commit(
-          stored,
-          assertWanted,
-          () => this.projects.replaceBundle(id, publicId, stored),
-        );
-        if (previousKey !== null) {
-          await this.archives.remove(previousKey);
-        }
-        return { project, username, warnings: stored.warnings };
-      });
+    });
+  }
+
+  replaceFromRepository(
+    userId: number,
+    publicId: string,
+    request: Request,
+    { repositoryId, folder }: ReplaceFromRepositoryDto,
+  ): Promise<UploadedBundle> {
+    return this.timed(userId, request, async (assertWanted) => {
+      const target = await this.findExistingTarget(userId, publicId);
+      return this.withRepository(
+        userId,
+        request,
+        repositoryId,
+        target.maxBytes,
+        (path) =>
+          this.publishReplacement(target, publicId, path, assertWanted, folder),
+      );
     });
   }
 
@@ -200,11 +222,124 @@ export class ProjectBundlesService {
     });
   }
 
+  private async findNewTarget(userId: number): Promise<Target> {
+    const { id, username } = await this.portfolios.getOwn(userId);
+    const projects = await this.projects.findAll(id);
+    const plan = await this.projects.findPlan(userId);
+    assertProjectPlace(plan, projects.length);
+    assertStorageFits(plan, projects, 1);
+    return { id, username, maxBytes: Number(plan.maxBundleBytes) };
+  }
+
+  private async findExistingTarget(
+    userId: number,
+    publicId: string,
+  ): Promise<Target> {
+    const { id, username } = await this.portfolios.getOwn(userId);
+    const projects = await this.projects.findAll(id);
+    if (!projects.some((project) => project.publicId === publicId)) {
+      throw new ProjectNotFoundException();
+    }
+    const plan = await this.projects.findPlan(userId);
+    const others = projects.filter((project) => project.publicId !== publicId);
+    assertStorageFits(plan, others, 1);
+    return { id, username, maxBytes: Number(plan.maxBundleBytes) };
+  }
+
+  private async publishNew(
+    { id, username, maxBytes }: Target,
+    path: string,
+    input: CreateBundleProjectDto,
+    assertWanted: () => void,
+    repositoryFolder?: string,
+  ): Promise<UploadedBundle> {
+    const publicId = createPublicId();
+    const project = toNewProject(input, publicId, 'static');
+    const stored = await this.store(
+      path,
+      projectFolder(id, publicId),
+      maxBytes,
+      assertWanted,
+      repositoryFolder,
+    );
+    const created = await this.commit(stored, assertWanted, () =>
+      this.projects.createWithBundle(id, project, stored),
+    );
+    const { warnings, ignored } = stored;
+    return { project: created, username, warnings, ignored };
+  }
+
+  private async publishReplacement(
+    { id, username, maxBytes }: Target,
+    publicId: string,
+    path: string,
+    assertWanted: () => void,
+    repositoryFolder?: string,
+  ): Promise<UploadedBundle> {
+    const stored = await this.store(
+      path,
+      projectFolder(id, publicId),
+      maxBytes,
+      assertWanted,
+      repositoryFolder,
+    );
+    const { project, previousKey } = await this.commit(
+      stored,
+      assertWanted,
+      () => this.projects.replaceBundle(id, publicId, stored),
+    );
+    if (previousKey !== null) {
+      await this.archives.remove(previousKey);
+    }
+    const { warnings, ignored } = stored;
+    return { project, username, warnings, ignored };
+  }
+
+  private async withRepository<T>(
+    userId: number,
+    { socket }: Request,
+    repositoryId: number,
+    maxBytes: number,
+    use: (archivePath: string, url: string) => Promise<T>,
+  ): Promise<T> {
+    const directory = await mkdtemp(join(tmpdir(), 'repository-'));
+    const download = new AbortController();
+    const giveUp = () => download.abort(incompleteUpload());
+    socket.once('close', giveUp);
+    if (socket.destroyed) {
+      giveUp();
+    }
+    try {
+      const path = join(directory, 'archive.zip');
+      let url: string;
+      try {
+        url = await this.imports.downloadRepository(
+          userId,
+          repositoryId,
+          path,
+          maxBytes,
+          download.signal,
+        );
+      } catch (error) {
+        throw toUploadError(error);
+      }
+      return await use(path, url);
+    } finally {
+      socket.off('close', giveUp);
+      await rm(directory, { recursive: true, force: true }).catch(() =>
+        this.logger.error(
+          'The temporary folder of a repository could not be removed',
+        ),
+      );
+    }
+  }
+
   private async store(
     path: string,
     folder: string,
     maxBytes: number,
     assertWanted: () => void,
+    repositoryFolder?: string,
   ): Promise<StoredArchive> {
     try {
       return await this.archives.store(
@@ -217,6 +352,7 @@ export class ProjectBundlesService {
           pathLength: MAX_PATH_BYTES,
         },
         assertWanted,
+        repositoryFolder,
       );
     } catch (error) {
       throw toUploadError(error);

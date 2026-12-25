@@ -8,6 +8,7 @@ import {
   GithubRepositoriesClient,
   type GithubRepository,
   type GithubRepositoryList,
+  type GithubSiteFolders,
 } from '../../auth/services/github-repositories-client.service.js';
 import { NoGithubAccountException } from '../../common/exceptions/projects/no-github-account.exception.js';
 import { ProjectLimitReachedException } from '../../common/exceptions/projects/project-limit-reached.exception.js';
@@ -22,6 +23,8 @@ import { createPublicId } from '../public-id.js';
 const CACHE_MS = 5 * 60_000;
 const CACHE_SIZE = 200;
 const IMPORT_DEADLINE_MS = 45_000;
+const FOLDERS_DEADLINE_MS = 30_000;
+const DOWNLOAD_DEADLINE_MS = 60_000;
 
 export interface ImportableRepositories {
   repositories: (GithubRepository & { imported: boolean })[];
@@ -95,6 +98,41 @@ export class GithubImportsService {
       }
     }
     return results;
+  }
+
+  async findFolders(
+    userId: number,
+    repositoryId: number,
+  ): Promise<GithubSiteFolders> {
+    const found = await this.github.findSiteFolders(
+      await this.findGithubId(userId),
+      repositoryId,
+      AbortSignal.timeout(FOLDERS_DEADLINE_MS),
+    );
+    if (found === null) {
+      throw new RepositoryNotFoundException();
+    }
+    return found;
+  }
+
+  async downloadRepository(
+    userId: number,
+    repositoryId: number,
+    target: string,
+    maxBytes: number,
+    signal: AbortSignal,
+  ): Promise<string> {
+    const downloaded = await this.github.downloadArchive(
+      await this.findGithubId(userId),
+      repositoryId,
+      target,
+      maxBytes,
+      AbortSignal.any([signal, AbortSignal.timeout(DOWNLOAD_DEADLINE_MS)]),
+    );
+    if (downloaded === null) {
+      throw new RepositoryNotFoundException();
+    }
+    return downloaded.url;
   }
 
   private async importOne(

@@ -16,6 +16,7 @@ import type {
   StoredArchive,
 } from '../archives.interface.js';
 import { findExternalUrls } from '../external-urls.js';
+import { RepositoryFolder } from '../repository-folder.js';
 
 const INDEX = 'index.html';
 const SCANNED_BYTES = 2 * 1024 * 1024;
@@ -75,10 +76,13 @@ export class ArchivesService {
     keyPrefix: string,
     limits: ArchiveLimits,
     assertInTime: () => void = () => undefined,
+    folder?: string,
   ): Promise<StoredArchive> {
+    const scope =
+      folder === undefined ? undefined : new RepositoryFolder(folder);
     const directory = await mkdtemp(join(tmpdir(), 'archive-'));
     try {
-      const files = await extractArchive(archivePath, directory, limits);
+      const files = await extractArchive(archivePath, directory, limits, scope);
       if (!files.some(({ path }) => path === INDEX)) {
         throw new MissingIndexException(soleFolder(files));
       }
@@ -86,7 +90,7 @@ export class ArchivesService {
       const key = `${keyPrefix}/bundle-${randomBytes(16).toString('hex')}`;
       await this.upload(key, files, assertInTime);
       const bytes = files.reduce((sum, file) => sum + file.bytes, 0);
-      return { key, bytes, warnings };
+      return { key, bytes, warnings, ignored: scope?.ignored ?? [] };
     } finally {
       await this.removeDirectory(directory);
     }

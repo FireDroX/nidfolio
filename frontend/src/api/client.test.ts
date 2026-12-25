@@ -97,6 +97,7 @@ describe('apiRequest', () => {
     [{ 'Retry-After-usernameCheck': '41' }, 41],
     [{ 'Retry-After-accountDeletion': '55' }, 55],
     [{ 'Retry-After-projectUpload': '17' }, 17],
+    [{ 'Retry-After-githubImport': '23' }, 23],
     [{ 'Retry-After': 'later' }, undefined],
     [{}, undefined],
   ])('reads the delay of a 429 from %o', async (headers, retryAfterSeconds) => {
@@ -128,6 +129,17 @@ describe('apiRequest', () => {
 
     expect(error).toBeInstanceOf(ApiError)
     expect((error as ApiError).field).toBeUndefined()
+  })
+
+  it.each([404, 409, 503])('reads the reason and the results of a %i', async (code) => {
+    const results = [{ id: 1, status: code, error: 'no' }]
+    stubApi({ [THING]: () => Response.json({ error: 'no', results }, { status: code }) })
+
+    await expect(apiRequest('/api/thing')).rejects.toMatchObject({
+      status: code,
+      reason: 'no',
+      results,
+    })
   })
 
   it('reads what a 409 reports as missing', async () => {

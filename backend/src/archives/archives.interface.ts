@@ -14,6 +14,7 @@ export interface StoredArchive {
   key: string;
   bytes: number;
   warnings: ArchiveWarning[];
+  ignored: string[];
 }
 
 export interface ExtractedFile {

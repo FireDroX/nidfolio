@@ -28,6 +28,8 @@ export interface FakeRepository {
   blocked: boolean;
   pushedAt: string;
   languages: Record<string, number>;
+  tree: string[];
+  archive: Buffer | null;
 }
 
 export function repository(
@@ -47,6 +49,8 @@ export function repository(
     blocked: false,
     pushedAt: '2026-12-01T10:00:00Z',
     languages: { TypeScript: 100 },
+    tree: [],
+    archive: null,
     ...changes,
   };
 }
@@ -64,6 +68,7 @@ const json = (body: unknown, status = 200, headers?: Record<string, string>) =>
   new Response(JSON.stringify(body), { status, headers });
 
 const API = 'https://api.github.com';
+const CODELOAD = 'https://codeload.github.com';
 const NOT_FOUND = { message: 'Not Found' };
 const REFUSALS = {
   secondary_limit: {
@@ -79,6 +84,7 @@ export class FakeGithub {
   repositoryFailure: { kind: FakeFailure; path?: string } | null = null;
   readonly tokens: string[] = [];
   readonly repositoryCalls: string[] = [];
+  readonly downloads: { url: string; headers: unknown }[] = [];
   private readonly repositories = new Map<number, FakeRepository>();
   private readonly logins = new Map<number, string>();
   private readonly codes = new Map<
@@ -118,6 +124,9 @@ export class FakeGithub {
     if (url === 'https://github.com/login/oauth/access_token') {
       const body = JSON.parse(init.body as string) as Record<string, string>;
       return Promise.resolve(this.exchange(body));
+    }
+    if (url.startsWith(`${CODELOAD}/`)) {
+      return Promise.resolve(this.download(url, init));
     }
     const { Authorization } = init.headers as Record<string, string>;
     return Authorization.startsWith('Basic ')
@@ -186,9 +195,26 @@ export class FakeGithub {
     if (found.blocked) {
       return json({ message: 'Repository access blocked' }, 451);
     }
+    if (third === 'git') {
+      return found.tree.length === 0
+        ? json({ message: 'Git Repository is empty.' }, 409)
+        : json({
+            tree: found.tree.map((path) => ({ path, type: 'blob' })),
+            truncated: false,
+          });
+    }
     return third === 'languages'
       ? json(found.languages)
       : json(this.toAnswer(found));
+  }
+
+  private download(url: string, init: RequestInit): Response {
+    this.downloads.push({ url, headers: init.headers });
+    const id = Number(/\/repository-(\d+)\/zip\/HEAD$/.exec(url)?.[1]);
+    const archive = this.repositories.get(id)?.archive;
+    return archive
+      ? new Response(new Uint8Array(archive))
+      : new Response(null, { status: 404 });
   }
 
   private page(login: string, query: URLSearchParams): Response {

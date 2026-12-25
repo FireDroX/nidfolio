@@ -1,3 +1,7 @@
+import { HttpException } from '@nestjs/common';
+import { createWriteStream } from 'node:fs';
+import { pipeline } from 'node:stream/promises';
+import { ArchiveTooLargeException } from '../../common/exceptions/archives/archive-too-large.exception.js';
 import {
   type GithubFailure,
   GithubRequestError,
@@ -70,6 +74,70 @@ function toRequestError(response: Response, body: unknown): GithubRequestError {
   );
 }
 
+function unanswered(error: unknown, response?: Response): Error {
+  if (error instanceof HttpException) {
+    return error;
+  }
+  return new GithubRequestError(
+    (error as Error | null)?.name === 'TimeoutError'
+      ? 'timeout'
+      : 'unavailable',
+    response ? `status ${response.status}, unreadable answer` : 'no answer',
+    response?.status,
+  );
+}
+
+async function* atMost(
+  chunks: AsyncIterable<Uint8Array>,
+  maxBytes: number,
+): AsyncGenerator<Uint8Array> {
+  let bytes = 0;
+  for await (const chunk of chunks) {
+    bytes += chunk.byteLength;
+    if (bytes > maxBytes) {
+      throw new ArchiveTooLargeException();
+    }
+    yield chunk;
+  }
+}
+
+export async function downloadGithubFile(
+  url: string,
+  userAgent: string,
+  target: string,
+  maxBytes: number,
+  signal: AbortSignal,
+): Promise<boolean> {
+  let response: Response | undefined;
+  try {
+    response = await fetch(url, {
+      headers: { 'User-Agent': userAgent },
+      redirect: 'error',
+      signal,
+    });
+    if (response.ok) {
+      await pipeline(
+        atMost(response.body!, maxBytes),
+        createWriteStream(target, { flags: 'wx' }),
+      );
+      return true;
+    }
+    await response.body?.cancel();
+  } catch (error) {
+    if (
+      error instanceof ArchiveTooLargeException ||
+      (error as NodeJS.ErrnoException).syscall !== undefined
+    ) {
+      throw error;
+    }
+    throw unanswered(error, response);
+  }
+  if (response.status === 404) {
+    return false;
+  }
+  throw toRequestError(response, undefined);
+}
+
 export async function requestGithub(
   url: string,
   init: RequestInit,
@@ -91,13 +159,7 @@ export async function requestGithub(
       refusal = await response.json();
     }
   } catch (error) {
-    throw new GithubRequestError(
-      (error as Error | null)?.name === 'TimeoutError'
-        ? 'timeout'
-        : 'unavailable',
-      response ? `status ${response.status}, unreadable answer` : 'no answer',
-      response?.status,
-    );
+    throw unanswered(error, response);
   }
   throw toRequestError(response, refusal);
 }

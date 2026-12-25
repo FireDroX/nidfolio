@@ -5,6 +5,7 @@ import {
   removeProject,
   type BundleHandlers,
   type BundleProjectInput,
+  type BundleSource,
   type ExternalResource,
   type Project,
 } from '#api/projects'
@@ -17,6 +18,7 @@ export const waitForServer = () => new Promise<void>((resolve) => setTimeout(res
 export interface BundleCreation {
   project: Project
   warnings: ExternalResource[]
+  ignored?: string[]
   connectionLost?: boolean
   cancelFailed?: boolean
 }
@@ -47,7 +49,7 @@ function findCreated(
 
 export async function createWithBundle(
   input: BundleProjectInput,
-  file: File,
+  source: BundleSource,
   handlers: Required<BundleHandlers>,
   uncertainty: Uncertainty,
 ): Promise<BundleCreation> {
@@ -60,7 +62,7 @@ export async function createWithBundle(
   const knownIds = uncertainty.knownIds ?? new Set(listed.map((project) => project.id))
   let sent = false
   try {
-    const created = await createProjectWithBundle(input, file, {
+    const created = await createProjectWithBundle(input, source, {
       ...handlers,
       onSent: () => {
         sent = true

@@ -4,8 +4,10 @@ import { GithubRequestError } from '../../common/exceptions/auth/github-request.
 import { GithubOutageException } from '../../common/exceptions/projects/github-outage.exception.js';
 import { GithubRateLimitedException } from '../../common/exceptions/projects/github-rate-limited.exception.js';
 import { GithubTimeoutException } from '../../common/exceptions/projects/github-timeout.exception.js';
+import { isSafeSegment } from '../../common/safe-segment.js';
 import type { Origins } from '../../origins/origins.interface.js';
 import {
+  downloadGithubFile,
   GITHUB_API_URL,
   githubApiHeaders,
   requestGithub,
@@ -20,6 +22,12 @@ const HIDDEN_STATUSES: ReadonlySet<number | undefined> = new Set([404, 451]);
 const HTML_URL_PREFIX = 'https://github.com/';
 const HTML_URL_LENGTH = 500;
 const LOGIN_LENGTH = 64;
+const ARCHIVE_URL = 'https://codeload.github.com';
+const ADDRESS_PART = /^(?!\.{1,2}$)[A-Za-z0-9._-]+$/;
+const INDEX = 'index.html';
+const FIRST_FOLDERS = ['docs', 'dist', 'build', 'public', ''];
+const MAX_FOLDERS = 100;
+const MAX_FOLDER_LENGTH = 255;
 
 export interface GithubRepository {
   id: number;
@@ -34,6 +42,11 @@ export interface GithubRepository {
 
 export interface GithubRepositoryDetails extends GithubRepository {
   languages: string[];
+}
+
+export interface GithubSiteFolders {
+  folders: string[];
+  truncated: boolean;
 }
 
 export interface GithubRepositoryList {
@@ -118,10 +131,70 @@ function toLanguages(value: unknown): string[] {
     .map(([language]) => language);
 }
 
+function isSiteFolder(folder: string): boolean {
+  return (
+    folder === '' ||
+    (folder.length <= MAX_FOLDER_LENGTH &&
+      folder
+        .split('/')
+        .every((part) => part !== 'node_modules' && isSafeSegment(part)))
+  );
+}
+
+function rank(folder: string): number {
+  const index = FIRST_FOLDERS.indexOf(folder);
+  return index === -1 ? FIRST_FOLDERS.length : index;
+}
+
+function compareFolders(first: string, second: string): number {
+  return (
+    rank(first) - rank(second) ||
+    first.split('/').length - second.split('/').length ||
+    first.localeCompare(second, 'en')
+  );
+}
+
+function toSiteFolders(value: unknown): GithubSiteFolders {
+  const { tree, truncated } = toRecord(value);
+  if (!Array.isArray(tree) || typeof truncated !== 'boolean') {
+    throw malformed();
+  }
+  const folders: string[] = [];
+  for (const entry of tree) {
+    const { path, type } = toRecord(entry);
+    if (typeof path !== 'string' || typeof type !== 'string') {
+      throw malformed();
+    }
+    const slash = path.lastIndexOf('/');
+    const folder = path.slice(0, Math.max(slash, 0));
+    if (
+      type === 'blob' &&
+      path.slice(slash + 1) === INDEX &&
+      isSiteFolder(folder)
+    ) {
+      folders.push(folder);
+    }
+  }
+  folders.sort(compareFolders);
+  return {
+    folders: folders.slice(0, MAX_FOLDERS),
+    truncated: truncated || folders.length > MAX_FOLDERS,
+  };
+}
+
+function archiveAddress({ url }: GithubRepository): string {
+  const parts = url.slice(HTML_URL_PREFIX.length).split('/');
+  if (parts.length !== 2 || !parts.every((part) => ADDRESS_PART.test(part))) {
+    throw malformed();
+  }
+  return `${ARCHIVE_URL}/${parts.join('/')}/zip/HEAD`;
+}
+
 @Injectable()
 export class GithubRepositoriesClient {
   private readonly logger = new Logger(GithubRepositoriesClient.name);
   private readonly headers: Record<string, string>;
+  private readonly userAgent: string;
   private pausedUntil = 0;
 
   constructor(config: ConfigService, @Inject('Origins') origins: Origins) {
@@ -133,6 +206,7 @@ export class GithubRepositoriesClient {
       origins.appName,
       `Basic ${Buffer.from(credentials).toString('base64')}`,
     );
+    this.userAgent = origins.appName;
   }
 
   listPublicRepositories(accountId: string): Promise<GithubRepositoryList> {
@@ -175,13 +249,14 @@ export class GithubRepositoriesClient {
     signal: AbortSignal,
   ): Promise<GithubRepositoryDetails | null> {
     return this.reporting(async () => {
-      const path = `/repositories/${repositoryId}`;
-      const answer = await this.readIfVisible(path, signal);
-      if (answer === null || !isPublicAndOwned(answer.body, accountId)) {
+      const repository = await this.findOwned(accountId, repositoryId, signal);
+      if (repository === null) {
         return null;
       }
-      const repository = toRepository(answer.body);
-      const languages = await this.readIfVisible(`${path}/languages`, signal);
+      const languages = await this.readIfVisible(
+        `/repositories/${repositoryId}/languages`,
+        signal,
+      );
       return (
         languages && {
           ...repository,
@@ -189,6 +264,66 @@ export class GithubRepositoriesClient {
         }
       );
     });
+  }
+
+  findSiteFolders(
+    accountId: string,
+    repositoryId: number,
+    signal: AbortSignal,
+  ): Promise<GithubSiteFolders | null> {
+    return this.reporting(async () => {
+      if ((await this.findOwned(accountId, repositoryId, signal)) === null) {
+        return null;
+      }
+      try {
+        const tree = await this.readIfVisible(
+          `/repositories/${repositoryId}/git/trees/HEAD?recursive=1`,
+          signal,
+        );
+        if (tree !== null) {
+          return toSiteFolders(tree.body);
+        }
+      } catch (error) {
+        if (!(error instanceof GithubRequestError) || error.status !== 409) {
+          throw error;
+        }
+      }
+      return { folders: [], truncated: false };
+    });
+  }
+
+  downloadArchive(
+    accountId: string,
+    repositoryId: number,
+    target: string,
+    maxBytes: number,
+    signal: AbortSignal,
+  ): Promise<{ url: string } | null> {
+    return this.reporting(async () => {
+      const repository = await this.findOwned(accountId, repositoryId, signal);
+      if (repository === null) {
+        return null;
+      }
+      const address = archiveAddress(repository);
+      const found = await this.paced(() =>
+        downloadGithubFile(address, this.userAgent, target, maxBytes, signal),
+      );
+      return found ? { url: repository.url } : null;
+    });
+  }
+
+  private async findOwned(
+    accountId: string,
+    repositoryId: number,
+    signal: AbortSignal,
+  ): Promise<GithubRepository | null> {
+    const answer = await this.readIfVisible(
+      `/repositories/${repositoryId}`,
+      signal,
+    );
+    return answer !== null && isPublicAndOwned(answer.body, accountId)
+      ? toRepository(answer.body)
+      : null;
   }
 
   private async findLogin(
@@ -232,16 +367,22 @@ export class GithubRepositoriesClient {
     }
   }
 
-  private async read(path: string, signal: AbortSignal) {
+  private read(path: string, signal: AbortSignal) {
+    return this.paced(() =>
+      requestGithub(
+        `${GITHUB_API_URL}${path}`,
+        { headers: this.headers },
+        signal,
+      ),
+    );
+  }
+
+  private async paced<T>(request: () => Promise<T>): Promise<T> {
     if (Date.now() < this.pausedUntil) {
       throw new GithubRateLimitedException();
     }
     try {
-      return await requestGithub(
-        `${GITHUB_API_URL}${path}`,
-        { headers: this.headers },
-        signal,
-      );
+      return await request();
     } catch (error) {
       if (
         error instanceof GithubRequestError &&
