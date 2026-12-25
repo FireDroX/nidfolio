@@ -142,6 +142,7 @@ export class SitePagesService {
       addresses,
       origins: this.origins,
       today: new Date().toISOString().slice(0, 10),
+      isPreview,
     });
     if (context === null) {
       throw new PageNotFoundException();

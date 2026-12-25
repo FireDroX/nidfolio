@@ -15,6 +15,6 @@ export function projectAddress(username: string, slug: string) {
 
 export const LEGAL_PAGES = ['legal', 'privacy', 'terms'] as const
 
-export function legalAddress(page: (typeof LEGAL_PAGES)[number]) {
-  return siteAddress(`${page}?lang=fr`)
+export function legalAddress(page: (typeof LEGAL_PAGES)[number], language: 'fr' | 'en' = 'fr') {
+  return siteAddress(`${page}?lang=${language}`)
 }

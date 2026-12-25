@@ -43,11 +43,12 @@ describe('addresses of the portfolio site', () => {
     async (origin) => {
       const { LEGAL_PAGES, legalAddress } = await configWith(origin)
 
-      expect(LEGAL_PAGES.map(legalAddress)).toEqual([
+      expect(LEGAL_PAGES.map((page) => legalAddress(page))).toEqual([
         'https://one.example.test/legal?lang=fr',
         'https://one.example.test/privacy?lang=fr',
         'https://one.example.test/terms?lang=fr',
       ])
+      expect(legalAddress('privacy', 'en')).toBe('https://one.example.test/privacy?lang=en')
     },
   )
 })

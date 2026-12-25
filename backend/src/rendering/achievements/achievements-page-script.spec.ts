@@ -95,6 +95,7 @@ beforeAll(async () => {
     },
     profile: { name: 'Adrien', headline: 'h' },
     achievements: { total: cards.length, items: cards },
+    report: null,
   } as unknown as SiteContext;
   html = await renderer.renderPage('minimal', context, {
     nonce: 'n',

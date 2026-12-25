@@ -125,6 +125,11 @@ export interface AchievementsPageContext {
   }[];
 }
 
+export interface ReportLinkContext {
+  url: string;
+  label: string;
+}
+
 export interface SiteContext {
   base_url: string;
   username: string;
@@ -141,4 +146,5 @@ export interface SiteContext {
   projects: ProjectSummaryContext[];
   project: ProjectContext | null;
   achievements: AchievementsPageContext | null;
+  report: ReportLinkContext | null;
 }

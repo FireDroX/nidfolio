@@ -336,6 +336,7 @@ describe('private preview', () => {
         .replace(/nonce="[^"]*"/g, 'nonce=""')
         .replace(/ data-pl-save="[^"]*"/g, '')
         .replace(/<meta name="pl-achievements"[^>]*>\n?/g, '')
+        .replace(/<a class="pl-report"[^>]*>[^<]*<\/a>\n/g, '')
         .replace(
           /<script type="module" src="\/assets\/platform\/(achievements|achievement-toasts|views)\.js\?v=\w+"><\/script>\n?/g,
           '',
@@ -345,6 +346,7 @@ describe('private preview', () => {
       const previewed = previews.get(url)!;
       expect(published.status, url).toBe(200);
       expect(previewed.status, url).toBe(200);
+      expect(previewed.text, url).not.toContain('pl-report');
       const policy = (response: request.Response) =>
         response.headers['content-security-policy']
           .replace(/'nonce-[^']*'/, '')

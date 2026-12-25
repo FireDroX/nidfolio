@@ -631,6 +631,7 @@ describe('administration', () => {
           id,
           reason: 'phishing',
           message: 'Looks wrong',
+          reporterEmail: null,
           status: 'open',
           createdAt: expect.any(String) as string,
           resolvedAt: null,
@@ -719,6 +720,52 @@ describe('administration', () => {
         [whole[1]]: null,
         [whole[2]]: null,
         [elsewhere]: 1,
+      });
+    });
+
+    it('hides the reporter e-mail from the administrator who is reported', async () => {
+      const reporterEmail = 'visitor@example.org';
+      const reported = await createAdmin();
+      const other = await createAdmin();
+      const site = await createSite(reported);
+      const target = {
+        portfolioId: site.portfolioId,
+        portfolioUsername: site.username,
+        reporterEmail,
+      };
+      const whole = await addReport(target);
+      const game = await addReport({
+        ...target,
+        projectId: site.projectId,
+        projectSlug: 'game',
+        projectTitle: `${site.username} game`,
+      });
+      const removed = await addReport({
+        ...target,
+        projectSlug: 'removed',
+        projectTitle: 'Removed game',
+      });
+      const elsewhere = await addReport({ reporterEmail });
+
+      const own = await list(reported);
+      const byId = new Map(own.items.map((item) => [item.id, item]));
+      expect(byId.get(whole)).not.toHaveProperty('reporterEmail');
+      expect(byId.get(game)).not.toHaveProperty('reporterEmail');
+      expect(byId.get(removed)).toMatchObject({ project: { deleted: true } });
+      expect(byId.get(removed)).not.toHaveProperty('reporterEmail');
+      expect(byId.get(elsewhere)).toMatchObject({ reporterEmail });
+      for (const item of (await list(other)).items) {
+        expect(item).toMatchObject({ reporterEmail });
+      }
+
+      const hidden = await resolve(reported, whole, 'dismissed').expect(200);
+      expect(hidden.body).toMatchObject({ id: whole, status: 'dismissed' });
+      expect(hidden.body).not.toHaveProperty('reporterEmail');
+      const shown = await resolve(other, whole, 'dismissed').expect(200);
+      expect(shown.body).toMatchObject({
+        id: whole,
+        reporterEmail,
+        targetReports: 1,
       });
     });
 

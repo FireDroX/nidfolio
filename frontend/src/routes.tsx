@@ -12,6 +12,7 @@ import { OnboardingPage } from '#pages/OnboardingPage'
 import { PathPage } from '#pages/PathPage'
 import { ProfilePage } from '#pages/ProfilePage'
 import { ProjectsPage } from '#pages/ProjectsPage'
+import { ReportPage } from '#pages/ReportPage'
 import { SkillsPage } from '#pages/SkillsPage'
 
 export const routes: RouteObject[] = [
@@ -19,6 +20,7 @@ export const routes: RouteObject[] = [
     errorElement: <CrashPage />,
     children: [
       { path: '/login', element: <LoginPage /> },
+      { path: '/report', element: <ReportPage /> },
       {
         element: <RequireSession />,
         children: [

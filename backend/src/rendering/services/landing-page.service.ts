@@ -94,6 +94,7 @@ export class LandingPageService {
       addresses: publicAddresses(portfolio.username),
       origins: this.origins,
       today: new Date().toISOString().slice(0, 10),
+      isPreview: false,
     });
     if (context === null) {
       return null;

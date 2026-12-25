@@ -20,6 +20,7 @@ import { PortfoliosModule } from './portfolios/portfolios.module.js';
 import { PreviewsModule } from './previews/previews.module.js';
 import { ProjectsModule } from './projects/projects.module.js';
 import { RenderingModule } from './rendering/rendering.module.js';
+import { ReportsModule } from './reports/reports.module.js';
 import { StorageCleanupModule } from './storage/cleanup/storage-cleanup.module.js';
 import { TemplatesModule } from './templates/templates.module.js';
 import { ViewsModule } from './views/views.module.js';
@@ -44,6 +45,7 @@ import { ViewsModule } from './views/views.module.js';
     ProjectsModule,
     TemplatesModule,
     ViewsModule,
+    ReportsModule,
     RenderingModule,
     ArchivesModule,
     AccountModule,

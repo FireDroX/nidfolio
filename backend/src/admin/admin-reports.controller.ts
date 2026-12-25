@@ -9,11 +9,13 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
+import { CurrentAccount } from '../common/decorators/current-account.decorator.js';
 import { ReportNotFoundException } from '../common/exceptions/reports/report-not-found.exception.js';
 import { AdminGuard } from '../common/guards/admin.guard.js';
 import { SchemaValidationPipe } from '../common/pipes/schema-validation.pipe.js';
 import { parseItemId } from '../portfolios/item-id.js';
 import { ReportsService } from '../reports/services/reports.service.js';
+import { User } from '../users/entities/user.entity.js';
 import {
   LIST_REPORTS_QUERY_SCHEMA,
   ListReportsQueryDto,
@@ -35,6 +37,7 @@ export class AdminReportsController {
 
   @Get()
   async list(
+    @CurrentAccount() admin: User,
     @Query(new SchemaValidationPipe(LIST_REPORTS_QUERY_SCHEMA))
     { status, page = '1' }: ListReportsQueryDto,
   ): Promise<ReportPageResponseDto> {
@@ -42,12 +45,16 @@ export class AdminReportsController {
       status,
       page: Number(page),
     });
-    return { items: items.map(toReportResponse), ...rest };
+    return {
+      items: items.map((report) => toReportResponse(report, admin.id)),
+      ...rest,
+    };
   }
 
   @Post(':id/resolve')
   @HttpCode(HttpStatus.OK)
   async resolve(
+    @CurrentAccount() admin: User,
     @Param('id') id: string,
     @Body(new SchemaValidationPipe(RESOLVE_REPORT_SCHEMA))
     { outcome }: ResolveReportDto,
@@ -56,6 +63,9 @@ export class AdminReportsController {
     if (reportId === null) {
       throw new ReportNotFoundException();
     }
-    return toReportResponse(await this.reports.resolve(reportId, outcome));
+    return toReportResponse(
+      await this.reports.resolve(reportId, outcome),
+      admin.id,
+    );
   }
 }

@@ -4,6 +4,7 @@ import type { Locale } from './profile'
 export const PROJECT_TYPES = ['game', 'webapp', 'tool'] as const
 export const PROJECT_NAME_MAX = 120
 export const PROJECT_SLUG_MAX = 60
+export const PROJECT_SLUG_PATTERN = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/
 export const PROJECT_DESCRIPTION_MAX = 5000
 export const PROJECT_URL_MAX = 500
 export const PROJECT_TECHNOLOGIES_MAX = 20
