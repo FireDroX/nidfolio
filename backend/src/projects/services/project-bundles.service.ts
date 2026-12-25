@@ -16,7 +16,10 @@ import { ProjectNotFoundException } from '../../common/exceptions/projects/proje
 import { UploadExpiredException } from '../../common/exceptions/projects/upload-expired.exception.js';
 import { InvalidRequestException } from '../../common/exceptions/validation/invalid-request.exception.js';
 import { SchemaValidationPipe } from '../../common/pipes/schema-validation.pipe.js';
-import { withReceivedFile } from '../../common/uploads/file-receiver.js';
+import {
+  MAX_UPLOAD_MS,
+  withReceivedFile,
+} from '../../common/uploads/file-receiver.js';
 import { OneAtATime } from '../../common/uploads/one-at-a-time.js';
 import { PortfoliosService } from '../../portfolios/services/portfolios.service.js';
 import {
@@ -32,7 +35,6 @@ import { assertPublicId, toNewProject } from './owned-projects.service.js';
 
 const MAX_FILES = 2000;
 const MAX_PATH_BYTES = 255;
-export const MAX_UPLOAD_MS = 60 * 60 * 1000;
 
 export interface UploadedBundle {
   project: Project;

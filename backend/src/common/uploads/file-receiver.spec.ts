@@ -12,6 +12,7 @@ import {
 import { BundleTooLargeException } from '../exceptions/projects/bundle-too-large.exception.js';
 import {
   FORM_OVERHEAD_BYTES,
+  STALL_TIMEOUT_MS,
   TEXT_PART_BYTES,
   withReceivedFile,
 } from './file-receiver.js';
@@ -185,6 +186,27 @@ describe('withReceivedFile', () => {
     setImmediate(() => body.destroy());
     await expect(received).rejects.toMatchObject({
       response: { message: 'Incomplete upload', field: 'file' },
+    });
+  });
+
+  it('gives up when nothing arrives any more', async () => {
+    const body = new Readable({ read: () => undefined });
+    body.push(partHeader(FILE));
+    const upload = fakeUpload(body);
+    const received = withReceivedFile(upload, rules(false), () =>
+      expect.fail('the upload was accepted'),
+    );
+    await vi.waitFor(() => expect(upload.timeoutAfter).toBe(STALL_TIMEOUT_MS));
+    upload.emit('timeout');
+    await expect(received).rejects.toThrow('Incomplete upload');
+    expect(upload.destroyed).toBe(true);
+  });
+
+  it('sets no time limit once the file is received', async () => {
+    const upload = fakeUpload(multipart(FILE));
+    await withReceivedFile(upload, rules(false), () => {
+      expect(upload.timeoutAfter).toBe(0);
+      return Promise.resolve();
     });
   });
 

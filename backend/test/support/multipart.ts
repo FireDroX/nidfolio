@@ -35,12 +35,20 @@ export function fileForm(content: string | Buffer): Buffer {
 export function fakeUpload(
   body: Readable | Buffer,
   headers: Record<string, string> = {},
-): Request {
+): Request & { timeoutAfter: number } {
   const stream = Buffer.isBuffer(body) ? Readable.from([body]) : body;
   return Object.assign(stream, {
     headers: { 'content-type': MULTIPART_TYPE, ...headers },
     is: () => 'multipart/form-data',
     complete: false,
     socket: { destroyed: false },
-  }) as unknown as Request;
+    timeoutAfter: 0,
+    setTimeout(milliseconds: number, onTimeout?: () => void) {
+      this.timeoutAfter = milliseconds;
+      if (onTimeout) {
+        stream.once('timeout', onTimeout);
+      }
+      return this;
+    },
+  }) as unknown as Request & { timeoutAfter: number };
 }
