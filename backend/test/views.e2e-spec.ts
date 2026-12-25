@@ -269,6 +269,19 @@ describe('views of a portfolio', () => {
     await expect(rows()).resolves.toEqual([]);
   });
 
+  it('does not give a new quota to a forged address', async () => {
+    const { username } = await createStudent();
+    const visitor = '203.0.113.61';
+    for (let sent = 0; sent < 60; sent++) {
+      await send(username, { ip: `198.51.100.${sent}, ${visitor}` }).expect(
+        204,
+      );
+    }
+    await send(username, { ip: `198.51.100.60, ${visitor}` }).expect(429);
+    await send(username, { ip: visitor }).expect(429);
+    await expect(rows()).resolves.toMatchObject([{ views: 60 }]);
+  });
+
   it('allows 60 views a minute per address, apart from the API', async () => {
     const { username } = await createStudent();
     const ip = '203.0.113.60';
