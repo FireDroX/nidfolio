@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { account, stubApi, type Reply } from '../test/api'
+import { account, deferred, stubApi, type Reply } from '../test/api'
 import { renderApp } from '../test/app'
 import { json, project, quotaOf } from '../test/projects'
 import { texts } from '../texts'
@@ -125,6 +125,17 @@ describe('publishing a folder of a repository', () => {
     expect(await panel().findByRole('alert')).toHaveTextContent(
       texts.githubImport.reasons['Repository not found'],
     )
+  })
+
+  it('says what is missing while the repositories are not listed', async () => {
+    const api = await open({ [REPOSITORIES]: deferred().reply })
+    await api.user.click(screen.getByRole('button', { name: labels.add }))
+    await api.user.type(newForm().getByLabelText(labels.name), 'Delta')
+    await api.user.click(newForm().getByRole('radio', { name: bundle.source.repository }))
+    await api.user.click(newForm().getByRole('button', { name: collection.create }))
+
+    expect(newForm().getByText(folder.missing)).toHaveFocus()
+    expect(api.calls).not.toContain(CREATE)
   })
 
   it('creates a project from a folder and fills the empty repository address', async () => {

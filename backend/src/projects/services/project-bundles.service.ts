@@ -65,12 +65,16 @@ function uploadRules(maxBytes: number, textPart: 'project' | null) {
   };
 }
 
+function incompleteUpload(): InvalidRequestException {
+  return new InvalidRequestException('Incomplete upload', 'file');
+}
+
 function assertStillWanted(request: Request, startedAt: number): void {
   if (Date.now() - startedAt > MAX_UPLOAD_MS) {
     throw new UploadExpiredException();
   }
   if (request.socket.destroyed) {
-    throw new InvalidRequestException('Incomplete upload', 'file');
+    throw incompleteUpload();
   }
 }
 
@@ -146,6 +150,7 @@ export class ProjectBundlesService {
       const target = await this.findNewTarget(userId);
       return this.withRepository(
         userId,
+        request,
         repositoryId,
         target.maxBytes,
         (path, url) =>
@@ -184,6 +189,7 @@ export class ProjectBundlesService {
       const target = await this.findExistingTarget(userId, publicId);
       return this.withRepository(
         userId,
+        request,
         repositoryId,
         target.maxBytes,
         (path) =>
@@ -291,11 +297,18 @@ export class ProjectBundlesService {
 
   private async withRepository<T>(
     userId: number,
+    { socket }: Request,
     repositoryId: number,
     maxBytes: number,
     use: (archivePath: string, url: string) => Promise<T>,
   ): Promise<T> {
     const directory = await mkdtemp(join(tmpdir(), 'repository-'));
+    const download = new AbortController();
+    const giveUp = () => download.abort(incompleteUpload());
+    socket.once('close', giveUp);
+    if (socket.destroyed) {
+      giveUp();
+    }
     try {
       const path = join(directory, 'archive.zip');
       let url: string;
@@ -305,12 +318,14 @@ export class ProjectBundlesService {
           repositoryId,
           path,
           maxBytes,
+          download.signal,
         );
       } catch (error) {
         throw toUploadError(error);
       }
       return await use(path, url);
     } finally {
+      socket.off('close', giveUp);
       await rm(directory, { recursive: true, force: true }).catch(() =>
         this.logger.error(
           'The temporary folder of a repository could not be removed',

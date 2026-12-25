@@ -1,4 +1,5 @@
 import type { Request } from 'express';
+import { EventEmitter } from 'node:events';
 import { Readable } from 'node:stream';
 
 const BOUNDARY = 'test-boundary';
@@ -41,7 +42,7 @@ export function fakeUpload(
     headers: { 'content-type': MULTIPART_TYPE, ...headers },
     is: () => 'multipart/form-data',
     complete: false,
-    socket: { destroyed: false },
+    socket: Object.assign(new EventEmitter(), { destroyed: false }),
     timeoutAfter: 0,
     setTimeout(milliseconds: number, onTimeout?: () => void) {
       this.timeoutAfter = milliseconds;

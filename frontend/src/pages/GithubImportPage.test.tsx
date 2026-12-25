@@ -111,6 +111,19 @@ describe('GithubImportPage', () => {
     expect(screen.getByText(labels.truncated)).toBeInTheDocument()
   })
 
+  it('selects a repository from anywhere in its row', async () => {
+    const { user } = await open()
+
+    await user.click(screen.getByText('Un jeu de gravité'))
+    expect(box('orbite')).toBeChecked()
+
+    await user.click(screen.getByText('TypeScript'))
+    expect(box('orbite')).not.toBeChecked()
+
+    await user.click(screen.getByText(labels.imported))
+    expect(box('atlas')).not.toBeChecked()
+  })
+
   it('marks an imported repository and refuses to select it', async () => {
     const { user } = await open()
 

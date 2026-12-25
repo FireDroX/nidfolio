@@ -12,6 +12,7 @@ import { useGithubImport, type ImportFailure } from '#hooks/useGithubImport'
 import { usePageTitle } from '#hooks/usePageTitle'
 import { apiErrorText } from '#lib/api-error-text'
 import { githubReasonText } from '#lib/github-reason-text'
+import { cn } from '#lib/utils'
 import { texts } from '../texts'
 
 const DATE_FORMAT = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium' })
@@ -49,31 +50,42 @@ interface RepositoryRowProps {
 }
 
 function RepositoryRow({ repository, checked, disabled, onToggle }: RepositoryRowProps) {
+  const nameId = useId()
   const detailsId = useId()
   const labels = texts.githubImport
   const { name, description, language, pushedAt, imported } = repository
 
   return (
-    <li className="flex min-w-0 flex-col border-b py-2">
-      <label className="flex min-h-10 items-center gap-3 font-medium">
+    <li className="min-w-0 border-b py-1">
+      <label
+        className={cn(
+          'flex min-h-10 items-start gap-3 rounded-lg px-2 py-2',
+          disabled ? 'cursor-not-allowed' : 'cursor-pointer hover:bg-muted has-checked:bg-muted',
+        )}
+      >
         <input
           type="checkbox"
-          className="size-5 shrink-0 scroll-mb-32 accent-primary"
+          className="mt-0.5 size-5 shrink-0 scroll-mb-32 accent-primary"
           checked={checked}
           disabled={disabled}
+          aria-labelledby={nameId}
           aria-describedby={detailsId}
           onChange={onToggle}
         />
-        <span className="min-w-0 wrap-anywhere">{name}</span>
+        <span className="flex min-w-0 flex-1 flex-col gap-1">
+          <span id={nameId} className="font-medium wrap-anywhere">
+            {name}
+          </span>
+          <span id={detailsId} className="flex flex-col gap-1 text-sm text-muted-foreground">
+            {imported && <Badge variant="secondary">{labels.imported}</Badge>}
+            {description && <span className="wrap-anywhere">{description}</span>}{' '}
+            <span className="flex flex-wrap gap-x-3">
+              {language && <span>{language}</span>}
+              {pushedAt && <span>{labels.updated(DATE_FORMAT.format(new Date(pushedAt)))}</span>}
+            </span>
+          </span>
+        </span>
       </label>
-      <div id={detailsId} className="flex flex-col gap-1 pl-8 text-sm text-muted-foreground">
-        {imported && <Badge variant="secondary">{labels.imported}</Badge>}
-        {description && <p className="wrap-anywhere">{description}</p>}
-        <p className="flex flex-wrap gap-x-3">
-          {language && <span>{language}</span>}
-          {pushedAt && <span>{labels.updated(DATE_FORMAT.format(new Date(pushedAt)))}</span>}
-        </p>
-      </div>
     </li>
   )
 }

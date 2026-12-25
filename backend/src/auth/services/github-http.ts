@@ -1,3 +1,4 @@
+import { HttpException } from '@nestjs/common';
 import { createWriteStream } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
 import { ArchiveTooLargeException } from '../../common/exceptions/archives/archive-too-large.exception.js';
@@ -122,6 +123,7 @@ export async function downloadGithubFile(
   } catch (error) {
     if (
       error instanceof ArchiveTooLargeException ||
+      error instanceof HttpException ||
       (error as NodeJS.ErrnoException).syscall !== undefined
     ) {
       throw error;

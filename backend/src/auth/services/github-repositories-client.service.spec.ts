@@ -7,6 +7,7 @@ import { ArchiveTooLargeException } from '../../common/exceptions/archives/archi
 import { GithubOutageException } from '../../common/exceptions/projects/github-outage.exception.js';
 import { GithubRateLimitedException } from '../../common/exceptions/projects/github-rate-limited.exception.js';
 import { GithubTimeoutException } from '../../common/exceptions/projects/github-timeout.exception.js';
+import { InvalidRequestException } from '../../common/exceptions/validation/invalid-request.exception.js';
 import { GithubRepositoriesClient } from './github-repositories-client.service.js';
 
 const CLIENT_SECRET = 'client-secret-of-the-test';
@@ -596,6 +597,18 @@ describe('GithubRepositoriesClient', () => {
     ])('reports a %s of the download', async (code, error) => {
       hosting(new Response(null, { status: code }));
       await expect(download()).rejects.toThrow(error);
+    });
+
+    it('does not report an outage when the download is given up', async () => {
+      const warn = vi.spyOn(Logger.prototype, 'warn');
+      const reason = new InvalidRequestException('Incomplete upload', 'file');
+      hosting(
+        new Response(
+          new ReadableStream({ start: (body) => body.error(reason) }),
+        ),
+      );
+      await expect(download()).rejects.toBe(reason);
+      expect(warn).not.toHaveBeenCalled();
     });
 
     it('finds nothing when the archive is missing', async () => {

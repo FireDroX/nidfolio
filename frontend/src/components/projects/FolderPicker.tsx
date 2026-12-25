@@ -136,6 +136,11 @@ export function FolderPicker({ value, preferredUrl, error, frozen, onChange }: F
           )}
         </Field>
       )}
+      {error && !list.data?.length && (
+        <p data-invalid tabIndex={-1} className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
       {value && folders !== undefined && folders.length > 0 && (
         <Field
           label={labels.folder}

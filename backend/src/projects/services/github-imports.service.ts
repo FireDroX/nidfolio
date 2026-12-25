@@ -120,13 +120,14 @@ export class GithubImportsService {
     repositoryId: number,
     target: string,
     maxBytes: number,
+    signal: AbortSignal,
   ): Promise<string> {
     const downloaded = await this.github.downloadArchive(
       await this.findGithubId(userId),
       repositoryId,
       target,
       maxBytes,
-      AbortSignal.timeout(DOWNLOAD_DEADLINE_MS),
+      AbortSignal.any([signal, AbortSignal.timeout(DOWNLOAD_DEADLINE_MS)]),
     );
     if (downloaded === null) {
       throw new RepositoryNotFoundException();

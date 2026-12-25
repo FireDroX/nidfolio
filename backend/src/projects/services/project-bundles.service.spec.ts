@@ -240,11 +240,38 @@ describe('ProjectBundlesService', () => {
   });
 
   describe('from a repository', () => {
-    const fromRepository = () =>
-      service.replaceFromRepository(1, PUBLIC_ID, fakeUpload(Buffer.alloc(0)), {
+    const fromRepository = (request = fakeUpload(Buffer.alloc(0))) =>
+      service.replaceFromRepository(1, PUBLIC_ID, request, {
         repositoryId: 11,
         folder: '',
       });
+
+    it('stops the download and frees the place when the client leaves', async () => {
+      const request = fakeUpload(Buffer.alloc(0));
+      imports.downloadRepository.mockImplementationOnce(
+        (_user, _repository, _path, _maxBytes, signal: AbortSignal) =>
+          new Promise((_resolve, reject) => {
+            signal.addEventListener('abort', () =>
+              reject(signal.reason as Error),
+            );
+          }),
+      );
+      const left = expect(fromRepository(request)).rejects.toMatchObject({
+        status: 400,
+      });
+      await vi.waitFor(() =>
+        expect(imports.downloadRepository).toHaveBeenCalled(),
+      );
+      await expect(fromRepository()).rejects.toThrow(UploadInProgressException);
+      request.socket.emit('close');
+      await left;
+      expect(request.socket.listenerCount('close')).toBe(0);
+      imports.downloadRepository.mockRejectedValue(
+        new ArchiveTooLargeException(),
+      );
+      await expect(fromRepository()).rejects.toMatchObject({ status: 413 });
+      expect(keys()).toEqual([`${OLD}/index.html`]);
+    });
 
     it('downloads nothing when the storage is full', async () => {
       projects.findAll.mockResolvedValue([
