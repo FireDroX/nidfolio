@@ -2,6 +2,13 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
+## 0.5.2 — 2026-12-25
+
+- Dashboard: administrators get an Administration page listing the reports, filtered by status, each with its reason, date, target and the number of reports on that same target. Other accounts do not see it.
+- Dashboard: an administrator can classify a report, suspend the reported portfolio with a reason that its owner will see, and lift a suspension.
+- Dashboard: what a visitor or an owner typed is shown as plain text, never as a link. The reported pages open in a new tab, and a deleted target gets no link and no suspension, since its username may have been taken by someone else.
+- API: each report now gives `targetReports`, the number of reports on the same target.
+
 ## 0.5.1 — 2026-12-25
 
 - Visitors can report a portfolio or a project without an account, from a link at the bottom of every page. The form is in French and English: a reason, an optional message and an optional e-mail address.

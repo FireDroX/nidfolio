@@ -49,6 +49,7 @@ interface ReportItem {
   resolvedAt: string | null;
   portfolio: Record<string, unknown>;
   project: Record<string, unknown> | null;
+  targetReports: number | null;
 }
 
 interface ReportList {
@@ -646,14 +647,80 @@ describe('administration', () => {
             title: `${site.username} game`,
             deleted: false,
           },
+          targetReports: 1,
         },
         expect.objectContaining({
           id: whole,
           message: null,
           createdAt: '2026-01-01T00:00:00.000Z',
           project: null,
+          targetReports: 1,
         }),
       ]);
+    });
+
+    it('counts the stored reports of the same target', async () => {
+      const admin = await createAdmin();
+      const site = await createSite();
+      const other = await createSite();
+      const project = [await reportOf(site), await reportOf(site)];
+      await database.manager.update(Report, project[1], {
+        status: 'dismissed',
+        resolvedAt: new Date(),
+      });
+      const whole = [];
+      for (let index = 0; index < 3; index += 1) {
+        whole.push(
+          await addReport({
+            portfolioId: site.portfolioId,
+            portfolioUsername: site.username,
+          }),
+        );
+      }
+      const elsewhere = await reportOf(other);
+      const counts = async (query = '') =>
+        Object.fromEntries(
+          (await list(admin, query)).items.map((item) => [
+            item.id,
+            item.targetReports,
+          ]),
+        );
+      const expected = {
+        [project[0]]: 2,
+        [project[1]]: 2,
+        [whole[0]]: 3,
+        [whole[1]]: 3,
+        [whole[2]]: 3,
+        [elsewhere]: 1,
+      };
+
+      expect(await counts()).toEqual(expected);
+      expect(await counts('?status=dismissed')).toEqual({ [project[1]]: 2 });
+      const resolved = await resolve(admin, whole[0], 'actioned').expect(200);
+      expect(resolved.body).toMatchObject({ targetReports: 3 });
+
+      await api(
+        'delete',
+        `/api/portfolio/projects/${site.game}`,
+        site.access,
+      ).expect(204);
+      expect(await counts()).toEqual({
+        ...expected,
+        [project[0]]: null,
+        [project[1]]: null,
+      });
+
+      await api('delete', '/api/account', site.access)
+        .send({ confirmation: site.username })
+        .expect(204);
+      expect(await counts()).toEqual({
+        [project[0]]: null,
+        [project[1]]: null,
+        [whole[0]]: null,
+        [whole[1]]: null,
+        [whole[2]]: null,
+        [elsewhere]: 1,
+      });
     });
 
     it('hides the reporter e-mail from the administrator who is reported', async () => {
@@ -695,7 +762,11 @@ describe('administration', () => {
       expect(hidden.body).toMatchObject({ id: whole, status: 'dismissed' });
       expect(hidden.body).not.toHaveProperty('reporterEmail');
       const shown = await resolve(other, whole, 'dismissed').expect(200);
-      expect(shown.body).toMatchObject({ id: whole, reporterEmail });
+      expect(shown.body).toMatchObject({
+        id: whole,
+        reporterEmail,
+        targetReports: 1,
+      });
     });
 
     it.each([

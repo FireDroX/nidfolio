@@ -18,8 +18,10 @@ import { TurnstileService } from './turnstile.service.js';
 export const REPORT_PAGE_SIZE = 20;
 const MAX_SLUG_LENGTH = 60;
 
+export type CountedReport = Report & { targetReports: number | null };
+
 export interface ReportPage {
-  items: Report[];
+  items: CountedReport[];
   total: number;
   page: number;
   pageSize: number;
@@ -68,17 +70,46 @@ export class ReportsService {
       page,
       pageSize,
     });
-    return { items, total, page, pageSize };
+    return { items: await this.countTargets(items), total, page, pageSize };
   }
 
-  async resolve(id: number, outcome: ReportOutcome): Promise<Report> {
+  async resolve(id: number, outcome: ReportOutcome): Promise<CountedReport> {
     await this.reports.resolveOpen(id, outcome, new Date());
     const report = await this.reports.findById(id);
     if (report === null) {
       throw new ReportNotFoundException();
     }
-    return report;
+    const [counted] = await this.countTargets([report]);
+    return counted;
   }
+
+  private async countTargets(reports: Report[]): Promise<CountedReport[]> {
+    const portfolioIds = new Set(
+      reports.flatMap(({ portfolioId }) => portfolioId ?? []),
+    );
+    const totals = new Map(
+      (await this.reports.countByTargets([...portfolioIds])).map(
+        ({ portfolioId, projectId, total }) => [
+          targetKey(portfolioId, projectId),
+          total,
+        ],
+      ),
+    );
+    return reports.map((report) => ({
+      ...report,
+      targetReports: isTargetDeleted(report)
+        ? null
+        : (totals.get(targetKey(report.portfolioId, report.projectId)) ?? null),
+    }));
+  }
+}
+
+function targetKey(portfolioId: number | null, projectId: number | null) {
+  return `${portfolioId}:${projectId}`;
+}
+
+function isTargetDeleted({ portfolioId, projectId, projectSlug }: Report) {
+  return portfolioId === null || (projectId === null && projectSlug !== null);
 }
 
 function readReporterEmail(value: string | null): string | null {

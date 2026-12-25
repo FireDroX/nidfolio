@@ -22,6 +22,23 @@ describe('addresses of the portfolio site', () => {
   )
 
   it.each(['https://one.example.test', 'https://one.example.test/'])(
+    'leads to a project page of %s',
+    async (origin) => {
+      const { projectAddress } = await configWith(origin)
+
+      expect(projectAddress('ada', 'game')).toBe('https://one.example.test/ada/projects/game')
+    },
+  )
+
+  it('keeps each segment of a project address inside its own segment', async () => {
+    const { projectAddress } = await configWith('https://one.example.test')
+
+    expect(projectAddress('a/../b', 'game?x=1#y')).toBe(
+      'https://one.example.test/a%2F..%2Fb/projects/game%3Fx%3D1%23y',
+    )
+  })
+
+  it.each(['https://one.example.test', 'https://one.example.test/'])(
     'leads to the French legal pages of %s',
     async (origin) => {
       const { LEGAL_PAGES, legalAddress } = await configWith(origin)

@@ -6,6 +6,7 @@ import {
   House,
   LogOut,
   Palette,
+  ShieldAlert,
   UserRound,
   Wrench,
 } from 'lucide-react'
@@ -40,6 +41,8 @@ const LINKS_WITHOUT_PORTFOLIO = [
   ACCOUNT_LINK,
 ]
 
+const ADMIN_LINK = { to: '/admin', label: texts.admin.title, icon: ShieldAlert }
+
 export function DashboardLayout({ account, children }: { account: Account; children: ReactNode }) {
   const { recheck } = useSession()
   const { signingOut, signOutError, handleSignOut } = useSignOut()
@@ -48,6 +51,8 @@ export function DashboardLayout({ account, children }: { account: Account; child
   const { pathname } = useLocation()
   const previousPathname = useRef(pathname)
   const main = useRef<HTMLElement>(null)
+  const ownLinks = portfolio ? LINKS : LINKS_WITHOUT_PORTFOLIO
+  const links = account.role === 'admin' ? [...ownLinks, ADMIN_LINK] : ownLinks
 
   useEffect(() => {
     if (previousPathname.current !== pathname) {
@@ -107,7 +112,7 @@ export function DashboardLayout({ account, children }: { account: Account; child
           aria-label={texts.layout.navigation}
           className="flex flex-wrap gap-1 border-b p-2 md:w-56 md:flex-col md:flex-nowrap md:border-r md:border-b-0"
         >
-          {(portfolio ? LINKS : LINKS_WITHOUT_PORTFOLIO).map(({ to, label, icon: Icon }) => (
+          {links.map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}
               to={to}

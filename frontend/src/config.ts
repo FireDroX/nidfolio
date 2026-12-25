@@ -9,6 +9,10 @@ export function portfolioAddress(username: string) {
   return siteAddress(username)
 }
 
+export function projectAddress(username: string, slug: string) {
+  return siteAddress(`${encodeURIComponent(username)}/projects/${encodeURIComponent(slug)}`)
+}
+
 export const LEGAL_PAGES = ['legal', 'privacy', 'terms'] as const
 
 export function legalAddress(page: (typeof LEGAL_PAGES)[number], language: 'fr' | 'en' = 'fr') {
