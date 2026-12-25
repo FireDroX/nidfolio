@@ -6,6 +6,7 @@ export interface DomElement {
   tagName: string;
   textContent: string;
   children: DomElements;
+  attributes: ArrayLike<{ name: string; value: string }>;
   getAttribute(name: string): string | null;
   getElementsByTagName(name: string): DomElements;
   getElementsByTagNameNS(namespace: string, name: string): DomElements;

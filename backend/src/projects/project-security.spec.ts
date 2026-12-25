@@ -69,13 +69,20 @@ describe('writeProjectHeaders', () => {
     );
   });
 
-  it('is the sandbox of the player', () => {
+  function playerFrame(): string {
     const partial = readFileSync(
       path.join(PLATFORM_ROOT, 'partials/platform/project-player.liquid'),
       'utf8',
     );
-    expect(/<iframe [^>]*sandbox="([^"]*)"/.exec(partial)?.[1]).toBe(
-      PROJECT_SANDBOX,
-    );
+    return /<iframe [^>]*>/.exec(partial)![0];
+  }
+
+  it('is the sandbox of the player', () => {
+    expect(/sandbox="([^"]*)"/.exec(playerFrame())?.[1]).toBe(PROJECT_SANDBOX);
+  });
+
+  it('gives the player three permissions and no referrer', () => {
+    expect(playerFrame()).toContain(' allow="fullscreen; gamepad; autoplay" ');
+    expect(playerFrame()).toContain(' referrerpolicy="no-referrer"');
   });
 });

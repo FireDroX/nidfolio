@@ -2,6 +2,11 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
+## 0.5.3 — 2026-12-25
+
+- Tests: an automated security suite tries every write route without a session, from another account and from another origin, compares the headers of each origin exactly, renders hostile content in a real browser, sends trapped archives, and checks that each security rule of the specification names a test.
+- CI: the security suite runs as its own job.
+
 ## 0.5.2 — 2026-12-25
 
 - Dashboard: administrators get an Administration page listing the reports, filtered by status, each with its reason, date, target and the number of reports on that same target. Other accounts do not see it.

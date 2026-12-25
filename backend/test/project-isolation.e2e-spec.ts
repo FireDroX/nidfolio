@@ -1,12 +1,10 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { execFileSync } from 'node:child_process';
 import { createSocket, type Socket } from 'node:dgram';
 import { readdirSync, readFileSync, rmSync } from 'node:fs';
 import { mkdtemp } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createServer, type Server } from 'node:https';
 import {
-  type AddressInfo,
   createServer as createTcpServer,
   type Server as TcpServer,
 } from 'node:net';
@@ -14,7 +12,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
   type BrowserContext,
-  chromium,
   type Download,
   type Frame,
   type Page,
@@ -24,6 +21,7 @@ import { PLATFORM_ROOT } from '../src/common/paths.js';
 import { Portfolio } from '../src/portfolios/entities/portfolio.entity.js';
 import { PreviewStore } from '../src/previews/services/preview-store.service.js';
 import { Project } from '../src/projects/entities/project.entity.js';
+import { close, createCertificate, launch, listen } from './support/browser.js';
 import { createTestApp } from './support/create-test-app.js';
 import { type DemoContent, openDemoContent } from './support/seed-demos.js';
 
@@ -103,54 +101,6 @@ function readFolder(name: string): Map<string, Buffer> {
   );
 }
 
-function createCertificate(folder: string) {
-  const key = path.join(folder, 'key.pem');
-  const cert = path.join(folder, 'cert.pem');
-  execFileSync(
-    'openssl',
-    [
-      'req',
-      '-x509',
-      '-newkey',
-      'rsa:2048',
-      '-nodes',
-      '-keyout',
-      key,
-      '-out',
-      cert,
-      '-days',
-      '1',
-      '-subj',
-      `/CN=${DOMAIN}`,
-      '-addext',
-      `subjectAltName=DNS:${DOMAIN},DNS:*.${DOMAIN},DNS:${WITNESS}`,
-    ],
-    { stdio: 'ignore' },
-  );
-  return { key: readFileSync(key), cert: readFileSync(cert) };
-}
-
-function listen(server: Server | TcpServer): Promise<number> {
-  return new Promise((resolve) => {
-    server.listen(0, '127.0.0.1', () => {
-      resolve((server.address() as AddressInfo).port);
-    });
-  });
-}
-
-function close(server: Server | TcpServer | undefined): Promise<void> {
-  return new Promise((resolve) => {
-    if (!server?.listening) {
-      resolve();
-      return;
-    }
-    server.close(() => resolve());
-    if ('closeAllConnections' in server) {
-      server.closeAllConnections();
-    }
-  });
-}
-
 const wait = (milliseconds: number) =>
   new Promise((resolve) => setTimeout(resolve, milliseconds));
 
@@ -225,35 +175,18 @@ describe('isolation of playable projects in Chrome', () => {
     });
   }
 
-  async function launch(): Promise<BrowserContext> {
-    try {
-      return await chromium.launchPersistentContext(
-        await mkdtemp(path.join(folder, 'profile-')),
-        {
-          channel: 'chrome',
-          headless: true,
-          ignoreHTTPSErrors: true,
-          geolocation: { latitude: 1, longitude: 1 },
-          permissions: PERMISSIONS,
-          args: [
-            '--host-resolver-rules=MAP *.test 127.0.0.1',
-            '--ignore-certificate-errors',
-            '--no-proxy-server',
-            '--use-fake-device-for-media-stream',
-            '--use-fake-ui-for-media-stream',
-          ],
-        },
-      );
-    } catch (cause) {
-      throw new Error(
-        'This suite needs Google Chrome installed on the machine (Playwright channel "chrome")',
-        { cause },
-      );
-    }
-  }
+  const startBrowser = () =>
+    launch(folder, {
+      geolocation: { latitude: 1, longitude: 1 },
+      permissions: PERMISSIONS,
+      args: [
+        '--use-fake-device-for-media-stream',
+        '--use-fake-ui-for-media-stream',
+      ],
+    });
 
   async function open(): Promise<Session> {
-    const context = await launch();
+    const context = await startBrowser();
     const page = context.pages()[0];
     const session: Session = { context, page, downloads: [], console: [] };
     context.on('console', (message) => session.console.push(message.text()));
@@ -336,7 +269,7 @@ describe('isolation of playable projects in Chrome', () => {
 
   beforeAll(async () => {
     folder = await mkdtemp(path.join(tmpdir(), 'isolation-'));
-    const tls = createCertificate(folder);
+    const tls = createCertificate(folder, [DOMAIN, `*.${DOMAIN}`, WITNESS]);
     let handle = (_request: IncomingMessage, response: ServerResponse) => {
       response.writeHead(503).end();
     };
@@ -443,7 +376,7 @@ describe('isolation of playable projects in Chrome', () => {
     orbite = await projects.findOneByOrFail({ slug: 'orbite' });
     paires = await projects.findOneByOrFail({ slug: 'paires' });
 
-    await (await launch()).close();
+    await (await startBrowser()).close();
   }, 120_000);
 
   beforeEach(() => {
@@ -602,10 +535,10 @@ describe('isolation of playable projects in Chrome', () => {
       );
       const address = page.url();
       const gestured = await gesture<{ popup: string | null }>(frame);
+      await frame.evaluate('download()');
       await frame
         .evaluate(`void climb(${JSON.stringify(targets[0])})`)
         .catch(() => {});
-      await frame.evaluate('download()');
       await wait(2000);
       expect(gestured.popup).toBeNull();
       expect(context.pages()).toHaveLength(1);

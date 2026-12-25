@@ -5,7 +5,6 @@ import { dirname, join } from 'node:path';
 import { setImmediate } from 'node:timers/promises';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
-import { crc32 } from 'node:zlib';
 import { type Entry, ZipFile } from 'yauzl';
 import {
   type ArchiveWorkspace,
@@ -18,6 +17,13 @@ import {
   type ZipEntrySpec,
   zeroBomb,
 } from '../../../test/support/zip-builder.js';
+import {
+  extraFields,
+  INDEX,
+  TRAPPED,
+  type TrappedArchive,
+  withIndex,
+} from '../../../test/support/trapped-archives.js';
 import { ArchiveException } from '../../common/exceptions/archives/archive.exception.js';
 import { StorageUnavailableException } from '../../common/exceptions/storage/storage-unavailable.exception.js';
 import { ALLOWED_EXTENSIONS } from '../allowed-extensions.js';
@@ -34,13 +40,6 @@ const LIMITS: ArchiveLimits = {
   files: 100,
   pathLength: 200,
 };
-
-const INDEX: ZipEntrySpec = {
-  name: 'index.html',
-  content: '<!doctype html><title>Game</title>',
-};
-
-const HUGE = 1n << 62n;
 
 describe('ArchivesService', () => {
   let workspace: ArchiveWorkspace;
@@ -85,8 +84,8 @@ describe('ArchivesService', () => {
     return refusal;
   }
 
-  function withIndex(...entries: ZipEntrySpec[]): Buffer {
-    return buildZip([INDEX, ...entries]);
+  function expectTrapped({ zip, code, file }: TrappedArchive) {
+    return expectRefused(zip, code, file);
   }
 
   function storedNames(key: string): string[] {
@@ -250,42 +249,26 @@ describe('ArchivesService', () => {
   });
 
   describe('paths', () => {
-    it.each([
-      '/etc/passwd.txt',
-      '../outside.txt',
-      'a/../../outside.txt',
-      './a.txt',
-      'a//b.txt',
-      'C:/windows.txt',
-      'c:windows.txt',
-      'a\\..\\b.txt',
-      '/',
-    ])('refuses %j', async (name) => {
-      await expectRefused(
-        withIndex({ name, content: 'x' }),
-        'unsafe_path',
-        name,
-      );
-    });
-
-    it.each(['a\0.txt', 'a\n.txt', 'a\u007f.txt', 'a\uffff.txt'])(
-      'refuses the characters of %j and does not repeat them',
-      async (name) => {
-        await expectRefused(
-          withIndex({ name, content: 'x' }),
-          'unsafe_path',
-          name.replace(/\p{C}/gu, '\uFFFD'),
-        );
+    it.each([...TRAPPED.unsafePaths, ...TRAPPED.hiddenFiles])(
+      'refuses $name',
+      async (trapped) => {
+        await expectTrapped(trapped);
       },
     );
 
-    it('refuses an empty name', async () => {
-      await expectRefused(
-        withIndex({ name: '', content: 'x' }),
-        'unsafe_path',
-        '',
-      );
-    });
+    it.each(TRAPPED.controlCharacters)(
+      'refuses $name and does not repeat them',
+      async (trapped) => {
+        await expectTrapped(trapped);
+      },
+    );
+
+    it.each([...TRAPPED.emptyName, ...TRAPPED.longNames])(
+      'refuses $name',
+      async (trapped) => {
+        await expectTrapped(trapped);
+      },
+    );
 
     it('refuses a path over the length limit', async () => {
       const name = `${'é'.repeat(30)}.txt`;
@@ -297,122 +280,36 @@ describe('ArchivesService', () => {
       );
     });
 
-    it('cuts a very long name in the error', async () => {
-      await expectRefused(
-        withIndex({ name: `${'a'.repeat(60000)}.txt`, content: 'x' }),
-        'path_too_long',
-        'a'.repeat(200),
-      );
-    });
-
-    it('measures a long name given by the unicode path field', async () => {
-      const raw = Buffer.from([0x82]);
-      const field = Buffer.alloc(5);
-      field.writeUInt8(1, 0);
-      field.writeUInt32LE(crc32(raw), 1);
-      const long = '\u0301'.repeat(400);
-      await expectRefused(
-        withIndex({
-          name: raw,
-          flags: 0,
-          extra: extraField(0x7075, Buffer.concat([field, Buffer.from(long)])),
-        }),
-        'path_too_long',
-        long.slice(0, 200),
-      );
-    });
-
-    it('refuses more than 32 folders', async () => {
-      const name = `${'a/'.repeat(33)}b.txt`;
-      await expectRefused(
-        withIndex({ name, content: 'x' }),
-        'path_too_long',
-        name,
-      );
+    it('accepts 32 folders', async () => {
+      const name = `${'a/'.repeat(32)}b.txt`;
       await expect(
-        store(withIndex({ name: name.slice(2), content: 'x' })),
+        store(withIndex({ name, content: 'x' })),
       ).resolves.toBeDefined();
-    });
-
-    it.each([
-      ['.env', '.env'],
-      ['a/.git/config.txt', 'a/.git/config.txt'],
-      ['.well-known/', '.well-known/'],
-      ['.DS_Store/a.txt', '.DS_Store/a.txt'],
-    ])('refuses the hidden file %j', async (name, file) => {
-      await expectRefused(withIndex({ name }), 'hidden_file', file);
     });
   });
 
   describe('entry types', () => {
-    it.each([
-      ['a symbolic link', { name: 'link.txt', mode: 0o120777 }],
-      [
-        'a link made on Windows',
-        { name: 'link.txt', mode: 0o120777, versionMadeBy: 20 },
-      ],
-      ['a named pipe', { name: 'pipe.txt', mode: 0o010644 }],
-      ['a device', { name: 'null.txt', mode: 0o020666 }],
-      ['a folder without its slash', { name: 'folder.txt', mode: 0o040755 }],
-    ])('refuses %s', async (_, entry) => {
-      await expectRefused(
-        withIndex({ ...entry, content: '/etc/passwd' }),
-        'symbolic_link',
-        entry.name,
-      );
-    });
+    it.each([...TRAPPED.entryTypes, ...TRAPPED.encrypted])(
+      'refuses $name',
+      async (trapped) => {
+        await expectTrapped(trapped);
+      },
+    );
 
     it('accepts entries without a type', async () => {
       await expect(
         store(buildZip([{ ...INDEX, mode: 0 }])),
       ).resolves.toBeDefined();
     });
-
-    it('refuses an encrypted file', async () => {
-      await expectRefused(
-        withIndex({ name: 'secret.txt', content: 'x', flags: 0x801 }),
-        'encrypted_file',
-        'secret.txt',
-      );
-    });
-
-    it('refuses strong encryption', async () => {
-      await expectRefused(
-        withIndex({ name: 'secret.txt', content: 'x', flags: 0x841 }),
-        'invalid_archive',
-      );
-    });
   });
 
   describe('names used twice', () => {
-    it.each([
-      ['the same name', ['a.txt', 'a.txt'], 'a.txt'],
-      ['another case', ['a.txt', 'A.TXT'], 'A.TXT'],
-      ['another folder case', ['Img/a.png', 'img/b.png'], 'img'],
-      ['another unicode form', ['é.txt', 'e\u0301.txt'], 'é.txt'],
-      ['a folder declared twice', ['img/', 'img/'], 'img'],
-    ])('refuses %s', async (_, names, file) => {
-      await expectRefused(
-        withIndex(...names.map((name) => ({ name }))),
-        'duplicate_path',
-        file,
-      );
-    });
-
-    it.each([
-      [['a.js', 'a.js/b.js'], 'a.js'],
-      [['a.js/b.js', 'a.js'], 'a.js'],
-      [['a.js', 'a.js/'], 'a.js'],
-      [['a.js/', 'a.js'], 'a.js'],
-      [['A.js', 'a.js/b.js'], 'a.js'],
-      [['x/a.js', 'x/a.js/deep/b.js'], 'x/a.js'],
-    ])('refuses a file and a folder in %j', async (names, file) => {
-      await expectRefused(
-        withIndex(...names.map((name) => ({ name }))),
-        'path_conflict',
-        file,
-      );
-    });
+    it.each([...TRAPPED.duplicates, ...TRAPPED.conflicts])(
+      'refuses $name',
+      async (trapped) => {
+        await expectTrapped(trapped);
+      },
+    );
 
     it('accepts a folder declared after its files', async () => {
       await expect(
@@ -422,56 +319,19 @@ describe('ArchivesService', () => {
   });
 
   describe('file types', () => {
-    it.each([
-      'setup.exe',
-      'install.msi',
-      'run.sh',
-      'index.php',
-      'app.py',
-      'inner.zip',
-      'library.so',
-      'page.html.exe',
-      'LICENSE',
-      'file.',
-      'a.html/b',
-    ])('refuses %s', async (name) => {
-      await expectRefused(
-        withIndex({ name, content: 'x' }),
-        'forbidden_file_type',
-        name,
-      );
-    });
-
-    it('hides the control characters of a refused name', async () => {
-      await expectRefused(
-        withIndex({ name: 'a\u202Egpj.exe' }),
-        'forbidden_file_type',
-        'a\uFFFDgpj.exe',
-      );
+    it.each(TRAPPED.forbiddenTypes)('refuses $name', async (trapped) => {
+      await expectTrapped(trapped);
     });
   });
 
   describe('index.html', () => {
-    it.each([
-      ['no file', []],
-      ['only another spelling', [{ name: 'Index.html' }]],
-      ['two folders', [{ name: 'a/index.html' }, { name: 'b/c.js' }]],
-    ])('is required with %s', async (_, entries) => {
-      const error = await expectRefused(buildZip(entries), 'missing_index');
+    it.each(TRAPPED.missingIndex)('is required with $name', async (trapped) => {
+      const error = await expectTrapped(trapped);
       expect(error.message).not.toContain('folder');
     });
 
-    it('explains that everything is in one folder', async () => {
-      const error = await expectRefused(
-        buildZip([
-          { name: 'site/' },
-          { name: 'site/index.html' },
-          { name: 'site/a.js' },
-          { name: '__MACOSX/site/._a.js' },
-        ]),
-        'missing_index',
-        'site',
-      );
+    it.each(TRAPPED.singleFolder)('explains $name', async (trapped) => {
+      const error = await expectTrapped(trapped);
       expect(error.message).toContain('not the folder itself');
     });
   });
@@ -511,18 +371,10 @@ describe('ArchivesService', () => {
       await expectRefused(withIndex(entry), 'extracted_too_large', null, {
         extractedBytes: 1000,
       });
-      await expectRefused(withIndex(entry), 'invalid_archive');
     });
 
-    it('does not refuse for size on a large announced size', async () => {
-      await expectRefused(
-        withIndex({
-          name: 'a.txt',
-          content: 'x',
-          uncompressedSize: 0xfffffffe,
-        }),
-        'invalid_archive',
-      );
+    it.each(TRAPPED.lyingSizes)('refuses $name', async (trapped) => {
+      await expectTrapped(trapped);
     });
 
     it('refuses too many files', async () => {
@@ -543,80 +395,22 @@ describe('ArchivesService', () => {
       });
     });
 
-    it('refuses an announced number of entries that is huge', async () => {
-      await expectRefused(
-        buildZip([INDEX], { zip64EntryCount: HUGE }),
-        'too_many_files',
-      );
+    it.each(TRAPPED.announcedEntries)('refuses $name', async (trapped) => {
+      await expectTrapped(trapped);
     });
   });
 
   describe('damaged or hostile archives', () => {
-    const valid = buildZip([INDEX, { name: 'a.txt', content: 'hello' }]);
+    it.each([...TRAPPED.damaged, ...TRAPPED.sharedData])(
+      'refuses $name',
+      async (trapped) => {
+        await expectTrapped(trapped);
+      },
+    );
 
-    it.each([
-      ['an empty file', Buffer.alloc(0)],
-      ['a text file', Buffer.from('this is not a ZIP archive, just text')],
-      ['a truncated archive', valid.subarray(0, valid.length - 30)],
-      ['an archive without its start', valid.subarray(40)],
-      ['a wrong checksum', withIndex({ name: 'a.txt', content: 'x', crc: 1 })],
-      [
-        'an unknown compression',
-        withIndex({ name: 'a.txt', content: 'x', method: 12 }),
-      ],
-      [
-        'broken compressed data',
-        withIndex({
-          name: 'a.txt',
-          method: 8,
-          data: Buffer.from([0xff, 0xff, 0xff]),
-        }),
-      ],
-      [
-        'data past the end',
-        withIndex({ name: 'a.txt', content: 'x', compressedSize: 100000 }),
-      ],
-      [
-        'a huge offset of the end record',
-        buildZip([INDEX], { zip64EndRecordOffset: HUGE }),
-      ],
-      [
-        'a huge offset of the directory',
-        buildZip([INDEX], { zip64DirectoryOffset: HUGE }),
-      ],
-      [
-        'a huge offset of a file',
-        withIndex({ name: 'a.txt', content: 'x', zip64Offset: HUGE }),
-      ],
-      [
-        'an offset past the end',
-        withIndex({ name: 'a.txt', content: 'x', offset: 100000 }),
-      ],
-    ])('refuses %s', async (_, zip) => {
-      await expectRefused(zip, 'invalid_archive');
-    });
-
-    it('survives the 98-byte archive with a huge offset', async () => {
-      const zip = buildZip([], {
-        zip64DirectoryOffset: HUGE,
-        zip64EntryCount: 1n,
-      });
-      expect(zip).toHaveLength(98);
-      await expectRefused(zip, 'invalid_archive');
-    });
-
-    it('refuses entries that share the same data', async () => {
-      const content = 'x'.repeat(1000);
-      const shared = Array.from({ length: 20 }, (_, index) => ({
-        name: `copy-${index}.txt`,
-        content: '',
-        offset: 0,
-        compressedSize: 1000,
-      }));
-      await expectRefused(
-        buildZip([{ name: 'index.html', content, method: 0 }, ...shared]),
-        'invalid_archive',
-      );
+    it.each(TRAPPED.hugeOffset)('survives $name', async (trapped) => {
+      expect(trapped.zip).toHaveLength(98);
+      await expectTrapped(trapped);
     });
 
     it('resolves or refuses a few hundred mutated archives', async () => {
@@ -672,29 +466,14 @@ describe('ArchivesService', () => {
   });
 
   describe('entry metadata', () => {
-    function fields(bytes: number): Buffer {
-      return Buffer.concat(
-        Array.from({ length: bytes / 4 }, () =>
-          extraField(0x9999, Buffer.alloc(0)),
-        ),
-      );
-    }
-
-    it.each([
-      ['extra field', { extra: fields(65532) }],
-      ['extra field one field too long', { extra: fields(1028) }],
-      ['comment', { comment: Buffer.alloc(1025, 'c') }],
-    ])('refuses an oversized %s', async (_, metadata) => {
-      await expectRefused(
-        withIndex({ name: 'a.txt', ...metadata }),
-        'invalid_archive',
-      );
+    it.each(TRAPPED.oversizedMetadata)('refuses $name', async (trapped) => {
+      await expectTrapped(trapped);
     });
 
     it('accepts metadata up to the limit', async () => {
       const zip = withIndex({
         name: 'a.txt',
-        extra: fields(1024),
+        extra: extraFields(1024),
         comment: Buffer.alloc(1024, 'c'),
       });
       await expect(store(zip)).resolves.toMatchObject({ warnings: [] });
@@ -750,7 +529,7 @@ describe('ArchivesService', () => {
       const entries = Array.from({ length: 20 }, (_, index) => ({
         name: `${index}.txt`,
         content: 'x',
-        extra: fields(1024),
+        extra: extraFields(1024),
       }));
       try {
         await store(withIndex(...entries));
