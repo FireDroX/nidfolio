@@ -36,6 +36,7 @@ export function PortfolioGate({ account }: { account: Account }) {
   const [attempt, setAttempt] = useState(0)
   const onOnboarding = useMatch('/onboarding') !== null
   const onAccount = useMatch('/account') !== null
+  const onAdmin = useMatch('/admin') !== null && account.role === 'admin'
   const missing = state.status === 'ready' && state.portfolio === null
 
   useEffect(() => {
@@ -101,7 +102,7 @@ export function PortfolioGate({ account }: { account: Account }) {
   }
 
   const redirect = missing
-    ? !onOnboarding && !onAccount && '/onboarding'
+    ? !onOnboarding && !onAccount && !onAdmin && '/onboarding'
     : onOnboarding && '/'
 
   return (

@@ -6,6 +6,7 @@ import {
   ReportOutcome,
   ReportQuery,
   ReportRepository,
+  TargetReportTotal,
 } from './report.repository.js';
 
 @Injectable()
@@ -37,6 +38,27 @@ export class TypeOrmReportRepository implements ReportRepository {
       where: { id },
       relations: { portfolio: true },
     });
+  }
+
+  async countByTargets(portfolioIds: number[]): Promise<TargetReportTotal[]> {
+    if (portfolioIds.length === 0) {
+      return [];
+    }
+    const rows = await this.reports
+      .createQueryBuilder('report')
+      .select('report.portfolioId', 'portfolioId')
+      .addSelect('report.projectId', 'projectId')
+      .addSelect('COUNT(*)', 'total')
+      .where('report.portfolioId IN (:...portfolioIds)', { portfolioIds })
+      .andWhere('(report.projectId IS NOT NULL OR report.projectSlug IS NULL)')
+      .groupBy('report.portfolioId')
+      .addGroupBy('report.projectId')
+      .getRawMany<{
+        portfolioId: number;
+        projectId: number | null;
+        total: string;
+      }>();
+    return rows.map((row) => ({ ...row, total: Number(row.total) }));
   }
 
   async resolveOpen(

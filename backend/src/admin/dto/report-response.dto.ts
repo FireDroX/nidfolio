@@ -23,6 +23,7 @@ export class ReportResponseDto {
     title: string;
     deleted: boolean;
   } | null;
+  targetReports: number | null;
 }
 
 export class ReportPageResponseDto {

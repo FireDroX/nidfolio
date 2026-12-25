@@ -1,6 +1,7 @@
 import type { RouteObject } from 'react-router'
 import { RequireSession } from '#components/RequireSession'
 import { AccountPage } from '#pages/AccountPage'
+import { AdminPage } from '#pages/AdminPage'
 import { AppearancePage } from '#pages/AppearancePage'
 import { CrashPage } from '#pages/CrashPage'
 import { GithubImportPage } from '#pages/GithubImportPage'
@@ -28,6 +29,7 @@ export const routes: RouteObject[] = [
           { path: '/projects', element: <ProjectsPage /> },
           { path: '/projects/import', element: <GithubImportPage /> },
           { path: '/appearance', element: <AppearancePage /> },
+          { path: '/admin', element: <AdminPage /> },
           { path: '/account', element: <AccountPage /> },
           { path: '/onboarding', element: <OnboardingPage /> },
           { path: '*', element: <NotFoundPage /> },

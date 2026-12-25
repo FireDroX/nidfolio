@@ -8,9 +8,16 @@ export interface ReportQuery {
   pageSize: number;
 }
 
+export interface TargetReportTotal {
+  portfolioId: number;
+  projectId: number | null;
+  total: number;
+}
+
 export interface ReportRepository {
   findPage(query: ReportQuery): Promise<[Report[], number]>;
   findById(id: number): Promise<Report | null>;
+  countByTargets(portfolioIds: number[]): Promise<TargetReportTotal[]>;
   resolveOpen(
     id: number,
     outcome: ReportOutcome,

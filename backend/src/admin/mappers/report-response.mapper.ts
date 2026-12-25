@@ -1,4 +1,4 @@
-import type { Report } from '../../reports/entities/report.entity.js';
+import type { CountedReport } from '../../reports/services/reports.service.js';
 import type { ReportResponseDto } from '../dto/report-response.dto.js';
 
 export function toReportResponse({
@@ -14,7 +14,8 @@ export function toReportResponse({
   projectId,
   projectSlug,
   projectTitle,
-}: Report): ReportResponseDto {
+  targetReports,
+}: CountedReport): ReportResponseDto {
   return {
     id,
     reason,
@@ -37,5 +38,6 @@ export function toReportResponse({
             title: projectTitle,
             deleted: projectId === null,
           },
+    targetReports,
   };
 }
