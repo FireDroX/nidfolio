@@ -9,6 +9,7 @@ import { findUsernameProblem } from '../portfolios/username-rules.js';
 import { SiteViewsController } from '../views/site-views.controller.js';
 import { ViewsModule } from '../views/views.module.js';
 import { LandingController } from './landing.controller.js';
+import { LegalController } from './legal.controller.js';
 import { PreviewPagesController } from './preview-pages.controller.js';
 import { RenderingModule } from './rendering.module.js';
 import { SiteAssetsController } from './site-assets.controller.js';
@@ -57,6 +58,7 @@ describe('addresses of the portfolio site', () => {
     expect(CONTROLLERS).toEqual(
       expect.arrayContaining([
         LandingController,
+        LegalController,
         SiteAssetsController,
         PreviewPagesController,
         SiteController,
@@ -71,7 +73,14 @@ describe('addresses of the portfolio site', () => {
       (segment) => segment !== undefined && !/^[:{*]/.test(segment),
     );
     expect(literals).toEqual(
-      expect.arrayContaining(['assets', '_preview', '_views']),
+      expect.arrayContaining([
+        'assets',
+        '_preview',
+        '_views',
+        'legal',
+        'privacy',
+        'terms',
+      ]),
     );
     for (const segment of literals) {
       expect(findUsernameProblem(segment), segment).not.toBeNull();

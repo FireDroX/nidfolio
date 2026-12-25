@@ -6,6 +6,14 @@ export const LIQUID_LIMITS = {
 
 export const PAGE_CACHE_CONTROL = 'no-cache';
 
+export const LEGAL_PAGES = ['legal', 'privacy', 'terms'] as const;
+
+export const LEGAL_UPDATED_ON = {
+  legal: '2026-12-25',
+  privacy: '2026-12-25',
+  terms: '2026-12-24',
+} as const;
+
 export const SHARE_CACHE_BYTES = 32 * 1024 * 1024;
 
 export const SHARE_PICTURE_TIMEOUT_MS = 10_000;

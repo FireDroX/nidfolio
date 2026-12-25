@@ -16,13 +16,71 @@ export function profile(id: number, login: string, email: string): FakeProfile {
   return { id, login, emails: [{ email, primary: true, verified: true }] };
 }
 
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status });
+export interface FakeRepository {
+  id: number;
+  ownerId: number;
+  name: string;
+  description: string | null;
+  language: string | null;
+  homepage: string | null;
+  fork: boolean;
+  private: boolean;
+  blocked: boolean;
+  pushedAt: string;
+  languages: Record<string, number>;
+}
+
+export function repository(
+  id: number,
+  ownerId: number,
+  changes: Partial<FakeRepository> = {},
+): FakeRepository {
+  return {
+    id,
+    ownerId,
+    name: `repo-${id}`,
+    description: 'A game',
+    language: 'TypeScript',
+    homepage: null,
+    fork: false,
+    private: false,
+    blocked: false,
+    pushedAt: '2026-12-01T10:00:00Z',
+    languages: { TypeScript: 100 },
+    ...changes,
+  };
+}
+
+export type FakeFailure =
+  | 'rate_limit'
+  | 'secondary_limit'
+  | 'blocked'
+  | 'forbidden'
+  | 'timeout'
+  | 'status'
+  | 'network';
+
+const json = (body: unknown, status = 200, headers?: Record<string, string>) =>
+  new Response(JSON.stringify(body), { status, headers });
+
+const API = 'https://api.github.com';
+const NOT_FOUND = { message: 'Not Found' };
+const REFUSALS = {
+  secondary_limit: {
+    message: 'You have exceeded a secondary rate limit. Please wait.',
+  },
+  blocked: { message: 'Repository access blocked', block: { reason: 'tos' } },
+  forbidden: { message: 'Resource not accessible' },
+};
 
 export class FakeGithub {
   outage: 'status' | 'network' | null = null;
   apiOutage = false;
+  repositoryFailure: { kind: FakeFailure; path?: string } | null = null;
   readonly tokens: string[] = [];
+  readonly repositoryCalls: string[] = [];
+  private readonly repositories = new Map<number, FakeRepository>();
+  private readonly logins = new Map<number, string>();
   private readonly codes = new Map<
     string,
     { profile: FakeProfile; challenge: string }
@@ -31,8 +89,23 @@ export class FakeGithub {
 
   issueCode(account: FakeProfile, challenge: string): string {
     const code = randomUUID();
+    this.logins.set(account.id, account.login);
     this.codes.set(code, { profile: account, challenge });
     return code;
+  }
+
+  addRepositories(...added: FakeRepository[]): void {
+    for (const entry of added) {
+      this.repositories.set(entry.id, entry);
+    }
+  }
+
+  removeRepository(id: number): void {
+    this.repositories.delete(id);
+  }
+
+  rename(accountId: number, login: string): void {
+    this.logins.set(accountId, login);
   }
 
   readonly fetch = (url: string, init: RequestInit): Promise<Response> => {
@@ -46,8 +119,106 @@ export class FakeGithub {
       const body = JSON.parse(init.body as string) as Record<string, string>;
       return Promise.resolve(this.exchange(body));
     }
-    return Promise.resolve(this.api(url, init));
+    const { Authorization } = init.headers as Record<string, string>;
+    return Authorization.startsWith('Basic ')
+      ? this.asApplication(url, Authorization)
+      : Promise.resolve(this.api(url, init));
   };
+
+  private asApplication(url: string, authorization: string): Promise<Response> {
+    const { pathname, searchParams } = new URL(url);
+    this.repositoryCalls.push(pathname);
+    const failure = this.repositoryFailure;
+    if (failure && pathname.startsWith(failure.path ?? '')) {
+      return this.fail(failure.kind);
+    }
+    const credentials = `${process.env.GITHUB_CLIENT_ID}:${process.env.GITHUB_CLIENT_SECRET}`;
+    if (
+      !url.startsWith(`${API}/`) ||
+      authorization !== `Basic ${Buffer.from(credentials).toString('base64')}`
+    ) {
+      return Promise.resolve(json({ message: 'Bad credentials' }, 401));
+    }
+    return Promise.resolve(this.read(pathname, searchParams));
+  }
+
+  private fail(kind: FakeFailure): Promise<Response> {
+    if (kind === 'network') {
+      return Promise.reject(new TypeError('fetch failed'));
+    }
+    if (kind === 'timeout') {
+      return Promise.reject(
+        new DOMException('The operation timed out', 'TimeoutError'),
+      );
+    }
+    if (kind in REFUSALS) {
+      return Promise.resolve(
+        json(REFUSALS[kind as keyof typeof REFUSALS], 403, {
+          'x-ratelimit-remaining': '4200',
+        }),
+      );
+    }
+    return Promise.resolve(
+      kind === 'status'
+        ? json({ message: 'Server Error' }, 502)
+        : json({ message: 'API rate limit exceeded' }, 403, {
+            'x-ratelimit-remaining': '0',
+            'retry-after': '0',
+          }),
+    );
+  }
+
+  private read(path: string, query: URLSearchParams): Response {
+    const [, first, second, third] = path.split('/');
+    if (first === 'user') {
+      const login = this.logins.get(Number(second));
+      return login === undefined
+        ? json(NOT_FOUND, 404)
+        : json({ id: Number(second), login });
+    }
+    if (first === 'users' && third === 'repos') {
+      return this.page(second, query);
+    }
+    const found = first === 'repositories' && this.repositories.get(+second);
+    if (!found) {
+      return json(NOT_FOUND, 404);
+    }
+    if (found.blocked) {
+      return json({ message: 'Repository access blocked' }, 451);
+    }
+    return third === 'languages'
+      ? json(found.languages)
+      : json(this.toAnswer(found));
+  }
+
+  private page(login: string, query: URLSearchParams): Response {
+    const owned = [...this.repositories.values()]
+      .filter(({ ownerId }) => this.logins.get(ownerId) === login)
+      .sort((a, b) => b.pushedAt.localeCompare(a.pushedAt));
+    const size = Number(query.get('per_page'));
+    const end = Number(query.get('page')) * size;
+    return json(
+      owned.slice(end - size, end).map((entry) => this.toAnswer(entry)),
+      200,
+      owned.length > end ? { link: `<${API}/next>; rel="next"` } : undefined,
+    );
+  }
+
+  private toAnswer(entry: FakeRepository) {
+    const login = this.logins.get(entry.ownerId);
+    return {
+      id: entry.id,
+      name: entry.name,
+      description: entry.description,
+      language: entry.language,
+      homepage: entry.homepage,
+      fork: entry.fork,
+      private: entry.private,
+      pushed_at: entry.pushedAt,
+      html_url: `https://github.com/${login}/repository-${entry.id}`,
+      owner: { id: entry.ownerId, login },
+    };
+  }
 
   private exchange(body: Record<string, string>): Response {
     const issued = this.codes.get(body.code);

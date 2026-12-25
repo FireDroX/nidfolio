@@ -4,7 +4,6 @@ export const LANDING_EN: LandingMessages = {
   title: (appName) => `${appName} · Portfolios for computer science students`,
   description:
     'Build your portfolio site in a few minutes for your internship or work-study applications, with your web projects playable right on the page.',
-  sign_in: 'Sign in',
   heading: 'Your portfolio online, with your projects playable on the page',
   intro:
     'Looking for an internship or a work-study placement in computer science? Send a single link: the recruiter discovers your background and tries your projects without installing anything.',

@@ -1,6 +1,16 @@
 import { EN } from '../messages/en.js';
 import { FR } from '../messages/fr.js';
-import { formatPeriod } from './site-dates.js';
+import { formatDay, formatPeriod } from './site-dates.js';
+
+describe('formatDay', () => {
+  it.each([
+    ['2026-12-24', 'fr', '24 décembre 2026'],
+    ['2026-12-24', 'en', '24 December 2026'],
+    ['2027-01-31', 'fr', '31 janvier 2027'],
+  ] as const)('writes %s in %s', (date, locale, text) => {
+    expect(formatDay(date, locale)).toBe(text);
+  });
+});
 
 describe('formatPeriod', () => {
   it.each([

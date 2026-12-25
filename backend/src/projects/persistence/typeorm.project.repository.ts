@@ -10,12 +10,14 @@ import { PortfolioNotFoundException } from '../../common/exceptions/portfolios/p
 import { BundleTooLargeException } from '../../common/exceptions/projects/bundle-too-large.exception.js';
 import { ProjectNotFoundException } from '../../common/exceptions/projects/project-not-found.exception.js';
 import { ProjectSlugTakenException } from '../../common/exceptions/projects/project-slug-taken.exception.js';
+import { RepositoryAlreadyImportedException } from '../../common/exceptions/projects/repository-already-imported.exception.js';
 import { InvalidRequestException } from '../../common/exceptions/validation/invalid-request.exception.js';
 import { Plan } from '../../plans/entities/plan.entity.js';
 import { Portfolio } from '../../portfolios/entities/portfolio.entity.js';
 import { User } from '../../users/entities/user.entity.js';
 import { Project, ProjectSource } from '../entities/project.entity.js';
 import { assertProjectPlace, assertStorageFits } from '../plan-limits.js';
+import { toDistinctSlug } from '../project-slug.js';
 import {
   Bundle,
   NewProject,
@@ -27,12 +29,12 @@ import {
 
 const IN_ORDER = { position: 'ASC', id: 'ASC' } as const;
 
-function isSlugTaken(error: unknown): boolean {
+function isDuplicate(error: unknown, constraint: string): boolean {
   if (!(error instanceof QueryFailedError)) {
     return false;
   }
   const { code, message } = error.driverError as Error & { code?: string };
-  return code === 'ER_DUP_ENTRY' && message.includes('uq_projects_slug');
+  return code === 'ER_DUP_ENTRY' && message.includes(constraint);
 }
 
 @Injectable()
@@ -83,6 +85,27 @@ export class TypeOrmProjectRepository implements ProjectRepository {
     return this.write(portfolioId, async (manager, { userId }) => {
       const plan = await this.findPlanWith(manager, userId);
       return this.insert(manager, plan, { ...project, portfolioId });
+    });
+  }
+
+  createFromGithub(
+    portfolioId: number,
+    project: NewProject,
+    githubRepoId: string,
+  ): Promise<Project> {
+    return this.write(portfolioId, async (manager, { userId }) => {
+      if (await manager.existsBy(Project, { portfolioId, githubRepoId })) {
+        throw new RepositoryAlreadyImportedException();
+      }
+      const plan = await this.findPlanWith(manager, userId);
+      const { slug, publicId } = project;
+      const taken = await manager.existsBy(Project, { portfolioId, slug });
+      return this.insert(manager, plan, {
+        ...project,
+        slug: taken ? toDistinctSlug(slug, publicId) : slug,
+        portfolioId,
+        githubRepoId,
+      });
     });
   }
 
@@ -208,7 +231,7 @@ export class TypeOrmProjectRepository implements ProjectRepository {
     plan: Plan,
     project: NewProject &
       Pick<Project, 'portfolioId'> &
-      Partial<Pick<Project, 'bundleKey' | 'bundleBytes'>>,
+      Partial<Pick<Project, 'bundleKey' | 'bundleBytes' | 'githubRepoId'>>,
   ): Promise<Project> {
     const { portfolioId } = project;
     assertProjectPlace(plan, await manager.countBy(Project, { portfolioId }));
@@ -264,8 +287,11 @@ export class TypeOrmProjectRepository implements ProjectRepository {
         },
       );
     } catch (error) {
-      if (isSlugTaken(error)) {
+      if (isDuplicate(error, 'uq_projects_slug')) {
         throw new ProjectSlugTakenException();
+      }
+      if (isDuplicate(error, 'uq_projects_repo')) {
+        throw new RepositoryAlreadyImportedException();
       }
       throw error;
     }

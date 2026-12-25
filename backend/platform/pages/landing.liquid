@@ -1,31 +1,11 @@
 <!doctype html>
 <html lang="{{ locale }}">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{ t.title }}</title>
-<meta name="description" content="{{ t.description }}">
-<link rel="canonical" href="{{ canonical_url }}">
-{% for alternate in alternates %}<link rel="alternate" hreflang="{{ alternate.hreflang }}" href="{{ alternate.url }}">
-{% endfor -%}
-<meta property="og:type" content="website">
-<meta property="og:title" content="{{ t.title }}">
-<meta property="og:description" content="{{ t.description }}">
-<meta property="og:url" content="{{ canonical_url }}">
-<link rel="icon" type="image/svg+xml" href="{{ 'favicon.svg' | platform_url }}">
-<link rel="stylesheet" href="{{ 'fonts.css' | platform_url }}">
-<link rel="stylesheet" href="{{ 'pages.css' | platform_url }}">
+{% render 'platform/product-head', title: t.title, description: t.description, canonical_url: canonical_url, alternates: alternates -%}
 <link rel="stylesheet" href="{{ 'landing.css' | platform_url }}">
 </head>
 <body>
-<a class="skip" href="#content">{{ t.skip_to_content }}</a>
-<header>
-<a class="brand" href="{{ home_url }}">{{ app_name }}</a>
-<nav class="languages" aria-label="{{ t.language_label }}">
-{% for language in languages %}<a class="link" href="{{ language.url }}" lang="{{ language.code }}" hreflang="{{ language.code }}"{% if language.current %} aria-current="true"{% endif %}>{{ language.code | upcase }}</a>
-{% endfor %}</nav>
-<a class="link" href="{{ sign_in_url }}">{{ t.sign_in }}</a>
-</header>
+{% render 'platform/product-header', app_name: app_name, home_url: home_url, languages: languages, sign_in_url: sign_in_url, t: t -%}
 <main id="content">
 <section class="hero">
 <h1>{{ t.heading }}</h1>
@@ -72,6 +52,6 @@
 </li>
 {% endfor %}</ul>
 </main>
-<footer>{{ app_name }}</footer>
+{% render 'platform/product-footer', app_name: app_name, legal_links: legal_links, t: t -%}
 </body>
 </html>

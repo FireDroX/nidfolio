@@ -15,6 +15,9 @@ interface TestAppOptions {
   origins?: Partial<Origins>;
   trustProxyHops?: number;
   examplePortfolio?: string;
+  legal?: Partial<
+    Record<'publisher' | 'contactEmail' | 'host' | 'networkProvider', string>
+  >;
 }
 
 export async function createTestApp({
@@ -22,6 +25,7 @@ export async function createTestApp({
   origins,
   trustProxyHops = 0,
   examplePortfolio = '',
+  legal = {},
 }: TestAppOptions = {}): Promise<NestExpressApplication> {
   const { AppModule } = await import('../../src/app.module.js');
   const builder = Test.createTestingModule({ imports: [AppModule] });
@@ -41,6 +45,16 @@ export async function createTestApp({
   const module = await builder.compile();
   module.get(ConfigService).set('TRUST_PROXY_HOPS', String(trustProxyHops));
   module.get(ConfigService).set('EXAMPLE_PORTFOLIO', examplePortfolio);
+  const {
+    publisher = '',
+    contactEmail = '',
+    host = '',
+    networkProvider = '',
+  } = legal;
+  module.get(ConfigService).set('LEGAL_PUBLISHER', publisher);
+  module.get(ConfigService).set('LEGAL_CONTACT_EMAIL', contactEmail);
+  module.get(ConfigService).set('LEGAL_HOST', host);
+  module.get(ConfigService).set('LEGAL_NETWORK_PROVIDER', networkProvider);
   const app = module.createNestApplication<NestExpressApplication>();
   configureApp(app);
   await app.init();

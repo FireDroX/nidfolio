@@ -2,11 +2,28 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
-## 0.4.4 — 2026-12-24
+## 0.4.7 — 2026-12-25
 
 - The home page of the dashboard now shows how many times the pages of your portfolio were viewed over the last 30 days. Every page displayed counts as one view, your own visits included. Link previews made by social networks and messaging apps do not count, and nothing is counted while your portfolio is a draft or suspended.
 - Privacy: counting views stores nothing about your visitors, no IP address, browser details, cookie or identifier. Only a number per day is kept for your portfolio.
 - ⚠️ When updating a server, set `TRUST_PROXY_HOPS` to `1` behind a Cloudflare Tunnel, even with the dashboard image: that image no longer counts as a proxy. With `2`, visitors could get around the rate limits.
+
+## 0.4.6 — 2026-12-25
+
+- New legal notice, privacy and terms of use pages, in French and English, readable without an account. They are linked from the home page, the sign-in page and the dashboard.
+- The privacy page says which data is kept, what for and for how long, what stays in your browser, and how to download or delete your account.
+- ⚠️ Before updating a production server, set `LEGAL_PUBLISHER`, `LEGAL_CONTACT_EMAIL` and `LEGAL_HOST`, or it will not start. Also set `LEGAL_NETWORK_PROVIDER` if a CDN or a tunnel relays the traffic, and read the three pages.
+
+## 0.4.5 — 2026-12-25
+
+- The API can list the public repositories of your GitHub account and import up to 30 of them at once as projects, with their name, description, languages, link to the code and demo address. You get a result for each repository.
+- A repository can be imported only once, imports count towards the project limit of your plan, and only an `https` demo address is kept.
+- When GitHub is down, too slow or limits requests, the API says which one and asks you to try again later.
+
+## 0.4.4 — 2026-12-24
+
+- `docker compose up` now also starts Bugsink, a local error tracker, on http://localhost:8000. It can send its alerts to a Discord channel. The server does not report its errors to it yet.
+- ⚠️ When updating a development setup, copy the `BUGSINK_*` variables from `.env.example` into your `.env` and fill in the secret key and the password: `docker compose` refuses to start without them.
 
 ## 0.4.3 — 2026-12-24
 

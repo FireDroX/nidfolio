@@ -3,15 +3,13 @@ import { ConfigService } from '@nestjs/config';
 import { errorReason } from '../../common/error-reason.js';
 import { PortfolioNotFoundException } from '../../common/exceptions/portfolios/portfolio-not-found.exception.js';
 import type { Origins } from '../../origins/origins.interface.js';
-import {
-  LOCALES,
-  type Locale,
-} from '../../portfolios/entities/localized-text.js';
+import type { Locale } from '../../portfolios/entities/localized-text.js';
 import { PortfoliosService } from '../../portfolios/services/portfolios.service.js';
 import type {
   LandingContext,
   LandingExample,
 } from '../interfaces/landing-context.interface.js';
+import { toProductPageContext } from '../mappers/product-page.mapper.js';
 import { publicAddresses } from '../mappers/site-addresses.js';
 import { SiteContextMapper } from '../mappers/site-context.mapper.js';
 import { LANDING_MESSAGES, MESSAGES } from '../messages/messages.js';
@@ -44,36 +42,18 @@ export class LandingPageService {
     requested: Locale | null,
     example: LandingExample | null,
   ): LandingContext {
-    const { appName, app, site } = this.origins;
+    const shared = toProductPageContext(this.origins, '/', locale, requested);
+    const { appName, site } = this.origins;
     const { title, example_title, ...texts } = LANDING_MESSAGES[locale];
-    const { skip_to_content, language_label, playable } = MESSAGES[locale];
-    const url = (path: string) => new URL(path, site).href;
     return {
-      locale,
-      app_name: appName,
+      ...shared,
       site_host: site.host,
-      home_url: `/?lang=${locale}`,
-      sign_in_url: new URL('/login', app).href,
-      canonical_url: url(requested ? `/?lang=${requested}` : '/'),
-      alternates: [
-        ...LOCALES.map((code) => ({
-          hreflang: code,
-          url: url(`/?lang=${code}`),
-        })),
-        { hreflang: 'x-default', url: url('/') },
-      ],
-      languages: LOCALES.map((code) => ({
-        code,
-        url: `/?lang=${code}`,
-        current: code === locale,
-      })),
       t: {
+        ...shared.t,
         ...texts,
         title: title(appName),
         example_title: example_title(appName),
-        skip_to_content,
-        language_label,
-        playable,
+        playable: MESSAGES[locale].playable,
       },
       example,
     };

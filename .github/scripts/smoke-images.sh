@@ -43,6 +43,8 @@ export PORT=3000 TRUST_PROXY_HOPS=1
 export DB_HOST=db DB_PORT=3306 DB_USERNAME=root DB_DATABASE=smoke
 export MINIO_ENDPOINT=storage MINIO_PORT=9000 MINIO_ACCESS_KEY=smoke
 export MINIO_BUCKET=smoke MINIO_USE_SSL=false
+export LEGAL_PUBLISHER='Camille Exemple' LEGAL_CONTACT_EMAIL=contact@example.org
+export LEGAL_HOST='Exemple Hébergement, Paris, France'
 DB_PASSWORD=$(random_secret)
 MINIO_SECRET_KEY=$(random_secret)
 JWT_ACCESS_SECRET=$(random_secret)
@@ -55,7 +57,8 @@ export GITHUB_CLIENT_ID GITHUB_CLIENT_SECRET
 SECRET_NAMES="DB_PASSWORD MINIO_SECRET_KEY JWT_ACCESS_SECRET JWT_REFRESH_SECRET GITHUB_CLIENT_ID GITHUB_CLIENT_SECRET"
 BACKEND_NAMES="APP_NAME APP_ORIGIN SITE_ORIGIN PROJECTS_ORIGIN PORT TRUST_PROXY_HOPS
   DB_HOST DB_PORT DB_USERNAME DB_DATABASE MINIO_ENDPOINT MINIO_PORT
-  MINIO_ACCESS_KEY MINIO_BUCKET MINIO_USE_SSL $SECRET_NAMES"
+  MINIO_ACCESS_KEY MINIO_BUCKET MINIO_USE_SSL
+  LEGAL_PUBLISHER LEGAL_CONTACT_EMAIL LEGAL_HOST $SECRET_NAMES"
 
 WORK=$(mktemp -d)
 FOCUS=
@@ -243,14 +246,17 @@ check_missing_variable() {
   local logs
   FOCUS=$MISSING
   (
-    unset JWT_ACCESS_SECRET
+    unset JWT_ACCESS_SECRET LEGAL_PUBLISHER
     run_backend "$MISSING"
   )
   refuses_to_start b "$MISSING"
   logs=$(docker logs "$MISSING" 2>&1)
-  grep -q 'JWT_ACCESS_SECRET: is required' <<< "$logs" \
-    || fail b "the logs do not name the missing variable"
-  ok b "missing variable: exit code $(exit_code "$MISSING"), JWT_ACCESS_SECRET named, no secret value"
+  local variable
+  for variable in JWT_ACCESS_SECRET LEGAL_PUBLISHER; do
+    grep -q "$variable: is required" <<< "$logs" \
+      || fail b "the logs do not name the missing variable $variable"
+  done
+  ok b "missing variables: exit code $(exit_code "$MISSING"), JWT_ACCESS_SECRET and LEGAL_PUBLISHER named, no secret value"
 }
 
 check_failing_migration() {

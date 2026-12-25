@@ -10,7 +10,7 @@ if (existsSync(target)) {
 }
 
 const content = readFileSync(new URL('.env.example', root), 'utf8').replace(
-  /^(DB_PASSWORD|MINIO_SECRET_KEY|JWT_ACCESS_SECRET|JWT_REFRESH_SECRET)=$/gm,
+  /^(DB_PASSWORD|MINIO_SECRET_KEY|JWT_ACCESS_SECRET|JWT_REFRESH_SECRET|BUGSINK_SECRET_KEY|BUGSINK_ADMIN_PASSWORD)=$/gm,
   (_, name) => `${name}=${randomBytes(32).toString('hex')}`,
 );
 

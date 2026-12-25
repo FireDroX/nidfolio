@@ -19,6 +19,9 @@ function validConfig(): Record<string, unknown> {
     JWT_REFRESH_SECRET: 'b'.repeat(32),
     GITHUB_CLIENT_ID: 'client-id-from-github',
     GITHUB_CLIENT_SECRET: 'client-secret-from-github',
+    LEGAL_PUBLISHER: 'Camille Exemple',
+    LEGAL_CONTACT_EMAIL: 'contact@example.org',
+    LEGAL_HOST: 'Exemple Hébergement, Paris, France',
   };
 }
 
@@ -58,6 +61,50 @@ describe('validateEnvironment', () => {
     'GITHUB_CLIENT_SECRET',
   ])('requires %s', (key) => {
     expect(problemsFor({ [key]: '  ' })).toEqual([`${key}: is required`]);
+  });
+
+  it.each(['LEGAL_PUBLISHER', 'LEGAL_CONTACT_EMAIL', 'LEGAL_HOST'])(
+    'requires %s in production only',
+    (key) => {
+      for (const value of [undefined, '  ']) {
+        expect(problemsFor({ [key]: value, NODE_ENV: 'production' })).toEqual([
+          `${key}: is required`,
+        ]);
+        for (const NODE_ENV of [undefined, 'development', 'test']) {
+          expect(problemsFor({ [key]: value, NODE_ENV })).toEqual([]);
+        }
+      }
+    },
+  );
+
+  it.each([undefined, '', 'Exemple Réseau'])(
+    'accepts %j as the network provider',
+    (value) => {
+      for (const NODE_ENV of ['development', 'production']) {
+        expect(
+          problemsFor({ LEGAL_NETWORK_PROVIDER: value, NODE_ENV }),
+        ).toEqual([]);
+      }
+    },
+  );
+
+  it.each([
+    'contact',
+    'contact@example',
+    'contact@example.org?subject=x',
+    'Camille <contact@example.org>',
+    `${'a'.repeat(243)}@example.org`,
+  ])('refuses %s as the contact address without printing it', (value) => {
+    for (const NODE_ENV of ['development', 'production']) {
+      expect(problemsFor({ LEGAL_CONTACT_EMAIL: value, NODE_ENV })).toEqual([
+        'LEGAL_CONTACT_EMAIL: must be an e-mail address',
+      ]);
+    }
+  });
+
+  it('accepts a contact address of 254 characters', () => {
+    const value = `${'a'.repeat(242)}@example.org`;
+    expect(problemsFor({ LEGAL_CONTACT_EMAIL: value })).toEqual([]);
   });
 
   it.each([undefined, '', '  ', 'firedrox'])(

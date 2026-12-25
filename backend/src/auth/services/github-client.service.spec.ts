@@ -153,7 +153,19 @@ describe('GithubClient', () => {
     ],
     ['a server error', { token: () => json({}, 500) }, 'status 500'],
     ['a refused API call', { user: () => json({}, 401) }, 'status 401'],
-    ['a rate limit', { emails: () => json({}, 403) }, 'status 403'],
+    ['a refused scope', { emails: () => json({}, 403) }, 'status 403'],
+    [
+      'a secondary rate limit',
+      {
+        user: () => json({ message: `secondary rate limit ${TOKEN}` }, 403),
+      },
+      'status 403',
+    ],
+    [
+      'an unreadable refusal',
+      { user: () => new Response('<html>', { status: 403 }) },
+      'status 403, unreadable answer',
+    ],
     [
       'a network failure',
       { token: failure(new TypeError(`fetch failed ${CLIENT_SECRET}`)) },
