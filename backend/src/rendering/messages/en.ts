@@ -41,6 +41,8 @@ export const EN: Messages = {
   footer_contact: 'Contact',
   footer_navigation: 'Navigation',
   made_with: (appName) => `Portfolio made with ${appName}`,
+  report_portfolio: 'Report this portfolio',
+  report_project: 'Report this project',
   share_alt_portfolio: (name, headline) =>
     ['Portfolio of ' + name, headline].filter(Boolean).join(': '),
   share_alt_project: (project, author) => `Project ${project}, by ${author}`,

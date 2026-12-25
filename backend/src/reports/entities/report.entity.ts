@@ -9,8 +9,15 @@ import {
 import { Portfolio } from '../../portfolios/entities/portfolio.entity.js';
 import { Project } from '../../projects/entities/project.entity.js';
 
-export type ReportReason =
-  'phishing' | 'malware' | 'impersonation' | 'illegal' | 'other';
+export const REPORT_REASONS = [
+  'phishing',
+  'malware',
+  'impersonation',
+  'illegal',
+  'other',
+] as const;
+
+export type ReportReason = (typeof REPORT_REASONS)[number];
 export type ReportStatus = 'open' | 'actioned' | 'dismissed';
 
 @Entity('reports')
@@ -53,12 +60,20 @@ export class Report {
 
   @Column({
     type: 'enum',
-    enum: ['phishing', 'malware', 'impersonation', 'illegal', 'other'],
+    enum: [...REPORT_REASONS],
   })
   reason: ReportReason;
 
   @Column({ type: 'varchar', length: 1000, nullable: true })
   message: string | null;
+
+  @Column({
+    name: 'reporter_email',
+    type: 'varchar',
+    length: 254,
+    nullable: true,
+  })
+  reporterEmail: string | null;
 
   @Column({
     type: 'enum',

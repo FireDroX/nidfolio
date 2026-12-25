@@ -82,6 +82,21 @@ Rien n'est compté au chargement par le serveur : les pages chargent le script d
 
 L'écriture est une seule instruction SQL, qui vérifie que le portfolio est publié et ajoute 1 à la ligne du jour : des vues simultanées ne se perdent pas, et un portfolio a au plus une ligne par jour. Un échec ne touche jamais la page : la route répond quand même 204 et le journal ne garde que le code de l'erreur.
 
+## Signaler
+
+Tout visiteur peut signaler un portfolio ou un projet, sans compte. Le formulaire vit sur l'origine de l'application : la CSP des portfolios ne s'ouvre pas à Turnstile. Chaque page d'un portfolio porte en pied de page un lien « Signaler ce portfolio », ou « Signaler ce projet » sur une page projet (voir le [contrat](#contrat--les-variables-dun-modèle)), vers `<APP_ORIGIN>/report?portfolio=<pseudo>[&project=<slug>]&lang=<langue>`. Un aperçu privé n'a pas ce lien.
+
+**La page `/report`** du dashboard est publique, que la session soit absente, ouverte, en cours de lecture ou en échec. Elle est en français ou en anglais : `lang=fr|en`, sinon la langue préférée du navigateur (anglais seulement s'il passe avant le français) ; on en change sans perdre la saisie. La cible vient de l'adresse et s'affiche en texte, avec l'adresse complète de la page, sans jamais vérifier qu'elle existe ; absente ou mal formée, la page n'a pas de formulaire et renvoie au lien « Signaler ». Le formulaire demande un motif, et propose un message de 1000 caractères au plus et une adresse e-mail, facultatifs, avec l'usage de l'adresse expliqué. Le script de Turnstile n'est chargé que sur cette page, quand le formulaire est affiché. Après tout échec, la saisie reste en place et la vérification repart (un jeton ne sert qu'une fois) ; après l'envoi, une confirmation remplace le formulaire, la même quelle que soit la cible.
+
+| Route | Réponse |
+|---|---|
+| `GET /api/reports/challenge` | 200 et `{siteKey}`, la clé publique de Turnstile |
+| `POST /api/reports` avec `{portfolio, project?, reason, message?, email?, turnstileToken}` | 204 vide. 400 avec `field` pour une saisie refusée, 400 avec `code: "challenge_failed"` pour un jeton absent, faux ou déjà utilisé, 503 avec `code: "challenge_unavailable"` si Turnstile ne peut pas le vérifier, 403 sans l'`Origin` attendu, 429 au-delà de la limite, 500 si l'enregistrement échoue |
+
+`reason` vaut `phishing`, `malware`, `impersonation`, `illegal` ou `other`. `message` et `email` absents, `null` ou blancs sont enregistrés `NULL`. Les réponses portent `Cache-Control: no-store`. La limite de débit, la validation puis la vérification du jeton précèdent l'écriture : la cible n'est lue qu'ensuite.
+
+**Enregistré** : une copie du pseudo, et pour un projet son slug et son titre, prise par l'instruction SQL qui écrit la ligne, avec le motif, le message et l'e-mail. La cible reste identifiable après la suppression du projet ou du portfolio. Une cible inconnue, réservée ou mal formée, un brouillon, un portfolio suspendu, un projet inconnu ou masqué : même réponse 204, et rien n'est enregistré.
+
 ## Architecture
 
 - `backend/` : NestJS + TypeORM + MariaDB 11, conventions de NestWiki. API sous `/api`, et rendu des portfolios.
@@ -447,6 +462,7 @@ Ces routes sont réservées aux comptes de rôle `admin`, relu en base à chaque
 | `id` | identifiant du signalement |
 | `reason` | `phishing`, `malware`, `impersonation`, `illegal` ou `other` |
 | `message` | texte du signalement, ou `null` |
+| `reporterEmail` | adresse laissée par le signaleur, ou `null` ; montrée aux seuls administrateurs. Champ absent quand le signalement vise le portfolio de l'administrateur connecté, ou un de ses projets |
 | `status` | `open`, `actioned` ou `dismissed` |
 | `createdAt`, `resolvedAt` | dates ISO 8601 ; `resolvedAt` vaut `null` tant que le signalement est ouvert |
 | `portfolio` | `{id, username, status, deleted}` |
@@ -456,7 +472,7 @@ Ces routes sont réservées aux comptes de rôle `admin`, relu en base à chaque
 
 **Classement.** `outcome` vaut `actioned` ou `dismissed`. Le premier classement est définitif : classer à nouveau répond 200 avec le signalement inchangé, issue et date comprises. Un identifiant inconnu ou mal formé donne 404. Classer un signalement ne suspend rien.
 
-**Conservation.** Supprimer un portfolio, un projet ou un compte ne supprime pas ses signalements : ils restent listés et peuvent être classés, la cible indiquée comme supprimée. Un signalement classé est effacé 30 jours après son traitement par une tâche qui passe 10 minutes après le démarrage, puis toutes les 24 heures, et qui peut être relancée sans risque. Un signalement ouvert n'est jamais effacé automatiquement.
+**Conservation.** Supprimer un portfolio, un projet ou un compte ne supprime pas ses signalements : ils restent listés et peuvent être classés, la cible indiquée comme supprimée. Un signalement classé est effacé, avec l'e-mail du signaleur, 30 jours après son traitement par une tâche qui passe 10 minutes après le démarrage, puis toutes les 24 heures, et qui peut être relancée sans risque. Un signalement ouvert n'est jamais effacé automatiquement.
 
 ### Suspension
 
@@ -518,12 +534,15 @@ Tout modèle reçoit exactement ces données, déjà traduites dans la langue af
 | `projects` | `slug`, `url`, `name`, `description`, `type`, `type_label`, `stack`, `image_url`, `featured`, `source`, `playable`, `created_on`, `date_label`, `short_date_label` ; liste vide si la page `projects` est masquée |
 | `project` | page projet : les champs ci-dessus, plus `player_url`, `player_title`, `repo_url`, `demo_url`, `contributors` (`name`, `url` ou `null`) |
 | `achievements` | `null`, sauf sur la page des achievements : `total` et `items` (`key`, `emoji`, `name`, `hint`), sans Cheater |
+| `report` | `null` dans un aperçu privé, sinon `url` (la page de [signalement](#signaler), avec le pseudo, le projet sur une page projet et la langue affichée) et `label` |
 
 `player_url` ne sert qu'au lecteur : un modèle n'en fait pas un lien, car cette adresse ouverte directement renvoie vers la page du projet.
 
 Un texte facultatif absent vaut `null`, jamais une chaîne vide. Les adresses de `nav`, `locales` et `projects` gardent déjà la langue : un modèle les reprend telles quelles, sans les reconstruire à partir de `base_url`.
 
 Filtres propres à la plateforme : `asset_url` (fichier du modèle), `paragraphs` (découpe un texte en paragraphes), `tech_icon` (nom d'icône d'une technologie, ou `null`). `{% render 'platform/head', page: page, locales: locales %}` écrit le contenu commun du `<head>`, y compris les variables de couleurs et `style.css`. `{% render 'platform/icon', name: 'mail' %}` affiche une icône.
+
+Chaque `layout.liquid` affiche exactement une fois, dans son pied de page, `{% render 'platform/report-link', report: report %}` : un lien discret, atteignable au clavier, ou rien dans un aperçu.
 
 Chaque `layout.liquid` marque son élément de copyright avec l'attribut `data-pl-copyright`, exactement une fois. La plateforme s'en sert pour les achievements ; le modèle n'écrit aucun script.
 
@@ -599,9 +618,10 @@ Le nonce ne sert qu'au bloc de variables CSS écrit par la plateforme. Aucun coo
 - `GET /api/auth/me` décrit le compte (`id`, `email`, `role`, `plan`, `signInMethods` : `provider` et `login` de chaque connexion liée, sans l'identifiant numérique du fournisseur), `POST /api/auth/refresh` renouvelle l'accès, `POST /api/auth/logout` ferme toutes les sessions du compte, sur tous les appareils : le numéro `users.session_version` augmente et il est comparé à chaque requête, sans requête SQL en plus. Un jeton déjà révoqué, falsifié ou expiré ne ferme rien. Le compte est relu en base à chaque requête : supprimé, il reçoit 401 ; un changement de rôle s'applique aussitôt. Une panne de la base répond 500 : la session reste ouverte et les cookies sont gardés, à la déconnexion aussi, pour pouvoir réessayer.
 - Limite connue : pas de rotation du jeton de rafraîchissement ni de détection de réutilisation. Un jeton volé sans déconnexion sert au plus 7 jours après la connexion, durée jamais prolongée.
 - Toute requête d'écriture sur `/api` exige un en-tête `Origin` exactement égal à `APP_ORIGIN` : absent, `null` ou différent, y compris depuis un autre sous-domaine, elle reçoit 403. Aucune route `GET` ne modifie de données, sauf le retour de GitHub, protégé par `state`.
-- Débit limité par adresse IP : 300 requêtes par minute sur l'ensemble de `/api`, 20 pour la connexion, 60 pour la vérification d'un pseudo, 5 pour la suppression du compte, 10 pour l'envoi d'un projet (création et remplacement ensemble), 10 pour l'envoi d'un avatar, 10 pour l'envoi d'une vignette, 10 pour l'import de dépôts GitHub, 30 pour la liste des dossiers d'un dépôt, puis 429. Les [vues](#vues) sont limitées à part, à 60 par minute, sans entamer le quota de `/api`. Le serveur garde l'IP en mémoire, le temps de la limite, sans l'écrire ni la journaliser. `TRUST_PROXY_HOPS` donne le nombre de proxys devant le serveur (0 par défaut, 1 derrière un Cloudflare Tunnel) : seule l'adresse écrite par le proxy compte. Le nginx de l'image du dashboard transmet `X-Forwarded-For` sans y ajouter d'adresse et ne compte pas : la valeur est la même pour `/api` et pour les portfolios, qui ne passent pas par lui.
-- La seule écriture publique, `POST <SITE_ORIGIN>/_views/<pseudo>`, exige un en-tête `Origin` exactement égal à `SITE_ORIGIN` : absent, `null` ou différent, elle reçoit 403 sans rien lire en base. Une requête venue d'un autre site ne compte donc pas.
-- Dashboard : `/login` est la seule page publique ; `/`, `/profile`, `/path`, `/skills`, `/projects`, `/projects/import`, `/appearance`, `/account` et la page 404 du dashboard, affichée pour toute autre adresse, demandent une session.
+- Débit limité par adresse IP : 300 requêtes par minute sur l'ensemble de `/api`, 20 pour la connexion, 60 pour la vérification d'un pseudo, 5 pour la suppression du compte, 10 pour l'envoi d'un projet (création et remplacement ensemble), 10 pour l'envoi d'un avatar, 10 pour l'envoi d'une vignette, 10 pour l'import de dépôts GitHub, 30 pour la liste des dossiers d'un dépôt, 5 pour l'envoi d'un [signalement](#signaler), puis 429. Les [vues](#vues) sont limitées à part, à 60 par minute, sans entamer le quota de `/api`. Le serveur garde l'IP en mémoire, le temps de la limite, sans l'écrire ni la journaliser. `TRUST_PROXY_HOPS` donne le nombre de proxys devant le serveur (0 par défaut, 1 derrière un Cloudflare Tunnel) : seule l'adresse écrite par le proxy compte. Le nginx de l'image du dashboard transmet `X-Forwarded-For` sans y ajouter d'adresse et ne compte pas : la valeur est la même pour `/api` et pour les portfolios, qui ne passent pas par lui.
+- Deux écritures sont publiques. `POST <SITE_ORIGIN>/_views/<pseudo>` exige un en-tête `Origin` exactement égal à `SITE_ORIGIN` : absent, `null` ou différent, elle reçoit 403 sans rien lire en base. Une requête venue d'un autre site ne compte donc pas. `POST /api/reports` suit la règle de `/api` et demande en plus un jeton Turnstile.
+- **Turnstile** : le serveur envoie à Cloudflare la clé secrète et le jeton, sans l'adresse IP du visiteur, et attend 10 secondes au plus. Tout ce qui n'est pas un succès refuse le signalement (panne, réponse illisible, secret refusé compris) ; le journal ne garde que les codes d'erreur, jamais le jeton, le secret ni la saisie. En production, le serveur refuse de démarrer sans `TURNSTILE_SITE_KEY` et `TURNSTILE_SECRET_KEY`, ou avec une clé de test de Cloudflare ; ailleurs, deux clés vides valent les clés de test.
+- Dashboard : `/login` et [`/report`](#signaler) sont les seules pages publiques ; `/`, `/profile`, `/path`, `/skills`, `/projects`, `/projects/import`, `/appearance`, `/account` et la page 404 du dashboard, affichée pour toute autre adresse, demandent une session.
 - Dashboard : `/onboarding` (choix du pseudo, puis du modèle) demande une session. Sans portfolio, toute page du dashboard y mène, sauf la page du compte `/account`, et la navigation ne propose que ces deux pages ; avec un portfolio, elle n'est plus accessible et mène à `/`.
 - Sans session, une page du dashboard mène à `/login?redirect=<chemin>`, validé comme par le serveur ; `/login` y est en plus refusé, pour éviter une boucle. Après une déconnexion volontaire, l'adresse est `/login` seule.
 - Sur un 401, le dashboard renouvelle l'accès une fois puis rejoue la requête. Si la session est finie, il revient à `/login?redirect=<chemin>` avec un message ; une panne pendant le renouvellement ne déconnecte pas. Pendant une déconnexion, aucun renouvellement n'est lancé.
@@ -669,7 +689,7 @@ Un projet est le code d'un inconnu. Il est isolé par le bac à sable du navigat
 
 **Quotas** : la base ne les bloque pas. Dans une transaction, verrouiller la ligne du portfolio (`SELECT … FOR UPDATE`), puis compter, puis insérer ou remplacer. Une vérification faite avant la réception d'un fichier n'est qu'un confort.
 
-**Vie privée** : pas d'IP, de user-agent ni de cookie dans les statistiques. Pour les [vues](#vues), seuls un portfolio, un jour et un nombre sont enregistrés, sans identifiant de visiteur. Les signalements gardent une copie du pseudo, de l'adresse et du titre du projet signalé ; ils survivent à la suppression de leur cible et sont [effacés 30 jours après leur traitement](#signalements). Supprimer un compte efface ses autres lignes en cascade puis, une fois cette suppression validée en base, tous les fichiers S3 sous `portfolios/<id>/`. Si le stockage est en panne, le compte est supprimé quand même et l'échec est journalisé sans donnée personnelle ; les fichiers restants, qu'aucune ligne ne désigne plus, sont effacés par le [nettoyage périodique](#fichiers-jouables). Les images d'un portfolio sont servies avec `Cache-Control: no-cache` : le navigateur les revalide à chaque affichage.
+**Vie privée** : pas d'IP, de user-agent ni de cookie dans les statistiques. Pour les [vues](#vues), seuls un portfolio, un jour et un nombre sont enregistrés, sans identifiant de visiteur. Les signalements gardent une copie du pseudo, de l'adresse et du titre du projet signalé, et l'e-mail du signaleur s'il le donne, qui ne sert qu'à lui répondre et n'est jamais montré au propriétaire signalé ; Turnstile, sur la seule page de signalement, fait traiter à Cloudflare l'adresse IP et des informations sur le navigateur du visiteur ; ils survivent à la suppression de leur cible et sont [effacés 30 jours après leur traitement](#signalements). Supprimer un compte efface ses autres lignes en cascade puis, une fois cette suppression validée en base, tous les fichiers S3 sous `portfolios/<id>/`. Si le stockage est en panne, le compte est supprimé quand même et l'échec est journalisé sans donnée personnelle ; les fichiers restants, qu'aucune ligne ne désigne plus, sont effacés par le [nettoyage périodique](#fichiers-jouables). Les images d'un portfolio sont servies avec `Cache-Control: no-cache` : le navigateur les revalide à chaque affichage.
 
 ## Schéma de base
 

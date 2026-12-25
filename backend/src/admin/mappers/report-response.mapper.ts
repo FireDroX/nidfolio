@@ -1,24 +1,29 @@
 import type { Report } from '../../reports/entities/report.entity.js';
 import type { ReportResponseDto } from '../dto/report-response.dto.js';
 
-export function toReportResponse({
-  id,
-  reason,
-  message,
-  status,
-  createdAt,
-  resolvedAt,
-  portfolioId,
-  portfolio,
-  portfolioUsername,
-  projectId,
-  projectSlug,
-  projectTitle,
-}: Report): ReportResponseDto {
+export function toReportResponse(
+  {
+    id,
+    reason,
+    message,
+    reporterEmail,
+    status,
+    createdAt,
+    resolvedAt,
+    portfolioId,
+    portfolio,
+    portfolioUsername,
+    projectId,
+    projectSlug,
+    projectTitle,
+  }: Report,
+  adminId: number,
+): ReportResponseDto {
   return {
     id,
     reason,
     message,
+    ...(portfolio?.userId === adminId ? {} : { reporterEmail }),
     status,
     createdAt: createdAt.toISOString(),
     resolvedAt: resolvedAt?.toISOString() ?? null,

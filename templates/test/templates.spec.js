@@ -69,6 +69,13 @@ describe.each(slugs)("template %s", (slug) => {
     expect(layout.match(/data-pl-copyright/g)).toHaveLength(1);
   });
 
+  it("offers the platform report link once", () => {
+    const layout = readFileSync(path.join(ROOT, slug, "layout.liquid"), "utf8");
+    expect(
+      layout.split("{% render 'platform/report-link', report: report %}"),
+    ).toHaveLength(2);
+  });
+
   it.each([
     ["a script", /<script/i],
     ["an event handler", /[\s"']on[a-z]+\s*=/i],

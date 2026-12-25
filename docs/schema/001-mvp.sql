@@ -194,6 +194,8 @@ CREATE TABLE reports (
   status        ENUM('open', 'actioned', 'dismissed') NOT NULL DEFAULT 'open',
   created_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   resolved_at   DATETIME NULL,  -- date de traitement ; effacé 30 jours après
+  -- Facultatif, pour répondre au signaleur ; jamais montré au propriétaire signalé.
+  reporter_email VARCHAR(254) NULL,
   -- Copies prises au signalement : elles survivent à la suppression de la cible.
   portfolio_username VARCHAR(30) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   project_slug       VARCHAR(60) CHARACTER SET ascii COLLATE ascii_bin NULL,

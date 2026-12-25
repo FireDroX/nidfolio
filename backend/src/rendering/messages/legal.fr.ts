@@ -61,7 +61,7 @@ export const LEGAL_FR: LegalMessages = {
             title: 'Signaler un contenu',
             blocks: [
               text(
-                'Écrivez au contact ci-dessous avec l’adresse de la page et la raison du signalement.',
+                'Utilisez le lien « Signaler » en bas de chaque portfolio et de chaque projet, ou écrivez au contact ci-dessous avec l’adresse de la page et la raison du signalement.',
               ),
               facts(contactFact(details)),
             ],
@@ -169,6 +169,36 @@ export const LEGAL_FR: LegalMessages = {
             ],
           },
           {
+            title: 'Signalements',
+            blocks: [
+              text(
+                'Toute personne peut signaler un portfolio ou un projet, sans compte. Nous enregistrons :',
+              ),
+              list(
+                'une copie du pseudo, de l’adresse de la page et du titre du projet signalé',
+                'le motif, et le message si vous en écrivez un',
+                'votre adresse e-mail, si vous la donnez',
+                'la date du signalement, son état et la date de son traitement',
+              ),
+              facts(
+                {
+                  label: 'But',
+                  text: 'Examiner le contenu signalé et décider de la suite.',
+                },
+                {
+                  label: 'Durée',
+                  text: 'Jusqu’à 30 jours après le traitement du signalement. Un signalement ouvert est gardé jusqu’à ce qu’il soit traité.',
+                },
+              ),
+              text(
+                'L’adresse e-mail est facultative. Elle sert seulement à vous répondre au sujet de ce signalement et n’est jamais montrée à la personne signalée.',
+              ),
+              text(
+                'Sur la page de signalement seulement, le service Turnstile de la société Cloudflare distingue les visiteurs humains des robots. Pour cela, Cloudflare traite votre adresse IP et des informations sur votre navigateur, selon sa propre politique de confidentialité.',
+              ),
+            ],
+          },
+          {
             title: 'Données techniques',
             blocks: [
               text(
@@ -270,6 +300,7 @@ export const LEGAL_FR: LegalMessages = {
                 `l’hébergeur du serveur : ${host}`,
                 'GitHub, pour la connexion et l’import de vos dépôts publics',
                 'le fournisseur de la boîte du contact, pour les e-mails que vous y envoyez',
+                'Cloudflare, pour le contrôle anti-robot de la page de signalement',
                 ...(networkProvider
                   ? [`${networkProvider}, qui relaie les connexions`]
                   : []),
@@ -283,6 +314,9 @@ export const LEGAL_FR: LegalMessages = {
             blocks: [
               text(
                 'GitHub est une société américaine. Quand vous vous connectez ou importez des dépôts, elle peut traiter vos données aux États-Unis.',
+              ),
+              text(
+                'Cloudflare est une société américaine. Sur la page de signalement, elle peut traiter votre adresse IP et les informations de votre navigateur aux États-Unis.',
               ),
               ...(networkProvider
                 ? [
@@ -328,6 +362,10 @@ export const LEGAL_FR: LegalMessages = {
                 },
                 {
                   label: 'Sécurité, journaux, modération et e-mails reçus',
+                  text: 'L’intérêt légitime.',
+                },
+                {
+                  label: 'Signalements et contrôle anti-robot',
                   text: 'L’intérêt légitime.',
                 },
               ),
@@ -420,7 +458,7 @@ export const LEGAL_FR: LegalMessages = {
             title: 'Signaler un contenu',
             blocks: [
               text(
-                'Écrivez au contact ci-dessous avec l’adresse de la page et la raison. L’éditeur examine le signalement et décide de la suite. Les signalements abusifs ne sont pas acceptés.',
+                'Utilisez le lien « Signaler » en bas de chaque portfolio et de chaque projet, ou écrivez au contact ci-dessous avec l’adresse de la page et la raison. L’éditeur examine le signalement et décide de la suite. Les signalements abusifs ne sont pas acceptés.',
               ),
               facts(contactFact(details)),
             ],
