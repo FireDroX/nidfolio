@@ -110,6 +110,8 @@ Behind the dashboard image, API requests cross one more proxy: add `1` to `TRUST
 
 The access log of the dashboard image leaves out query strings and referers, and nginx's per-request error messages are turned off because they would repeat them. A server that does not answer shows as a 502 or 504 with the `upstream` fields.
 
+The privacy page states that logs are kept for 6 months at most: the server's, the dashboard image's and those of the tunnel or CDN client in front of them. The images do not delete them, so set up their rotation on the server.
+
 To test both images against a throwaway database and storage (needs Docker, Node, `pnpm install`, `curl` and `openssl`):
 
 ```bash

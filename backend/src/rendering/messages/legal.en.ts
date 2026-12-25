@@ -162,7 +162,7 @@ export const LEGAL_EN: LegalMessages = {
                 'If your portfolio is suspended, the reason is stored with it until the suspension is lifted or the account is deleted.',
               ),
               text(
-                'Each suspension or lifting also writes a line in the server log: administrator identifier, portfolio identifier, date and reason. Deleting the account does not erase this line. This line serves to keep a record of the decisions. The software sets no duration: it stays until the publisher erases the log.',
+                'Each suspension or lifting also writes a line in the server log: administrator identifier, portfolio identifier, date and reason. Deleting the account does not erase this line. This line serves to keep a record of the decisions. It is kept for 6 months at most.',
               ),
             ],
           },
@@ -181,14 +181,14 @@ export const LEGAL_EN: LegalMessages = {
                 { label: 'Purpose', text: 'Security and diagnosing failures.' },
                 {
                   label: 'Kept',
-                  text: 'The software sets no duration: these logs stay on the server until the publisher erases them.',
+                  text: '6 months at most.',
                 },
               ),
               text(
-                'The server that shows the portfolios and projects does not record the IP address or the browser of their visitors.',
+                'The software that shows the portfolios and projects does not record the IP address or the browser of their visitors.',
               ),
               text(
-                'If the files of a deleted project cannot be erased, the server log keeps the public identifier of that project, to diagnose the failure. The software sets no duration: this line stays until the publisher erases the log.',
+                'If the files of a deleted project cannot be erased, the server log keeps the public identifier of that project, to diagnose the failure. This line is kept for 6 months at most.',
               ),
               text(
                 'The sharing images of your portfolio are kept in memory only, until others replace them or the server restarts.',
@@ -196,7 +196,10 @@ export const LEGAL_EN: LegalMessages = {
               ...(networkProvider
                 ? [
                     text(
-                      `The company ${networkProvider} relays the connections. It therefore handles technical data, such as the IP address and the requested pages, under its own privacy policy.`,
+                      `The company ${networkProvider} relays all connections, including those of the visitors of portfolios and projects. It therefore handles their IP address and the requested pages, under its own privacy policy.`,
+                    ),
+                    text(
+                      'The log of this relay, on the server, can also contain these IP addresses. It is used for security and diagnosing failures, and it is kept for 6 months at most.',
                     ),
                   ]
                 : []),
@@ -268,6 +271,24 @@ export const LEGAL_EN: LegalMessages = {
             ],
           },
           {
+            title: 'Transfers outside the European Union',
+            blocks: [
+              text(
+                'GitHub is an American company. When you sign in, it can process your data in the United States.',
+              ),
+              ...(networkProvider
+                ? [
+                    text(
+                      `${networkProvider} can also process outside the European Union, notably in the United States, the IP address and the requested pages of anyone who uses the site.`,
+                    ),
+                  ]
+                : []),
+              text(
+                'These transfers are covered in particular by the standard contractual clauses of the European Commission. The privacy policy of each company gives the details.',
+              ),
+            ],
+          },
+          {
             title: 'Exporting or deleting your account',
             blocks: [
               text(
@@ -310,7 +331,7 @@ export const LEGAL_EN: LegalMessages = {
                 'You can also lodge a complaint with the CNIL, the French data protection authority (www.cnil.fr).',
               ),
               text(
-                'E-mails sent to the contact are used to answer you and to handle reports. The software sets no duration: they stay in the contact mailbox until the publisher erases them.',
+                'E-mails sent to the contact are used to answer you and to handle reports. They are kept for 6 months at most after the last message of the exchange.',
               ),
             ],
           },

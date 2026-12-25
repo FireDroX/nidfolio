@@ -279,6 +279,40 @@ describe('legal pages', () => {
     },
   );
 
+  it.each([
+    [
+      'fr',
+      'gardée 6 mois au plus',
+      'gardés 6 mois au plus après le dernier message',
+      'Transferts hors de l’Union européenne',
+      'Exemple Réseau peut aussi traiter hors de l’Union européenne',
+      'Le journal de ce relais',
+      'Le logiciel ne fixe aucune durée',
+    ],
+    [
+      'en',
+      'kept for 6 months at most.',
+      'kept for 6 months at most after the last message',
+      'Transfers outside the European Union',
+      'Exemple Réseau can also process outside the European Union',
+      'The log of this relay',
+      'The software sets no duration',
+    ],
+  ])(
+    'states how long logs and e-mails are kept and which data leaves the EU in %s',
+    async (locale, logs, emails, transfers, relay, relayLog, noDuration) => {
+      const direct = (await visit(`/privacy?lang=${locale}`)).text;
+      const through = (await visit(`/privacy?lang=${locale}`, relayed)).text;
+      for (const fact of [logs, emails, `<h2>${transfers}</h2>`]) {
+        expect(direct).toContain(fact);
+      }
+      expect(direct).not.toContain(noDuration);
+      expect(direct).not.toContain(relayLog);
+      expect(through).toContain(relay);
+      expect(through).toContain(relayLog);
+    },
+  );
+
   it('covers forbidden content, reports and suspension in the terms', async () => {
     const { text } = await visit('/terms?lang=fr');
     for (const title of [

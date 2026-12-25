@@ -161,7 +161,7 @@ export const LEGAL_FR: LegalMessages = {
                 'Si votre portfolio est suspendu, le motif est enregistré avec lui jusqu’à la levée de la suspension ou la suppression du compte.',
               ),
               text(
-                'Chaque suspension ou levée de suspension écrit aussi une ligne dans le journal du serveur : identifiant de l’administrateur, identifiant du portfolio, date et motif. La suppression du compte n’efface pas cette ligne. Cette ligne sert à garder une trace des décisions. Le logiciel ne fixe aucune durée : elle reste jusqu’à ce que l’éditeur efface le journal.',
+                'Chaque suspension ou levée de suspension écrit aussi une ligne dans le journal du serveur : identifiant de l’administrateur, identifiant du portfolio, date et motif. La suppression du compte n’efface pas cette ligne. Cette ligne sert à garder une trace des décisions. Elle est gardée 6 mois au plus.',
               ),
             ],
           },
@@ -183,14 +183,14 @@ export const LEGAL_FR: LegalMessages = {
                 },
                 {
                   label: 'Durée',
-                  text: 'Le logiciel ne fixe aucune durée : ces journaux restent sur le serveur jusqu’à ce que l’éditeur les efface.',
+                  text: '6 mois au plus.',
                 },
               ),
               text(
-                'Le serveur qui affiche les portfolios et les projets n’enregistre ni l’adresse IP ni le navigateur de leurs visiteurs.',
+                'Le logiciel qui affiche les portfolios et les projets n’enregistre ni l’adresse IP ni le navigateur de leurs visiteurs.',
               ),
               text(
-                'Si les fichiers d’un projet supprimé ne peuvent pas être effacés, le journal du serveur garde l’identifiant public de ce projet, pour diagnostiquer la panne. Le logiciel ne fixe aucune durée : cette ligne reste jusqu’à ce que l’éditeur efface le journal.',
+                'Si les fichiers d’un projet supprimé ne peuvent pas être effacés, le journal du serveur garde l’identifiant public de ce projet, pour diagnostiquer la panne. Cette ligne est gardée 6 mois au plus.',
               ),
               text(
                 'Les images de partage de votre portfolio sont gardées en mémoire seulement, jusqu’à ce que d’autres les remplacent ou que le serveur redémarre.',
@@ -198,7 +198,10 @@ export const LEGAL_FR: LegalMessages = {
               ...(networkProvider
                 ? [
                     text(
-                      `La société ${networkProvider} relaie les connexions. Elle traite donc des données techniques, comme l’adresse IP et les pages demandées, selon sa propre politique de confidentialité.`,
+                      `La société ${networkProvider} relaie toutes les connexions, y compris celles des visiteurs des portfolios et des projets. Elle traite donc leur adresse IP et les pages demandées, selon sa propre politique de confidentialité.`,
+                    ),
+                    text(
+                      'Le journal de ce relais, sur le serveur, peut aussi contenir ces adresses IP. Il sert à la sécurité et au diagnostic des pannes, et il est gardé 6 mois au plus.',
                     ),
                   ]
                 : []),
@@ -270,6 +273,24 @@ export const LEGAL_FR: LegalMessages = {
             ],
           },
           {
+            title: 'Transferts hors de l’Union européenne',
+            blocks: [
+              text(
+                'GitHub est une société américaine. Quand vous vous connectez, elle peut traiter vos données aux États-Unis.',
+              ),
+              ...(networkProvider
+                ? [
+                    text(
+                      `${networkProvider} peut aussi traiter hors de l’Union européenne, notamment aux États-Unis, l’adresse IP et les pages demandées de toute personne qui utilise le site.`,
+                    ),
+                  ]
+                : []),
+              text(
+                'Ces transferts sont encadrés notamment par les clauses contractuelles types de la Commission européenne. La politique de confidentialité de chaque société donne le détail.',
+              ),
+            ],
+          },
+          {
             title: 'Exporter ou supprimer votre compte',
             blocks: [
               text(
@@ -312,7 +333,7 @@ export const LEGAL_FR: LegalMessages = {
                 'Vous pouvez aussi déposer une réclamation auprès de la CNIL (www.cnil.fr).',
               ),
               text(
-                'Les e-mails envoyés au contact servent à vous répondre et à traiter les signalements. Le logiciel ne fixe aucune durée : ils restent dans la boîte du contact jusqu’à ce que l’éditeur les efface.',
+                'Les e-mails envoyés au contact servent à vous répondre et à traiter les signalements. Ils sont gardés 6 mois au plus après le dernier message de l’échange.',
               ),
             ],
           },
