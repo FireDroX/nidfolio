@@ -14,6 +14,14 @@ export const texts = {
     loading: 'Chargement…',
     retry: 'Réessayer',
   },
+  legal: {
+    pages: {
+      legal: 'Mentions légales',
+      privacy: 'Confidentialité',
+      terms: 'Conditions d’utilisation',
+    },
+    newTab: (label: string) => `${label} (nouvel onglet)`,
+  },
   layout: {
     skipToContent: 'Aller au contenu',
     navigation: 'Navigation principale',

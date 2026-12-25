@@ -2,6 +2,12 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
+## 0.4.6 — 2026-12-25
+
+- New legal notice, privacy and terms of use pages, in French and English, readable without an account. They are linked from the home page, the sign-in page and the dashboard.
+- The privacy page says which data is kept, what for and for how long, what stays in your browser, and how to download or delete your account.
+- ⚠️ Before updating a production server, set `LEGAL_PUBLISHER`, `LEGAL_CONTACT_EMAIL` and `LEGAL_HOST`, or it will not start. Also set `LEGAL_NETWORK_PROVIDER` if a CDN or a tunnel relays the traffic, and read the three pages.
+
 ## 0.4.5 — 2026-12-25
 
 - The API can list the public repositories of your GitHub account and import up to 30 of them at once as projects, with their name, description, languages, link to the code and demo address. You get a result for each repository.

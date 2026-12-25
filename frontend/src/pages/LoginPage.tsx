@@ -1,5 +1,6 @@
 import { Navigate, useSearchParams } from 'react-router'
 import { signInUrl } from '#api/auth'
+import { LegalLinks } from '#components/LegalLinks'
 import { SessionError } from '#components/SessionError'
 import { Alert } from '#components/ui/alert'
 import { Button } from '#components/ui/button'
@@ -70,6 +71,7 @@ export function LoginPage() {
           {texts.login.signIn}
         </a>
       </Button>
+      <LegalLinks />
     </main>
   )
 }

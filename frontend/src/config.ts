@@ -1,6 +1,16 @@
 export const APP_NAME = import.meta.env.VITE_APP_NAME
 export const SITE_ORIGIN = import.meta.env.VITE_SITE_ORIGIN
 
+function siteAddress(path: string) {
+  return `${SITE_ORIGIN.replace(/\/+$/, '')}/${path}`
+}
+
 export function portfolioAddress(username: string) {
-  return `${SITE_ORIGIN.replace(/\/+$/, '')}/${username}`
+  return siteAddress(username)
+}
+
+export const LEGAL_PAGES = ['legal', 'privacy', 'terms'] as const
+
+export function legalAddress(page: (typeof LEGAL_PAGES)[number]) {
+  return siteAddress(`${page}?lang=fr`)
 }

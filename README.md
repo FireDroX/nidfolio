@@ -49,6 +49,19 @@ In production, use `APP_ORIGIN` in both. Then set these variables in `.env`:
 
 With `pnpm run back:dev` and `pnpm run front:dev` running, sign in at http://app.localhost:5173.
 
+## Legal pages
+
+The portfolios' origin serves a legal notice (`/legal`), a privacy page (`/privacy`) and terms of use (`/terms`), in French and English. The publisher's details come from the configuration, never from the repository:
+
+| Variable | Value |
+|---|---|
+| `LEGAL_PUBLISHER` | name of the person who publishes the site, required in production |
+| `LEGAL_CONTACT_EMAIL` | e-mail address shown to write to the publisher, required in production |
+| `LEGAL_HOST` | name and address of the hosting provider, required in production |
+| `LEGAL_NETWORK_PROVIDER` | optional: company that relays the traffic in front of the server (CDN or tunnel); the legal notice and the privacy page name it, empty hides the paragraph |
+
+Outside production, a missing value is shown as "not configured". Read the three pages before putting a site online. Backups are not part of this project: the privacy page says deleted data can remain up to 30 days in the server's backups, so the server has to keep them no longer than that.
+
 ## Administrators
 
 There is no administrator at first, and no route names one. Sign in once with the account, then run on the server:
@@ -99,13 +112,15 @@ docker build -f frontend/Dockerfile -t nidfolio-frontend \
   --build-arg APP_NAME=Nidfolio --build-arg SITE_ORIGIN=https://example.org .
 ```
 
-The server requires `APP_NAME`, `APP_ORIGIN`, `SITE_ORIGIN`, `PROJECTS_ORIGIN`, `DB_HOST`, `DB_USERNAME`, `DB_PASSWORD`, `DB_DATABASE`, `MINIO_ENDPOINT`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `MINIO_BUCKET`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`. `PORT`, `DB_PORT`, `MINIO_PORT`, `MINIO_USE_SSL` and `TRUST_PROXY_HOPS` are optional. See `.env.example`. `PROJECTS_ORIGIN` can be the same as `SITE_ORIGIN`: each playable project is then served on a direct subdomain of the portfolios' domain, so the DNS record and the TLS certificate must cover `*.<domain>`. The images run in production mode, where `PROJECTS_ORIGIN` must not be a subdomain of `APP_ORIGIN`.
+The server requires `APP_NAME`, `APP_ORIGIN`, `SITE_ORIGIN`, `PROJECTS_ORIGIN`, `DB_HOST`, `DB_USERNAME`, `DB_PASSWORD`, `DB_DATABASE`, `MINIO_ENDPOINT`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `MINIO_BUCKET`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `LEGAL_PUBLISHER`, `LEGAL_CONTACT_EMAIL` and `LEGAL_HOST`. `PORT`, `DB_PORT`, `MINIO_PORT`, `MINIO_USE_SSL`, `TRUST_PROXY_HOPS` and `LEGAL_NETWORK_PROVIDER` are optional. See `.env.example`. `PROJECTS_ORIGIN` can be the same as `SITE_ORIGIN`: each playable project is then served on a direct subdomain of the portfolios' domain, so the DNS record and the TLS certificate must cover `*.<domain>`. The images run in production mode, where `PROJECTS_ORIGIN` must not be a subdomain of `APP_ORIGIN`.
 
 The server applies the pending migrations before it listens. If one fails, or if a variable is missing, the container stops with an error.
 
 Behind the dashboard image, API requests cross one more proxy: add `1` to `TRUST_PROXY_HOPS` (`2` behind a Cloudflare Tunnel and this image).
 
 The access log of the dashboard image leaves out query strings and referers, and nginx's per-request error messages are turned off because they would repeat them. A server that does not answer shows as a 502 or 504 with the `upstream` fields.
+
+The privacy page states that logs are kept for 6 months at most: the server's, the dashboard image's and those of the tunnel or CDN client in front of them. The images do not delete them, so set up their rotation on the server.
 
 To test both images against a throwaway database and storage (needs Docker, Node, `pnpm install`, `curl` and `openssl`):
 
