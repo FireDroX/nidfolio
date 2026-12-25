@@ -1,3 +1,4 @@
+import { ViewsSection } from '#components/home/ViewsSection'
 import { usePageTitle } from '#hooks/usePageTitle'
 import { usePortfolio } from '../portfolio/usePortfolio'
 import { texts } from '../texts'
@@ -15,6 +16,7 @@ export function HomePage() {
           {texts.home.draft} <span className="break-all">{portfolio.url}</span>
         </p>
       )}
+      {portfolio && <ViewsSection portfolio={portfolio} />}
     </div>
   )
 }

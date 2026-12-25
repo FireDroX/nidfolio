@@ -193,6 +193,9 @@ export const LEGAL_FR: LegalMessages = {
                 'Le logiciel qui affiche les portfolios et les projets n’enregistre ni l’adresse IP ni le navigateur de leurs visiteurs.',
               ),
               text(
+                'Il compte les pages vues de chaque portfolio publié : un nombre par jour, sans rien garder sur le visiteur. Ces nombres servent à montrer à l’auteur combien de fois ses pages ont été vues. Ils sont gardés jusqu’à la suppression du compte.',
+              ),
+              text(
                 'Si les fichiers d’un projet supprimé ne peuvent pas être effacés, le journal du serveur garde l’identifiant public de ce projet, pour diagnostiquer la panne. Cette ligne est gardée 6 mois au plus.',
               ),
               text(
@@ -297,7 +300,7 @@ export const LEGAL_FR: LegalMessages = {
             title: 'Exporter ou supprimer votre compte',
             blocks: [
               text(
-                'Exporter : dans le tableau de bord, ouvrez la page « Mon compte » et choisissez « Télécharger mes données ». Vous recevez une archive ZIP avec les données du compte, le portfolio et ses fichiers. Elle ne contient ni le numéro de session, ni le motif d’une suspension, ni les journaux.',
+                'Exporter : dans le tableau de bord, ouvrez la page « Mon compte » et choisissez « Télécharger mes données ». Vous recevez une archive ZIP avec les données du compte, le portfolio et ses fichiers. Elle ne contient ni le numéro de session, ni le motif d’une suspension, ni les nombres de pages vues, ni les journaux.',
               ),
               text(
                 'Supprimer : sur la même page, choisissez « Supprimer mon compte » et confirmez avec votre pseudo, ou avec votre e-mail si vous n’avez pas de portfolio. Le compte, le portfolio et leurs données sont effacés de la base de données immédiatement, les fichiers juste après.',

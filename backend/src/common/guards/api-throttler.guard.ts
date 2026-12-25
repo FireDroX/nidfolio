@@ -11,6 +11,7 @@ import { GITHUB_IMPORT_RATE_LIMIT } from '../decorators/github-import-rate-limit
 import { PROJECT_UPLOAD_RATE_LIMIT } from '../decorators/project-upload-rate-limit.decorator.js';
 import { SIGN_IN_RATE_LIMIT } from '../decorators/sign-in-rate-limit.decorator.js';
 import { USERNAME_CHECK_RATE_LIMIT } from '../decorators/username-check-rate-limit.decorator.js';
+import { VIEW_RATE_LIMIT } from '../decorators/view-rate-limit.decorator.js';
 import { isApiRequest } from '../is-api-request.js';
 
 export const RATE_LIMITS: ThrottlerModuleOptions = {
@@ -23,22 +24,19 @@ export const RATE_LIMITS: ThrottlerModuleOptions = {
     { name: PROJECT_UPLOAD_RATE_LIMIT, ttl: 60_000, limit: 10 },
     { name: AVATAR_UPLOAD_RATE_LIMIT, ttl: 60_000, limit: 10 },
     { name: GITHUB_IMPORT_RATE_LIMIT, ttl: 60_000, limit: 10 },
+    { name: VIEW_RATE_LIMIT, ttl: 60_000, limit: 60 },
   ],
 };
 
 @Injectable()
 export class ApiThrottlerGuard extends ThrottlerGuard {
-  protected shouldSkip(context: ExecutionContext): Promise<boolean> {
-    const request = context.switchToHttp().getRequest<Request>();
-    return Promise.resolve(!isApiRequest(request));
-  }
-
   protected handleRequest(props: ThrottlerRequest): Promise<boolean> {
     const { name = 'default' } = props.throttler;
-    const skipped =
-      name !== 'default' &&
-      !this.reflector.get<boolean>(name, props.context.getHandler());
-    return skipped ? Promise.resolve(true) : super.handleRequest(props);
+    const applies =
+      name === 'default'
+        ? isApiRequest(props.context.switchToHttp().getRequest<Request>())
+        : this.reflector.get<boolean>(name, props.context.getHandler());
+    return applies ? super.handleRequest(props) : Promise.resolve(true);
   }
 
   protected generateKey(

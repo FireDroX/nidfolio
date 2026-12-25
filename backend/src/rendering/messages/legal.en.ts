@@ -191,6 +191,9 @@ export const LEGAL_EN: LegalMessages = {
                 'The software that shows the portfolios and projects does not record the IP address or the browser of their visitors.',
               ),
               text(
+                'It counts the page views of each published portfolio: one number per day, keeping nothing about the visitor. These numbers serve to show authors how many times their pages were viewed. They are kept until the account is deleted.',
+              ),
+              text(
                 'If the files of a deleted project cannot be erased, the server log keeps the public identifier of that project, to diagnose the failure. This line is kept for 6 months at most.',
               ),
               text(
@@ -295,7 +298,7 @@ export const LEGAL_EN: LegalMessages = {
             title: 'Exporting or deleting your account',
             blocks: [
               text(
-                'Export: in the dashboard, which is in French, open the “Mon compte” (My account) page and choose “Télécharger mes données” (Download my data). You get a ZIP archive with the account data, the portfolio and its files. It holds neither the session number, nor the reason of a suspension, nor the logs.',
+                'Export: in the dashboard, which is in French, open the “Mon compte” (My account) page and choose “Télécharger mes données” (Download my data). You get a ZIP archive with the account data, the portfolio and its files. It holds neither the session number, nor the reason of a suspension, nor the numbers of page views, nor the logs.',
               ),
               text(
                 'Delete: on the same page, choose “Supprimer mon compte” (Delete my account) and confirm with your username, or with your e-mail if you have no portfolio. The account, the portfolio and their data are erased from the database at once, the files right after.',

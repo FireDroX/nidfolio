@@ -337,7 +337,7 @@ describe('private preview', () => {
         .replace(/ data-pl-save="[^"]*"/g, '')
         .replace(/<meta name="pl-achievements"[^>]*>\n?/g, '')
         .replace(
-          /<script type="module" src="\/assets\/platform\/achievement(-toast)?s\.js\?v=\w+"><\/script>\n?/g,
+          /<script type="module" src="\/assets\/platform\/(achievements|achievement-toasts|views)\.js\?v=\w+"><\/script>\n?/g,
           '',
         );
     for (const url of urls) {
