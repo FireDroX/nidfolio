@@ -6,6 +6,7 @@ Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
 - The home page of the dashboard now shows how many times the pages of your portfolio were viewed over the last 30 days. Every page displayed counts as one view, your own visits included. Link previews made by social networks and messaging apps do not count, and nothing is counted while your portfolio is a draft or suspended.
 - Privacy: counting views stores nothing about your visitors, no IP address, browser details, cookie or identifier. Only a number per day is kept for your portfolio.
+- ⚠️ When updating a server, set `TRUST_PROXY_HOPS` to `1` behind a Cloudflare Tunnel, even with the dashboard image: that image no longer counts as a proxy. With `2`, visitors could get around the rate limits.
 
 ## 0.4.3 — 2026-12-24
 
