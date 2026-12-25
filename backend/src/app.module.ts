@@ -22,6 +22,7 @@ import { ProjectsModule } from './projects/projects.module.js';
 import { RenderingModule } from './rendering/rendering.module.js';
 import { StorageCleanupModule } from './storage/cleanup/storage-cleanup.module.js';
 import { TemplatesModule } from './templates/templates.module.js';
+import { ViewsModule } from './views/views.module.js';
 
 @Module({
   imports: [
@@ -42,6 +43,7 @@ import { TemplatesModule } from './templates/templates.module.js';
     PreviewsModule,
     ProjectsModule,
     TemplatesModule,
+    ViewsModule,
     RenderingModule,
     ArchivesModule,
     AccountModule,

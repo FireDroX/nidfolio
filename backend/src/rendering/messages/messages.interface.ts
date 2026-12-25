@@ -2,6 +2,11 @@ import type { AchievementKey } from '../achievements/achievement-catalog.js';
 import type { PathStepKind } from '../../portfolios/entities/path-step.entity.js';
 import type { LookingFor } from '../../portfolios/entities/portfolio.entity.js';
 import type { ProjectType } from '../../projects/entities/project.entity.js';
+import type {
+  LegalDetails,
+  LegalDocument,
+  LegalPage,
+} from '../interfaces/legal.interface.js';
 
 export const TEMPLATE_MESSAGE_KEYS = [
   'nav_label',
@@ -73,7 +78,6 @@ export type AchievementMessages = Record<AchievementKey, AchievementText>;
 export interface LandingMessages {
   title: (appName: string) => string;
   description: string;
-  sign_in: string;
   heading: string;
   intro: string;
   create: string;
@@ -82,6 +86,19 @@ export interface LandingMessages {
   example_title: (appName: string) => string;
   example_link: string;
   features: { title: string; text: string }[];
+}
+
+export interface ProductMessages {
+  sign_in: string;
+  legal_label: string;
+  legal_pages: Record<LegalPage, string>;
+}
+
+export interface LegalMessages {
+  updated_on: string;
+  translation_notice: string | null;
+  not_configured: (key: string) => string;
+  documents: Record<LegalPage, (details: LegalDetails) => LegalDocument>;
 }
 
 export interface Messages extends TemplateMessages {

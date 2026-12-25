@@ -39,10 +39,12 @@ APP_HOST=app.smoke.test
 SITE_HOST=site.smoke.test
 CALLBACK_PATH=/api/auth/github/callback
 CALLBACK_QUERY='code=test-code&state=test-state'
-export PORT=3000
+export PORT=3000 TRUST_PROXY_HOPS=1
 export DB_HOST=db DB_PORT=3306 DB_USERNAME=root DB_DATABASE=smoke
 export MINIO_ENDPOINT=storage MINIO_PORT=9000 MINIO_ACCESS_KEY=smoke
 export MINIO_BUCKET=smoke MINIO_USE_SSL=false
+export LEGAL_PUBLISHER='Camille Exemple' LEGAL_CONTACT_EMAIL=contact@example.org
+export LEGAL_HOST='Exemple Hébergement, Paris, France'
 DB_PASSWORD=$(random_secret)
 MINIO_SECRET_KEY=$(random_secret)
 JWT_ACCESS_SECRET=$(random_secret)
@@ -53,9 +55,10 @@ export DB_PASSWORD MINIO_SECRET_KEY JWT_ACCESS_SECRET JWT_REFRESH_SECRET
 export GITHUB_CLIENT_ID GITHUB_CLIENT_SECRET
 
 SECRET_NAMES="DB_PASSWORD MINIO_SECRET_KEY JWT_ACCESS_SECRET JWT_REFRESH_SECRET GITHUB_CLIENT_ID GITHUB_CLIENT_SECRET"
-BACKEND_NAMES="APP_NAME APP_ORIGIN SITE_ORIGIN PROJECTS_ORIGIN PORT
+BACKEND_NAMES="APP_NAME APP_ORIGIN SITE_ORIGIN PROJECTS_ORIGIN PORT TRUST_PROXY_HOPS
   DB_HOST DB_PORT DB_USERNAME DB_DATABASE MINIO_ENDPOINT MINIO_PORT
-  MINIO_ACCESS_KEY MINIO_BUCKET MINIO_USE_SSL $SECRET_NAMES"
+  MINIO_ACCESS_KEY MINIO_BUCKET MINIO_USE_SSL
+  LEGAL_PUBLISHER LEGAL_CONTACT_EMAIL LEGAL_HOST $SECRET_NAMES"
 
 WORK=$(mktemp -d)
 FOCUS=
@@ -243,14 +246,17 @@ check_missing_variable() {
   local logs
   FOCUS=$MISSING
   (
-    unset JWT_ACCESS_SECRET
+    unset JWT_ACCESS_SECRET LEGAL_PUBLISHER
     run_backend "$MISSING"
   )
   refuses_to_start b "$MISSING"
   logs=$(docker logs "$MISSING" 2>&1)
-  grep -q 'JWT_ACCESS_SECRET: is required' <<< "$logs" \
-    || fail b "the logs do not name the missing variable"
-  ok b "missing variable: exit code $(exit_code "$MISSING"), JWT_ACCESS_SECRET named, no secret value"
+  local variable
+  for variable in JWT_ACCESS_SECRET LEGAL_PUBLISHER; do
+    grep -q "$variable: is required" <<< "$logs" \
+      || fail b "the logs do not name the missing variable $variable"
+  done
+  ok b "missing variables: exit code $(exit_code "$MISSING"), JWT_ACCESS_SECRET and LEGAL_PUBLISHER named, no secret value"
 }
 
 check_failing_migration() {
@@ -426,6 +432,24 @@ check_frontend() {
   ok g "frontend: shell on / and /login, missing asset 404, /api proxied to the backend"
 }
 
+remaining_requests() {
+  curl -sf --max-time 10 -o /dev/null -D - -H "Host: $APP_HOST" \
+    -H "X-Forwarded-For: $2" "$1/api/health" \
+    | tr -d '\r' | sed -n 's/^x-ratelimit-remaining: //Ip'
+}
+
+check_visitor_address() {
+  local first forged direct other
+  FOCUS=$FRONTEND
+  first=$(remaining_requests "$FRONTEND_URL" '198.51.100.1, 203.0.113.10')
+  forged=$(remaining_requests "$FRONTEND_URL" '198.51.100.2, 203.0.113.10')
+  direct=$(remaining_requests "$BACKEND_URL" '198.51.100.3, 203.0.113.10')
+  other=$(remaining_requests "$FRONTEND_URL" '198.51.100.1, 203.0.113.11')
+  [ "$first $forged $direct $other" = '299 298 297 299' ] \
+    || fail l "the remaining requests are $first, $forged, $direct and $other instead of 299, 298, 297 and 299"
+  ok l "visitor address: same one through nginx and directly, a forged one gives no new quota"
+}
+
 check_graceful_stop() {
   local account saved
   FOCUS=$BACKEND
@@ -464,6 +488,7 @@ check_portfolio
 check_sharp
 check_share_image
 check_frontend
+check_visitor_address
 check_graceful_stop
 check_frontend_logs
 echo "All image checks passed"

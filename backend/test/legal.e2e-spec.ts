@@ -1,0 +1,342 @@
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import request from 'supertest';
+import {
+  ACCESS_TOKEN_COOKIE,
+  OAUTH_STATE_COOKIE,
+  REFRESH_TOKEN_COOKIE,
+} from '../src/auth/session-cookies.js';
+import { PREVIEW_LIFETIME_MS } from '../src/previews/services/preview-store.service.js';
+import type { LegalPage } from '../src/rendering/interfaces/legal.interface.js';
+import { formatDay } from '../src/rendering/mappers/site-dates.js';
+import { LEGAL_UPDATED_ON } from '../src/rendering/rendering.constants.js';
+import { createTestApp } from './support/create-test-app.js';
+
+const ORIGINS = {
+  appName: 'Atelier',
+  app: new URL('http://dashboard.atelier.test:8443'),
+  site: new URL('http://pages.atelier.test:8080'),
+};
+
+const LEGAL = {
+  publisher: 'Camille <b>Exemple</b>',
+  contactEmail: 'contact@example.org',
+  host: 'Exemple Hébergement, Paris, France',
+};
+
+const PAGES = ['legal', 'privacy', 'terms'];
+
+const TITLES = {
+  legal: { fr: 'Mentions légales', en: 'Legal notice' },
+  privacy: { fr: 'Confidentialité', en: 'Privacy' },
+  terms: { fr: 'Conditions d’utilisation', en: 'Terms of use' },
+};
+
+const CASES = Object.entries(TITLES).flatMap(([page, titles]) =>
+  Object.entries(titles).map(([locale, title]) => ({
+    page: page as LegalPage,
+    locale: locale as 'fr' | 'en',
+    title,
+  })),
+);
+
+describe('legal pages', () => {
+  let app: NestExpressApplication;
+  let relayed: NestExpressApplication;
+  let unconfigured: NestExpressApplication;
+
+  function visit(url: string, target = app) {
+    return request(target.getHttpServer())
+      .get(url)
+      .set('Host', ORIGINS.site.host);
+  }
+
+  beforeAll(async () => {
+    app = await createTestApp({ origins: ORIGINS, legal: LEGAL });
+    relayed = await createTestApp({
+      origins: ORIGINS,
+      legal: { ...LEGAL, networkProvider: 'Exemple Réseau' },
+    });
+    unconfigured = await createTestApp({ origins: ORIGINS });
+  });
+
+  afterAll(async () => {
+    await app.close();
+    await relayed.close();
+    await unconfigured.close();
+  });
+
+  it.each(CASES)(
+    'shows /$page in $locale without a session',
+    async ({ page, locale, title }) => {
+      const { status, type, headers, text } = await visit(
+        `/${page}?lang=${locale}`,
+      );
+      expect(status).toBe(200);
+      expect(type).toBe('text/html');
+      expect(headers['content-language']).toBe(locale);
+      expect(text).toContain(`<html lang="${locale}">`);
+      expect(text).toContain(`<title>${title} · Atelier</title>`);
+      expect(text).toContain(`<h1>${title}</h1>`);
+      expect(text).toContain('<main id="content">');
+      expect(text).toContain('<a class="skip" href="#content">');
+      const updatedOn = LEGAL_UPDATED_ON[page];
+      expect(text).toContain(
+        `<time datetime="${updatedOn}">${formatDay(updatedOn, locale)}</time>`,
+      );
+      expect(text.split('French version prevails')).toHaveLength(
+        locale === 'fr' ? 1 : 2,
+      );
+      expect(text).toContain(
+        `href="/${page}?lang=${locale}" aria-current="page"`,
+      );
+      expect(text.match(/aria-current="page"/g)).toHaveLength(1);
+      expect(text).toContain('href="http://dashboard.atelier.test:8443/login"');
+      expect(text).toContain(`href="/?lang=${locale}">Atelier</a>`);
+    },
+  );
+
+  it.each(PAGES)(
+    'follows the language and addresses of the home page on /%s',
+    async (page) => {
+      const guessed = await visit(`/${page}`).set('Accept-Language', 'en');
+      expect(guessed.headers['content-language']).toBe('en');
+      expect(guessed.text).toContain(
+        `<link rel="canonical" href="http://pages.atelier.test:8080/${page}">`,
+      );
+      for (const [hreflang, path] of [
+        ['fr', `/${page}?lang=fr`],
+        ['en', `/${page}?lang=en`],
+        ['x-default', `/${page}`],
+      ]) {
+        expect(guessed.text).toContain(
+          `hreflang="${hreflang}" href="http://pages.atelier.test:8080${path}"`,
+        );
+      }
+      const french = await visit(`/${page}?lang=de`);
+      expect(french.headers['content-language']).toBe('fr');
+      const explicit = await visit(`/${page}?lang=en`);
+      expect(explicit.text).toContain(
+        `<link rel="canonical" href="http://pages.atelier.test:8080/${page}?lang=en">`,
+      );
+    },
+  );
+
+  it.each(PAGES)(
+    'has the headers of the home page and no script on /%s',
+    async (page) => {
+      const { headers, text } = await visit(`/${page}`);
+      const home = await visit('/');
+      for (const name of [
+        'content-security-policy',
+        'cache-control',
+        'vary',
+        'referrer-policy',
+        'x-content-type-options',
+      ]) {
+        expect(headers[name], name).toBe(home.headers[name]);
+      }
+      expect(headers['cache-control']).toBe('no-cache');
+      expect(headers.vary).toContain('Accept-Language');
+      expect(headers['content-security-policy']).not.toContain('nonce');
+      expect(headers['set-cookie']).toBeUndefined();
+      expect(text).not.toMatch(/<script|<style|<iframe|\sstyle=|\son\w+=/i);
+    },
+  );
+
+  it.each(PAGES)('only loads available files on /%s', async (page) => {
+    const { text } = await visit(`/${page}`);
+    const sources = [
+      ...text.matchAll(/<link rel="(?:stylesheet|icon)"[^>]* href="([^"]*)"/g),
+    ].map(([, url]) => url);
+    expect(sources).toHaveLength(5);
+    for (const url of sources) {
+      expect(url).toMatch(/^\/assets\/platform\//);
+      expect((await visit(url)).status, url).toBe(200);
+    }
+  });
+
+  it.each(PAGES)(
+    'takes its name and domains from the configuration on /%s',
+    async (page) => {
+      const { text } = await visit(`/${page}`);
+      expect(text).toContain('Atelier');
+      expect(text).not.toContain('Nidfolio');
+      expect(text).not.toContain('localhost');
+    },
+  );
+
+  it.each(['fr', 'en'])(
+    'shows the configured publisher, contact and host, escaped, in %s',
+    async (locale) => {
+      const { text } = await visit(`/legal?lang=${locale}`);
+      expect(text).toContain('pages.atelier.test:8080');
+      expect(text).toContain('Camille &lt;b&gt;Exemple&lt;/b&gt;');
+      expect(text).not.toContain('<b>Exemple');
+      expect(text).toContain(
+        '<a href="mailto:contact@example.org">contact@example.org</a>',
+      );
+      expect(text).toContain('Exemple Hébergement, Paris, France');
+      expect(text).not.toContain('Exemple Réseau');
+    },
+  );
+
+  it.each(['legal', 'privacy'])(
+    'names the network provider on /%s only when configured',
+    async (page) => {
+      expect((await visit(`/${page}`, relayed)).text).toContain(
+        'Exemple Réseau',
+      );
+      expect((await visit(`/${page}`)).text).not.toContain('Exemple Réseau');
+    },
+  );
+
+  it.each(CASES)(
+    'still answers /$page in $locale when nothing is configured',
+    async ({ page, locale }) => {
+      const { status, text } = await visit(
+        `/${page}?lang=${locale}`,
+        unconfigured,
+      );
+      expect(status).toBe(200);
+      expect(text).toContain(
+        locale === 'fr'
+          ? 'non configuré (LEGAL_CONTACT_EMAIL)'
+          : 'not configured (LEGAL_CONTACT_EMAIL)',
+      );
+      expect(text).not.toContain('mailto:');
+    },
+  );
+
+  it('states what the privacy page is about', async () => {
+    const { text } = await visit('/privacy?lang=fr');
+    for (const fact of [
+      'jusqu’à 30 jours dans les sauvegardes',
+      `accessToken</dt>\n<dd>Vous garde connecté. Durée : ${ACCESS_TOKEN_COOKIE.lifetimeSeconds / 60} minutes.`,
+      `refreshToken</dt>\n<dd>Renouvelle la connexion. Durée : ${REFRESH_TOKEN_COOKIE.lifetimeSeconds / 86_400} jours.`,
+      `oauthState</dt>\n<dd>Protège la connexion avec GitHub. Durée : ${OAUTH_STATE_COOKIE.lifetimeSeconds / 60} minutes.`,
+      `aperçu privé, valable ${PREVIEW_LIFETIME_MS / 60_000} minutes`,
+      'La progression des achievements reste dans votre navigateur',
+      'pl-achievements:&lt;pseudo&gt;',
+      'pl-save:&lt;identifiant&gt;',
+      'Télécharger mes données',
+      'Supprimer mon compte',
+      'www.cnil.fr',
+    ]) {
+      expect(text).toContain(fact);
+    }
+  });
+
+  it.each([
+    [
+      'fr',
+      'une fois l’espace de stockage reconnu comme celui du service. Tant qu’il ne l’est pas, ces fichiers restent jusqu’à ce que l’éditeur les efface.',
+      'Les e-mails envoyés au contact servent à vous répondre et à traiter les signalements.',
+    ],
+    [
+      'en',
+      'once the storage is recognised as belonging to the service. Until then, these files stay until the publisher erases them.',
+      'E-mails sent to the contact are used to answer you and to handle reports.',
+    ],
+  ])(
+    'states when files are cleaned up and what contact e-mails are for in %s',
+    async (locale, cleanup, emails) => {
+      const { text } = await visit(`/privacy?lang=${locale}`);
+      expect(text).toContain(cleanup);
+      expect(text).toContain(emails);
+    },
+  );
+
+  it.each([
+    [
+      'fr',
+      [
+        'type, origine (fichiers envoyés, lien ou dépôt GitHub), taille des fichiers, technologies',
+        'Cette ligne sert à garder une trace des décisions.',
+        'le journal du serveur garde l’identifiant public de ce projet',
+        'Les images de partage de votre portfolio sont gardées en mémoire seulement',
+        'le fournisseur de la boîte du contact',
+        'Sécurité, journaux, modération et e-mails reçus',
+      ],
+    ],
+    [
+      'en',
+      [
+        'type, source (uploaded files, link or GitHub repository), size of the files, technologies',
+        'This line serves to keep a record of the decisions.',
+        'the server log keeps the public identifier of that project',
+        'The sharing images of your portfolio are kept in memory only',
+        'the provider of the contact mailbox',
+        'Security, logs, moderation and e-mails received',
+      ],
+    ],
+  ])(
+    'lists the data that is stored and who gets it in %s',
+    async (locale, facts) => {
+      const { text } = await visit(`/privacy?lang=${locale}`);
+      for (const fact of facts) {
+        expect(text).toContain(fact);
+      }
+    },
+  );
+
+  it.each([
+    [
+      'fr',
+      'gardée 6 mois au plus',
+      'gardés 6 mois au plus après le dernier message',
+      'GitHub, pour la connexion et l’import de vos dépôts publics',
+      'Transferts hors de l’Union européenne',
+      'Exemple Réseau peut aussi traiter hors de l’Union européenne',
+      'Le journal de ce relais',
+      'Le logiciel ne fixe aucune durée',
+    ],
+    [
+      'en',
+      'kept for 6 months at most.',
+      'kept for 6 months at most after the last message',
+      'GitHub, for signing in and importing your public repositories',
+      'Transfers outside the European Union',
+      'Exemple Réseau can also process outside the European Union',
+      'The log of this relay',
+      'The software sets no duration',
+    ],
+  ])(
+    'states how long logs and e-mails are kept and which data leaves the EU in %s',
+    async (
+      locale,
+      logs,
+      emails,
+      github,
+      transfers,
+      relay,
+      relayLog,
+      noDuration,
+    ) => {
+      const direct = (await visit(`/privacy?lang=${locale}`)).text;
+      const through = (await visit(`/privacy?lang=${locale}`, relayed)).text;
+      for (const fact of [logs, emails, github, `<h2>${transfers}</h2>`]) {
+        expect(direct).toContain(fact);
+      }
+      expect(direct).not.toContain(noDuration);
+      expect(direct).not.toContain(relayLog);
+      expect(through).toContain(relay);
+      expect(through).toContain(relayLog);
+    },
+  );
+
+  it('covers forbidden content, reports and suspension in the terms', async () => {
+    const { text } = await visit('/terms?lang=fr');
+    for (const title of [
+      'Contenu interdit',
+      'Signaler un contenu',
+      'Suspension',
+    ]) {
+      expect(text).toContain(`<h2>${title}</h2>`);
+    }
+    expect(text).toContain('au moins 15 ans');
+  });
+
+  it.each(PAGES)('has no page under /%s', async (page) => {
+    expect((await visit(`/${page}/about`)).status).toBe(404);
+  });
+});

@@ -154,6 +154,25 @@ describe('product home page', () => {
     }
   });
 
+  it.each(['fr', 'en'])(
+    'links the legal pages in its footer in %s',
+    async (locale) => {
+      const { text } = await visit(`/?lang=${locale}`);
+      const footer = text.slice(text.indexOf('<footer>'));
+      expect(footer).toContain('<span>Atelier</span>');
+      expect(footer).toMatch(/<nav aria-label="[^"]+">/);
+      expect(
+        [...footer.matchAll(/href="([^"]*)"/g)].map(([, url]) => url),
+      ).toEqual(
+        ['legal', 'privacy', 'terms'].map((page) => `/${page}?lang=${locale}`),
+      );
+      expect(footer).not.toContain('aria-current');
+      for (const page of ['legal', 'privacy', 'terms']) {
+        expect((await visit(`/${page}?lang=${locale}`)).status).toBe(200);
+      }
+    },
+  );
+
   it('shows the example portfolio', async () => {
     const { text } = await visit('/');
     expect(text).toContain('Un vrai portfolio fait avec Atelier');

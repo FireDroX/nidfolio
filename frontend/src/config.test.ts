@@ -1,13 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-async function addressWith(origin: string) {
+async function configWith(origin: string) {
   vi.stubEnv('VITE_SITE_ORIGIN', origin)
   vi.resetModules()
-  const { portfolioAddress } = await import('./config')
-  return portfolioAddress('ada')
+  return import('./config')
 }
 
-describe('portfolioAddress', () => {
+describe('addresses of the portfolio site', () => {
   afterEach(() => {
     vi.unstubAllEnvs()
     vi.resetModules()
@@ -16,7 +15,22 @@ describe('portfolioAddress', () => {
   it.each(['https://one.example.test', 'https://one.example.test/'])(
     'joins the configured origin %s and the username with one slash',
     async (origin) => {
-      await expect(addressWith(origin)).resolves.toBe('https://one.example.test/ada')
+      const { portfolioAddress } = await configWith(origin)
+
+      expect(portfolioAddress('ada')).toBe('https://one.example.test/ada')
+    },
+  )
+
+  it.each(['https://one.example.test', 'https://one.example.test/'])(
+    'leads to the French legal pages of %s',
+    async (origin) => {
+      const { LEGAL_PAGES, legalAddress } = await configWith(origin)
+
+      expect(LEGAL_PAGES.map(legalAddress)).toEqual([
+        'https://one.example.test/legal?lang=fr',
+        'https://one.example.test/privacy?lang=fr',
+        'https://one.example.test/terms?lang=fr',
+      ])
     },
   )
 })

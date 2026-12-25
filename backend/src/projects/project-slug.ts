@@ -8,7 +8,7 @@ const TRANSLITERATIONS: Record<string, string> = {
   đ: 'd',
   ł: 'l',
 };
-const FALLBACK_ID_LENGTH = 8;
+const ID_PART_LENGTH = 8;
 
 export function toProjectSlug(name: string, publicId: string): string {
   const slug = name
@@ -20,5 +20,11 @@ export function toProjectSlug(name: string, publicId: string): string {
     .replace(/^-|-$/g, '')
     .slice(0, SLUG_LENGTH)
     .replace(/-$/, '');
-  return slug || `project-${publicId.slice(0, FALLBACK_ID_LENGTH)}`;
+  return slug || `project-${publicId.slice(0, ID_PART_LENGTH)}`;
+}
+
+export function toDistinctSlug(slug: string, publicId: string): string {
+  const suffix = publicId.slice(0, ID_PART_LENGTH);
+  const base = slug.slice(0, SLUG_LENGTH - suffix.length - 1);
+  return `${base.replace(/-$/, '')}-${suffix}`;
 }

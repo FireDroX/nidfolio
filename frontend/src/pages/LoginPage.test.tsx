@@ -32,6 +32,19 @@ describe('LoginPage', () => {
     await vi.waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
   })
 
+  it('links the legal pages without a session', async () => {
+    anonymous()
+    renderApp('/login')
+
+    for (const [page, label] of Object.entries(texts.legal.pages)) {
+      const link = screen.getByRole('link', { name: texts.legal.newTab(label) })
+      expect(link).toHaveAttribute('href', `https://sites.example.test/${page}?lang=fr`)
+      expect(link).toHaveAttribute('target', '_blank')
+      expect(link).toHaveAttribute('rel', 'noreferrer')
+    }
+    await vi.waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument())
+  })
+
   it('ignores an external address', () => {
     anonymous()
     renderApp('/login?redirect=https%3A%2F%2Fevil.com')

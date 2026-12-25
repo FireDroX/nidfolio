@@ -14,6 +14,14 @@ export const texts = {
     loading: 'Chargement…',
     retry: 'Réessayer',
   },
+  legal: {
+    pages: {
+      legal: 'Mentions légales',
+      privacy: 'Confidentialité',
+      terms: 'Conditions d’utilisation',
+    },
+    newTab: (label: string) => `${label} (nouvel onglet)`,
+  },
   layout: {
     skipToContent: 'Aller au contenu',
     navigation: 'Navigation principale',
@@ -57,6 +65,17 @@ export const texts = {
     intro: 'Vous êtes connecté. Les informations de votre compte se trouvent dans « Mon compte ».',
     draft:
       'Votre portfolio est un brouillon : personne ne peut encore le voir. Sa future adresse est',
+    views: {
+      heading: 'Vues',
+      loading: 'Chargement des vues…',
+      counted: (total: number, days: number) =>
+        `${total > 1 ? 'vues' : 'vue'} sur les ${days} derniers jours`,
+      none: (days: number) =>
+        `Aucune vue sur les ${days} derniers jours. Partagez l’adresse de votre portfolio pour recevoir vos premières visites.`,
+      draft: 'Les vues seront comptées quand votre portfolio sera publié.',
+      suspended: 'Les vues ne sont pas comptées tant que votre portfolio est suspendu.',
+      note: 'Chaque page affichée compte pour une vue, vos propres visites comprises. Aucune donnée sur vos visiteurs n’est enregistrée.',
+    },
   },
   onboarding: {
     step: (step: number) => `Étape ${step} sur 2`,

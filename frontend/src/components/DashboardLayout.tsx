@@ -13,6 +13,7 @@ import { useEffect, useRef, type MouseEvent, type ReactNode } from 'react'
 import { NavLink, useLocation } from 'react-router'
 import type { Account } from '#api/auth'
 import { ApiErrorMessage } from '#components/ApiErrorMessage'
+import { LegalLinks } from '#components/LegalLinks'
 import { Button } from '#components/ui/button'
 import { useSignOut } from '#hooks/useSignOut'
 import { useConfirmLeave } from '#hooks/useUnsavedChanges'
@@ -127,6 +128,9 @@ export function DashboardLayout({ account, children }: { account: Account; child
           {children}
         </main>
       </div>
+      <footer className="border-t px-4 py-1">
+        <LegalLinks />
+      </footer>
     </div>
   )
 }

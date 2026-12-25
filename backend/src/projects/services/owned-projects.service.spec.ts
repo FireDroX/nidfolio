@@ -20,6 +20,7 @@ describe('OwnedProjectsService', () => {
     findAll: vi.fn(),
     findOne: vi.fn(),
     create: vi.fn(),
+    createFromGithub: vi.fn(),
     update: vi.fn(),
     reorder: vi.fn(),
     delete: vi.fn(),

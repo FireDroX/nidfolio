@@ -41,6 +41,11 @@ export interface ProjectRepository {
   findAll(portfolioId: number): Promise<Project[]>;
   findOne(portfolioId: number, publicId: string): Promise<Project | null>;
   create(portfolioId: number, project: NewProject): Promise<Project>;
+  createFromGithub(
+    portfolioId: number,
+    project: NewProject,
+    githubRepoId: string,
+  ): Promise<Project>;
   update(
     portfolioId: number,
     publicId: string,
