@@ -2,7 +2,7 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
-## 0.4.12 — 2026-12-25
+## 0.5.0 — 2026-12-25
 
 - Search engines can now find published portfolios: the site has a sitemap listing each published portfolio with its visible pages and projects, in their languages. Drafts, suspended portfolios, hidden pages and projects, the achievements page and previews are never listed. An unpublished portfolio leaves the sitemap within an hour.
 - The dashboard, the sign-in page and the addresses that serve playable projects ask search engines not to index them.
