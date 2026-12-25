@@ -1,4 +1,5 @@
-export type GithubFailure = 'rate_limited' | 'timeout' | 'unavailable';
+export type GithubFailure =
+  'blocked' | 'rate_limited' | 'timeout' | 'unavailable';
 
 export class GithubRequestError extends Error {
   constructor(

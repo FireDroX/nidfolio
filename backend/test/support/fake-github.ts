@@ -51,13 +51,27 @@ export function repository(
   };
 }
 
-export type FakeFailure = 'rate_limit' | 'timeout' | 'status' | 'network';
+export type FakeFailure =
+  | 'rate_limit'
+  | 'secondary_limit'
+  | 'blocked'
+  | 'forbidden'
+  | 'timeout'
+  | 'status'
+  | 'network';
 
 const json = (body: unknown, status = 200, headers?: Record<string, string>) =>
   new Response(JSON.stringify(body), { status, headers });
 
 const API = 'https://api.github.com';
 const NOT_FOUND = { message: 'Not Found' };
+const REFUSALS = {
+  secondary_limit: {
+    message: 'You have exceeded a secondary rate limit. Please wait.',
+  },
+  blocked: { message: 'Repository access blocked', block: { reason: 'tos' } },
+  forbidden: { message: 'Resource not accessible' },
+};
 
 export class FakeGithub {
   outage: 'status' | 'network' | null = null;
@@ -135,6 +149,13 @@ export class FakeGithub {
     if (kind === 'timeout') {
       return Promise.reject(
         new DOMException('The operation timed out', 'TimeoutError'),
+      );
+    }
+    if (kind in REFUSALS) {
+      return Promise.resolve(
+        json(REFUSALS[kind as keyof typeof REFUSALS], 403, {
+          'x-ratelimit-remaining': '4200',
+        }),
       );
     }
     return Promise.resolve(

@@ -16,9 +16,7 @@ const MAX_PAGES = 5;
 const LIST_DEADLINE_MS = 30_000;
 const DEFAULT_PAUSE_MS = 60_000;
 const MAX_PAUSE_MS = 3_600_000;
-const HIDDEN_STATUSES: ReadonlySet<number | undefined> = new Set([
-  403, 404, 451,
-]);
+const HIDDEN_STATUSES: ReadonlySet<number | undefined> = new Set([404, 451]);
 const HTML_URL_PREFIX = 'https://github.com/';
 const HTML_URL_LENGTH = 500;
 const LOGIN_LENGTH = 64;
@@ -225,8 +223,8 @@ export class GithubRepositoriesClient {
     } catch (error) {
       if (
         error instanceof GithubRequestError &&
-        error.reason === 'unavailable' &&
-        HIDDEN_STATUSES.has(error.status)
+        (error.reason === 'blocked' ||
+          (error.reason === 'unavailable' && HIDDEN_STATUSES.has(error.status)))
       ) {
         return null;
       }

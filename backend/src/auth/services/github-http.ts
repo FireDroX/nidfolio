@@ -1,8 +1,13 @@
-import { GithubRequestError } from '../../common/exceptions/auth/github-request.error.js';
+import {
+  type GithubFailure,
+  GithubRequestError,
+} from '../../common/exceptions/auth/github-request.error.js';
 
 export const GITHUB_API_URL = 'https://api.github.com';
 const API_VERSION = '2022-11-28';
 const TIMEOUT_MS = 10_000;
+const RATE_LIMIT_MESSAGE = /rate limit|abuse detection/i;
+const BLOCKED_MESSAGE = 'Repository access blocked';
 
 export function githubApiHeaders(userAgent: string, authorization: string) {
   return {
@@ -38,13 +43,30 @@ function retryDelay({ headers }: Response): number | undefined {
     : Math.max(reset * 1000 - Date.now(), 0);
 }
 
-function toRequestError(response: Response): GithubRequestError {
-  const limited = isRateLimited(response);
+function failureOf(response: Response, body: unknown): GithubFailure {
+  if (isRateLimited(response)) {
+    return 'rate_limited';
+  }
+  if (response.status !== 403) {
+    return 'unavailable';
+  }
+  const { message, block } = (body ?? {}) as Record<string, unknown>;
+  if (typeof message === 'string' && RATE_LIMIT_MESSAGE.test(message)) {
+    return 'rate_limited';
+  }
+  return message === BLOCKED_MESSAGE ||
+    (typeof block === 'object' && block !== null)
+    ? 'blocked'
+    : 'unavailable';
+}
+
+function toRequestError(response: Response, body: unknown): GithubRequestError {
+  const reason = failureOf(response, body);
   return new GithubRequestError(
-    limited ? 'rate_limited' : 'unavailable',
+    reason,
     `status ${response.status}`,
     response.status,
-    limited ? retryDelay(response) : undefined,
+    reason === 'rate_limited' ? retryDelay(response) : undefined,
   );
 }
 
@@ -55,6 +77,7 @@ export async function requestGithub(
 ): Promise<{ body: unknown; headers: Headers }> {
   const timeout = AbortSignal.timeout(TIMEOUT_MS);
   let response: Response | undefined;
+  let refusal: unknown;
   try {
     response = await fetch(url, {
       ...init,
@@ -63,6 +86,9 @@ export async function requestGithub(
     });
     if (response.ok) {
       return { body: await response.json(), headers: response.headers };
+    }
+    if (response.status === 403 && !isRateLimited(response)) {
+      refusal = await response.json();
     }
   } catch (error) {
     throw new GithubRequestError(
@@ -73,5 +99,5 @@ export async function requestGithub(
       response?.status,
     );
   }
-  throw toRequestError(response);
+  throw toRequestError(response, refusal);
 }

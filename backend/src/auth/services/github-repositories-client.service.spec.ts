@@ -205,15 +205,18 @@ describe('GithubRepositoriesClient', () => {
     expect(calls).toHaveLength(1);
   });
 
-  it.each([404, 451, 403])(
-    'does not give a repository answered with %i',
-    async (status) => {
-      github(() => json({}, status));
+  it.each<[string, number, object]>([
+    ['not found', 404, {}],
+    ['unavailable for legal reasons', 451, {}],
+    ['blocked with a reason', 403, { block: { reason: 'tos' } }],
+    ['blocked by name', 403, { message: 'Repository access blocked' }],
+  ])(
+    'does not give a repository answered as %s (%i)',
+    async (_, status, body) => {
+      github(() => json(body, status));
       await expect(find()).resolves.toBeNull();
       github((url) =>
-        url.endsWith('/languages')
-          ? json({}, status)
-          : json(repository(11, {})),
+        url.endsWith('/languages') ? json(body, status) : json(repository(11)),
       );
       await expect(find()).resolves.toBeNull();
       expect(logged).toEqual([]);
@@ -269,6 +272,22 @@ describe('GithubRepositoriesClient', () => {
     throw error;
   };
 
+  const cutBody = (status: number) => () =>
+    new Response(
+      new ReadableStream({
+        start: (controller) =>
+          controller.error(new DOMException(BASIC, 'TimeoutError')),
+      }),
+      { status },
+    );
+
+  const secondaryLimit = () =>
+    json(
+      { message: `You have exceeded a secondary rate limit. ${CLIENT_SECRET}` },
+      403,
+      { 'x-ratelimit-remaining': '4200' },
+    );
+
   it.each<[string, Answer, new () => Error, string]>([
     [
       'a server error',
@@ -302,15 +321,33 @@ describe('GithubRepositoriesClient', () => {
     ],
     [
       'an answer cut by the time limit',
-      () =>
-        new Response(
-          new ReadableStream({
-            start: (controller) =>
-              controller.error(new DOMException(BASIC, 'TimeoutError')),
-          }),
-        ),
+      cutBody(200),
       GithubTimeoutException,
       'github_timeout: status 200, unreadable answer',
+    ],
+    [
+      'a refusal cut by the time limit',
+      cutBody(403),
+      GithubTimeoutException,
+      'github_timeout: status 403, unreadable answer',
+    ],
+    [
+      'a refusal that is not JSON',
+      () => new Response('<html>', { status: 403 }),
+      GithubOutageException,
+      'github_unavailable: status 403, unreadable answer',
+    ],
+    [
+      'a refusal it does not know',
+      () => json({ message: CLIENT_SECRET, block: null }, 403),
+      GithubOutageException,
+      'github_unavailable: status 403',
+    ],
+    [
+      'an empty refusal',
+      () => json(null, 403),
+      GithubOutageException,
+      'github_unavailable: status 403',
     ],
     [
       'too many requests',
@@ -325,8 +362,24 @@ describe('GithubRepositoriesClient', () => {
       'github_rate_limited: status 403',
     ],
     [
-      'a secondary limit',
+      'a secondary limit with a delay',
       () => json({}, 403, { 'retry-after': '5' }),
+      GithubRateLimitedException,
+      'github_rate_limited: status 403',
+    ],
+    [
+      'a secondary limit told by its message',
+      secondaryLimit,
+      GithubRateLimitedException,
+      'github_rate_limited: status 403',
+    ],
+    [
+      'an abuse detection',
+      () =>
+        json(
+          { message: 'You have triggered an abuse detection mechanism' },
+          403,
+        ),
       GithubRateLimitedException,
       'github_rate_limited: status 403',
     ],
@@ -336,6 +389,38 @@ describe('GithubRepositoriesClient', () => {
     expect(calls).toHaveLength(1);
     expect(logged).toEqual([[line]]);
   });
+
+  it.each<[string, Answer, () => Promise<unknown>]>([
+    ['the repository', secondaryLimit, () => find()],
+    [
+      'the languages',
+      (url) =>
+        url.endsWith('/languages') ? secondaryLimit() : json(repository(11)),
+      () => find(),
+    ],
+    [
+      'the list',
+      (url) =>
+        url === `${API}/user/7` ? json({ login: 'ada' }) : secondaryLimit(),
+      () => list(),
+    ],
+  ])(
+    'pauses for a minute after a secondary limit on %s',
+    async (_, answer, call) => {
+      vi.useFakeTimers({ now: 1_800_000_000_000 });
+      github(answer);
+      await expect(call()).rejects.toThrow(GithubRateLimitedException);
+      const made = calls.length;
+
+      github(account([[]]));
+      vi.advanceTimersByTime(59_999);
+      await expect(list()).rejects.toThrow(GithubRateLimitedException);
+      expect(calls).toHaveLength(made);
+
+      vi.advanceTimersByTime(1);
+      await expect(list()).resolves.toMatchObject({ repositories: [] });
+    },
+  );
 
   it('combines its time limit with the one of the caller', async () => {
     const controller = new AbortController();

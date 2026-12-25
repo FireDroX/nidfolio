@@ -28,10 +28,12 @@ const PARALLEL = 10;
 const NOT_FOUND = 'Repository not found';
 const IMPORTED = 'Repository already imported';
 const LIMIT = 'Project limit reached';
+const RATE_LIMITED = 'GitHub rate limit reached, try again later';
 const FAILURES: [FakeFailure, string][] = [
-  ['rate_limit', 'GitHub rate limit reached, try again later'],
+  ['rate_limit', RATE_LIMITED],
   ['timeout', 'GitHub took too long to answer'],
   ['status', 'GitHub is unavailable'],
+  ['forbidden', 'GitHub is unavailable'],
   ['network', 'GitHub is unavailable'],
 ];
 
@@ -51,6 +53,7 @@ describe('importing repositories from GitHub', () => {
   let accounts = 0;
   let visitors = 0;
   let repositoryIds = 1000;
+  let rewinds = 0;
 
   function api(
     method: 'get' | 'post',
@@ -171,6 +174,7 @@ describe('importing repositories from GitHub', () => {
   });
 
   afterEach(async () => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
     for (const { code, maxProjects } of plans) {
@@ -574,6 +578,86 @@ describe('importing repositories from GitHub', () => {
       ]);
     },
   );
+
+  it.each(['', '/languages'])(
+    'hides a repository GitHub blocks, and goes on (%j)',
+    async (part) => {
+      const account = await createAccount();
+      const [blocked, next] = [own(account), own(account)];
+      github.repositoryFailure = {
+        kind: 'blocked',
+        path: `/repositories/${blocked}${part}`,
+      };
+
+      const { results } = await importing(account, blocked, next);
+
+      expect(results).toMatchObject([
+        { id: blocked, status: 404, error: NOT_FOUND },
+        { id: next, status: 201 },
+      ]);
+    },
+  );
+
+  function rewindClock() {
+    rewinds += 1;
+    const past = Date.now() - 600_000 + rewinds * 120_000;
+    vi.useFakeTimers({ toFake: ['Date'], now: past });
+  }
+
+  async function expectPause(account: Account, id: number) {
+    const calls = github.repositoryCalls.length;
+    github.repositoryFailure = null;
+
+    const listed = await api('get', GITHUB, account);
+    expect(listed.status).toBe(503);
+    expect(listed.body).toEqual({ error: RATE_LIMITED });
+    expect(await importing(account, id)).toMatchObject({
+      status: 503,
+      error: RATE_LIMITED,
+    });
+    expect(github.repositoryCalls).toHaveLength(calls);
+
+    vi.advanceTimersByTime(60_000);
+    expect((await api('get', GITHUB, account)).status).toBe(200);
+  }
+
+  it.each(['', '/languages'])(
+    'stops a batch and pauses on a secondary limit of GitHub (%j)',
+    async (part) => {
+      const account = await createAccount();
+      const ids = [own(account), own(account), own(account)];
+      github.repositoryFailure = {
+        kind: 'secondary_limit',
+        path: `/repositories/${ids[1]}${part}`,
+      };
+      rewindClock();
+
+      const { status, results } = await importing(account, ...ids);
+
+      expect(status).toBe(201);
+      expect(results).toMatchObject([
+        { status: 201 },
+        { id: ids[1], status: 503, error: RATE_LIMITED },
+        { id: ids[2], status: 503, error: RATE_LIMITED },
+      ]);
+      expect(github.repositoryCalls).not.toContain(`/repositories/${ids[2]}`);
+      expect(await projectsOf(account)).toHaveLength(1);
+      await expectPause(account, ids[2]);
+    },
+  );
+
+  it('pauses on a secondary limit of GitHub met by the list', async () => {
+    const account = await createAccount();
+    const id = own(account);
+    github.repositoryFailure = { kind: 'secondary_limit', path: '/users/' };
+    rewindClock();
+
+    const listed = await api('get', GITHUB, account);
+
+    expect(listed.status).toBe(503);
+    expect(listed.body).toEqual({ error: RATE_LIMITED });
+    await expectPause(account, id);
+  });
 
   it('does not let a name clash block an import', async () => {
     const account = await createAccount();
