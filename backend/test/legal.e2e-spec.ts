@@ -250,7 +250,7 @@ describe('legal pages', () => {
     [
       'fr',
       [
-        'type, origine (fichiers envoyés ou lien), taille des fichiers, technologies',
+        'type, origine (fichiers envoyés, lien ou dépôt GitHub), taille des fichiers, technologies',
         'Cette ligne sert à garder une trace des décisions.',
         'le journal du serveur garde l’identifiant public de ce projet',
         'Les images de partage de votre portfolio sont gardées en mémoire seulement',
@@ -261,7 +261,7 @@ describe('legal pages', () => {
     [
       'en',
       [
-        'type, source (uploaded files or link), size of the files, technologies',
+        'type, source (uploaded files, link or GitHub repository), size of the files, technologies',
         'This line serves to keep a record of the decisions.',
         'the server log keeps the public identifier of that project',
         'The sharing images of your portfolio are kept in memory only',
