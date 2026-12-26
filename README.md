@@ -110,6 +110,8 @@ pnpm run build
 
 The e2e tests need the Docker Compose services. They use their own `<DB_DATABASE>_test` database and `<MINIO_BUCKET>-test` bucket.
 
+The security suite is part of them. `pnpm run test:e2e test/security` runs it alone; it needs Google Chrome installed. A new write route, text column or security rule of `docs/spec.md` must be added to it, or it fails.
+
 ## Docker images
 
 Two images, built from the repository root:

@@ -59,9 +59,11 @@ jobs:
       matrix:
         include:
           - suite: API and pages
-            files: --exclude test/project-isolation.e2e-spec.ts
+            files: --exclude test/project-isolation.e2e-spec.ts --exclude 'test/security/**'
           - suite: project isolation in Chrome
             files: test/project-isolation.e2e-spec.ts
+          - suite: security
+            files: test/security
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -5,7 +5,6 @@ import { ChallengeUnavailableException } from '../../common/exceptions/reports/c
 import {
   TURNSTILE_TEST_SECRET_KEY,
   TURNSTILE_TEST_SITE_KEY,
-  TURNSTILE_TIMEOUT_MS,
   TURNSTILE_VERIFY_URL,
   TurnstileService,
 } from './turnstile.service.js';
@@ -71,10 +70,11 @@ describe('TurnstileService', () => {
     const timeout = vi.spyOn(AbortSignal, 'timeout');
     fetch.mockImplementation(() => answer({ success: true }));
     await expect(service.verify(TOKEN)).resolves.toBeUndefined();
-    expect(timeout).toHaveBeenCalledWith(TURNSTILE_TIMEOUT_MS);
+    expect(timeout).toHaveBeenCalledWith(10_000);
     const [[url, init]] = fetch.mock.calls;
     expect(url).toBe(TURNSTILE_VERIFY_URL);
     expect(init.method).toBe('POST');
+    expect(init.signal).toBe(timeout.mock.results[0].value);
     expect(init.body).toBeInstanceOf(URLSearchParams);
     expect(sent()).toEqual({ secret: SECRET, response: TOKEN });
     expect(logged).not.toHaveBeenCalled();

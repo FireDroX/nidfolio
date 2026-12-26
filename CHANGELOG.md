@@ -2,6 +2,11 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
+## 0.6.1 — 2026-12-26
+
+- Tests: an automated security suite tries every write route without a session, from another account and from another origin, compares the headers of each origin exactly, renders hostile content in a real browser, sends trapped archives, and checks that each security rule of the specification names a test.
+- CI: the security suite runs as its own job.
+
 ## 0.6.0 — 2026-12-26
 
 - Security: limits now follow what a request does. Signed-in requests are counted per account, so students behind the same school address no longer share a quota; public requests stay counted per address, and a missing or invalid session counts on the address without touching the account.

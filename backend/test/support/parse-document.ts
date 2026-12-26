@@ -6,6 +6,7 @@ export interface DomElement {
   tagName: string;
   textContent: string;
   children: DomElements;
+  attributes: ArrayLike<{ name: string; value: string }>;
   outerHTML: string;
   getAttribute(name: string): string | null;
   hasAttribute(name: string): boolean;

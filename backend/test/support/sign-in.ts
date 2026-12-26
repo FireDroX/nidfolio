@@ -5,7 +5,9 @@ import type { FakeGithub, FakeProfile } from './fake-github.js';
 
 function cookiePair(response: request.Response, name: string): string {
   const headers = (response.headers['set-cookie'] ?? []) as unknown as string[];
-  const header = headers.find((entry) => entry.startsWith(`${name}=`));
+  const header = headers.find((entry) =>
+    entry.replace(/^__Host-/, '').startsWith(`${name}=`),
+  );
   if (!header) {
     throw new Error(`No ${name} cookie in the ${response.status} response`);
   }
