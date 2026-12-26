@@ -2,6 +2,12 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
+## 0.6.2 — 2026-12-26
+
+- Achievements: each template now draws its own notification and cards.
+- Signature: a locked card rises, flips over, then the emoji lands on it like a sticker; the emojis of locked cards show as silhouettes. With reduced motion, the unlocked card appears directly.
+- Minimal: a flat notification and cards separated by thin rules.
+
 ## 0.6.1 — 2026-12-26
 
 - Tests: an automated security suite tries every write route without a session, from another account and from another origin, compares the headers of each origin exactly, renders hostile content in a real browser, sends trapped archives, and checks that each security rule of the specification names a test.
