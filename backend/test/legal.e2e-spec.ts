@@ -229,6 +229,31 @@ describe('legal pages', () => {
   it.each([
     [
       'fr',
+      [
+        'la date à laquelle vous avez confirmé avoir au moins 15 ans et accepté les conditions d’utilisation, à la création de votre portfolio',
+        'gérer votre compte et garder une trace de votre accord.',
+      ],
+    ],
+    [
+      'en',
+      [
+        'the date you confirmed that you are at least 15 years old and accepted the terms of use, when you created your portfolio',
+        'to manage your account and to keep a record of your agreement.',
+      ],
+    ],
+  ])(
+    'says the acceptance of the terms is recorded in %s',
+    async (locale, facts) => {
+      const { text } = await visit(`/privacy?lang=${locale}`);
+      for (const fact of facts) {
+        expect(text).toContain(fact);
+      }
+    },
+  );
+
+  it.each([
+    [
+      'fr',
       'une fois l’espace de stockage reconnu comme celui du service. Tant qu’il ne l’est pas, ces fichiers restent jusqu’à ce que l’éditeur les efface.',
       'Les e-mails envoyés au contact servent à vous répondre et à traiter les signalements.',
     ],

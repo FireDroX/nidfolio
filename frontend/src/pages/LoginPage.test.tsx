@@ -59,7 +59,33 @@ describe('LoginPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(message)
   })
 
-  it('has a message of its own for the seven failures of the server', () => {
+  it('says registration is open and that a GitHub account is needed', async () => {
+    anonymous()
+    renderApp('/login')
+
+    expect(screen.getByText(texts.login.openRegistration)).toBeInTheDocument()
+    expect(screen.getByText(texts.login.githubRequired, { exact: false })).toBeInTheDocument()
+    const link = screen.getByRole('link', {
+      name: texts.legal.newTab(texts.login.createGithubAccount),
+    })
+    expect(link).toHaveAttribute('href', 'https://github.com/signup')
+    expect(link).toHaveAttribute('target', '_blank')
+    expect(link).toHaveAttribute('rel', 'noreferrer')
+    await vi.waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+  })
+
+  it('does not call registration open after it was refused as closed', async () => {
+    anonymous()
+    renderApp('/login?error=registration_closed')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      texts.login.errors.registration_closed,
+    )
+    expect(screen.queryByText(texts.login.openRegistration)).not.toBeInTheDocument()
+    expect(screen.getByText(texts.login.githubRequired, { exact: false })).toBeInTheDocument()
+  })
+
+  it('has a message of its own for the nine failures of the server', () => {
     expect(Object.keys(texts.login.errors)).toEqual([
       'invalid_state',
       'access_denied',
@@ -67,9 +93,11 @@ describe('LoginPage', () => {
       'github_unavailable',
       'email_unverified',
       'email_taken',
+      'registration_closed',
+      'rate_limited',
       'server_error',
     ])
-    expect(new Set(Object.values(texts.login.errors)).size).toBe(7)
+    expect(new Set(Object.values(texts.login.errors)).size).toBe(9)
   })
 
   it.each(['nope', 'constructor', '__proto__', ''])(

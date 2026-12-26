@@ -158,6 +158,7 @@ describe('write routes', () => {
       json: (victim) => ({
         username: `fresh-${victim.githubId}`,
         template: 'signature',
+        acceptsTerms: true,
       }),
     },
     'PATCH /api/portfolio/appearance': {

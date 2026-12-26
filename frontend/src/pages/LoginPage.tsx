@@ -61,6 +61,21 @@ export function LoginPage() {
     <main className="mx-auto flex min-h-svh max-w-sm flex-col justify-center gap-4 p-6">
       <h1 className="text-2xl font-semibold break-words">{APP_NAME}</h1>
       <p className="text-muted-foreground">{texts.login.intro}</p>
+      <div className="flex flex-col gap-1 text-sm text-muted-foreground">
+        {code !== 'registration_closed' && <p>{texts.login.openRegistration}</p>}
+        <p>
+          {texts.login.githubRequired}{' '}
+          <a
+            href="https://github.com/signup"
+            target="_blank"
+            rel="noreferrer"
+            aria-label={texts.legal.newTab(texts.login.createGithubAccount)}
+            className="underline underline-offset-4"
+          >
+            {texts.login.createGithubAccount}
+          </a>
+        </p>
+      </div>
       <LoginMessage code={code} session={session} />
       {session.status === 'error' && <SessionError error={session.error} onRetry={retry} />}
       <Button asChild className="h-10">

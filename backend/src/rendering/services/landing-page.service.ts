@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { errorReason } from '../../common/error-reason.js';
 import { PortfolioNotFoundException } from '../../common/exceptions/portfolios/portfolio-not-found.exception.js';
+import { isRegistrationOpen } from '../../config/registration.js';
 import type { Origins } from '../../origins/origins.interface.js';
 import type { Locale } from '../../portfolios/entities/localized-text.js';
 import { PortfoliosService } from '../../portfolios/services/portfolios.service.js';
@@ -44,13 +45,22 @@ export class LandingPageService {
   ): LandingContext {
     const shared = toProductPageContext(this.origins, '/', locale, requested);
     const { appName, site } = this.origins;
-    const { title, example_title, ...texts } = LANDING_MESSAGES[locale];
+    const {
+      title,
+      example_title,
+      sign_in_note,
+      registration_closed_note,
+      ...texts
+    } = LANDING_MESSAGES[locale];
     return {
       ...shared,
       site_host: site.host,
       t: {
         ...shared.t,
         ...texts,
+        sign_in_note: isRegistrationOpen(this.config)
+          ? sign_in_note
+          : registration_closed_note,
         title: title(appName),
         example_title: example_title(appName),
         playable: MESSAGES[locale].playable,

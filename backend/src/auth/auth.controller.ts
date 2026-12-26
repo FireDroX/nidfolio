@@ -9,6 +9,7 @@ import {
   Query,
   Req,
   Res,
+  UseFilters,
   UseGuards,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
@@ -24,6 +25,8 @@ import type { Origins } from '../origins/origins.interface.js';
 import { User } from '../users/entities/user.entity.js';
 import { UsersService } from '../users/services/users.service.js';
 import { AccountResponseDto } from './dto/account-response.dto.js';
+import { SignInRateLimitFilter } from './filters/sign-in-rate-limit.filter.js';
+import { loginErrorUrl } from './login-error-url.js';
 import { SessionCookiesService } from './services/session-cookies.service.js';
 import {
   type Session,
@@ -50,6 +53,7 @@ export class AuthController {
 
   @Get('github')
   @RateLimit('signIn')
+  @UseFilters(SignInRateLimitFilter)
   async github(
     @Query('redirect') redirect: unknown,
     @Res() response: Response,
@@ -62,6 +66,7 @@ export class AuthController {
 
   @Get('github/callback')
   @RateLimit('signIn')
+  @UseFilters(SignInRateLimitFilter)
   async githubCallback(
     @Req() request: Request,
     @Res() response: Response,
@@ -75,9 +80,10 @@ export class AuthController {
       await this.openSession(response, session);
       response.redirect(HttpStatus.FOUND, redirectUrl);
     } catch (error) {
-      const loginUrl = new URL('/login', this.origins.app);
-      loginUrl.searchParams.set('error', this.errorCode(error));
-      response.redirect(HttpStatus.FOUND, loginUrl.href);
+      response.redirect(
+        HttpStatus.FOUND,
+        loginErrorUrl(this.origins.app, this.errorCode(error)),
+      );
     }
   }
 

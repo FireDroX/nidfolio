@@ -85,6 +85,13 @@ function examplePortfolioProblems(config: RawEnvironment): string[] {
     : ['EXAMPLE_PORTFOLIO: must be a valid username'];
 }
 
+function registrationProblems(config: RawEnvironment): string[] {
+  const value = readValue(config, 'REGISTRATION');
+  return value === undefined || value === 'open' || value === 'closed'
+    ? []
+    : ['REGISTRATION: must be open or closed'];
+}
+
 function legalProblems(config: RawEnvironment): string[] {
   const missing =
     config.NODE_ENV === 'production'
@@ -185,6 +192,7 @@ export function validateEnvironment(config: RawEnvironment): RawEnvironment {
     ...requiredSecret(config, 'GITHUB_CLIENT_SECRET'),
     ...proxyHopsProblems(config),
     ...examplePortfolioProblems(config),
+    ...registrationProblems(config),
     ...legalProblems(config),
     ...turnstileProblems(config),
   ];

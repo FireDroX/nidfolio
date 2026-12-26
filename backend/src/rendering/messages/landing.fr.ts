@@ -8,7 +8,10 @@ export const LANDING_FR: LandingMessages = {
   intro:
     'Vous cherchez un stage ou une alternance en informatique ? Envoyez un seul lien : le recruteur découvre votre parcours et essaie vos projets sans rien installer.',
   create: 'Créer mon portfolio',
-  sign_in_note: 'Connexion avec GitHub',
+  sign_in_note:
+    'Inscription ouverte à tous avec un compte GitHub. Votre première connexion crée votre compte.',
+  registration_closed_note:
+    'Les inscriptions sont fermées pour le moment. Les comptes existants se connectent toujours.',
   username_placeholder: 'votre-pseudo',
   example_title: (appName) => `Un vrai portfolio fait avec ${appName}`,
   example_link: 'Voir ce portfolio',

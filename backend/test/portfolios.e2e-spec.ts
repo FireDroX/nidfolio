@@ -67,6 +67,11 @@ describe('creating a portfolio', () => {
     }).query({ username });
   }
 
+  async function acceptedAt({ id }: Account): Promise<Date | null> {
+    const user = await database.manager.findOneByOrFail(User, { id });
+    return user.termsAcceptedAt;
+  }
+
   function visit(url: string): request.Test {
     return request(app.getHttpServer()).get(url).set('Host', 'localhost:3000');
   }
@@ -152,7 +157,11 @@ describe('creating a portfolio', () => {
   it('forbids caching what it says about an account', async () => {
     const account = await createAccount();
     const responses = [
-      await create(account, { username: 'ada', template: 'minimal' }),
+      await create(account, {
+        username: 'ada',
+        template: 'minimal',
+        acceptsTerms: true,
+      }),
       await check(account, 'ada'),
       await api('get', '/api/templates', { account }),
       await api('get', '/api/portfolio', { account }),
@@ -180,7 +189,11 @@ describe('creating a portfolio', () => {
 
     it('reports a username held by a draft as taken', async () => {
       const [owner, other] = await createAccounts(2);
-      await create(owner, { username: 'ada', template: 'minimal' }).expect(201);
+      await create(owner, {
+        username: 'ada',
+        template: 'minimal',
+        acceptsTerms: true,
+      }).expect(201);
       for (const account of [owner, other]) {
         expect((await check(account, 'ada')).body).toEqual({ status: 'taken' });
       }
@@ -270,7 +283,11 @@ describe('creating a portfolio', () => {
       await changeTemplate('minimal', { minPlan: 'pro' });
       const account = await createAccount();
       for (const template of ['nope', '', 'signature', 'minimal']) {
-        const response = await create(account, { username: 'ada', template });
+        const response = await create(account, {
+          username: 'ada',
+          template,
+          acceptsTerms: true,
+        });
         expect(response.status).toBe(400);
         expect(response.body).toEqual(UNAVAILABLE);
       }
@@ -282,6 +299,7 @@ describe('creating a portfolio', () => {
       await create(await createAccount('pro'), {
         username: 'ada',
         template: 'minimal',
+        acceptsTerms: true,
       }).expect(201);
     });
   });
@@ -306,9 +324,12 @@ describe('creating a portfolio', () => {
 
     it('creates a draft and describes it', async () => {
       const account = await createAccount();
+      expect(await acceptedAt(account)).toBeNull();
+      const before = Date.now();
       const created = await create(account, {
         username: 'ada',
         template: 'minimal',
+        acceptsTerms: true,
       });
       expect(created.status).toBe(201);
       expect(created.body).toEqual(draft);
@@ -318,12 +339,23 @@ describe('creating a portfolio', () => {
       await expect(
         database.manager.findOneByOrFail(Portfolio, { userId: account.id }),
       ).resolves.toMatchObject({ config: { version: 1 }, bio: null });
+      const recorded = (await acceptedAt(account))!.getTime();
+      expect(recorded).toBeGreaterThan(before - 1000);
+      expect(recorded).toBeLessThan(Date.now() + 1000);
     });
 
     it('only describes the portfolio of the signed-in account', async () => {
       const [first, second, third] = await createAccounts(3);
-      await create(first, { username: 'first', template: 'minimal' });
-      await create(second, { username: 'second', template: 'signature' });
+      await create(first, {
+        username: 'first',
+        template: 'minimal',
+        acceptsTerms: true,
+      });
+      await create(second, {
+        username: 'second',
+        template: 'signature',
+        acceptsTerms: true,
+      });
       for (const [account, username] of [
         [first, 'first'],
         [second, 'second'],
@@ -342,11 +374,16 @@ describe('creating a portfolio', () => {
 
     it('refuses a second portfolio', async () => {
       const account = await createAccount();
-      await create(account, { username: 'ada', template: 'minimal' });
+      await create(account, {
+        username: 'ada',
+        template: 'minimal',
+        acceptsTerms: true,
+      });
       for (const username of ['ada', 'grace']) {
         const response = await create(account, {
           username,
           template: 'minimal',
+          acceptsTerms: true,
         });
         expect(response.status).toBe(409);
         expect(response.body).toEqual(ALREADY_EXISTS);
@@ -361,6 +398,7 @@ describe('creating a portfolio', () => {
       const response = await create(await createAccount(), {
         username,
         template: 'minimal',
+        acceptsTerms: true,
       });
       expect(response.status).toBe(400);
       expect(response.body).toEqual({ error, field: 'username' });
@@ -369,16 +407,26 @@ describe('creating a portfolio', () => {
 
     it('refuses a username that is taken', async () => {
       const [owner, other] = await createAccounts(2);
-      await create(owner, { username: 'ada', template: 'minimal' });
+      await create(owner, {
+        username: 'ada',
+        template: 'minimal',
+        acceptsTerms: true,
+      });
       const response = await create(other, {
         username: 'ada',
         template: 'minimal',
+        acceptsTerms: true,
       });
       expect(response.status).toBe(409);
       expect(response.body).toEqual(TAKEN);
+      expect(await acceptedAt(other)).toBeNull();
     });
 
-    const valid = { username: 'ada', template: 'minimal' };
+    const valid = {
+      username: 'ada',
+      template: 'minimal',
+      acceptsTerms: true,
+    };
 
     it.each([
       [{ ...valid, userId: 1 }, 'userId'],
@@ -390,6 +438,12 @@ describe('creating a portfolio', () => {
       [{ username: 'ada' }, 'template'],
       [{ template: 'minimal' }, 'username'],
       [undefined, 'username'],
+      [{ username: 'ada', template: 'minimal' }, 'acceptsTerms'],
+      [{ ...valid, acceptsTerms: false }, 'acceptsTerms'],
+      [{ ...valid, acceptsTerms: null }, 'acceptsTerms'],
+      [{ ...valid, acceptsTerms: 'true' }, 'acceptsTerms'],
+      [{ ...valid, acceptsTerms: 1 }, 'acceptsTerms'],
+      [{ ...valid, termsAcceptedAt: '2020-01-01' }, 'termsAcceptedAt'],
     ])('refuses the body %j', async (body, field) => {
       const account = await createAccount();
       const response = await api('post', '/api/portfolio', { account }).send(
@@ -398,6 +452,7 @@ describe('creating a portfolio', () => {
       expect(response.status).toBe(400);
       expect(response.body).toMatchObject({ field });
       expect(await database.manager.count(Portfolio)).toBe(0);
+      expect(await acceptedAt(account)).toBeNull();
     });
 
     it('refuses a body that is not an object', async () => {
@@ -409,16 +464,19 @@ describe('creating a portfolio', () => {
     it('creates nothing for an account deleted meanwhile', async () => {
       const repository = app.get<PortfolioRepository>('PortfoliosRepository');
       await expect(
-        repository.create({
-          userId: 4_000_000_000,
-          username: 'ada',
-          displayName: 'ada',
-          templateId: templates[0].id,
-          status: 'draft',
-          defaultLocale: 'fr',
-          headline: { fr: 'Test' },
-          config: { version: 1 },
-        }),
+        repository.create(
+          {
+            userId: 4_000_000_000,
+            username: 'ada',
+            displayName: 'ada',
+            templateId: templates[0].id,
+            status: 'draft',
+            defaultLocale: 'fr',
+            headline: { fr: 'Test' },
+            config: { version: 1 },
+          },
+          new Date(),
+        ),
       ).rejects.toThrow(InvalidSessionException);
     });
 
@@ -457,7 +515,11 @@ describe('creating a portfolio', () => {
         const competitors = await createAccounts(PARALLEL);
         const responses = await Promise.all(
           competitors.map((account) =>
-            create(account, { username, template: 'minimal' }),
+            create(account, {
+              username,
+              template: 'minimal',
+              acceptsTerms: true,
+            }),
           ),
         );
         expectOneCreation(responses, TAKEN);
@@ -474,7 +536,11 @@ describe('creating a portfolio', () => {
         const account = await createAccount();
         const responses = await Promise.all(
           Array.from({ length: PARALLEL }, (_, index) =>
-            create(account, { username: nameOf(index), template: 'minimal' }),
+            create(account, {
+              username: nameOf(index),
+              template: 'minimal',
+              acceptsTerms: true,
+            }),
           ),
         );
         expectOneCreation(responses, ALREADY_EXISTS);

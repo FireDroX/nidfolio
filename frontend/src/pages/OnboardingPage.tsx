@@ -13,6 +13,7 @@ export function OnboardingPage() {
   const { setPortfolio, reload: reloadPortfolio } = usePortfolio()
   const [step, setStep] = useState<1 | 2>(1)
   const [username, setUsername] = useState('')
+  const [acceptsTerms, setAcceptsTerms] = useState(false)
   const [selected, setSelected] = useState<string>()
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<CreationFailure>()
@@ -84,7 +85,7 @@ export function OnboardingPage() {
     setBusy(true)
     setFailure(undefined)
     try {
-      setPortfolio(await createPortfolio({ username, template: choice }))
+      setPortfolio(await createPortfolio({ username, template: choice, acceptsTerms: true }))
     } catch (error) {
       if (!(await recover(asApiError(error)))) {
         sending.current = false
@@ -112,6 +113,8 @@ export function OnboardingPage() {
           availability={availability}
           inputRef={input}
           onChange={setUsername}
+          acceptsTerms={acceptsTerms}
+          onAcceptsTermsChange={setAcceptsTerms}
           onRetry={retry}
           onContinue={goForward}
         />

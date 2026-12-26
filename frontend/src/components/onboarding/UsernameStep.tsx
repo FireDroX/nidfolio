@@ -5,7 +5,7 @@ import { Button } from '#components/ui/button'
 import { Input } from '#components/ui/input'
 import type { UsernameAvailability } from '#hooks/useUsernameAvailability'
 import { cn } from '#lib/utils'
-import { portfolioAddress } from '../../config'
+import { legalAddress, portfolioAddress } from '../../config'
 import { texts } from '../../texts'
 
 interface UsernameStepProps {
@@ -13,6 +13,8 @@ interface UsernameStepProps {
   availability: UsernameAvailability
   inputRef: RefObject<HTMLInputElement | null>
   onChange: (username: string) => void
+  acceptsTerms: boolean
+  onAcceptsTermsChange: (accepts: boolean) => void
   onRetry: () => void
   onContinue: () => void
 }
@@ -22,10 +24,14 @@ export function UsernameStep({
   availability,
   inputRef,
   onChange,
+  acceptsTerms,
+  onAcceptsTermsChange,
   onRetry,
   onContinue,
 }: UsernameStepProps) {
   const [required, setRequired] = useState(false)
+  const [termsMissing, setTermsMissing] = useState(false)
+  const terms = useRef<HTMLInputElement>(null)
   const continueRequested = useRef(false)
   const { status } = availability
   const refused = status === 'invalid' || status === 'reserved' || status === 'taken'
@@ -44,10 +50,15 @@ export function UsernameStep({
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    if (status === 'available') {
-      onContinue()
-    } else if (status === 'checking') {
-      continueRequested.current = true
+    if (status === 'available' || status === 'checking') {
+      if (!acceptsTerms) {
+        setTermsMissing(true)
+        terms.current?.focus()
+      } else if (status === 'available') {
+        onContinue()
+      } else {
+        continueRequested.current = true
+      }
     } else if (status === 'error') {
       onRetry()
     } else {
@@ -117,6 +128,46 @@ export function UsernameStep({
           </Button>
         </>
       )}
+      <div className="flex flex-col items-start gap-1">
+        <label className="flex min-h-10 items-center gap-2 text-sm font-medium">
+          <input
+            ref={terms}
+            type="checkbox"
+            required
+            className="size-5 shrink-0 accent-primary"
+            checked={acceptsTerms}
+            onChange={(event) => {
+              continueRequested.current = false
+              setTermsMissing(false)
+              onAcceptsTermsChange(event.target.checked)
+            }}
+            aria-invalid={termsMissing}
+            aria-describedby="terms-status"
+          />
+          {labels.acceptTerms}
+        </label>
+        <a
+          href={legalAddress('terms')}
+          target="_blank"
+          rel="noreferrer"
+          aria-label={texts.legal.newTab(labels.readTerms)}
+          className="text-sm underline underline-offset-4"
+        >
+          {labels.readTerms}
+        </a>
+        <p
+          id="terms-status"
+          role="status"
+          className="flex items-start gap-2 text-sm text-destructive"
+        >
+          {termsMissing && (
+            <>
+              <CircleX aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+              {labels.termsRequired}
+            </>
+          )}
+        </p>
+      </div>
       <Button type="submit" className="h-10">
         {labels.continue}
       </Button>

@@ -88,7 +88,11 @@ describe('the projects of an account', () => {
   async function createAccount(): Promise<Account> {
     const account = await signUp();
     await api('post', '/api/portfolio', account)
-      .send({ username: account.username, template: 'minimal' })
+      .send({
+        username: account.username,
+        template: 'minimal',
+        acceptsTerms: true,
+      })
       .expect(201);
     const { id } = await database.manager.findOneByOrFail(Portfolio, {
       userId: account.id,

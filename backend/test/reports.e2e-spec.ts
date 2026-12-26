@@ -115,7 +115,7 @@ describe('reporting a portfolio or a project', () => {
     const owner = await createStudent();
     const username = `reported-${students}`;
     await api('post', '/api/portfolio', owner.access)
-      .send({ username, template: 'signature' })
+      .send({ username, template: 'signature', acceptsTerms: true })
       .expect(201);
     const { id: portfolioId } = await database.manager.findOneByOrFail(
       Portfolio,

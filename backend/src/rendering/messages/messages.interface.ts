@@ -83,6 +83,7 @@ export interface LandingMessages {
   intro: string;
   create: string;
   sign_in_note: string;
+  registration_closed_note: string;
   username_placeholder: string;
   example_title: (appName: string) => string;
   example_link: string;

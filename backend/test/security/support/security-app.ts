@@ -146,7 +146,7 @@ export async function openSecurityApp(
     const { cookie } = account;
     const username = `secured-${account.githubId}`;
     await api('post', '/api/portfolio', { cookie })
-      .send({ username, template: 'signature' })
+      .send({ username, template: 'signature', acceptsTerms: true })
       .expect(201);
     const { id: portfolioId } = await database.manager.findOneByOrFail(
       Portfolio,

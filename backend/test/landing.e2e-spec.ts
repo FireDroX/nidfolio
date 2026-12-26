@@ -173,6 +173,45 @@ describe('product home page', () => {
     },
   );
 
+  it.each([
+    [
+      '',
+      'fr',
+      'Inscription ouverte à tous avec un compte GitHub. Votre première connexion crée votre compte.',
+      'Les inscriptions sont fermées',
+    ],
+    [
+      '',
+      'en',
+      'Open to everyone with a GitHub account. Your first sign-in creates your account.',
+      'Registration is closed',
+    ],
+    [
+      'closed',
+      'fr',
+      'Les inscriptions sont fermées pour le moment. Les comptes existants se connectent toujours.',
+      'Inscription ouverte',
+    ],
+    [
+      'closed',
+      'en',
+      'Registration is closed for now. Existing accounts can still sign in.',
+      'Open to everyone',
+    ],
+  ])(
+    'says whether registration is open (%j, %s)',
+    async (registration, locale, note, absent) => {
+      const target = await createTestApp({ origins: ORIGINS, registration });
+      try {
+        const { text } = await visit(`/?lang=${locale}`, target);
+        expect(text).toContain(note);
+        expect(text).not.toContain(absent);
+      } finally {
+        await target.close();
+      }
+    },
+  );
+
   it('shows the example portfolio', async () => {
     const { text } = await visit('/');
     expect(text).toContain('Un vrai portfolio fait avec Atelier');

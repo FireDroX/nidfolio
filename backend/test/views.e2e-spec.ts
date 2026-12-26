@@ -91,7 +91,7 @@ describe('views of a portfolio', () => {
     const access = await createAccount();
     const username = `viewed-${students}`;
     await api('post', '/api/portfolio', access)
-      .send({ username, template: 'signature' })
+      .send({ username, template: 'signature', acceptsTerms: true })
       .expect(201);
     const { id } = await database.manager.findOneByOrFail(Portfolio, {
       username,

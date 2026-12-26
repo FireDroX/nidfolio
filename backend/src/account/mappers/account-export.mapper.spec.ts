@@ -15,6 +15,7 @@ const ACCOUNT = {
   role: 'user',
   createdAt: DATE,
   sessionVersion: 9,
+  termsAcceptedAt: null,
 } as User;
 
 const SIGN_IN = {
@@ -77,12 +78,23 @@ describe('toAccountExport', () => {
         plan: 'free',
         role: 'user',
         createdAt: DATE.toISOString(),
+        termsAcceptedAt: null,
         signInMethods: [
           { provider: 'github', providerUserId: '7', login: 'ada' },
         ],
       },
       portfolio: null,
     });
+  });
+
+  it('gives the date the terms were accepted', () => {
+    const { account } = toAccountExport(
+      DATE,
+      { ...ACCOUNT, termsAcceptedAt: DATE },
+      [],
+      null,
+    );
+    expect(account.termsAcceptedAt).toBe(DATE);
   });
 
   it('replaces storage keys with the paths inside the archive', () => {

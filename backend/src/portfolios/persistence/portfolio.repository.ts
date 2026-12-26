@@ -67,7 +67,7 @@ export interface PortfolioRepository {
   findContent(portfolioId: number): Promise<PortfolioContent>;
   findByUserId(userId: number): Promise<Portfolio | null>;
   usernameExists(username: string): Promise<boolean>;
-  create(portfolio: NewPortfolio): Promise<void>;
+  create(portfolio: NewPortfolio, termsAcceptedAt: Date): Promise<void>;
   updateByUserId(
     userId: number,
     change: (portfolio: Portfolio) => PortfolioChanges,

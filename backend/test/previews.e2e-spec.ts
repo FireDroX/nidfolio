@@ -136,7 +136,7 @@ describe('private preview', () => {
       .set('Origin', APP)
       .set('X-Forwarded-For', nextIp())
       .set('Cookie', student.access)
-      .send({ username, template })
+      .send({ username, template, acceptsTerms: true })
       .expect(201);
     const { id: portfolioId } = await database.manager.findOneByOrFail(
       Portfolio,

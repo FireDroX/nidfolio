@@ -24,7 +24,7 @@ export function toBundlePath(publicId: string): string {
 
 export function toAccountExport(
   exportedAt: Date,
-  { email, plan, role, createdAt }: User,
+  { email, plan, role, createdAt, termsAcceptedAt }: User,
   signInMethods: OauthAccount[],
   exported: ExportedPortfolio | null,
 ) {
@@ -35,6 +35,7 @@ export function toAccountExport(
       plan,
       role,
       createdAt,
+      termsAcceptedAt,
       signInMethods: signInMethods.map(
         ({ provider, providerUserId, login }) => ({
           provider,

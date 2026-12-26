@@ -186,7 +186,7 @@ describe('playable project uploads', () => {
     const { id } = await database.manager.findOneByOrFail(User, { email });
     const account = { id, username, cookie, portfolioId: 0 };
     await api('post', '/api/portfolio', account)
-      .send({ username, template: 'minimal' })
+      .send({ username, template: 'minimal', acceptsTerms: true })
       .expect(201);
     const portfolio = await database.manager.findOneByOrFail(Portfolio, {
       userId: id,
