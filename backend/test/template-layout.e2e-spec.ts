@@ -7,6 +7,7 @@ import {
 } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { type Browser, chromium, type Page } from 'playwright-core';
+import { FIREDROX_PORTFOLIO } from '../src/database/demo/firedrox.portfolio.js';
 import { Link } from '../src/portfolios/entities/link.entity.js';
 import { PathStep } from '../src/portfolios/entities/path-step.entity.js';
 import { Portfolio } from '../src/portfolios/entities/portfolio.entity.js';
@@ -106,6 +107,11 @@ describe('template layout in Chrome', () => {
     reducedMotion: 'reduce' | 'no-preference' = 'reduce',
   ): Promise<Page> {
     return browser.newPage({ viewport, reducedMotion });
+  }
+
+  async function visit(page: Page, path: string): Promise<void> {
+    const response = await page.goto(`${site}${path}`);
+    expect(response?.status(), path).toBe(200);
   }
 
   async function stuff(): Promise<void> {
@@ -221,7 +227,7 @@ describe('template layout in Chrome', () => {
         await page.setViewportSize(viewport);
         for (const path of PAGES) {
           const where = `${path} at ${viewport.width}px`;
-          await page.goto(`${site}/demo${path}?template=${template}`);
+          await visit(page, `/demo${path}?template=${template}`);
           await page.evaluate('document.fonts.ready');
           expect(await page.evaluate(PAST_THE_VIEWPORT), where).toEqual([]);
           expect(await page.evaluate(MOVING), where).toEqual([]);
@@ -233,7 +239,7 @@ describe('template layout in Chrome', () => {
 
   it('keeps the focus in the open menu of signature', async () => {
     const page = await open();
-    await page.goto(`${site}/demo?template=signature`);
+    await visit(page, '/demo?template=signature');
     const onToggle = 'document.activeElement.matches(".nav__toggle")';
     for (let tab = 0; tab < 5 && !(await page.evaluate(onToggle)); tab += 1) {
       await page.keyboard.press('Tab');
@@ -254,6 +260,37 @@ describe('template layout in Chrome', () => {
     expect(stops).not.toContain('behind');
   });
 
+  it('shows no empty box of facts on a phone', async () => {
+    const { manager } = content.database;
+    const { id: portfolioId } = await manager.findOneByOrFail(Portfolio, {
+      username: 'firedrox',
+    });
+    const page = await open();
+    const facts = async () => {
+      await visit(page, '/firedrox?template=signature');
+      return page.evaluate<{ shown: boolean; filled: boolean }>(`(() => {
+        const list = document.querySelector('.hero__facts');
+        return {
+          shown: list.checkVisibility(),
+          filled: [...list.children].some((fact) => fact.checkVisibility()),
+        };
+      })()`);
+    };
+
+    expect(await facts()).toEqual({ shown: true, filled: true });
+    await manager.update(Portfolio, portfolioId, {
+      location: null,
+      lookingFor: null,
+    });
+    expect(await facts()).toEqual({ shown: false, filled: false });
+    await content.seeder.seed(FIREDROX_PORTFOLIO);
+    for (const entity of [PathStep, Skill]) {
+      await manager.delete(entity, { portfolioId });
+    }
+    expect(await facts()).toEqual({ shown: false, filled: false });
+    await content.seeder.seed(FIREDROX_PORTFOLIO);
+  });
+
   it.each(['signature', 'minimal'])(
     'reserves the room of a project picture in %s',
     async (template) => {
@@ -263,9 +300,7 @@ describe('template layout in Chrome', () => {
         await new Promise((resolve) => setTimeout(resolve, 500));
         await route.continue();
       });
-      await page.goto(
-        `${site}/firedrox/projects/nestwiki?template=${template}`,
-      );
+      await visit(page, `/firedrox/projects/nestwiki?template=${template}`);
       await page.waitForFunction(
         '[...document.images].some((image) => image.complete && image.naturalWidth > 0)',
       );

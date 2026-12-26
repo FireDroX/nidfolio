@@ -2,11 +2,11 @@
 {% block content %}
 <section class="row row--first">
   <h1>{{ t.contact_title }}</h1>
-  <div>
+  {% if profile.email or links.size == 0 or availability or profile.location %}<div>
     {% if profile.email %}<p class="lead">{{ t.contact_text }}</p>
     <p class="address"><a href="mailto:{{ profile.email }}">{{ profile.email }}</a></p>{% elsif links.size == 0 %}<p class="lead">{{ t.contact_empty }}</p>{% endif %}
     {% if availability or profile.location %}<p class="quiet">{{ availability.label }}{% if availability and profile.location %} · {% endif %}{{ profile.location }}</p>{% endif %}
-  </div>
+  </div>{% endif %}
 </section>
 {% if links.size > 0 -%}
 <section class="row">

@@ -8,12 +8,12 @@
 <section class="intro">
   <h1><span>{{ profile.name }}</span> {{ profile.headline }}</h1>
   {% if profile.bio %}<p class="lead">{{ profile.bio }}</p>{% endif %}
-  <dl class="facts">
+  {% if availability or school or profile.location or profile.email %}<dl class="facts">
     {% if availability %}<div><dt>{{ availability.type_label }}</dt><dd>{{ availability.from_label }}{% if availability.duration_label %} · {{ availability.duration_label }}{% endif %}</dd></div>{% endif %}
     {% if school %}<div><dt>{{ t.fact_school }}</dt><dd>{{ school.place }}</dd></div>{% endif %}
     {% if profile.location %}<div><dt>{{ t.fact_location }}</dt><dd>{{ profile.location }}</dd></div>{% endif %}
     {% if profile.email %}<div><dt>{{ t.footer_contact }}</dt><dd><a href="mailto:{{ profile.email }}">{{ profile.email }}</a></dd></div>{% endif %}
-  </dl>
+  </dl>{% endif %}
 </section>
 {% if projects.size > 0 -%}
 <section class="row">

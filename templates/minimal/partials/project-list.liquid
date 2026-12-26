@@ -4,8 +4,8 @@
     <time datetime="{{ project.created_on }}">{{ project.short_date_label }}</time>
     <span class="index-main">
       <strong>{{ project.name }}</strong>
-      <span class="index-text">{{ project.description | paragraphs | first }}</span>
-      <span class="index-meta">{% if project.type_label %}{{ project.type_label }}{% endif %}{% if project.stack.size > 0 %}{% if project.type_label %} · {% endif %}{{ project.stack | join: ', ' }}{% endif %}</span>
+      {% assign lead = project.description | paragraphs | first %}{% if lead %}<span class="index-text">{{ lead }}</span>{% endif %}
+      {% if project.type_label or project.stack.size > 0 %}<span class="index-meta">{% if project.type_label %}{{ project.type_label }}{% endif %}{% if project.stack.size > 0 %}{% if project.type_label %} · {% endif %}{{ project.stack | join: ', ' }}{% endif %}</span>{% endif %}
       {% if project.playable %}<span class="index-play">{{ t.playable }}</span>{% endif %}
     </span>
     {% if project.image_url %}<img src="{{ project.image_url }}" alt="" width="640" height="400" loading="lazy" decoding="async">{% endif %}

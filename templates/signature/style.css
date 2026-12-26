@@ -2365,6 +2365,11 @@ main > section.project-stage--text {
     display: none;
   }
 
+  .home-hero
+    .hero__facts:not(:has(> div:nth-child(n + 3):not(.home-fact--wide))) {
+    display: none;
+  }
+
   .home-hero__name--long {
     font-size: clamp(44px, 14vw, 64px);
   }

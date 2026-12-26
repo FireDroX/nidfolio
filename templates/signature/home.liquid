@@ -55,7 +55,7 @@
       <li><a class="card preview" href="{{ project.url }}">
         <div class="panel panel--top">{% render 'partials/thumbnail', project: project %}</div>
         <h3>{{ project.name }}</h3>
-        <p>{{ project.description | paragraphs | first }}</p>
+        {% assign lead = project.description | paragraphs | first %}{% if lead %}<p>{{ lead }}</p>{% endif %}
         {% render 'partials/tech-stack', stack: project.stack, class: 'preview__stack', limit: 8 %}
         <span class="preview__badge">{% if project.playable %}<i aria-hidden="true"></i>{{ t.playable }}{% else %}{{ project.type_label | default: project.date_label }}{% endif %}</span>
       </a></li>
