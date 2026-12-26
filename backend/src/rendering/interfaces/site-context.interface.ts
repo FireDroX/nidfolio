@@ -94,6 +94,7 @@ export interface ProjectSummaryContext {
   type_label: string | null;
   stack: string[];
   image_url: string | null;
+  image_alt: string;
   featured: boolean;
   source: ProjectSource;
   playable: boolean;
@@ -130,6 +131,12 @@ export interface ReportLinkContext {
   label: string;
 }
 
+export interface ProductContext {
+  name: string;
+  url: string;
+  label: string;
+}
+
 export interface SiteContext {
   base_url: string;
   username: string;
@@ -147,4 +154,5 @@ export interface SiteContext {
   project: ProjectContext | null;
   achievements: AchievementsPageContext | null;
   report: ReportLinkContext | null;
+  product: ProductContext;
 }

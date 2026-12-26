@@ -7,7 +7,7 @@
         <div class="section-head">
           {% if availability %}<p class="home-online">{{ availability.label }}<span aria-hidden="true"></span></p>{% endif %}
           <h1 id="contact-title">{{ t.contact_title }}</h1>
-          {% if profile.email %}<p>{{ t.contact_text }}</p>{% endif %}
+          {% if profile.email %}<p>{{ t.contact_text }}</p>{% elsif links.size == 0 %}<p>{{ t.contact_empty }}</p>{% endif %}
         </div>
         {% if profile.email %}<a class="btn btn--primary" href="mailto:{{ profile.email }}">{{ t.contact_mail }}</a>
         <p class="contact-address">{{ profile.email }}{% if profile.location %} · {{ profile.location }}{% endif %}</p>{% endif %}

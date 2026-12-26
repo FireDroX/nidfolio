@@ -6,12 +6,56 @@ import { Portfolio } from '../src/portfolios/entities/portfolio.entity.js';
 import { Skill } from '../src/portfolios/entities/skill.entity.js';
 import { Project } from '../src/projects/entities/project.entity.js';
 import { createTestApp } from './support/create-test-app.js';
-import { type DemoContent, openDemoContent } from './support/seed-demos.js';
+import { parseDocument } from './support/parse-document.js';
+import {
+  DEMOS,
+  type DemoContent,
+  openDemoContent,
+} from './support/seed-demos.js';
 
 const HOSTILE = `"><script>alert(1)</script>`;
 const ESCAPED = '&lt;script&gt;alert(1)&lt;/script&gt;';
 const PLATFORM_SCRIPT =
   /<script type="module" src="\/assets\/platform\/[\w-]+\.js\?v=\w+"><\/script>/g;
+
+function expectOutline(html: string, url: string): void {
+  const page = parseDocument(html, 'text/html');
+  const levels = Array.from(
+    page.querySelectorAll('h1, h2, h3, h4, h5, h6'),
+    ({ tagName }) => Number(tagName.slice(1)),
+  );
+  expect(
+    levels.filter((level) => level === 1),
+    url,
+  ).toHaveLength(1);
+  levels.forEach((level, index) => {
+    expect(level, `${url}: ${levels.join('')}`).toBeLessThanOrEqual(
+      (levels[index - 1] ?? 0) + 1,
+    );
+  });
+  const links = page.querySelectorAll('footer a.pl-product');
+  expect(links, url).toHaveLength(1);
+  expect(links[0].getAttribute('href'), url).toBe(
+    'http://localhost:3000/?lang=fr',
+  );
+  expect(links[0].textContent, url).toBe('Portfolio créé avec Example');
+}
+
+function emptyBlocks(html: string): string[] {
+  const page = parseDocument(html, 'text/html');
+  return Array.from(
+    page.querySelectorAll(
+      'div, dl, ul, ol, nav, p, span.index-text, span.index-meta',
+    ),
+  )
+    .filter(
+      (block) =>
+        !block.textContent.trim() &&
+        !block.querySelector('img, iframe, input, progress, button') &&
+        !block.closest('[aria-hidden="true"]'),
+    )
+    .map((block) => block.outerHTML);
+}
 
 describe.each(['signature', 'minimal'])('template %s', (template) => {
   let app: NestExpressApplication;
@@ -77,6 +121,44 @@ describe.each(['signature', 'minimal'])('template %s', (template) => {
         expect(html, url).toContain(text);
       }
     }
+  });
+
+  it('orders the headings and links to the product on every page', async () => {
+    for (const { profile, projects } of DEMOS) {
+      const base = `/${profile.username}`;
+      for (const url of [
+        base,
+        `${base}/about`,
+        `${base}/projects`,
+        ...projects.map(({ slug }) => `${base}/projects/${slug}`),
+        `${base}/contact`,
+        ...(profile.username === 'firedrox' ? [`${base}/achievements`] : []),
+      ]) {
+        expectOutline(await visit(url), url);
+      }
+    }
+  });
+
+  it('preloads the latin file of its font', async () => {
+    const font = template === 'signature' ? 'urbanist' : 'inter';
+    const href = `/assets/platform/fonts/${font}-latin-wght-normal.woff2`;
+    const page = parseDocument(await visit('/demo'), 'text/html');
+    const preloads = Array.from(
+      page.querySelectorAll('link[rel="preload"]'),
+      (link) => ({
+        href: link.getAttribute('href'),
+        as: link.getAttribute('as'),
+        type: link.getAttribute('type'),
+        crossorigin: link.hasAttribute('crossorigin'),
+      }),
+    );
+    expect(preloads).toEqual([
+      { href, as: 'font', type: 'font/woff2', crossorigin: true },
+    ]);
+    const response = await request(app.getHttpServer())
+      .get(href)
+      .set('Host', 'localhost:3000');
+    expect(response.status).toBe(200);
   });
 
   it('renders the achievements page in its layout', async () => {
@@ -183,6 +265,70 @@ describe.each(['signature', 'minimal'])('template %s', (template) => {
       const html = await visit(`/demo${page}`);
       expect(html).toContain('Léa Moreau');
       expect(html).not.toMatch(/href=""|src=""|mailto:"/);
+      expect(emptyBlocks(html), page).toEqual([]);
+      expectOutline(html, page);
+    }
+    expect(await visit('/demo/contact')).toContain(
+      'Aucun moyen de contact n’a encore été ajouté.',
+    );
+  });
+
+  it('leaves no empty block when a link is the only way to reach the student', async () => {
+    const { manager } = content.database;
+    await manager.update(
+      Portfolio,
+      { username: 'demo' },
+      {
+        contactEmail: null,
+        location: null,
+        lookingFor: null,
+        availableFrom: null,
+        durationMonths: null,
+      },
+    );
+    const html = await visit('/demo/contact');
+    expect(emptyBlocks(html)).toEqual([]);
+    expect(html).toContain('https://example.com/lea-moreau/github');
+  });
+
+  it('leaves no empty block for a project with only what is required', async () => {
+    const { manager } = content.database;
+    const { id: portfolioId } = await manager.findOneByOrFail(Portfolio, {
+      username: 'demo',
+    });
+    await manager.update(
+      Project,
+      { portfolioId },
+      {
+        source: 'static',
+        description: {},
+        type: null,
+        stack: [],
+        contributors: [],
+        imageKey: null,
+        repoUrl: null,
+        demoUrl: null,
+        bundleKey: 'bundle',
+      },
+    );
+    for (const page of ['', '/projects', '/projects/paires']) {
+      expect(emptyBlocks(await visit(`/demo${page}`)), page).toEqual([]);
+    }
+  });
+
+  it('shows the links of a project wherever it has some', async () => {
+    const { manager } = content.database;
+    const demoUrl = 'https://example.org/demo';
+    const repoUrl = 'https://github.com/example/paires';
+    for (const links of [
+      { source: 'link', bundleKey: null, demoUrl, repoUrl: null },
+      { source: 'static', bundleKey: 'bundle', demoUrl, repoUrl: null },
+      { source: 'static', bundleKey: 'bundle', demoUrl: null, repoUrl },
+    ] as const) {
+      await manager.update(Project, { slug: 'paires' }, links);
+      const html = await visit('/demo/projects/paires');
+      expect(emptyBlocks(html)).toEqual([]);
+      expect(html).toContain(`href="${links.demoUrl ?? links.repoUrl}"`);
     }
   });
 
@@ -197,8 +343,8 @@ describe.each(['signature', 'minimal'])('template %s', (template) => {
         },
       },
     );
-    expect(await visit('/demo')).not.toMatch(
-      /href="(?:"|\/demo\/(?:about|projects|contact))/,
-    );
+    const html = await visit('/demo');
+    expect(html).not.toMatch(/href="(?:"|\/demo\/(?:about|projects|contact))/);
+    expect(emptyBlocks(html)).toEqual([]);
   });
 });

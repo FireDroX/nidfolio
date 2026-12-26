@@ -23,6 +23,7 @@ import {
   PAGE_KEYS,
   type PageInfo,
   type PageKey,
+  type ProductContext,
   type ProfileContext,
   type ProjectContext,
   type ProjectSummaryContext,
@@ -141,6 +142,7 @@ export class SiteContextMapper {
       project: projectContext,
       achievements: null,
       report: this.toReportLink(project),
+      product: this.toProduct(),
     };
   }
 
@@ -192,6 +194,17 @@ export class SiteContextMapper {
       label: shown
         ? this.messages.report_project
         : this.messages.report_portfolio,
+    };
+  }
+
+  private toProduct(): ProductContext {
+    const { appName, site } = this.source.origins;
+    const url = new URL('/', site);
+    url.searchParams.set('lang', this.locale);
+    return {
+      name: appName,
+      url: url.href,
+      label: this.messages.made_with(appName),
     };
   }
 
@@ -382,6 +395,7 @@ export class SiteContextMapper {
           : this.messages.project_types[project.type],
       stack: project.stack,
       image_url: this.imageUrl(project),
+      image_alt: this.messages.image_alt(project.name),
       featured: project.featured,
       source: project.source,
       playable: project.bundleKey !== null,

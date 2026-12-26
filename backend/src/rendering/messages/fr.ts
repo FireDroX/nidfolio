@@ -39,6 +39,7 @@ export const FR: Messages = {
   contact_text: 'Un e-mail suffit.',
   contact_mail: 'Écrire un e-mail',
   contact_links: 'Me retrouver ailleurs',
+  contact_empty: 'Aucun moyen de contact n’a encore été ajouté.',
   footer_contact: 'Contact',
   footer_navigation: 'Navigation',
   made_with: (appName) => `Portfolio créé avec ${appName}`,
@@ -51,6 +52,7 @@ export const FR: Messages = {
   player_fullscreen: 'Plein écran',
   player_phone: 'Largeur d’un téléphone',
   player_title: (name) => `Projet jouable : ${name}`,
+  image_alt: (name) => `Image du projet ${name}`,
   terminal_title: 'Terminal des projets',
   terminal_text:
     'Choisissez un projet dans la liste, ou tapez son nom après run.',
