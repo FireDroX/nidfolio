@@ -24,6 +24,8 @@
 {% for color in platform.theme_colors %}<meta name="theme-color" content="{{ color.value }}"{% if color.media %} media="{{ color.media }}"{% endif %}>
 {% endfor -%}
 <link rel="icon" type="image/svg+xml" href="{{ 'favicon.svg' | platform_url }}">
+{% for font in platform.fonts %}<link rel="preload" href="/assets/platform/{{ font }}" as="font" type="font/woff2" crossorigin>
+{% endfor -%}
 <link rel="stylesheet" href="{{ 'fonts.css' | platform_url }}">
 <link rel="stylesheet" href="{{ 'components.css' | platform_url }}">
 {% if platform.achievements %}<link rel="stylesheet" href="{{ 'achievements.css' | platform_url }}">

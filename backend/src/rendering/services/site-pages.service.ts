@@ -24,7 +24,12 @@ import {
   type SiteAddresses,
 } from '../mappers/site-addresses.js';
 import { SiteContextMapper } from '../mappers/site-context.mapper.js';
-import { applyConfig, listThemeColors, writeThemeCss } from '../theme/theme.js';
+import {
+  applyConfig,
+  listFontFiles,
+  listThemeColors,
+  writeThemeCss,
+} from '../theme/theme.js';
 import type { PortfolioConfig, Theme } from '../theme/theme.interface.js';
 import { parsePortfolioConfig } from '../theme/theme.validator.js';
 import { LiquidRendererService } from './liquid-renderer.service.js';
@@ -173,6 +178,7 @@ export class SitePagesService {
         nonce,
         theme_css: writeThemeCss(theme),
         theme_colors: listThemeColors(theme),
+        fonts: listFontFiles(theme),
         achievements,
         preview: isPreview,
       },

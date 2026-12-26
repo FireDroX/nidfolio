@@ -6,7 +6,11 @@ export interface DomElement {
   tagName: string;
   textContent: string;
   children: DomElements;
+  outerHTML: string;
   getAttribute(name: string): string | null;
+  hasAttribute(name: string): boolean;
+  querySelector(selector: string): DomElement | null;
+  closest(selector: string): DomElement | null;
   getElementsByTagName(name: string): DomElements;
   getElementsByTagNameNS(namespace: string, name: string): DomElements;
 }

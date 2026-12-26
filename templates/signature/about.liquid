@@ -17,12 +17,13 @@
         <h1 id="about-hero-title">{{ title }}</h1>
         {% for paragraph in story offset: story_start %}<p class="hero__lead{% unless forloop.first %} muted{% endunless %}">{{ paragraph }}</p>
         {% endfor %}
-        <div class="btn-row">
-          {% if projects_page %}<a class="btn btn--primary" href="{{ projects_page.url }}">{{ t.view_projects }}</a>{% endif %}
-          {% if contact_page %}<a class="btn btn--secondary" href="{{ contact_page.url }}">{{ t.contact_title }}</a>{% endif %}
-        </div>
+        {% if projects.size > 0 or contact_page %}<div class="btn-row">
+          {% if projects.size > 0 %}<a class="btn btn--primary" href="{{ projects_page.url }}">{{ t.view_projects }}</a>
+          {% if contact_page %}<a class="btn btn--secondary" href="{{ contact_page.url }}">{{ t.contact_title }}</a>{% endif -%}
+          {% elsif contact_page %}<a class="btn btn--primary" href="{{ contact_page.url }}">{{ t.contact_title }}</a>{% endif %}
+        </div>{% endif %}
       </div>
-      {% if profile.avatar_url %}<img class="about-portrait span-3 start-10" src="{{ profile.avatar_url }}" alt="{{ profile.name }}">{% endif %}
+      {% if profile.avatar_url %}<img class="about-portrait span-3 start-10" src="{{ profile.avatar_url }}" alt="{{ profile.name }}" width="512" height="512" fetchpriority="high">{% endif %}
     </div>
   </div>
 </section>

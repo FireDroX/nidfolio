@@ -550,24 +550,40 @@ Tout modèle reçoit exactement ces données, déjà traduites dans la langue af
 | `links` | `kind`, `label`, `url`, `display_url`, `icon` |
 | `path_steps` | `kind`, `kind_label`, `title`, `place`, `started_on`, `ended_on`, `period`, `description`, `stack` |
 | `skills` | groupes : `category`, `items` |
-| `projects` | `slug`, `url`, `name`, `description`, `type`, `type_label`, `stack`, `image_url`, `featured`, `source`, `playable`, `created_on`, `date_label`, `short_date_label` ; liste vide si la page `projects` est masquée |
+| `projects` | `slug`, `url`, `name`, `description`, `type`, `type_label`, `stack`, `image_url`, `featured`, `source`, `playable`, `created_on`, `date_label`, `short_date_label`, `image_alt` (texte alternatif de la vignette, toujours renseigné, dans la langue de la page) ; liste vide si la page `projects` est masquée |
 | `project` | page projet : les champs ci-dessus, plus `player_url`, `player_title`, `repo_url`, `demo_url`, `contributors` (`name`, `url` ou `null`) |
 | `achievements` | `null`, sauf sur la page des achievements : `total` et `items` (`key`, `emoji`, `name`, `hint`), sans Cheater |
 | `report` | `null` dans un aperçu privé, sinon `url` (la page de [signalement](#signaler), avec le pseudo, le projet sur une page projet et la langue affichée) et `label` |
+| `product` | jamais `null` : `name` (le nom du produit, de la configuration), `url` (l'accueil du produit sur `SITE_ORIGIN`, avec `?lang=` pour la langue affichée) et `label` (« Portfolio créé avec… », traduit) ; aussi dans un aperçu |
 
 `player_url` ne sert qu'au lecteur : un modèle n'en fait pas un lien, car cette adresse ouverte directement renvoie vers la page du projet.
 
 Un texte facultatif absent vaut `null`, jamais une chaîne vide. Les adresses de `nav`, `locales` et `projects` gardent déjà la langue : un modèle les reprend telles quelles, sans les reconstruire à partir de `base_url`.
 
-Filtres propres à la plateforme : `asset_url` (fichier du modèle), `paragraphs` (découpe un texte en paragraphes), `tech_icon` (nom d'icône d'une technologie, ou `null`). `{% render 'platform/head', page: page, locales: locales %}` écrit le contenu commun du `<head>`, y compris les variables de couleurs et `style.css`. `{% render 'platform/icon', name: 'mail' %}` affiche une icône.
+Filtres propres à la plateforme : `asset_url` (fichier du modèle), `paragraphs` (découpe un texte en paragraphes), `tech_icon` (nom d'icône d'une technologie, ou `null`). `{% render 'platform/head', page: page, locales: locales %}` écrit le contenu commun du `<head>`, y compris les variables de couleurs et `style.css`, et précharge le fichier latin des polices du titre et du texte. `{% render 'platform/icon', name: 'mail' %}` affiche une icône.
 
 Chaque `layout.liquid` affiche exactement une fois, dans son pied de page, `{% render 'platform/report-link', report: report %}` : un lien discret, atteignable au clavier, ou rien dans un aperçu.
+
+Chaque `layout.liquid` affiche aussi exactement une fois, dans son pied de page, `{% render 'platform/product-link', product: product %}` : le lien vers le produit. `t.made_with` reste dans le contrat.
 
 Chaque `layout.liquid` marque son élément de copyright avec l'attribut `data-pl-copyright`, exactement une fois. La plateforme s'en sert pour les achievements ; le modèle n'écrit aucun script.
 
 `{% render 'platform/head' %}` ajoute aussi, quand le portfolio a activé les achievements, leurs données et leur script, tirés de `platform.achievements` (voir ci-dessous). Un modèle n'a rien à faire de plus.
 
 Changer ce contrat casse des modèles. Toute évolution ajoute un champ, sans en renommer ni en retirer.
+
+### Accessibilité et performances
+
+Tout modèle respecte ces règles, sur toutes ses pages :
+
+- Un seul `h1` par page, puis des titres sans niveau sauté.
+- Tout se fait au clavier et le focus reste visible. Un menu ouvert par-dessus la page ne laisse pas le focus passer derrière lui.
+- Toute image a un attribut `alt`. L'image d'un projet montrée sur sa page reprend `image_alt` ; dans une liste, où le lien porte déjà le nom, `alt` reste vide.
+- Les couleurs par défaut de `theme.json` atteignent le contraste AA (4,5:1) dans les deux palettes : `ink`, `muted` et `accent` sur `bg` et `surface`, et `bg` sur `accent`.
+- `prefers-reduced-motion: reduce` arrête les animations et les transitions.
+- Le contrat ne donne pas la taille des images : chaque `<img>` porte `width` et `height` (512 × 512 pour l'avatar, 640 × 400 pour l'image d'un projet), et le CSS réserve son cadre avant le chargement. Les images du premier écran ont `fetchpriority="high"`, les autres `loading="lazy"`.
+- Aucun défilement horizontal à 390 px de large ni avec un zoom de 200 %, même avec de très longs mots.
+- Un contenu presque vide ne laisse pas de bloc vide ; la page contact affiche `t.contact_empty` quand il n'y a ni e-mail ni lien.
 
 ## Achievements intégrés
 

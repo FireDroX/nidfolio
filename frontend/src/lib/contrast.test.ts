@@ -10,6 +10,7 @@ const themes = import.meta.glob<TemplateDefaults>('../../../templates/*/theme.js
 
 const { colors } = MINIMAL.defaults
 const signature = themes['../../../templates/signature/theme.json'].colors
+const weak = { ...signature, light: { ...signature.light, accent: '#80674d' } }
 
 const withLight = (changes: Partial<(typeof colors)['light']>) => ({
   ...colors,
@@ -45,11 +46,16 @@ describe('findLowContrasts', () => {
       ({ scheme, text, background }) => `${scheme} ${text} ${background}`,
     )
 
-    expect(found).toEqual(path.includes('/signature/') ? ['light accent surface'] : [])
+    expect(found, path).toEqual([])
   })
 
   it.each(Object.entries(themes))('reports nothing in the untouched %s', (_, theme) => {
     expect(findLowContrasts(theme.colors, 'auto', structuredClone(theme.colors))).toEqual([])
+  })
+
+  it('reports nothing in an untouched pair that is insufficient', () => {
+    expect(findLowContrasts(weak, 'light')).toHaveLength(1)
+    expect(findLowContrasts(weak, 'light', structuredClone(weak))).toEqual([])
   })
 
   it('reads the themes of the repository', () => {
@@ -90,10 +96,10 @@ describe('findLowContrasts', () => {
   it.each([
     ['accent', '#81674d'],
     ['surface', '#e5e5e5'],
-  ])('reports a pair of the template once its %s changes', (name, value) => {
-    const chosen = { ...signature, light: { ...signature.light, [name]: value } }
+  ])('reports an insufficient default pair once its %s changes', (name, value) => {
+    const chosen = { ...weak, light: { ...weak.light, [name]: value } }
 
-    const found = findLowContrasts(chosen, 'light', signature)
+    const found = findLowContrasts(chosen, 'light', weak)
 
     expect(found.map((pair) => [pair.text, pair.background])).toEqual([['accent', 'surface']])
   })

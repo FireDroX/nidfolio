@@ -144,10 +144,20 @@ describe('preview addresses', () => {
   );
   const preview = toProjectPage(inPreview, 'en', 'project', true);
 
+  it.each([
+    ['fr', 'Image du projet Game'],
+    ['en', 'Picture of the project Game'],
+  ])('describes the picture of a project (%s)', (locale, text) => {
+    const context = toProjectPage(publicAddresses('firedrox'), locale);
+    expect(context.project!.image_alt).toBe(text);
+    expect(context.projects.map(({ image_alt }) => image_alt)).toEqual([text]);
+  });
+
   it('keeps every link, image and player inside the preview', () => {
     const base = `/_preview/${TOKEN}`;
     expect(preview.base_url).toBe(base);
     expect(preview.username).toBe('firedrox');
+    expect(preview.product).toEqual(published.product);
     const links = [...preview.nav, ...preview.locales, ...preview.projects];
     for (const { url } of links) {
       expect(url.startsWith(base), url).toBe(true);
@@ -229,4 +239,20 @@ describe('preview addresses', () => {
       expect(url.slice(start.length)).toMatch(version);
     }
   });
+});
+
+describe('link to the product', () => {
+  it.each([
+    [null, 'fr', 'Portfolio créé avec Example'],
+    ['en', 'en', 'Portfolio made with Example'],
+  ])(
+    'takes its name and address from the configuration (%s)',
+    (requestedLocale, locale, label) => {
+      expect(toContext(ON, requestedLocale)!.product).toEqual({
+        name: 'Example',
+        url: `http://site.localhost/?lang=${locale}`,
+        label,
+      });
+    },
+  );
 });
