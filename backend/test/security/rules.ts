@@ -712,8 +712,8 @@ export const RULES: Rule[] = [
     rule: "Le serveur garde l'IP en mémoire, le temps de la limite, sans l'écrire ni la journaliser.",
     tests: [
       at(
-        views,
-        'views of a portfolio > stores and logs nothing about the visitor',
+        limits,
+        'limits of the API > keeps the address of a limited visitor out of the database and of the server output',
       ),
     ],
   },
@@ -1570,6 +1570,10 @@ export const RULES: Rule[] = [
         'ArchivesService > a valid archive > accepts every extension of the list, whatever its case',
       ),
       at(archives, 'ArchivesService > file types > refuses $name'),
+      at(
+        archives,
+        'ArchivesService > file types > allows exactly the extensions of the specification',
+      ),
     ],
   },
   {
@@ -1616,6 +1620,7 @@ export const RULES: Rule[] = [
         'ArchivesService > paths > refuses a path over the length limit',
       ),
       at(archives, 'ArchivesService > paths > accepts 32 folders'),
+      at(archives, 'ArchivesService > paths > refuses $name'),
       at(
         trapped,
         'trapped archives sent through the upload routes > stops a decompression bomb at the unpacked size of the plan',

@@ -611,28 +611,37 @@ describe('security headers', () => {
   });
 
   it('gives CORS headers from the projects origin only, whatever the asking origin', async () => {
-    const requests: Record<string, () => request.Test> = {
-      'a preview page': previewCases['a preview page']().send,
-      'a preview image': previewCases['a preview image']().send,
-      'a preflight of the application': () =>
-        call('options', '/api/portfolio', APP_HOST),
-      'a preflight of the portfolios': () =>
-        call('options', `/${site.username}`, SITE_HOST),
-      'a preflight of the views': () =>
-        call('options', `/_views/${site.username}`, SITE_HOST),
-    };
-    for (const cases of [
+    const requests: [string, () => request.Test][] = [
+      ['a preview page', previewCases['a preview page']().send],
+      ['a preview image', previewCases['a preview image']().send],
+      [
+        'a preflight of the application',
+        () => call('options', '/api/portfolio', APP_HOST),
+      ],
+      [
+        'a preflight of the portfolios',
+        () => call('options', `/${site.username}`, SITE_HOST),
+      ],
+      [
+        'a preflight of the views',
+        () => call('options', `/_views/${site.username}`, SITE_HOST),
+      ],
+    ];
+    const listed = [
       applicationCases,
       outsideProduction,
       inProduction,
       otherCases,
-    ]) {
+    ];
+    for (const [group, cases] of GROUPS.filter(([, cases]) =>
+      listed.includes(cases),
+    )) {
       for (const [name, build] of Object.entries(cases)) {
-        requests[name] = build().send;
+        requests.push([`${group}: ${name}`, build().send]);
       }
     }
     const allowed: string[] = [];
-    for (const [name, send] of Object.entries(requests)) {
+    for (const [name, send] of requests) {
       const response = await send()
         .set('Origin', `http://${projectHost(site.game)}`)
         .set('Access-Control-Request-Method', 'POST');

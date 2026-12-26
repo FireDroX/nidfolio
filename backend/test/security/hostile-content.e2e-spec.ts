@@ -576,6 +576,12 @@ describe('hostile content', () => {
     return browser;
   }
 
+  async function closeBrowsers(): Promise<void> {
+    for (const { context } of browsers.splice(0)) {
+      await context.close();
+    }
+  }
+
   async function explore(browser: Browser, url: string): Promise<number> {
     const { context, page } = browser;
     browser.clicking = false;
@@ -586,6 +592,7 @@ describe('hostile content', () => {
       ...(await page.evaluate<string[]>(CLICK_EVERY_WEB_TARGET)),
     );
     await page.waitForTimeout(100);
+    await page.evaluate('0');
     for (const popup of context.pages()) {
       if (popup !== page) {
         await popup.close();
@@ -626,10 +633,10 @@ describe('hostile content', () => {
     await writeReports();
   }, 60_000);
 
+  afterEach(closeBrowsers);
+
   afterAll(async () => {
-    for (const { context } of browsers.splice(0)) {
-      await context.close();
-    }
+    await closeBrowsers();
     await security?.close();
     await close(server);
     rmSync(folder, { recursive: true, force: true });
@@ -833,26 +840,34 @@ describe('hostile content', () => {
     async (template) => {
       const visits = await visitsOf(template);
       for (const bypassCSP of [false, true]) {
-        const browser = await open(bypassCSP);
-        for (const { url, status } of visits) {
-          expect(await explore(browser, `${site}${url}`), url).toBe(status);
-          const { hits, dialogs, violations, outside } = browser.seen;
-          expect({ hits, dialogs, violations, outside }, url).toEqual({
-            hits: [],
-            dialogs: [],
-            violations: [],
-            outside: [],
-          });
+        const skipped: string[] = [];
+        const clicked: string[] = [];
+        for (const locale of LOCALES) {
+          const browser = await open(bypassCSP);
+          for (const { url, status } of visits.filter(
+            (visit) => visit.locale === locale,
+          )) {
+            expect(await explore(browser, `${site}${url}`), url).toBe(status);
+            const { hits, dialogs, violations, outside } = browser.seen;
+            expect({ hits, dialogs, violations, outside }, url).toEqual({
+              hits: [],
+              dialogs: [],
+              violations: [],
+              outside: [],
+            });
+          }
+          skipped.push(...browser.seen.skipped);
+          clicked.push(...browser.seen.clicked);
+          await browser.context.close();
         }
-        expect([...new Set(browser.seen.skipped)]).toEqual([`mailto:${email}`]);
-        expect(browser.seen.clicked).not.toEqual([]);
+        expect([...new Set(skipped)]).toEqual([`mailto:${email}`]);
+        expect(clicked).not.toEqual([]);
         expect(
-          browser.seen.clicked.filter(
+          clicked.filter(
             (url) =>
               !url.startsWith('https://') || new URL(url).host === WITNESS,
           ),
         ).toEqual([]);
-        await browser.context.close();
       }
     },
     180_000,

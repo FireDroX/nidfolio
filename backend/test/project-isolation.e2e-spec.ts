@@ -256,6 +256,8 @@ describe('isolation of playable projects in Chrome', () => {
       .toBe(true);
   }
 
+  const liveAddress = (page: Page) => page.evaluate<string>('location.href');
+
   const stored = (page: Page, publicId: string) =>
     page.evaluate<string | null>(`localStorage.getItem('pl-save:${publicId}')`);
 
@@ -461,8 +463,8 @@ describe('isolation of playable projects in Chrome', () => {
       const sent = await frame.evaluate<string[]>('runProbes()');
       expect(sent).toEqual(expected(names));
       await wait(5000);
+      expect(await liveAddress(page)).toBe(address);
       expect(leaks()).toEqual([]);
-      expect(page.url()).toBe(address);
     }, 60_000);
 
     async function navigate(frame: Frame, name: string, url: string) {
@@ -507,8 +509,8 @@ describe('isolation of playable projects in Chrome', () => {
           requests.length = 0;
           await navigate(frame, name, `${target()}/leak/${name}`);
           await wait(400);
+          expect(await liveAddress(page)).toBe(address);
           expect(leaks(), name).toEqual([]);
-          expect(page.url()).toBe(address);
         }
       },
       60_000,
@@ -540,10 +542,10 @@ describe('isolation of playable projects in Chrome', () => {
         .evaluate(`void climb(${JSON.stringify(targets[0])})`)
         .catch(() => {});
       await wait(2000);
+      expect(await liveAddress(page)).toBe(address);
       expect(gestured.popup).toBeNull();
       expect(context.pages()).toHaveLength(1);
       expect(downloads).toEqual([]);
-      expect(page.url()).toBe(address);
       expect(leaks()).toEqual([]);
     }, 60_000);
 
@@ -636,6 +638,7 @@ describe('isolation of playable projects in Chrome', () => {
       requests.length = 0;
       await frame.evaluate(`useSession(${JSON.stringify(application)})`);
       await wait(2000);
+      expect(await liveAddress(page)).toBe(`${site}/firedrox/projects/hostile`);
       expect(sent()).toEqual([]);
       expect(requests.filter(({ cookie }) => cookie !== '')).toEqual([]);
     }, 60_000);
