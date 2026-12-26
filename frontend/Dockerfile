@@ -33,4 +33,5 @@ ENV BACKEND_URL=http://backend:3000 \
     NGINX_ENVSUBST_FILTER='^(BACKEND_URL|NGINX_LOCAL_RESOLVERS)$'
 COPY frontend/nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /app/frontend/dist /usr/share/nginx/html
+USER 101
 EXPOSE 8080

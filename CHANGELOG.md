@@ -2,6 +2,12 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
+## 0.6.5 — 2026-12-26
+
+- Security: the dependencies, the Dockerfiles and both production images are now scanned for known vulnerabilities, leaked secrets and unsafe settings, on every change and once a week. A serious problem that has a fix stops the publication of the images.
+- Security: CodeQL also analyses the code and the CI workflows, as long as the repository is public.
+- Security: the dashboard image now declares the non-root user it already ran as.
+
 ## 0.6.4 — 2026-12-26
 
 - Registration is open to everyone with a GitHub account and a verified e-mail: the first sign-in creates the account. The home page and the sign-in page say so, and the sign-in page links to GitHub to create a GitHub account.
