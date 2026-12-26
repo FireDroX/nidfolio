@@ -86,6 +86,37 @@ const MOVING = `(() => {
   return found;
 })()`;
 
+const UNLOCK = `window.dispatchEvent(new CustomEvent('portfolio:achievement', {
+  detail: { key: 'konami-code', emoji: '🎮', name: 'Konami Code', description: 'Up, up, down, down.', unlocked: 1, total: 16 },
+}))`;
+
+const TOAST = `(() => {
+  const toast = document.querySelector('.pl-toast');
+  const part = (name) => toast.querySelector('.pl-toast__' + name);
+  const style = (name) => getComputedStyle(part(name));
+  return {
+    locked: style('locked').display,
+    lockedHidden: part('locked').getAttribute('aria-hidden'),
+    visible: ['emoji', 'label', 'name', 'text', 'count'].every((name) =>
+      part(name).checkVisibility({ opacityProperty: true, visibilityProperty: true })),
+    opacity: getComputedStyle(toast).opacity,
+    turned: !['none', 'matrix(1, 0, 0, 1, 0, 0)'].includes(style('flip').transform),
+    box: [style('unlocked').padding, style('unlocked').borderTopWidth, style('unlocked').boxShadow !== 'none'],
+  };
+})()`;
+
+const ANIMATIONS = `document.querySelector('.pl-toast')
+  .getAnimations({ subtree: true })
+  .map((animation) => animation.animationName)
+  .sort()`;
+
+const SETTLE = `document.querySelector('.pl-toast')
+  .getAnimations({ subtree: true })
+  .forEach((animation) => {
+    animation.pause();
+    animation.currentTime = 2500;
+  })`;
+
 const COUNT_SHIFTS = `
   window.shift = 0;
   new PerformanceObserver((list) => {
@@ -112,6 +143,29 @@ describe('template layout in Chrome', () => {
   async function visit(page: Page, path: string): Promise<void> {
     const response = await page.goto(`${site}${path}`);
     expect(response?.status(), path).toBe(200);
+  }
+
+  async function notify(
+    page: Page,
+    template: string,
+    prepare?: string,
+  ): Promise<string[]> {
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    page.on('console', (message) => {
+      if (message.type() === 'error') {
+        errors.push(message.text());
+      }
+    });
+    await page.clock.install();
+    await visit(page, `/firedrox?template=${template}`);
+    if (prepare) {
+      await page.evaluate(prepare);
+    }
+    await page.clock.runFor(3000);
+    await page.evaluate(UNLOCK);
+    await page.locator('.pl-toast').waitFor();
+    return errors;
   }
 
   async function stuff(): Promise<void> {
@@ -236,6 +290,70 @@ describe('template layout in Chrome', () => {
     },
     60_000,
   );
+
+  it.each(['signature', 'minimal'])(
+    'shows the notification of %s still with reduced motion',
+    async (template) => {
+      const page = await open();
+      const errors = await notify(page, template);
+      expect(await page.evaluate(MOVING)).toEqual([]);
+      expect(await page.evaluate(TOAST)).toMatchObject({
+        locked: 'none',
+        visible: true,
+        opacity: '1',
+        turned: false,
+      });
+      expect(await page.evaluate(PAST_THE_VIEWPORT)).toEqual([]);
+      expect(errors).toEqual([]);
+    },
+  );
+
+  it.each([
+    {
+      template: 'signature',
+      locked: 'flex',
+      animations: [
+        'pl-toast',
+        'signature-toast-flip',
+        'signature-toast-sticker',
+      ],
+    },
+    { template: 'minimal', locked: 'none', animations: ['pl-toast'] },
+  ])(
+    'animates the notification of $template, then shows what was unlocked',
+    async ({ template, locked, animations }) => {
+      const page = await open(WIDTHS[0], 'no-preference');
+      const errors = await notify(page, template);
+      expect(await page.evaluate(ANIMATIONS)).toEqual(animations);
+      await page.evaluate(SETTLE);
+      expect(await page.evaluate(TOAST)).toMatchObject({
+        locked,
+        lockedHidden: 'true',
+        visible: true,
+        opacity: '1',
+        turned: false,
+      });
+      expect(await page.evaluate(PAST_THE_VIEWPORT)).toEqual([]);
+      expect(errors).toEqual([]);
+    },
+  );
+
+  it('keeps the default notification without the styles of a template', async () => {
+    const page = await open(WIDTHS[0], 'no-preference');
+    const errors = await notify(
+      page,
+      'signature',
+      `document.querySelector('link[href*="/style.css"]').disabled = true`,
+    );
+    expect(await page.evaluate(ANIMATIONS)).toEqual(['pl-toast']);
+    await page.evaluate(SETTLE);
+    expect(await page.evaluate(TOAST)).toMatchObject({
+      locked: 'none',
+      visible: true,
+      box: ['12px 14px', '1px', true],
+    });
+    expect(errors).toEqual([]);
+  });
 
   it('keeps the focus in the open menu of signature', async () => {
     const page = await open();

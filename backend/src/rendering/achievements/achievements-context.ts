@@ -33,6 +33,7 @@ export interface AchievementsContext {
   projects: string[];
   first_name: string | null;
   notification_label: string;
+  locked_label: string;
   items: AchievementItem[];
 }
 
@@ -72,6 +73,7 @@ export function toAchievementsContext({
     projects: slugs,
     first_name: firstName,
     notification_label: MESSAGES[locale].achievement_found,
+    locked_label: MESSAGES[locale].achievement_locked,
     items: listAvailableAchievements({
       mode,
       pageCount: pages.length,
