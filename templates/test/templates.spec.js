@@ -61,6 +61,27 @@ function contrast(first, second) {
   return (light + 0.05) / (dark + 0.05);
 }
 
+function achievementClasses(source) {
+  return new Set(source.match(/(?<![\w-])pl-(?:toast|card)[\w-]*/g));
+}
+
+const PLATFORM = path.resolve(ROOT, "../backend/platform");
+const PLATFORM_CLASSES = achievementClasses(
+  ["public", "partials"]
+    .flatMap((folder) =>
+      readdirSync(path.join(PLATFORM, folder), {
+        recursive: true,
+        withFileTypes: true,
+      }),
+    )
+    .filter((entry) => /\.(?:js|css|liquid)$/.test(entry.name))
+    .map((entry) =>
+      readFileSync(path.join(entry.parentPath, entry.name), "utf8"),
+    )
+    .join("\n"),
+);
+const SPEC = readFileSync(path.resolve(ROOT, "../docs/spec.md"), "utf8");
+
 it("finds the templates", () => {
   expect(slugs).not.toHaveLength(0);
 });
@@ -144,6 +165,17 @@ describe.each(slugs)("template %s", (slug) => {
           ),
         );
         expect(everything, file).not.toHaveLength(0);
+      }
+    }
+  });
+
+  it("only styles documented elements of the achievements", () => {
+    for (const [file, source] of readAll(slug, ".css")) {
+      for (const [, name] of source.matchAll(
+        /\.(pl-(?:toast|card)[\w-]*)/g,
+      )) {
+        expect(PLATFORM_CLASSES, `${file}: .${name}`).toContain(name);
+        expect(SPEC, `${file}: .${name}`).toContain(`\`.${name}\``);
       }
     }
   });

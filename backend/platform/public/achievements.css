@@ -187,6 +187,19 @@
 
 .pl-toast {
   box-sizing: border-box;
+  color: var(--ink);
+  font: 400 13px/1.4 var(--font-text, Urbanist, system-ui, sans-serif);
+  text-align: left;
+  overflow-wrap: anywhere;
+  animation: pl-toast 5s ease both;
+}
+
+.pl-toast__locked {
+  display: none;
+}
+
+.pl-toast__unlocked {
+  box-sizing: border-box;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   column-gap: 12px;
@@ -196,18 +209,13 @@
   border-radius: var(--pl-radius, 12px);
   background: var(--surface, light-dark(#ffffff, #1a1a1a));
   box-shadow: 0 12px 32px -12px rgb(0 0 0 / 0.45);
-  color: var(--ink);
-  font: 400 13px/1.4 var(--font-text, Urbanist, system-ui, sans-serif);
-  text-align: left;
-  overflow-wrap: anywhere;
-  animation: pl-toast 5s ease both;
 }
 
-.pl-toast > * {
+.pl-toast__unlocked > * {
   grid-column: 2;
 }
 
-.pl-toast > .pl-toast__emoji {
+.pl-toast__emoji {
   grid-column: 1;
   grid-row: 1 / span 4;
   align-self: start;
@@ -251,8 +259,14 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pl-toast {
-    animation: none;
+  .pl-toast,
+  .pl-toast::before,
+  .pl-toast::after,
+  .pl-toast *,
+  .pl-toast *::before,
+  .pl-toast *::after {
+    animation: none !important;
+    transition: none !important;
   }
 
   .pl-progress__bar::-webkit-progress-value {

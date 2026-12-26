@@ -577,6 +577,40 @@ Chaque `layout.liquid` marque son élément de copyright avec l'attribut `data-p
 
 Changer ce contrat casse des modèles. Toute évolution ajoute un champ, sans en renommer ni en retirer.
 
+### Style des succès
+
+Un modèle donne son propre style à la notification et aux cartes des [achievements](#achievements-intégrés) depuis son `style.css`, chargé après `platform/achievements.css`. La plateforme écrit les mêmes éléments pour tous les modèles :
+
+| Élément | Contenu |
+|---|---|
+| `.pl-toasts` | zone des notifications, fixe, en bas à droite |
+| `.pl-toast` | une notification |
+| `.pl-toast__flip` | porte les deux faces ; sans style par défaut |
+| `.pl-toast__locked` | face verrouillée, masquée par défaut ; décorative (`aria-hidden`) |
+| `.pl-toast__locked-emoji` | emoji de la face verrouillée |
+| `.pl-toast__locked-label` | « Verrouillé » (`locked_label`) |
+| `.pl-toast__unlocked` | face débloquée, qui dessine la boîte par défaut |
+| `.pl-toast__emoji` | emoji, décoratif (`aria-hidden`) |
+| `.pl-toast__label` | titre de la notification (`notification_label`) |
+| `.pl-toast__name` | nom de l'achievement |
+| `.pl-toast__text` | description |
+| `.pl-toast__count` | compteur `débloqués / total` |
+| `.pl-cards` | liste des cartes de la page des achievements |
+| `.pl-card` | une carte verrouillée |
+| `.pl-card.is-unlocked` | une carte débloquée |
+| `.pl-card__emoji` | emoji de la carte, décoratif (`aria-hidden`) |
+| `.pl-card__name` | nom |
+| `.pl-card__text` | indice, puis description une fois débloquée |
+| `.pl-card__state` | « Verrouillé » ou « Débloqué » |
+
+Règles :
+
+- Du CSS seulement, sans élément ni script propre à un modèle.
+- Un modèle qui ne définit rien garde le style par défaut. La [page 404](#accueil-du-produit-et-page-404) a toujours le style par défaut.
+- La notification reste 5 secondes : toute animation se termine avant.
+- Sans animation, l'état au repos montre la face débloquée. Avec `prefers-reduced-motion: reduce`, la plateforme retire toutes les animations et transitions de la notification.
+- Un modèle ne masque jamais le texte de `.pl-toast__unlocked`.
+
 ### Accessibilité et performances
 
 Tout modèle respecte ces règles, sur toutes ses pages :
@@ -605,6 +639,7 @@ Quand il est activé, la page publique reçoit une balise `<meta name="pl-achiev
 | `projects` | slugs des projets publiés ; liste vide si la page `projects` est masquée |
 | `first_name` | prénom à taper : premier mot du nom, en minuscules, sans accents, traits d'union ni apostrophes ; `null` s'il ne reste pas au moins deux caractères, tous dans `a-z0-9` |
 | `notification_label` | titre de la notification, dans la langue de la page |
+| `locked_label` | « Verrouillé », dans la langue de la page : montré par les modèles qui dessinent la carte verrouillée de la notification |
 | `items` | achievements possibles sur ce portfolio, Cheater compris : `key`, `emoji`, `name`, `description`, dans la langue de la page. Les indices ne sont pas dans la balise : seules les cartes de la page cachée les portent |
 
 Le script ne fait aucun appel au serveur et ne pose aucun cookie. La progression reste dans le navigateur du visiteur :
@@ -617,9 +652,9 @@ Il échange deux évènements sur `window` :
 - `portfolio:achievement`, émis une fois par achievement débloqué, avec `detail` : `key`, `emoji`, `name`, `description`, `unlocked`, `total`. Les deux compteurs n'incluent Cheater qu'une fois débloqué.
 - `portfolio:cheater`, à déclencher à la main : efface la progression et ne laisse que Cheater.
 
-**Notification.** `platform/achievement-toasts.js`, chargé avec le moteur, affiche chaque déblocage en bas à droite : une notification à la fois pendant 5 secondes, les autres attendent ; aucune dans les 3 premières secondes, ni tant que l'onglet est masqué. Elle ne bloque pas la page, ne prend jamais le focus, est annoncée par une zone `aria-live="polite"` et n'est pas animée avec `prefers-reduced-motion`. `portfolio:cheater` vide la file d'attente, sauf la notification de Cheater si elle attend encore.
+**Notification.** `platform/achievement-toasts.js`, chargé avec le moteur, affiche chaque déblocage en bas à droite : une notification à la fois pendant 5 secondes, les autres attendent ; aucune dans les 3 premières secondes, ni tant que l'onglet est masqué. Elle ne bloque pas la page, ne prend jamais le focus, est annoncée par une zone `aria-live="polite"` et n'est pas animée avec `prefers-reduced-motion`. Un modèle peut changer son apparence en CSS (voir [Style des succès](#style-des-succès)). `portfolio:cheater` vide la file d'attente, sauf la notification de Cheater si elle attend encore.
 
-**Page.** Les cartes verrouillées, écrites par le serveur, montrent l'emoji, le nom et l'indice, jamais la description : c'est ce qui s'affiche sans JavaScript. `platform/achievements-page.js` les met ensuite à jour depuis le `localStorage`, et ajoute la carte Cheater une fois débloquée. `platform/achievements.css`, lié seulement quand le réglage est activé et avant le `style.css` du modèle, habille la notification et la page.
+**Page.** Les cartes verrouillées, écrites par le serveur, montrent l'emoji, le nom et l'indice, jamais la description : c'est ce qui s'affiche sans JavaScript. `platform/achievements-page.js` les met ensuite à jour depuis le `localStorage`, et ajoute la carte Cheater une fois débloquée. `platform/achievements.css`, lié seulement quand le réglage est activé et avant le `style.css` du modèle, donne à la notification et à la page leur [style par défaut](#style-des-succès).
 
 **Lost Page.** La 404 d'une adresse située sous un portfolio publié, réglage activé, charge le script avec `page` à `not_found`, dans la langue de la [page 404](#accueil-du-produit-et-page-404). Un brouillon, un portfolio suspendu et un pseudo inconnu répondent exactement la même 404, sans script.
 
