@@ -119,11 +119,12 @@ describe('preview addresses', () => {
     requestedLocale = 'en',
     pageKey: 'project' | 'home' = 'project',
     isPreview = false,
+    project = PROJECT,
   ) {
     return SiteContextMapper.toContext({
       portfolio: { ...PORTFOLIO, avatarKey: 'portfolios/1/avatar-0a.png' },
       content: { links: [], pathSteps: [], skills: [] },
-      projects: [PROJECT],
+      projects: [project],
       config: { version: 1 },
       theme: THEME,
       pageKey,
@@ -198,6 +199,34 @@ describe('preview addresses', () => {
       });
     },
   );
+
+  it.each([
+    ['fr', '/firedrox/projects/game/play'],
+    ['en', '/firedrox/projects/game/play?lang=en'],
+  ])('gives the address of the full page (%s)', (locale, url) => {
+    const context = toProjectPage(publicAddresses('firedrox'), locale);
+    expect(context.project!.play_url).toBe(url);
+  });
+
+  it('keeps the full page inside the preview', () => {
+    expect(preview.project!.play_url).toBe(
+      `/_preview/${TOKEN}/projects/game/play?lang=en`,
+    );
+  });
+
+  it('gives no full page to a project without files', () => {
+    const context = toProjectPage(
+      publicAddresses('firedrox'),
+      'fr',
+      'project',
+      false,
+      { ...PROJECT, bundleKey: null },
+    );
+    expect(context.project).toMatchObject({
+      player_url: null,
+      play_url: null,
+    });
+  });
 
   it('offers no report link in a preview', () => {
     expect(preview.report).toBeNull();

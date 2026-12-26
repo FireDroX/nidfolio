@@ -23,10 +23,13 @@ L'offre Pro s'active compte par compte en base (`users.plan = 'pro'`), sans paie
 | `/<pseudo>/about` | présentation, parcours, compétences | oui |
 | `/<pseudo>/projects` | liste des projets publiés | oui |
 | `/<pseudo>/projects/<slug>` | projet jouable, description, stack, contributeurs | avec `projects` |
+| `/<pseudo>/projects/<slug>/play` | le projet jouable en pleine page, sous un bandeau de la plateforme | avec `projects`, pour un projet qui a des fichiers |
 | `/<pseudo>/contact` | e-mail public et liens | oui |
 | `/<pseudo>/achievements` | page cachée : progression et cartes des achievements ; en `noindex`, absente du menu | 404 tant que le réglage `achievements` est désactivé |
 
 Langue : `default_locale`, ou `?lang=en` si la traduction existe. Un texte absent dans la langue demandée retombe sur la langue par défaut.
+
+**Pleine page** : une page de la plateforme, la même pour tous les modèles, en français ou en anglais. Sous un bandeau de 48 px (lien vers le portfolio, nom du projet, « Relancer », « Plein écran » et « Signaler »), le projet occupe toute la hauteur restante, sans défilement de la page. Sans JavaScript, elle dit que le projet en a besoin et garde le lien vers le portfolio. Un projet sans fichiers, inconnu ou masqué, un brouillon, un portfolio suspendu et une page `projects` masquée répondent 404. La page d'un projet jouable propose « Ouvrir en pleine page » et « Copier le lien », qui copie l'adresse de la pleine page.
 
 Les déclencheurs, le réglage, la confidentialité et la suite Pro de la page cachée sont décrits dans [achievements.md](achievements.md). Elle garde la langue demandée, comme les autres pages.
 
@@ -48,12 +51,12 @@ Les pseudos réservés sont refusés dans le code : `admin`, `api`, `app`, `asse
 
 ## Images de partage
 
-Chaque page d'un portfolio annonce aux réseaux sociaux et aux messageries une image JPEG de 1200 × 630, avec les balises Open Graph et Twitter écrites par `platform/head` : adresse absolue, dimensions et texte alternatif dans la langue de la page. Les adresses sont toujours les adresses publiques, dans un aperçu aussi.
+Chaque page d'un portfolio annonce aux réseaux sociaux et aux messageries une image JPEG de 1200 × 630, avec les balises Open Graph et Twitter écrites par `platform/share-tags` : adresse absolue, dimensions et texte alternatif dans la langue de la page. La pleine page d'un projet reprend le titre, la description et l'image de la page du projet, avec sa propre adresse en `og:url`. Les adresses sont toujours les adresses publiques, dans un aperçu aussi.
 
 | URL | Contenu de l'image | Annoncée par |
 |---|---|---|
 | `/assets/portfolios/<pseudo>/share.jpg` | nom, accroche, avatar en rond | toutes les pages, sauf celles des projets |
-| `/assets/portfolios/<pseudo>/projects/<slug>/share.jpg` | nom du projet, description, auteur, vignette | la page du projet |
+| `/assets/portfolios/<pseudo>/projects/<slug>/share.jpg` | nom du projet, description, auteur, vignette | la page du projet et sa pleine page |
 
 `?lang=en` demande l'autre langue, comme pour les pages. Le paramètre `v` change avec l'image ; le serveur l'ignore.
 
@@ -71,7 +74,7 @@ Chaque page d'un portfolio annonce aux réseaux sociaux et aux messageries une i
 
 ## Vues
 
-Une vue est une page d'un portfolio publié affichée dans un navigateur avec JavaScript. Les visites de l'étudiant et les rechargements comptent. Le jour est celui d'UTC.
+Une vue est une page d'un portfolio publié affichée dans un navigateur avec JavaScript, pleine page d'un projet comprise. Les visites de l'étudiant et les rechargements comptent. Le jour est celui d'UTC.
 
 Rien n'est compté au chargement par le serveur : les pages chargent le script de la plateforme `views.js`, qui envoie une seule vue par chargement, dès que la page est visible (un onglet en arrière-plan ou une page préchargée attendent d'être affichés). Ne comptent pas : les robots d'aperçu de lien, l'aperçu privé, un brouillon, un portfolio suspendu, la 404 et l'accueil du produit.
 
@@ -84,7 +87,7 @@ L'écriture est une seule instruction SQL, qui vérifie que le portfolio est pub
 
 ## Signaler
 
-Tout visiteur peut signaler un portfolio ou un projet, sans compte. Le formulaire vit sur l'origine de l'application : la CSP des portfolios ne s'ouvre pas à Turnstile. Chaque page d'un portfolio porte en pied de page un lien « Signaler ce portfolio », ou « Signaler ce projet » sur une page projet (voir le [contrat](#contrat--les-variables-dun-modèle)), vers `<APP_ORIGIN>/report?portfolio=<pseudo>[&project=<slug>]&lang=<langue>`. Un aperçu privé n'a pas ce lien.
+Tout visiteur peut signaler un portfolio ou un projet, sans compte. Le formulaire vit sur l'origine de l'application : la CSP des portfolios ne s'ouvre pas à Turnstile. Chaque page d'un portfolio porte en pied de page un lien « Signaler ce portfolio », ou « Signaler ce projet » sur une page projet (voir le [contrat](#contrat--les-variables-dun-modèle)), vers `<APP_ORIGIN>/report?portfolio=<pseudo>[&project=<slug>]&lang=<langue>`. La pleine page d'un projet porte dans son bandeau « Signaler », vers la même adresse que la page du projet. Un aperçu privé n'a pas ce lien.
 
 **La page `/report`** du dashboard est publique, que la session soit absente, ouverte, en cours de lecture ou en échec. Elle est en français ou en anglais : `lang=fr|en`, sinon la langue préférée du navigateur (anglais seulement s'il passe avant le français) ; on en change sans perdre la saisie. La cible vient de l'adresse et s'affiche en texte, avec l'adresse complète de la page, sans jamais vérifier qu'elle existe ; absente ou mal formée, la page n'a pas de formulaire et renvoie au lien « Signaler ». Le formulaire demande un motif, et propose un message de 1000 caractères au plus et une adresse e-mail, facultatifs, avec l'usage de l'adresse expliqué. Le script de Turnstile n'est chargé que sur cette page, quand le formulaire est affiché. Après tout échec, la saisie reste en place et la vérification repart (un jeton ne sert qu'une fois) ; après l'envoi, une confirmation remplace le formulaire, la même quelle que soit la cible.
 
@@ -108,6 +111,8 @@ Tout visiteur peut signaler un portfolio ou un projet, sans compte. Le formulair
 Le sitemap contient les portfolios publiés, leurs pages visibles et, tant que la page `projects` est visible, leurs projets publiés. Rien d'autre : ni brouillon, ni portfolio suspendu, ni page ou projet masqué, ni achievements, ni aperçu, ni accueil du produit ou page légale. Un portfolio dont le pseudo est devenu réservé ou invalide est omis ; un portfolio aux réglages illisibles aussi, avec son identifiant dans le journal, sans faire échouer le sitemap.
 
 Chaque adresse est l'adresse canonique de la page dans une langue. Un portfolio en deux langues a une entrée par langue, et chaque entrée liste les deux en `hreflang`, la sienne comprise, sans `x-default`, comme les pages. Pas de `lastmod`.
+
+La pleine page d'un projet a pour adresse canonique la page du projet, sans `hreflang` : elle n'est pas dans le sitemap.
 
 Le sitemap est généré à la première demande, par lots de portfolios, gardé compressé en mémoire et regénéré à la première demande une heure après le début de la génération précédente : un portfolio dépublié en sort au bout d'une heure au plus. Une génération échouée n'est pas gardée et une génération périmée n'est pas servie à sa place : la réponse est 500 et la demande suivante réessaie. Les fichiers sont envoyés en gzip au client qui l'accepte, avec `Cache-Control: no-cache`.
 
@@ -284,7 +289,7 @@ Les autres refus répondent 400 avec le champ en cause dans `field`, et un champ
 
 La réponse est 201 avec `{url, expiresAt}` : l'adresse `<SITE_ORIGIN>/_preview/<jeton>` et sa date de fin, au format ISO 8601. Un champ inconnu, un modèle indisponible (`template`) ou des réglages invalides (`config`) reçoivent 400, et aucun aperçu n'est créé. Un compte sans portfolio, ou dont le portfolio est suspendu, reçoit 404. Rien n'est écrit en base. Au-delà de la limite d'aperçus du compte (voir [Sécurité](#sécurité)), la route répond 429.
 
-L'aperçu a les mêmes pages que le portfolio public, sous `/_preview/<jeton>` au lieu de `/<pseudo>`, dans les deux langues. `?template=` y est toujours ignoré. Il suit le contenu enregistré au moment de chaque visite ; seuls le modèle et les réglages envoyés sont figés. Les projets masqués restent masqués. Les adresses canoniques, `hreflang`, `og:url` et `og:image` restent les adresses publiques.
+L'aperçu a les mêmes pages que le portfolio public, sous `/_preview/<jeton>` au lieu de `/<pseudo>`, dans les deux langues. `?template=` y est toujours ignoré. Il a aussi la pleine page de chaque projet jouable, pour essayer celle d'un brouillon, sans « Copier le lien », « Signaler » ni vue comptée. Il suit le contenu enregistré au moment de chaque visite ; seuls le modèle et les réglages envoyés sont figés. Les projets masqués restent masqués. Les adresses canoniques, `hreflang`, `og:url` et `og:image` restent les adresses publiques.
 
 Images du brouillon : `/_preview/<jeton>/assets/avatar` et `/_preview/<jeton>/assets/projects/<publicId>/image`. Chaque projet jouable est servi sous un identifiant temporaire, au format d'un `public_id`, propre à l'aperçu. Sa sauvegarde reste en mémoire et celle de la version publique n'est ni lue ni modifiée. Les adresses publiques d'un brouillon répondent toujours 404.
 
@@ -551,12 +556,12 @@ Tout modèle reçoit exactement ces données, déjà traduites dans la langue af
 | `path_steps` | `kind`, `kind_label`, `title`, `place`, `started_on`, `ended_on`, `period`, `description`, `stack` |
 | `skills` | groupes : `category`, `items` |
 | `projects` | `slug`, `url`, `name`, `description`, `type`, `type_label`, `stack`, `image_url`, `featured`, `source`, `playable`, `created_on`, `date_label`, `short_date_label`, `image_alt` (texte alternatif de la vignette, toujours renseigné, dans la langue de la page) ; liste vide si la page `projects` est masquée |
-| `project` | page projet : les champs ci-dessus, plus `player_url`, `player_title`, `repo_url`, `demo_url`, `contributors` (`name`, `url` ou `null`) |
+| `project` | page projet : les champs ci-dessus, plus `player_url`, `play_url` (l'adresse de la pleine page, `null` sans fichiers), `player_title`, `repo_url`, `demo_url`, `contributors` (`name`, `url` ou `null`) |
 | `achievements` | `null`, sauf sur la page des achievements : `total` et `items` (`key`, `emoji`, `name`, `hint`), sans Cheater |
 | `report` | `null` dans un aperçu privé, sinon `url` (la page de [signalement](#signaler), avec le pseudo, le projet sur une page projet et la langue affichée) et `label` |
 | `product` | jamais `null` : `name` (le nom du produit, de la configuration), `url` (l'accueil du produit sur `SITE_ORIGIN`, avec `?lang=` pour la langue affichée) et `label` (« Portfolio créé avec… », traduit) ; aussi dans un aperçu |
 
-`player_url` ne sert qu'au lecteur : un modèle n'en fait pas un lien, car cette adresse ouverte directement renvoie vers la page du projet.
+`player_url` ne sert qu'au lecteur : un modèle n'en fait pas un lien, car cette adresse ouverte directement renvoie vers la pleine page du projet. Le lien vers la pleine page est `play_url`, que `platform/project-player` affiche déjà.
 
 Un texte facultatif absent vaut `null`, jamais une chaîne vide. Les adresses de `nav`, `locales` et `projects` gardent déjà la langue : un modèle les reprend telles quelles, sans les reconstruire à partir de `base_url`.
 
@@ -589,7 +594,7 @@ Tout modèle respecte ces règles, sur toutes ses pages :
 
 Réglage `achievements` de `portfolios.config` : booléen facultatif, `false` s'il est absent. Les achievements, leurs déclencheurs et les cas impossibles sont décrits dans [achievements.md](achievements.md).
 
-Quand il est activé, la page publique reçoit une balise `<meta name="pl-achievements">` et le script `platform/achievements.js` (jamais dans un [aperçu](#aperçu-privé)). La balise contient `platform.achievements` en JSON, échappé comme tout attribut ; la variable vaut `null` quand le réglage est désactivé, et la page ne charge alors rien.
+Quand il est activé, la page publique reçoit une balise `<meta name="pl-achievements">` et le script `platform/achievements.js` (jamais dans un [aperçu](#aperçu-privé)). La balise contient `platform.achievements` en JSON, échappé comme tout attribut ; la variable vaut `null` quand le réglage est désactivé, et la page ne charge alors rien. La pleine page d'un projet ne les a jamais : aucun achievement ne s'y déclenche et aucune notification ne couvre le projet.
 
 | Champ | Contenu |
 |---|---|
@@ -711,7 +716,7 @@ Au-delà d'une limite, la réponse est 429 avec `Retry-After`, le nombre de seco
 
 Un projet est le code d'un inconnu. Il est isolé par le bac à sable du navigateur et par les en-têtes de ses fichiers, pas par son nom de domaine : il peut partager celui des portfolios.
 
-- **Origine opaque** : le lecteur charge le projet dans une iframe `sandbox="allow-scripts allow-forms allow-modals allow-pointer-lock"`, avec `allow="fullscreen; gamepad; autoplay"` et `referrerpolicy="no-referrer"`. La CSP des fichiers répète la directive `sandbox`, qui vaut donc aussi quand le fichier est ouvert hors du lecteur. Sans `allow-same-origin`, le projet n'a ni cookie, ni IndexedDB, ni service worker, ni accès au stockage du domaine. Jamais `allow-same-origin`, `allow-popups`, `allow-downloads` ni `allow-top-navigation`.
+- **Origine opaque** : le lecteur charge le projet dans une iframe `sandbox="allow-scripts allow-forms allow-modals allow-pointer-lock"`, avec `referrerpolicy="no-referrer"` et, sur la page du projet, `allow="fullscreen; gamepad; autoplay"`. En pleine page, `allow="gamepad; autoplay"` : le projet ne peut pas passer lui-même en plein écran, où il cacherait le bandeau et montrerait une fausse page. Le bouton « Plein écran » du bandeau y met le bandeau et le projet ensemble. Les deux lecteurs sont écrits par un seul code (`platform/project-frame`). Le bandeau appartient à la page de la plateforme : le projet ne peut ni le cacher, ni le modifier, ni couvrir son contenu. La CSP des fichiers répète la directive `sandbox`, qui vaut donc aussi quand le fichier est ouvert hors du lecteur. Sans `allow-same-origin`, le projet n'a ni cookie, ni IndexedDB, ni service worker, ni accès au stockage du domaine. Jamais `allow-same-origin`, `allow-popups`, `allow-downloads` ni `allow-top-navigation`.
 - **Internet bloqué** : chaque fichier d'un projet, quel que soit son type, porte cette CSP, où `<projet>` est l'origine exacte du projet :
   ```
   default-src <projet> data: blob: 'unsafe-inline' 'unsafe-eval'; object-src 'none';
@@ -720,15 +725,15 @@ Un projet est le code d'un inconnu. Il est isolé par le bac à sable du navigat
   ```
   La page du portfolio n'autorise dans ses iframes que cette origine (`frame-src`) : le projet ne peut pas envoyer son cadre vers un autre site.
 - **Appareil** : `Permissions-Policy` refuse `camera`, `microphone`, `geolocation`, `clipboard-read`, `clipboard-write`, `display-capture`, `usb`, `serial`, `hid`, `bluetooth`, `midi` et `payment`.
-- **Connexions** : `Connection-Allowlist: (response-origin)` limite les connexions du projet à sa propre origine, `preconnect` et WebRTC compris, dans les navigateurs qui appliquent cet en-tête. Il accompagne la CSP seulement quand la requête porte `Sec-Fetch-Dest` : sans cet en-tête de requête, c'est le script de la page qui renvoie vers la page du projet (voir « Ouverture directe »), un changement d'origine que la liste bloquerait. Les navigateurs n'envoient les en-têtes `Sec-Fetch-*` qu'aux adresses `https` et à `localhost` : une instance servie en `http` sur un autre nom n'a pas cette protection.
+- **Connexions** : `Connection-Allowlist: (response-origin)` limite les connexions du projet à sa propre origine, `preconnect` et WebRTC compris, dans les navigateurs qui appliquent cet en-tête. Il accompagne la CSP seulement quand la requête porte `Sec-Fetch-Dest` : sans cet en-tête de requête, c'est le script de la page qui renvoie vers la pleine page du projet (voir « Ouverture directe »), un changement d'origine que la liste bloquerait. Les navigateurs n'envoient les en-têtes `Sec-Fetch-*` qu'aux adresses `https` et à `localhost` : une instance servie en `http` sur un autre nom n'a pas cette protection.
 - **Autres en-têtes** : `Access-Control-Allow-Origin: *` sans identifiants (une origine opaque en a besoin pour ses modules, ses `fetch`, ses polices et son WebAssembly), `X-DNS-Prefetch-Control: off`, `Origin-Agent-Cluster: ?1`, `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`. Une requête `OPTIONS` reçoit 204 sans rien lire en base. Aucune autre réponse du serveur ne porte d'en-tête CORS.
 - **Cache** : fichiers servis en flux depuis le S3 par le backend, avec `Cache-Control: no-cache` (revalidation à chaque requête), `no-store` pour un aperçu. Un projet masqué, suspendu ou supprimé répond 404 dès la requête suivante. Les fichiers et les redirections portent `Vary: Sec-Fetch-Dest`.
-- **Ouverture directe** : une requête `Sec-Fetch-Dest: document` sur un fichier publié reçoit 302 (`no-store`) vers `<SITE_ORIGIN>/<pseudo>/projects/<slug>`, où se trouve le signalement ; sur un identifiant temporaire d'aperçu, 404. L'adresse de la redirection vient de la base, jamais de la requête. Un navigateur sans en-têtes `Sec-Fetch-*` reçoit le fichier, et c'est le script de sauvegarde qui renvoie vers la page du projet.
+- **Ouverture directe** : une requête `Sec-Fetch-Dest: document` sur un fichier publié reçoit 302 (`no-store`) vers `<SITE_ORIGIN>/<pseudo>/projects/<slug>/play`, où se trouve le signalement ; sur un identifiant temporaire d'aperçu, 404. L'adresse de la redirection vient de la base, jamais de la requête. Un navigateur sans en-têtes `Sec-Fetch-*` reçoit le fichier, et c'est le script de sauvegarde qui renvoie vers cette pleine page.
 
 **Sauvegarde locale des projets.** Une origine opaque n'a pas de `localStorage` : la plateforme le remplace.
 
 - Le serveur insère son script (`platform/project/project-storage.js`) avant tout code, dans chaque page HTML servie à une iframe (`Sec-Fetch-Dest` égal à `iframe` ou `frame`, ou absent). Un `fetch` du projet sur ses propres pages reçoit le fichier tel quel. `localStorage` et `sessionStorage` sont des objets en mémoire avec le comportement de `Storage`.
-- Le lecteur garde la sauvegarde `localStorage` dans le `localStorage` du site, sous `pl-save:<public_id>`, et celle de `sessionStorage` en mémoire, le temps de la page. Un projet ne reçoit que la sienne.
+- Le lecteur garde la sauvegarde `localStorage` dans le `localStorage` du site, sous `pl-save:<public_id>`, et celle de `sessionStorage` en mémoire, le temps de la page. Un projet ne reçoit que la sienne. La page du projet et la pleine page partagent la même sauvegarde `localStorage`. Au retour sur l'une d'elles par le bouton « Précédent » du navigateur, le projet repart avec la sauvegarde la plus récente.
 - 256 000 caractères au plus par zone, comptés sur la sauvegarde sérialisée : au-delà, `setItem` lève `QuotaExceededError` et garde l'ancienne valeur. Le lecteur applique la même limite.
 - À l'ouverture, la sauvegarde arrive dans le fragment de l'adresse (`#pl-save=<base64url>`), retiré avant les scripts du projet. Ensuite, trois messages `postMessage` : `pl-storage-request` (le projet demande sa sauvegarde après une navigation interne), `pl-storage-restore` (`local`, `session`) et `pl-storage-save` (`area`, `text`). Le lecteur n'accepte que les messages de sa propre iframe, d'origine `"null"`, et ne stocke que du texte, sans jamais l'interpréter.
 - Dans un aperçu privé, la sauvegarde reste en mémoire et ne touche pas à celle de la version publique.

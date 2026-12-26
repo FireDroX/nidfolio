@@ -17,6 +17,7 @@ const PAGES = [
   '/about',
   '/projects',
   '/projects/game',
+  '/projects/game/play',
   '/contact',
   '/achievements',
 ];

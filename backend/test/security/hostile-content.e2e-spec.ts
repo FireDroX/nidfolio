@@ -495,6 +495,7 @@ describe('hostile content', () => {
         '/about',
         '/projects',
         '/projects/game',
+        '/projects/game/play',
         '/projects/linked',
         `/projects/${imported}`,
         '/contact',
@@ -503,6 +504,7 @@ describe('hostile content', () => {
       { path: `${published}/nothing`, status: 404 },
       { path: preview, status: 200 },
       { path: `${preview}/projects/game`, status: 200 },
+      { path: `${preview}/projects/game/play`, status: 200 },
       { path: '/', status: 200 },
     ];
     return LOCALES.flatMap((locale) =>

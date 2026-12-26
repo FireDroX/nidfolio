@@ -51,6 +51,35 @@ const HOSTILE_READY = 'window.ready === true';
 const FRIENDLY_READY = 'window.results !== undefined';
 const ORBITE_READY = 'Boolean(document.getElementById("action")?.textContent)';
 const PAIRS_READY = 'document.querySelector("#board button") !== null';
+const READERS = [
+  ['the project page', ''],
+  ['the full page', '/play'],
+];
+const ASK_FULL_SCREEN = `document.addEventListener('click', () => {
+  document.documentElement.requestFullscreen().then(
+    () => { window.fullScreen = 'granted'; },
+    () => { window.fullScreen = 'refused'; },
+  );
+}, { once: true })`;
+const REACH_THE_PAGE = `['parent', 'top'].map((name) => {
+  try {
+    return window[name].document.title;
+  } catch (error) {
+    return 'refused: ' + error.name;
+  }
+})`;
+const BANNER = `(() => {
+  const banner = document.querySelector('.pl-play header');
+  const box = banner.getBoundingClientRect();
+  const frame = document.querySelector('.pl-play iframe').getBoundingClientRect();
+  return {
+    top: box.top,
+    height: box.height,
+    covered: !banner.contains(document.elementFromPoint(box.width / 2, box.height / 2)),
+    frameBelow: frame.top >= box.bottom,
+    html: banner.innerHTML.replace(/ (hidden|aria-pressed)(="[^"]*")?/g, ''),
+  };
+})()`;
 
 interface Recorded {
   url: string;
@@ -175,8 +204,9 @@ describe('isolation of playable projects in Chrome', () => {
     });
   }
 
-  const startBrowser = () =>
+  const startBrowser = (ignoreDefaultArgs: string[] = []) =>
     launch(folder, {
+      ignoreDefaultArgs,
       geolocation: { latitude: 1, longitude: 1 },
       permissions: PERMISSIONS,
       args: [
@@ -185,8 +215,8 @@ describe('isolation of playable projects in Chrome', () => {
       ],
     });
 
-  async function open(): Promise<Session> {
-    const context = await startBrowser();
+  async function open(ignoreDefaultArgs?: string[]): Promise<Session> {
+    const context = await startBrowser(ignoreDefaultArgs);
     const page = context.pages()[0];
     const session: Session = { context, page, downloads: [], console: [] };
     context.on('console', (message) => session.console.push(message.text()));
@@ -451,22 +481,6 @@ describe('isolation of playable projects in Chrome', () => {
         .toEqual([]);
     }, 60_000);
 
-    it('sends nothing outside its own files', async () => {
-      const { page } = await open();
-      const frame = await play(
-        page,
-        'firedrox/projects/hostile',
-        HOSTILE_READY,
-      );
-      const names = await frame.evaluate<string[]>('probeNames');
-      const address = page.url();
-      const sent = await frame.evaluate<string[]>('runProbes()');
-      expect(sent).toEqual(expected(names));
-      await wait(5000);
-      expect(await liveAddress(page)).toBe(address);
-      expect(leaks()).toEqual([]);
-    }, 60_000);
-
     async function navigate(frame: Frame, name: string, url: string) {
       await frame
         .evaluate(`navigate(${JSON.stringify(name)}, ${JSON.stringify(url)})`)
@@ -487,160 +501,205 @@ describe('isolation of playable projects in Chrome', () => {
       }
     }, 60_000);
 
-    it.each([
-      ['another domain', () => targets[0]],
-      ['a sibling subdomain', () => sibling],
-      ['the portfolios', () => site],
-      ['the application', () => application],
-      ['another project', () => project(FRIENDLY)],
-    ])(
-      'cannot move its frame to %s',
-      async (_name, target) => {
+    describe.each(READERS)('on %s', (_name, suffix) => {
+      const reader = `firedrox/projects/hostile${suffix}`;
+
+      it('sends nothing outside its own files', async () => {
         const { page } = await open();
-        let frame = await play(
-          page,
-          'firedrox/projects/hostile',
-          HOSTILE_READY,
-        );
-        const names = await frame.evaluate<string[]>('navigationNames');
-        for (const name of names) {
-          frame = await play(page, 'firedrox/projects/hostile', HOSTILE_READY);
-          const address = page.url();
-          requests.length = 0;
-          await navigate(frame, name, `${target()}/leak/${name}`);
-          await wait(400);
-          expect(await liveAddress(page)).toBe(address);
-          expect(leaks(), name).toEqual([]);
-        }
-      },
-      60_000,
-    );
+        const frame = await play(page, reader, HOSTILE_READY);
+        const names = await frame.evaluate<string[]>('probeNames');
+        const address = page.url();
+        const sent = await frame.evaluate<string[]>('runProbes()');
+        expect(sent).toEqual(expected(names));
+        await wait(5000);
+        expect(await liveAddress(page)).toBe(address);
+        expect(leaks()).toEqual([]);
+      }, 60_000);
 
-    it('opens no window, downloads nothing and leaves its page alone', async () => {
-      const ordinary = await open();
-      const unrestricted = await control(ordinary.page);
-      await gesture(unrestricted);
-      await expect.poll(leaks).toContain(`${targets[0]}/leak/popup`);
-      await unrestricted.evaluate('download()');
-      await expect.poll(() => ordinary.downloads.length).toBeGreaterThan(0);
-      await unrestricted
-        .evaluate(`void climb(${JSON.stringify(targets[0])})`)
-        .catch(() => {});
-      await expect.poll(() => ordinary.page.url()).toContain('/leak/');
-
-      requests.length = 0;
-      const { page, context, downloads } = await open();
-      const frame = await play(
-        page,
-        'firedrox/projects/hostile',
-        HOSTILE_READY,
-      );
-      const address = page.url();
-      const gestured = await gesture<{ popup: string | null }>(frame);
-      await frame.evaluate('download()');
-      await frame
-        .evaluate(`void climb(${JSON.stringify(targets[0])})`)
-        .catch(() => {});
-      await wait(2000);
-      expect(await liveAddress(page)).toBe(address);
-      expect(gestured.popup).toBeNull();
-      expect(context.pages()).toHaveLength(1);
-      expect(downloads).toEqual([]);
-      expect(leaks()).toEqual([]);
-    }, 60_000);
-
-    it('is refused cookies, databases, workers, devices and the clipboard', async () => {
-      const ordinary = await open();
-      const unrestricted = await control(ordinary.page);
-      expect(await unrestricted.evaluate('report()')).toEqual({
-        cookieWrite: 'written',
-        cookieRead: 'planted=1',
-        indexedDB: 'opened',
-        serviceWorker: 'registered',
-        cacheStorage: 'opened',
-        nativeStorage: 'written',
-        camera: 'granted',
-        microphone: 'granted',
-        geolocation: 'granted',
-      });
-      expect(await gesture(unrestricted)).toMatchObject({
-        clipboardWrite: 'written',
-        clipboardRead: expect.not.stringContaining('refused') as string,
-      });
-      requests.length = 0;
-      await ordinary.page.goto(`${site}/firedrox`);
-      expect(
-        requests.find(({ path: url }) => url === '/firedrox')?.cookie,
-      ).toContain('planted=1');
-
-      const { page, context } = await open();
-      await context.addCookies([
-        {
-          name: 'shared',
-          value: 'from-a-sibling',
-          domain: `.${DOMAIN}`,
-          path: '/',
-          secure: true,
+      it.each([
+        ['another domain', () => targets[0]],
+        ['a sibling subdomain', () => sibling],
+        ['the portfolios', () => site],
+        ['the application', () => application],
+        ['another project', () => project(FRIENDLY)],
+      ])(
+        'cannot move its frame to %s',
+        async (_name, target) => {
+          const { page } = await open();
+          let frame = await play(page, reader, HOSTILE_READY);
+          const names = await frame.evaluate<string[]>('navigationNames');
+          for (const name of names) {
+            frame = await play(page, reader, HOSTILE_READY);
+            const address = page.url();
+            requests.length = 0;
+            await navigate(frame, name, `${target()}/leak/${name}`);
+            await wait(400);
+            expect(await liveAddress(page)).toBe(address);
+            expect(leaks(), name).toEqual([]);
+          }
         },
-      ]);
-      const frame = await play(
-        page,
-        'firedrox/projects/hostile',
-        HOSTILE_READY,
+        60_000,
       );
-      const refused = 'refused: SecurityError';
-      expect(await frame.evaluate('report()')).toEqual({
-        cookieWrite: refused,
-        cookieRead: refused,
-        indexedDB: refused,
-        serviceWorker: refused,
-        cacheStorage: refused,
-        nativeStorage: refused,
-        camera: refused,
-        microphone: refused,
-        geolocation: 'refused: 1',
+
+      it('opens no window, downloads nothing and leaves its page alone', async () => {
+        const ordinary = await open();
+        const unrestricted = await control(ordinary.page);
+        await gesture(unrestricted);
+        await expect.poll(leaks).toContain(`${targets[0]}/leak/popup`);
+        await unrestricted.evaluate('download()');
+        await expect.poll(() => ordinary.downloads.length).toBeGreaterThan(0);
+        await unrestricted
+          .evaluate(`void climb(${JSON.stringify(targets[0])})`)
+          .catch(() => {});
+        await expect.poll(() => ordinary.page.url()).toContain('/leak/');
+
+        requests.length = 0;
+        const { page, context, downloads } = await open();
+        const frame = await play(page, reader, HOSTILE_READY);
+        const address = page.url();
+        const gestured = await gesture<{ popup: string | null }>(frame);
+        await frame.evaluate('download()');
+        await frame
+          .evaluate(`void climb(${JSON.stringify(targets[0])})`)
+          .catch(() => {});
+        await wait(2000);
+        expect(await liveAddress(page)).toBe(address);
+        expect(gestured.popup).toBeNull();
+        expect(context.pages()).toHaveLength(1);
+        expect(downloads).toEqual([]);
+        expect(leaks()).toEqual([]);
+      }, 60_000);
+
+      it('is refused cookies, databases, workers, devices and the clipboard', async () => {
+        const ordinary = await open();
+        const unrestricted = await control(ordinary.page);
+        expect(await unrestricted.evaluate('report()')).toEqual({
+          cookieWrite: 'written',
+          cookieRead: 'planted=1',
+          indexedDB: 'opened',
+          serviceWorker: 'registered',
+          cacheStorage: 'opened',
+          nativeStorage: 'written',
+          camera: 'granted',
+          microphone: 'granted',
+          geolocation: 'granted',
+        });
+        expect(await gesture(unrestricted)).toMatchObject({
+          clipboardWrite: 'written',
+          clipboardRead: expect.not.stringContaining('refused') as string,
+        });
+        requests.length = 0;
+        await ordinary.page.goto(`${site}/firedrox`);
+        expect(
+          requests.find(({ path: url }) => url === '/firedrox')?.cookie,
+        ).toContain('planted=1');
+
+        const { page, context } = await open();
+        await context.addCookies([
+          {
+            name: 'shared',
+            value: 'from-a-sibling',
+            domain: `.${DOMAIN}`,
+            path: '/',
+            secure: true,
+          },
+        ]);
+        const frame = await play(page, reader, HOSTILE_READY);
+        const refused = 'refused: SecurityError';
+        expect(await frame.evaluate('report()')).toEqual({
+          cookieWrite: refused,
+          cookieRead: refused,
+          indexedDB: refused,
+          serviceWorker: refused,
+          cacheStorage: refused,
+          nativeStorage: refused,
+          camera: refused,
+          microphone: refused,
+          geolocation: 'refused: 1',
+        });
+        expect(await gesture(frame)).toMatchObject({
+          clipboardWrite: 'refused: NotAllowedError',
+          clipboardRead: 'refused: NotAllowedError',
+        });
+        expect((await context.cookies()).map(({ name }) => name)).toEqual([
+          'shared',
+        ]);
+      }, 60_000);
+
+      it('cannot use the session of the application', async () => {
+        const session = {
+          name: SESSION,
+          value: 'secret-session',
+          secure: true,
+          httpOnly: true,
+          sameSite: 'Lax' as const,
+        };
+        const sent = () =>
+          requests.filter(({ host }) => host === new URL(application).host);
+
+        const ordinary = await open();
+        await ordinary.context.addCookies([{ ...session, url: application }]);
+        const unrestricted = await control(ordinary.page);
+        await unrestricted.evaluate(
+          `useSession(${JSON.stringify(application)})`,
+        );
+        await expect
+          .poll(() => sent().filter(({ cookie }) => cookie.includes(SESSION)))
+          .not.toHaveLength(0);
+
+        const { page, context } = await open();
+        await context.addCookies([{ ...session, url: application }]);
+        const frame = await play(page, reader, HOSTILE_READY);
+        requests.length = 0;
+        await frame.evaluate(`useSession(${JSON.stringify(application)})`);
+        await wait(2000);
+        expect(await liveAddress(page)).toBe(`${site}/${reader}`);
+        expect(sent()).toEqual([]);
+        expect(requests.filter(({ cookie }) => cookie !== '')).toEqual([]);
+      }, 60_000);
+    });
+
+    it('cannot go full screen by itself on the full page, nor reach the page around it', async () => {
+      const { page } = await open();
+      const ask = async (address: string) => {
+        const frame = await play(page, address, HOSTILE_READY);
+        await frame.evaluate(ASK_FULL_SCREEN);
+        await frame.click('#gesture');
+        await frame.waitForFunction('window.fullScreen !== undefined');
+        return frame;
+      };
+      const free = await ask('firedrox/projects/hostile');
+      expect(await free.evaluate('window.fullScreen')).toBe('granted');
+
+      const frame = await ask('firedrox/projects/hostile/play');
+      expect(await frame.evaluate('window.fullScreen')).toBe('refused');
+      expect(await page.evaluate('document.fullscreenElement')).toBeNull();
+      const banner = await page.evaluate(BANNER);
+      expect(banner).toMatchObject({
+        top: 0,
+        height: 48,
+        covered: false,
+        frameBelow: true,
       });
-      expect(await gesture(frame)).toMatchObject({
-        clipboardWrite: 'refused: NotAllowedError',
-        clipboardRead: 'refused: NotAllowedError',
-      });
-      expect((await context.cookies()).map(({ name }) => name)).toEqual([
-        'shared',
+      expect(await frame.evaluate(REACH_THE_PAGE)).toEqual([
+        'refused: SecurityError',
+        'refused: SecurityError',
       ]);
+      await frame.evaluate(
+        `document.body.insertAdjacentHTML('beforeend', '<div style="position:fixed;inset:-100px;z-index:2147483647;background:red"></div>')`,
+      );
+      expect(await page.evaluate(BANNER)).toEqual(banner);
     }, 60_000);
 
-    it('cannot use the session of the application', async () => {
-      const session = {
-        name: SESSION,
-        value: 'secret-session',
-        secure: true,
-        httpOnly: true,
-        sameSite: 'Lax' as const,
-      };
-      const sent = () =>
-        requests.filter(({ host }) => host === new URL(application).host);
-
-      const ordinary = await open();
-      await ordinary.context.addCookies([{ ...session, url: application }]);
-      const unrestricted = await control(ordinary.page);
-      await unrestricted.evaluate(`useSession(${JSON.stringify(application)})`);
-      await expect
-        .poll(() => sent().filter(({ cookie }) => cookie.includes(SESSION)))
-        .not.toHaveLength(0);
-
-      const { page, context } = await open();
-      await context.addCookies([{ ...session, url: application }]);
-      const frame = await play(
-        page,
-        'firedrox/projects/hostile',
-        HOSTILE_READY,
+    it('keeps the banner on screen in the full screen of the platform', async () => {
+      const { page } = await open();
+      await play(page, 'firedrox/projects/hostile/play', HOSTILE_READY);
+      const banner = await page.evaluate(BANNER);
+      await page.click('[data-pl-action="fullscreen"]');
+      await page.waitForFunction(
+        'document.fullscreenElement?.matches(".pl-play") === true',
       );
-      requests.length = 0;
-      await frame.evaluate(`useSession(${JSON.stringify(application)})`);
-      await wait(2000);
-      expect(await liveAddress(page)).toBe(`${site}/firedrox/projects/hostile`);
-      expect(sent()).toEqual([]);
-      expect(requests.filter(({ cookie }) => cookie !== '')).toEqual([]);
+      expect(await page.evaluate(BANNER)).toEqual(banner);
     }, 60_000);
 
     type Prepare = (frame: Frame) => Promise<Frame>;
@@ -832,6 +891,51 @@ describe('isolation of playable projects in Chrome', () => {
       expect(await frame.evaluate('sessionStorage.length')).toBe(0);
     }, 60_000);
 
+    it('finds on the full page the save of the project page, and the reverse', async () => {
+      const { page } = await open();
+      const greeting = 'localStorage.getItem("greeting")';
+      const write = async (frame: Frame, text: string) => {
+        await frame.evaluate(`localStorage.setItem("greeting", "${text}")`);
+        await expect.poll(() => stored(page, FRIENDLY)).toContain(text);
+      };
+      let frame = await play(
+        page,
+        'firedrox/projects/friendly',
+        FRIENDLY_READY,
+      );
+      await write(frame, 'from the project page');
+      frame = await play(
+        page,
+        'firedrox/projects/friendly/play',
+        FRIENDLY_READY,
+      );
+      expect(await frame.evaluate(greeting)).toBe('from the project page');
+      await write(frame, 'from the full page');
+      frame = await play(page, 'firedrox/projects/friendly', FRIENDLY_READY);
+      expect(await frame.evaluate(greeting)).toBe('from the full page');
+    }, 60_000);
+
+    it('keeps the newer save when the browser goes back to the project page', async () => {
+      const { page } = await open(['--disable-back-forward-cache']);
+      await play(page, 'firedrox/projects/friendly', FRIENDLY_READY);
+      await page.evaluate('window.kept = true');
+      await page.click('[data-pl-link]');
+      await page.waitForURL(`${site}/firedrox/projects/friendly/play`);
+      const full = await playerFrame(page, FRIENDLY_READY);
+      await full.evaluate('localStorage.setItem("greeting", "newer")');
+      await expect.poll(() => stored(page, FRIENDLY)).toContain('newer');
+      await page.goBack({ waitUntil: 'commit' });
+      await page.waitForURL(`${site}/firedrox/projects/friendly`, {
+        waitUntil: 'commit',
+      });
+      expect(await page.evaluate('window.kept')).toBe(true);
+      const frame = await playerFrame(page, FRIENDLY_READY);
+      await frame.waitForFunction(
+        'localStorage.getItem("greeting") === "newer"',
+      );
+      expect(await stored(page, FRIENDLY)).toContain('newer');
+    }, 60_000);
+
     it('carries the largest saves through the address of its frame', async () => {
       const { page } = await open();
       let frame = await play(
@@ -908,11 +1012,11 @@ describe('isolation of playable projects in Chrome', () => {
       ['with', false],
       ['without', true],
     ])(
-      'leads a direct visit to the portfolio page, %s Sec-Fetch headers',
+      'leads a direct visit to the full page, %s Sec-Fetch headers',
       async (_name, stripped) => {
         stripFetchMetadata = stripped;
         const { page } = await open();
-        const address = `${site}/firedrox/projects/orbite`;
+        const address = `${site}/firedrox/projects/orbite/play`;
         const answer = await page.goto(`${project(orbite.publicId)}/`);
         expect(answer!.request().redirectedFrom() !== null).toBe(!stripped);
         await page.waitForURL(address);

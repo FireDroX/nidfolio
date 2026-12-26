@@ -64,6 +64,16 @@ export class SiteController {
     return this.send(response, query, username, 'project', slug);
   }
 
+  @Get(':username/projects/:slug/play')
+  play(
+    @Param('username') username: string,
+    @Param('slug') slug: string,
+    @Query() query: SiteQuery,
+    @Res() response: Response,
+  ): Promise<void> {
+    return this.send(response, query, username, 'project', slug, true);
+  }
+
   @Get(':username/contact')
   contact(
     @Param('username') username: string,
@@ -93,6 +103,7 @@ export class SiteController {
     username: string,
     pageKey: SitePageKey,
     projectSlug: string | null = null,
+    fullPage = false,
   ): Promise<void> {
     const readText = (value: unknown) =>
       typeof value === 'string' ? value : null;
@@ -100,6 +111,7 @@ export class SiteController {
       username,
       pageKey,
       projectSlug,
+      fullPage,
       locale: readText(query.lang),
       template: readText(query.template),
     });

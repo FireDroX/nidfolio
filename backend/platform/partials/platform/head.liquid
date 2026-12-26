@@ -7,20 +7,7 @@
 <link rel="canonical" href="{{ page.canonical_url }}">
 {% for option in locales %}{% if locales.size > 1 %}<link rel="alternate" hreflang="{{ option.code }}" href="{{ option.canonical_url }}">
 {% endif %}{% endfor -%}
-<meta property="og:type" content="website">
-<meta property="og:title" content="{{ page.title }}">
-<meta property="og:description" content="{{ page.description }}">
-<meta property="og:url" content="{{ page.canonical_url }}">
-<meta property="og:image" content="{{ page.image_url }}">
-<meta property="og:image:type" content="image/jpeg">
-<meta property="og:image:width" content="{{ page.image_width }}">
-<meta property="og:image:height" content="{{ page.image_height }}">
-<meta property="og:image:alt" content="{{ page.image_alt }}">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="{{ page.title }}">
-<meta name="twitter:description" content="{{ page.description }}">
-<meta name="twitter:image" content="{{ page.image_url }}">
-<meta name="twitter:image:alt" content="{{ page.image_alt }}">
+{% render 'platform/share-tags', page: page, url: page.canonical_url -%}
 {% for color in platform.theme_colors %}<meta name="theme-color" content="{{ color.value }}"{% if color.media %} media="{{ color.media }}"{% endif %}>
 {% endfor -%}
 <link rel="icon" type="image/svg+xml" href="{{ 'favicon.svg' | platform_url }}">

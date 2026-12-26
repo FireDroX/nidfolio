@@ -7,6 +7,7 @@ import { LIQUID_LIMITS } from '../rendering.constants.js';
 import type { AchievementsContext } from '../achievements/achievements-context.js';
 import type { LandingContext } from '../interfaces/landing-context.interface.js';
 import type { LegalContext } from '../interfaces/legal.interface.js';
+import type { PlayPageContext } from '../interfaces/play-page.interface.js';
 import type { SiteContext } from '../interfaces/site-context.interface.js';
 import type { ThemeColor } from '../theme/theme.interface.js';
 import { SiteAssetsService } from './site-assets.service.js';
@@ -65,6 +66,19 @@ export class LiquidRendererService {
         },
       },
     )) as string;
+  }
+
+  async renderPlay(
+    context: PlayPageContext,
+    { preview }: Pick<PlatformContext, 'preview'>,
+  ): Promise<string> {
+    return (await this.platformEngine.renderFile('play', context, {
+      globals: {
+        t: context.t,
+        locale: context.locale,
+        platform: { preview },
+      },
+    })) as string;
   }
 
   async renderError(

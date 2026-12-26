@@ -266,6 +266,11 @@ describe('security headers', () => {
           { ...portfolio({ nonce: true }), ...html },
           true,
         ),
+      'the full page of a project, framing exactly that project': () =>
+        page(`/${site.username}/projects/game/play`, {
+          ...portfolio({ frame: `http://${projectHost(site.game)}` }),
+          ...html,
+        }),
       'the landing page': () =>
         page('/', { ...portfolio(), ...html, vary: 'Accept-Language' }),
       'a legal page': () =>
@@ -374,13 +379,13 @@ describe('security headers', () => {
         status: 404,
         headers: REFUSED_FILE,
       }),
-      'a direct visit, redirected to the project page': () => ({
+      'a direct visit, redirected to the full page': () => ({
         send: get('/', 'document'),
         status: 302,
         headers: {
           ...NOINDEX,
           'cache-control': 'no-store',
-          location: `${SITE}/${site.username}/projects/game`,
+          location: `${SITE}/${site.username}/projects/game/play`,
           'content-type': 'text/plain; charset=utf-8',
           vary: 'Sec-Fetch-Dest, Accept',
         },
@@ -414,6 +419,16 @@ describe('security headers', () => {
         'content-language': 'fr',
       },
       nonce: true,
+    }),
+    'the full page of a project in a preview': () => ({
+      send: () => call('get', `${previewBase}/projects/game/play`, SITE_HOST),
+      status: 200,
+      headers: {
+        ...portfolio({ frame: `http://${projectHost(temporaryId)}` }),
+        ...PREVIEW_ONLY,
+        'content-type': HTML_TYPE,
+        'content-language': 'fr',
+      },
     }),
     'a preview image': () => ({
       send: () => call('get', `${previewBase}/assets/avatar`, SITE_HOST),

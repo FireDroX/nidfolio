@@ -1,0 +1,5 @@
+<span class="pl-player__actions" data-pl-actions hidden>
+  <button type="button" data-pl-action="reload" aria-label="{{ t.player_reload }}" title="{{ t.player_reload }}">{% render 'platform/icon', name: 'reload' %}</button>
+  <button type="button" data-pl-action="fullscreen" aria-label="{{ t.player_fullscreen }}" title="{{ t.player_fullscreen }}">{% render 'platform/icon', name: 'expand' %}</button>
+  {% if phone %}<button type="button" data-pl-action="phone" aria-pressed="false" aria-label="{{ t.player_phone }}" title="{{ t.player_phone }}">{% render 'platform/icon', name: 'phone' %}</button>{% endif %}
+</span>

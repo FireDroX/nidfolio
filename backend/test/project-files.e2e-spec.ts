@@ -112,7 +112,7 @@ describe('playable projects', () => {
     const page = await open(game.publicId).set('Sec-Fetch-Dest', 'iframe');
     expect(page.status).toBe(200);
     expect(page.text).toMatch(
-      /^<!doctype html><script data-pl-page="http:\/\/localhost:3000\/firedrox\/projects\/orbite">/i,
+      /^<!doctype html><script data-pl-page="http:\/\/localhost:3000\/firedrox\/projects\/orbite\/play">/i,
     );
     expect(page.text).toContain('<title>Orbite</title>');
     expect(page.headers['content-length']).toBeUndefined();
@@ -148,7 +148,7 @@ describe('playable projects', () => {
   });
 
   it.each(['/', '/game.js', '/missing.js'])(
-    'sends a direct visit of %s to the portfolio page',
+    'sends a direct visit of %s to the full page',
     async (url) => {
       const response = await open(game.publicId, url).set(
         'Sec-Fetch-Dest',
@@ -156,7 +156,7 @@ describe('playable projects', () => {
       );
       expect(response.status).toBe(302);
       expect(response.headers.location).toBe(
-        'http://localhost:3000/firedrox/projects/orbite',
+        'http://localhost:3000/firedrox/projects/orbite/play',
       );
       expect(response.headers['cache-control']).toBe('no-store');
       expect(response.headers.vary).toContain('Sec-Fetch-Dest');
