@@ -1,0 +1,3 @@
+<div class="pl-player__viewport">
+  <iframe data-src="{{ project.player_url }}"{% unless platform.preview %} data-pl-save="{{ project.player_url | split: '//' | last | split: '.' | first }}"{% endunless %} title="{{ project.player_title }}" sandbox="allow-scripts allow-forms allow-modals allow-pointer-lock" allow="{% if fullscreen %}fullscreen; {% endif %}gamepad; autoplay" referrerpolicy="no-referrer"></iframe>
+</div>

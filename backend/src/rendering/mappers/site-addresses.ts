@@ -31,6 +31,10 @@ export function pagePath(
     : `${basePath}/${pageKey}`;
 }
 
+export function playPath(basePath: string, projectSlug: string): string {
+  return `${pagePath(basePath, 'project', projectSlug)}/play`;
+}
+
 export function publicPageUrl({
   site,
   username,

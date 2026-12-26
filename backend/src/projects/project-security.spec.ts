@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { Liquid } from 'liquidjs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { PLATFORM_ROOT } from '../common/paths.js';
 import { PROJECT_SANDBOX, writeProjectHeaders } from './project-security.js';
@@ -69,20 +70,53 @@ describe('writeProjectHeaders', () => {
     );
   });
 
-  function playerFrame(): string {
-    const partial = readFileSync(
-      path.join(PLATFORM_ROOT, 'partials/platform/project-player.liquid'),
-      'utf8',
-    );
-    return /<iframe [^>]*>/.exec(partial)![0];
-  }
-
-  it('is the sandbox of the player', () => {
-    expect(/sandbox="([^"]*)"/.exec(playerFrame())?.[1]).toBe(PROJECT_SANDBOX);
+  const engine = new Liquid({
+    partials: path.join(PLATFORM_ROOT, 'partials'),
+    extname: '.liquid',
+    outputEscape: 'escape',
   });
 
-  it('gives the player three permissions and no referrer', () => {
-    expect(playerFrame()).toContain(' allow="fullscreen; gamepad; autoplay" ');
-    expect(playerFrame()).toContain(' referrerpolicy="no-referrer"');
+  async function playerFrame(fullscreen: boolean): Promise<string> {
+    const html = (await engine.parseAndRender(
+      `{% render 'platform/project-frame', project: project${fullscreen ? ', fullscreen: true' : ''} %}`,
+      { project: { player_url: `${ORIGIN}/`, player_title: 'Game' } },
+      { globals: { platform: {} } },
+    )) as string;
+    return /<iframe [^>]*>/.exec(html)![0];
+  }
+
+  it.each([
+    ['the project page', true],
+    ['the full page', false],
+  ])('is the sandbox of the player on %s', async (_name, fullscreen) => {
+    const frame = await playerFrame(fullscreen);
+    expect(/sandbox="([^"]*)"/.exec(frame)?.[1]).toBe(PROJECT_SANDBOX);
+    expect(frame).toContain(' referrerpolicy="no-referrer"');
+  });
+
+  it('gives the player of the project page three permissions', async () => {
+    expect(await playerFrame(true)).toContain(
+      ' allow="fullscreen; gamepad; autoplay" ',
+    );
+  });
+
+  it('does not let a project go full screen by itself on the full page', async () => {
+    expect(await playerFrame(false)).toContain(' allow="gamepad; autoplay" ');
+  });
+
+  it('has a single frame for both players in the platform', () => {
+    const frames = readdirSync(PLATFORM_ROOT, {
+      recursive: true,
+      withFileTypes: true,
+    })
+      .filter((entry) => entry.isFile() && /\.(liquid|js)$/.test(entry.name))
+      .flatMap(({ parentPath, name }) =>
+        [
+          ...readFileSync(path.join(parentPath, name), 'utf8').matchAll(
+            /<iframe\b|createElement\(["']iframe/g,
+          ),
+        ].map(() => name),
+      );
+    expect(frames).toEqual(['project-frame.liquid']);
   });
 });

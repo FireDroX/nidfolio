@@ -1330,7 +1330,7 @@ export const RULES: Rule[] = [
     tests: [
       at(
         isolation,
-        'isolation of playable projects in Chrome > hostile project > cannot use the session of the application',
+        'isolation of playable projects in Chrome > hostile project > on %s > cannot use the session of the application',
       ),
       at(
         hostRouter,
@@ -1343,12 +1343,55 @@ export const RULES: Rule[] = [
     ],
   },
   {
-    rule: '**Origine opaque** : le lecteur charge le projet dans une iframe `sandbox="allow-scripts allow-forms allow-modals allow-pointer-lock"`, avec `allow="fullscreen; gamepad; autoplay"` et `referrerpolicy="no-referrer"`.',
+    rule: '**Origine opaque** : le lecteur charge le projet dans une iframe `sandbox="allow-scripts allow-forms allow-modals allow-pointer-lock"`, avec `referrerpolicy="no-referrer"` et, sur la page du projet, `allow="fullscreen; gamepad; autoplay"`.',
     tests: [
-      at(projectHeaders, 'writeProjectHeaders > is the sandbox of the player'),
       at(
         projectHeaders,
-        'writeProjectHeaders > gives the player three permissions and no referrer',
+        'writeProjectHeaders > is the sandbox of the player on %s',
+      ),
+      at(
+        projectHeaders,
+        'writeProjectHeaders > gives the player of the project page three permissions',
+      ),
+    ],
+  },
+  {
+    rule: 'En pleine page, `allow="gamepad; autoplay"` : le projet ne peut pas passer lui-même en plein écran, où il cacherait le bandeau et montrerait une fausse page.',
+    tests: [
+      at(
+        projectHeaders,
+        'writeProjectHeaders > does not let a project go full screen by itself on the full page',
+      ),
+      at(
+        isolation,
+        'isolation of playable projects in Chrome > hostile project > cannot go full screen by itself on the full page, nor reach the page around it',
+      ),
+    ],
+  },
+  {
+    rule: 'Le bouton « Plein écran » du bandeau y met le bandeau et le projet ensemble.',
+    tests: [
+      at(
+        isolation,
+        'isolation of playable projects in Chrome > hostile project > keeps the banner on screen in the full screen of the platform',
+      ),
+    ],
+  },
+  {
+    rule: 'Les deux lecteurs sont écrits par un seul code (`platform/project-frame`).',
+    tests: [
+      at(
+        projectHeaders,
+        'writeProjectHeaders > has a single frame for both players in the platform',
+      ),
+    ],
+  },
+  {
+    rule: 'Le bandeau appartient à la page de la plateforme : le projet ne peut ni le cacher, ni le modifier, ni couvrir son contenu.',
+    tests: [
+      at(
+        isolation,
+        'isolation of playable projects in Chrome > hostile project > cannot go full screen by itself on the full page, nor reach the page around it',
       ),
     ],
   },
@@ -1370,11 +1413,11 @@ export const RULES: Rule[] = [
     tests: [
       at(
         isolation,
-        'isolation of playable projects in Chrome > hostile project > is refused cookies, databases, workers, devices and the clipboard',
+        'isolation of playable projects in Chrome > hostile project > on %s > is refused cookies, databases, workers, devices and the clipboard',
       ),
       at(
         isolation,
-        'isolation of playable projects in Chrome > hostile project > cannot use the session of the application',
+        'isolation of playable projects in Chrome > hostile project > on %s > cannot use the session of the application',
       ),
     ],
   },
@@ -1385,14 +1428,17 @@ export const RULES: Rule[] = [
         projectHeaders,
         'writeProjectHeaders > never gives a project its own origin back',
       ),
-      at(projectHeaders, 'writeProjectHeaders > is the sandbox of the player'),
+      at(
+        projectHeaders,
+        'writeProjectHeaders > is the sandbox of the player on %s',
+      ),
       at(
         headers,
         'security headers > %s > answers %s with exactly its headers',
       ),
       at(
         isolation,
-        'isolation of playable projects in Chrome > hostile project > opens no window, downloads nothing and leaves its page alone',
+        'isolation of playable projects in Chrome > hostile project > on %s > opens no window, downloads nothing and leaves its page alone',
       ),
     ],
   },
@@ -1409,7 +1455,7 @@ export const RULES: Rule[] = [
       ),
       at(
         isolation,
-        'isolation of playable projects in Chrome > hostile project > sends nothing outside its own files',
+        'isolation of playable projects in Chrome > hostile project > on %s > sends nothing outside its own files',
       ),
     ],
   },
@@ -1431,7 +1477,7 @@ export const RULES: Rule[] = [
     tests: [
       at(
         isolation,
-        'isolation of playable projects in Chrome > hostile project > cannot move its frame to %s',
+        'isolation of playable projects in Chrome > hostile project > on %s > cannot move its frame to %s',
       ),
       at(
         headers,
@@ -1448,7 +1494,7 @@ export const RULES: Rule[] = [
       ),
       at(
         isolation,
-        'isolation of playable projects in Chrome > hostile project > is refused cookies, databases, workers, devices and the clipboard',
+        'isolation of playable projects in Chrome > hostile project > on %s > is refused cookies, databases, workers, devices and the clipboard',
       ),
     ],
   },
@@ -1466,7 +1512,7 @@ export const RULES: Rule[] = [
     ],
   },
   {
-    rule: "Il accompagne la CSP seulement quand la requête porte `Sec-Fetch-Dest` : sans cet en-tête de requête, c'est le script de la page qui renvoie vers la page du projet (voir « Ouverture directe »), un changement d'origine que la liste bloquerait.",
+    rule: "Il accompagne la CSP seulement quand la requête porte `Sec-Fetch-Dest` : sans cet en-tête de requête, c'est le script de la page qui renvoie vers la pleine page du projet (voir « Ouverture directe »), un changement d'origine que la liste bloquerait.",
     tests: [
       at(
         projectFiles,
@@ -1548,16 +1594,16 @@ export const RULES: Rule[] = [
       ),
       at(
         projectFiles,
-        'playable projects > sends a direct visit of %s to the portfolio page',
+        'playable projects > sends a direct visit of %s to the full page',
       ),
     ],
   },
   {
-    rule: "**Ouverture directe** : une requête `Sec-Fetch-Dest: document` sur un fichier publié reçoit 302 (`no-store`) vers `<SITE_ORIGIN>/<pseudo>/projects/<slug>`, où se trouve le signalement ; sur un identifiant temporaire d'aperçu, 404.",
+    rule: "**Ouverture directe** : une requête `Sec-Fetch-Dest: document` sur un fichier publié reçoit 302 (`no-store`) vers `<SITE_ORIGIN>/<pseudo>/projects/<slug>/play`, où se trouve le signalement ; sur un identifiant temporaire d'aperçu, 404.",
     tests: [
       at(
         projectFiles,
-        'playable projects > sends a direct visit of %s to the portfolio page',
+        'playable projects > sends a direct visit of %s to the full page',
       ),
       at(
         projectController,
@@ -1570,16 +1616,16 @@ export const RULES: Rule[] = [
     tests: [
       at(
         projectController,
-        'ProjectFilesController > sends a direct visit to the portfolio page of the project',
+        'ProjectFilesController > sends a direct visit to the full page of the project',
       ),
     ],
   },
   {
-    rule: "Un navigateur sans en-têtes `Sec-Fetch-*` reçoit le fichier, et c'est le script de sauvegarde qui renvoie vers la page du projet.",
+    rule: "Un navigateur sans en-têtes `Sec-Fetch-*` reçoit le fichier, et c'est le script de sauvegarde qui renvoie vers cette pleine page.",
     tests: [
       at(
         isolation,
-        'isolation of playable projects in Chrome > addresses of projects > leads a direct visit to the portfolio page, %s Sec-Fetch headers',
+        'isolation of playable projects in Chrome > addresses of projects > leads a direct visit to the full page, %s Sec-Fetch headers',
       ),
       at(
         storage,
@@ -1646,6 +1692,28 @@ export const RULES: Rule[] = [
       at(
         player,
         'project player script > serves each player of a page its own frame',
+      ),
+    ],
+  },
+  {
+    rule: 'La page du projet et la pleine page partagent la même sauvegarde `localStorage`.',
+    tests: [
+      at(
+        isolation,
+        'isolation of playable projects in Chrome > friendly project > finds on the full page the save of the project page, and the reverse',
+      ),
+    ],
+  },
+  {
+    rule: "Au retour sur l'une d'elles par le bouton « Précédent » du navigateur, le projet repart avec la sauvegarde la plus récente.",
+    tests: [
+      at(
+        player,
+        'project player script > restarts with the newer save when the page comes back',
+      ),
+      at(
+        isolation,
+        'isolation of playable projects in Chrome > friendly project > keeps the newer save when the browser goes back to the project page',
       ),
     ],
   },
@@ -1740,11 +1808,11 @@ export const RULES: Rule[] = [
     tests: [
       at(
         isolation,
-        'isolation of playable projects in Chrome > hostile project > cannot use the session of the application',
+        'isolation of playable projects in Chrome > hostile project > on %s > cannot use the session of the application',
       ),
       at(
         isolation,
-        'isolation of playable projects in Chrome > hostile project > is refused cookies, databases, workers, devices and the clipboard',
+        'isolation of playable projects in Chrome > hostile project > on %s > is refused cookies, databases, workers, devices and the clipboard',
       ),
     ],
   },
@@ -1753,7 +1821,7 @@ export const RULES: Rule[] = [
     tests: [
       at(
         isolation,
-        'isolation of playable projects in Chrome > hostile project > is refused cookies, databases, workers, devices and the clipboard',
+        'isolation of playable projects in Chrome > hostile project > on %s > is refused cookies, databases, workers, devices and the clipboard',
       ),
     ],
   },
@@ -1762,11 +1830,11 @@ export const RULES: Rule[] = [
     tests: [
       at(
         isolation,
-        'isolation of playable projects in Chrome > hostile project > sends nothing outside its own files',
+        'isolation of playable projects in Chrome > hostile project > on %s > sends nothing outside its own files',
       ),
       at(
         isolation,
-        'isolation of playable projects in Chrome > hostile project > is refused cookies, databases, workers, devices and the clipboard',
+        'isolation of playable projects in Chrome > hostile project > on %s > is refused cookies, databases, workers, devices and the clipboard',
       ),
     ],
   },
@@ -1775,11 +1843,11 @@ export const RULES: Rule[] = [
     tests: [
       at(
         isolation,
-        'isolation of playable projects in Chrome > hostile project > opens no window, downloads nothing and leaves its page alone',
+        'isolation of playable projects in Chrome > hostile project > on %s > opens no window, downloads nothing and leaves its page alone',
       ),
       at(
         isolation,
-        'isolation of playable projects in Chrome > hostile project > cannot move its frame to %s',
+        'isolation of playable projects in Chrome > hostile project > on %s > cannot move its frame to %s',
       ),
     ],
   },
@@ -1788,7 +1856,7 @@ export const RULES: Rule[] = [
     tests: [
       at(
         isolation,
-        'isolation of playable projects in Chrome > hostile project > opens no window, downloads nothing and leaves its page alone',
+        'isolation of playable projects in Chrome > hostile project > on %s > opens no window, downloads nothing and leaves its page alone',
       ),
     ],
   },

@@ -32,7 +32,10 @@ interface JsdomModule {
 }
 
 interface ToastsScript {
-  startAchievementToasts: (window: TestWindow, label: string) => void;
+  startAchievementToasts: (
+    window: TestWindow,
+    labels: { label: string; lockedLabel: string },
+  ) => void;
 }
 
 const { JSDOM } = createRequire(import.meta.url)('jsdom') as JsdomModule;
@@ -59,6 +62,19 @@ function toDetail(name: string, changes: object = {}) {
   };
 }
 
+function texts(element: TestElement): string[] {
+  return Array.from(element.children, ({ textContent }) => textContent);
+}
+
+function exposedTexts(element: TestElement): string[] {
+  if (element.getAttribute('aria-hidden') === 'true') {
+    return [];
+  }
+  return element.children.length
+    ? Array.from(element.children).flatMap(exposedTexts)
+    : [element.textContent];
+}
+
 function open({ hidden = false } = {}) {
   const { window } = new JSDOM('<body><input id="field"></body>');
   const timers: { at: number; callback: () => void }[] = [];
@@ -70,7 +86,10 @@ function open({ hidden = false } = {}) {
   Object.defineProperty(window.document, 'visibilityState', {
     get: () => visibility,
   });
-  script.startAchievementToasts(window, 'Easter egg found!');
+  script.startAchievementToasts(window, {
+    label: 'Easter egg found!',
+    lockedLabel: 'Locked',
+  });
 
   const container = () => window.document.querySelector('.pl-toasts');
   return {
@@ -168,9 +187,7 @@ describe('achievement notification', () => {
     page.unlock('Konami Code', { unlocked: 3 });
     page.wait(3000);
     const toast = page.container().querySelector('.pl-toast')!;
-    expect(
-      Array.from(toast.children, ({ textContent }) => textContent),
-    ).toEqual([
+    expect(texts(toast.querySelector('.pl-toast__unlocked')!)).toEqual([
       '🎮',
       'Easter egg found!',
       'Konami Code',
@@ -180,6 +197,22 @@ describe('achievement notification', () => {
     expect(
       toast.querySelector('.pl-toast__emoji')!.getAttribute('aria-hidden'),
     ).toBe('true');
+  });
+
+  it('draws a locked face that only the eyes get', () => {
+    const page = open();
+    page.unlock('Konami Code', { unlocked: 3 });
+    page.wait(3000);
+    const toast = page.container().querySelector('.pl-toast')!;
+    const locked = toast.querySelector('.pl-toast__locked')!;
+    expect(locked.getAttribute('aria-hidden')).toBe('true');
+    expect(texts(locked)).toEqual(['🎮', 'Locked']);
+    expect(exposedTexts(toast)).toEqual([
+      'Easter egg found!',
+      'Konami Code',
+      'description of Konami Code',
+      '3 / 16',
+    ]);
   });
 
   it('forgets what was waiting when the progress is erased', () => {
@@ -230,7 +263,7 @@ describe('achievement notification', () => {
 describe('start of the notification script', () => {
   async function load(head: string): Promise<TestWindow> {
     const { window } = new JSDOM(`<head>${head}</head><body></body>`);
-    window.setTimeout = () => {};
+    window.setTimeout = (callback) => callback();
     vi.stubGlobal('window', window);
     vi.stubGlobal('document', window.document);
     vi.resetModules();
@@ -245,6 +278,24 @@ describe('start of the notification script', () => {
       `<meta name="pl-achievements" content='{"notification_label":"Found"}'>`,
     );
     expect(window.document.querySelector('.pl-toasts')).not.toBeNull();
+  });
+
+  it.each([
+    ['', ''],
+    [',"locked_label":"Locked"', 'Locked'],
+  ])('writes the locked label of the data %j', async (field, expected) => {
+    const window = await load(
+      `<meta name="pl-achievements" content='{"notification_label":"Found"${field}}'>`,
+    );
+    window.setTimeout = () => {};
+    window.dispatchEvent(
+      new window.CustomEvent('portfolio:achievement', {
+        detail: toDetail('first'),
+      }),
+    );
+    expect(
+      window.document.querySelector('.pl-toast__locked-label').textContent,
+    ).toBe(expected);
   });
 
   it.each(['', '<meta name="pl-achievements" content="not json">'])(

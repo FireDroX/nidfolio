@@ -76,6 +76,7 @@ describe('achievements data of a page', () => {
       projects: ['one', 'two', 'three'],
       first_name: 'adrien',
       notification_label: 'Easter egg found!',
+      locked_label: 'Locked',
     });
     expect(data?.items).toHaveLength(16);
     expect(data?.items[0]).toEqual({

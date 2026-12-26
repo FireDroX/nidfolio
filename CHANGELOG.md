@@ -2,13 +2,27 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
-## 0.6.2 — 2026-12-26
+## 0.6.4 — 2026-12-26
 
 - Registration is open to everyone with a GitHub account and a verified e-mail: the first sign-in creates the account. The home page and the sign-in page say so, and the sign-in page links to GitHub to create a GitHub account.
 - Creating a portfolio now requires ticking “I am at least 15 years old and I accept the terms of use”. The date is recorded with your account, included in your data download, erased with the account and described on the privacy page.
 - Whoever runs the site can close registration with the new `REGISTRATION` variable (`open` by default, `closed` to stop creating accounts). Existing accounts can still sign in. ⚠️ Any other value stops the server from starting: leave the variable unset, or set it to `open` or `closed`.
 - Sign-in: after too many requests from one network, you now come back to the sign-in page with a message asking to try again in a minute, instead of a raw technical answer.
 - API: `POST /api/portfolio` now requires `acceptsTerms: true`.
+
+## 0.6.3 — 2026-12-26
+
+- Projects: a playable project now has a full page of its own, `/<username>/projects/<slug>/play`, where it takes the whole screen under a thin banner with its name, a link to the portfolio, restart, full screen and report. The address can be shared, and the save is the same as on the project page.
+- Projects: the project page offers “Open full page” and “Copy link”.
+- Projects: opening the address of a project's files directly now leads to its full page instead of the project page.
+- Projects: going back with the browser no longer risks overwriting a newer save with the one the project page started with.
+- Security: on the full page a project cannot go full screen by itself, so it cannot hide the banner and pass for another page.
+
+## 0.6.2 — 2026-12-26
+
+- Achievements: each template now draws its own notification and cards.
+- Signature: a locked card rises, flips over, then the emoji lands on it like a sticker; the emojis of locked cards show as silhouettes. With reduced motion, the unlocked card appears directly.
+- Minimal: a flat notification and cards separated by thin rules.
 
 ## 0.6.1 — 2026-12-26
 

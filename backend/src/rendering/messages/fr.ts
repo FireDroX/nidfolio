@@ -52,6 +52,14 @@ export const FR: Messages = {
   player_fullscreen: 'Plein écran',
   player_phone: 'Largeur d’un téléphone',
   player_title: (name) => `Projet jouable : ${name}`,
+  player_open: 'Ouvrir en pleine page',
+  player_copy: 'Copier le lien',
+  player_copied: 'Lien copié',
+  player_copy_failed: 'Le lien n’a pas pu être copié.',
+  play_portfolio: (name) => `Portfolio de ${name}`,
+  play_report: 'Signaler',
+  play_script_required:
+    'Ce projet a besoin de JavaScript. Activez-le dans votre navigateur pour jouer.',
   image_alt: (name) => `Image du projet ${name}`,
   terminal_title: 'Terminal des projets',
   terminal_text:

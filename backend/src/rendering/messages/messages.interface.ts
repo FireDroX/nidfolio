@@ -46,6 +46,10 @@ export const TEMPLATE_MESSAGE_KEYS = [
   'player_reload',
   'player_fullscreen',
   'player_phone',
+  'player_open',
+  'player_copy',
+  'player_copied',
+  'player_copy_failed',
   'terminal_title',
   'terminal_text',
   'terminal_label',
@@ -116,6 +120,9 @@ export interface Messages extends TemplateMessages {
   share_alt_portfolio: (name: string, headline: string) => string;
   share_alt_project: (project: string, author: string) => string;
   player_title: (name: string) => string;
+  play_portfolio: (name: string) => string;
+  play_report: string;
+  play_script_required: string;
   image_alt: (name: string) => string;
   terminal_total: (count: number) => string;
   project_count: (count: number) => string;

@@ -11,6 +11,12 @@ interface Frame {
   getAttribute: (name: string) => string | null;
 }
 
+interface Element {
+  hidden: boolean;
+  textContent: string;
+  click: () => void;
+}
+
 interface PlayerWindow {
   document: {
     body: {
@@ -18,7 +24,7 @@ interface PlayerWindow {
       appendChild: (child: Frame) => Frame;
     };
     createElement: (tag: 'iframe') => Frame;
-    querySelector: (selector: string) => { click: () => void };
+    querySelector: (selector: string) => Element | null;
     querySelectorAll: (selector: string) => ArrayLike<Frame>;
     dispatchEvent: (event: object) => boolean;
   };
@@ -29,6 +35,8 @@ interface PlayerWindow {
   };
   Event: new (type: string) => object;
   MessageEvent: new (type: string, init: object) => object;
+  PageTransitionEvent: new (type: string, init: object) => object;
+  navigator: object;
   dispatchEvent: (event: object) => boolean;
   setTimeout: (callback: (value: unknown) => void, delay: number) => number;
   eval: (code: string) => void;
@@ -60,11 +68,35 @@ const engine = new Liquid({
 });
 engine.registerFilter('platform_url', (file: string) => `/${file}`);
 
-function renderPlayer(preview: boolean): Promise<string> {
+const PLAY_URL = '/ada/projects/game/play?lang=en';
+const PAGE = readFileSync(
+  path.join(PLATFORM_ROOT, 'pages/play.liquid'),
+  'utf8',
+);
+const PROJECT_PAGE = "{% render 'platform/project-player', project: project %}";
+
+function renderPlayer(
+  preview: boolean,
+  source = PROJECT_PAGE,
+): Promise<string> {
   return engine.parseAndRender(
-    "{% render 'platform/project-player', project: project %}",
-    { project: { name: 'Game', player_url: PROJECT, player_title: 'Game' } },
-    { globals: { t: {}, platform: { preview } } },
+    source,
+    {
+      project: {
+        name: 'Game',
+        player_url: PROJECT,
+        play_url: PLAY_URL,
+        player_title: 'Game',
+      },
+      page: {},
+      portfolio: {},
+    },
+    {
+      globals: {
+        t: { player_copied: 'Copied', player_copy_failed: 'Not copied' },
+        platform: { preview },
+      },
+    },
   ) as Promise<string>;
 }
 
@@ -72,9 +104,17 @@ async function setUp({
   preview = false,
   stored,
   players = 1,
-}: { preview?: boolean; stored?: string; players?: number } = {}) {
-  const markup = (await renderPlayer(preview)).replace(
-    /<script[^]*<\/script>/,
+  source,
+  writeText,
+}: {
+  preview?: boolean;
+  stored?: string;
+  players?: number;
+  source?: string;
+  writeText?: (text: string) => Promise<void>;
+} = {}) {
+  const markup = (await renderPlayer(preview, source)).replace(
+    /<script[^>]*><\/script>/g,
     '',
   );
   const { window } = new JSDOM(markup.repeat(players), {
@@ -83,6 +123,11 @@ async function setUp({
   });
   if (stored !== undefined) {
     window.localStorage.setItem(KEY, stored);
+  }
+  if (writeText) {
+    Object.defineProperty(window.navigator, 'clipboard', {
+      value: { writeText },
+    });
   }
   window.eval(SCRIPT);
   const frame = (index = 0) =>
@@ -109,9 +154,27 @@ async function setUp({
       hash: string;
     };
   };
-  const reload = () =>
-    window.document.querySelector('[data-pl-action="reload"]').click();
-  return { window, frame, send, save, leave, payload, reload };
+  const action = (name: string) =>
+    window.document.querySelector(`[data-pl-action="${name}"]`);
+  const reload = () => action('reload')!.click();
+  const come = (persisted: boolean) =>
+    window.dispatchEvent(
+      new window.PageTransitionEvent('pageshow', { persisted }),
+    );
+  const status = () =>
+    window.document.querySelector('[role="status"]')!.textContent;
+  return {
+    window,
+    frame,
+    send,
+    save,
+    leave,
+    payload,
+    reload,
+    action,
+    come,
+    status,
+  };
 }
 
 function answerTo(frame: Frame) {
@@ -270,5 +333,83 @@ describe('project player script', () => {
     leave();
     expect(payload(0).local).toBe('[]');
     expect(window.localStorage.getItem(KEY)).toBe(SAVE);
+  });
+
+  it('drives the full page, without phone width nor copy button', async () => {
+    const { window, frame, save, leave, payload, reload, action } = await setUp(
+      {
+        source: PAGE,
+        stored: SAVE,
+      },
+    );
+    expect(action('phone')).toBeNull();
+    expect(action('copy')).toBeNull();
+    expect(window.document.querySelector('[data-pl-actions]')!.hidden).toBe(
+      false,
+    );
+    expect(frame().getAttribute('allow')).toBe('gamepad; autoplay');
+    expect(payload().local).toBe(SAVE);
+    save('[["a","1"]]');
+    leave();
+    expect(window.localStorage.getItem(KEY)).toBe('[["a","1"]]');
+    reload();
+    expect(payload().local).toBe('[["a","1"]]');
+  });
+
+  it('copies the absolute address of the full page', async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    const { action, status } = await setUp({ writeText });
+    expect(action('copy')!.hidden).toBe(false);
+    action('copy')!.click();
+    expect(writeText).toHaveBeenCalledWith(`https://example.test${PLAY_URL}`);
+    await vi.waitFor(() => expect(status()).toBe('Copied'));
+  });
+
+  it('says when the address could not be copied', async () => {
+    const { action, status } = await setUp({
+      writeText: () => Promise.reject(new Error('denied')),
+    });
+    action('copy')!.click();
+    await vi.waitFor(() => expect(status()).toBe('Not copied'));
+  });
+
+  it('offers no copy without a clipboard', async () => {
+    const { action } = await setUp();
+    expect(action('copy')!.hidden).toBe(true);
+  });
+
+  it('offers no copy in a preview, whose address is private', async () => {
+    const { window, action } = await setUp({
+      preview: true,
+      writeText: () => Promise.resolve(),
+    });
+    expect(action('copy')).toBeNull();
+    expect(window.document.querySelector('[data-pl-link]')).not.toBeNull();
+  });
+
+  it('restarts with the newer save when the page comes back', async () => {
+    const { window, frame, leave, payload, come } = await setUp({
+      stored: SAVE,
+    });
+    const first = frame();
+    window.localStorage.setItem(KEY, '[["best","99"]]');
+    come(false);
+    expect(frame()).toBe(first);
+    come(true);
+    const second = frame();
+    expect(second).not.toBe(first);
+    expect(payload().local).toBe('[["best","99"]]');
+    come(true);
+    expect(frame()).toBe(second);
+    leave();
+    expect(window.localStorage.getItem(KEY)).toBe('[["best","99"]]');
+  });
+
+  it('keeps the project of a preview when the page comes back', async () => {
+    const { frame, save, come } = await setUp({ preview: true, stored: SAVE });
+    const first = frame();
+    save('[["a","1"]]');
+    come(true);
+    expect(frame()).toBe(first);
   });
 });

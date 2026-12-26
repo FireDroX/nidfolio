@@ -97,6 +97,16 @@ export class PreviewPagesController {
     return this.send(response, query, token, 'project', slug);
   }
 
+  @Get('projects/:slug/play')
+  play(
+    @Param('token') token: string,
+    @Param('slug') slug: string,
+    @Query() query: PreviewQuery,
+    @Res() response: Response,
+  ): Promise<void> {
+    return this.send(response, query, token, 'project', slug, true);
+  }
+
   @Get('contact')
   contact(
     @Param('token') token: string,
@@ -134,12 +144,14 @@ export class PreviewPagesController {
     token: string,
     pageKey: SitePageKey,
     projectSlug: string | null = null,
+    fullPage = false,
   ): Promise<void> {
     const { html, nonce, locale, frameOrigin } = await this.pages.renderPreview(
       await this.find(token),
       {
         pageKey,
         projectSlug,
+        fullPage,
         locale: typeof query.lang === 'string' ? query.lang : null,
       },
     );

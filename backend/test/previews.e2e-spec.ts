@@ -22,6 +22,7 @@ const PAGES = [
   '/about',
   '/projects',
   '/projects/game',
+  '/projects/game/play',
   '/contact',
   '/achievements',
 ];
@@ -274,6 +275,41 @@ describe('private preview', () => {
     expect((await file(draft.game)).status).toBe(404);
   });
 
+  it('offers the full page of a draft, with nothing to copy, report or count', async () => {
+    const draft = await createDraft();
+    const base = await preview(draft);
+    expect((await open(`/${draft.username}/projects/game/play`)).status).toBe(
+      404,
+    );
+    const projectPage = await open(`${base}/projects/game`);
+    expect(projectPage.text).toContain(
+      `<a href="${base}/projects/game/play" data-pl-link>`,
+    );
+    expect(projectPage.text).not.toContain('data-pl-action="copy"');
+
+    const page = await open(`${base}/projects/game/play`);
+    expect(page.status).toBe(200);
+    expectPrivate(page);
+    const temporary = playerId(page.text);
+    expect(temporary).not.toBe(draft.game);
+    expect(page.headers['content-security-policy']).toContain(
+      `frame-src http://${temporary}.projects.localhost:3000; `,
+    );
+    expect(page.text).toContain(`href="${base}">`);
+    expect(page.text).toContain(
+      `<meta property="og:url" content="${SITE}/${draft.username}/projects/game/play">`,
+    );
+    for (const absent of [
+      'data-pl-save',
+      'data-pl-action="copy"',
+      'pl-report',
+      'views.js',
+      `//${draft.game}.`,
+    ]) {
+      expect(page.text).not.toContain(absent);
+    }
+  });
+
   it('leaves the policy of published projects unchanged', async () => {
     const draft = await createDraft();
     await changePortfolio(draft, { status: 'published' });
@@ -335,6 +371,10 @@ describe('private preview', () => {
       html
         .replace(/nonce="[^"]*"/g, 'nonce=""')
         .replace(/ data-pl-save="[^"]*"/g, '')
+        .replace(
+          /<button type="button" data-pl-action="copy"[^]*?<span role="status"><\/span>\n\s*/g,
+          '',
+        )
         .replace(/<meta name="pl-achievements"[^>]*>\n?/g, '')
         .replace(/<a class="pl-report"[^>]*>[^<]*<\/a>\n/g, '')
         .replace(
@@ -377,7 +417,11 @@ describe('private preview', () => {
     expect(page.text).toContain('achievements.css');
     expect(page.text).not.toContain('<meta name="pl-achievements"');
     expect(page.text).not.toMatch(/achievements\.js|achievement-toasts\.js/);
-    for (const url of [base, `${base}/projects/game`]) {
+    for (const url of [
+      base,
+      `${base}/projects/game`,
+      `${base}/projects/game/play`,
+    ]) {
       const { text } = await open(url);
       const metadata = text.match(
         /<(?:meta|link rel="(?:canonical|alt))[^>]*>/g,
@@ -464,6 +508,7 @@ describe('private preview', () => {
     const base = await preview(draft);
     for (const url of [
       `${base}/projects/hidden`,
+      `${base}/projects/hidden/play`,
       `${base}/assets/projects/${draft.hidden}/image`,
     ]) {
       const response = await open(url);
@@ -502,6 +547,7 @@ describe('private preview', () => {
       for (const url of [
         base,
         `${base}/projects/game`,
+        `${base}/projects/game/play`,
         `${base}/assets/avatar`,
         `${base}/assets/projects/${draft.game}/image`,
       ]) {

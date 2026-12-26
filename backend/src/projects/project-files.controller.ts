@@ -16,7 +16,10 @@ import { PROJECTS_ROUTE } from '../common/variables.global.js';
 import { projectOrigin } from '../origins/origins.factory.js';
 import type { Origins } from '../origins/origins.interface.js';
 import { PreviewsService } from '../previews/services/previews.service.js';
-import { publicAddresses } from '../rendering/mappers/site-addresses.js';
+import {
+  playPath,
+  publicAddresses,
+} from '../rendering/mappers/site-addresses.js';
 import { StoredFileResponder } from '../storage/services/stored-file.responder.js';
 import { ProjectFileExceptionFilter } from './filters/project-file-exception.filter.js';
 import { writeProjectHeaders } from './project-security.js';
@@ -116,6 +119,6 @@ export class ProjectFilesController {
   private async findPageAddress(publicId: string): Promise<string> {
     const { username, slug } = await this.projects.getPublishedPage(publicId);
     const { basePath } = publicAddresses(username);
-    return new URL(`${basePath}/projects/${slug}`, this.origins.site).href;
+    return new URL(playPath(basePath, slug), this.origins.site).href;
   }
 }
