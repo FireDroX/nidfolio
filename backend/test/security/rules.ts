@@ -2215,7 +2215,7 @@ export const RULES: Rule[] = [
       at(templates, 'template %s > only has inert images'),
       at(
         hostile,
-        'hostile content > executes nothing in Chrome on any page of %s, with and without the policy',
+        'hostile content > executes nothing in Chrome on any page of $template, $policy the policy',
       ),
     ],
   },

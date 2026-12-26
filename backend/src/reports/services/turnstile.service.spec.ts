@@ -74,6 +74,7 @@ describe('TurnstileService', () => {
     const [[url, init]] = fetch.mock.calls;
     expect(url).toBe(TURNSTILE_VERIFY_URL);
     expect(init.method).toBe('POST');
+    expect(init.signal).toBe(timeout.mock.results[0].value);
     expect(init.body).toBeInstanceOf(URLSearchParams);
     expect(sent()).toEqual({ secret: SECRET, response: TOKEN });
     expect(logged).not.toHaveBeenCalled();

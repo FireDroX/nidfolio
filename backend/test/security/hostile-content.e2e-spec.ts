@@ -41,6 +41,8 @@ const TEMPLATES = readdirSync(TEMPLATES_ROOT).filter((slug) =>
   existsSync(path.join(TEMPLATES_ROOT, slug, 'theme.json')),
 );
 const EVALUATED_LIQUID = 'L49L';
+const VISITS_PER_BROWSER = 3;
+const DEVICE_SCALE_FACTOR = 0.25;
 
 const VARIANTS: ((name: string) => string)[] = [
   (name) => `"'><svg/onload=hit('${name}')>`,
@@ -544,6 +546,7 @@ describe('hostile content', () => {
     const context = await launch(folder, {
       bypassCSP,
       resolverRules: 'MAP * 127.0.0.1',
+      deviceScaleFactor: DEVICE_SCALE_FACTOR,
     });
     const browser: Browser = {
       context,
@@ -599,6 +602,16 @@ describe('hostile content', () => {
       }
     }
     return response!.status();
+  }
+
+  function expectNothingRan({ seen }: Browser, url: string): void {
+    const { hits, dialogs, violations, outside } = seen;
+    expect({ hits, dialogs, violations, outside }, url).toEqual({
+      hits: [],
+      dialogs: [],
+      violations: [],
+      outside: [],
+    });
   }
 
   beforeAll(async () => {
@@ -835,40 +848,39 @@ describe('hostile content', () => {
     expect(protectedPage.seen.violations).not.toEqual([]);
   }, 60_000);
 
-  it.each(TEMPLATES)(
-    'executes nothing in Chrome on any page of %s, with and without the policy',
-    async (template) => {
+  it.each(
+    TEMPLATES.flatMap((template) => [
+      { template, policy: 'with', bypassCSP: false },
+      { template, policy: 'without', bypassCSP: true },
+    ]),
+  )(
+    'executes nothing in Chrome on any page of $template, $policy the policy',
+    async ({ template, bypassCSP }) => {
       const visits = await visitsOf(template);
-      for (const bypassCSP of [false, true]) {
-        const skipped: string[] = [];
-        const clicked: string[] = [];
-        for (const locale of LOCALES) {
-          const browser = await open(bypassCSP);
-          for (const { url, status } of visits.filter(
-            (visit) => visit.locale === locale,
-          )) {
-            expect(await explore(browser, `${site}${url}`), url).toBe(status);
-            const { hits, dialogs, violations, outside } = browser.seen;
-            expect({ hits, dialogs, violations, outside }, url).toEqual({
-              hits: [],
-              dialogs: [],
-              violations: [],
-              outside: [],
-            });
-          }
-          skipped.push(...browser.seen.skipped);
-          clicked.push(...browser.seen.clicked);
-          await browser.context.close();
+      const visited: string[] = [];
+      const skipped: string[] = [];
+      const clicked: string[] = [];
+      for (let first = 0; first < visits.length; first += VISITS_PER_BROWSER) {
+        const group = visits.slice(first, first + VISITS_PER_BROWSER);
+        const browser = await open(bypassCSP);
+        for (const { url, status } of group) {
+          expect(await explore(browser, `${site}${url}`), url).toBe(status);
+          expectNothingRan(browser, url);
+          visited.push(url);
         }
-        expect([...new Set(skipped)]).toEqual([`mailto:${email}`]);
-        expect(clicked).not.toEqual([]);
-        expect(
-          clicked.filter(
-            (url) =>
-              !url.startsWith('https://') || new URL(url).host === WITNESS,
-          ),
-        ).toEqual([]);
+        await browser.context.close();
+        expectNothingRan(browser, group.at(-1)!.url);
+        skipped.push(...browser.seen.skipped);
+        clicked.push(...browser.seen.clicked);
       }
+      expect(visited).toEqual(visits.map(({ url }) => url));
+      expect([...new Set(skipped)]).toEqual([`mailto:${email}`]);
+      expect(clicked).not.toEqual([]);
+      expect(
+        clicked.filter(
+          (url) => !url.startsWith('https://') || new URL(url).host === WITNESS,
+        ),
+      ).toEqual([]);
     },
     180_000,
   );
