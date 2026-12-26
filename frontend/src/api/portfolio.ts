@@ -76,6 +76,10 @@ export function getTemplates(signal: AbortSignal): Promise<Template[]> {
   return apiRequest<Template[]>('/api/templates', { signal })
 }
 
-export function createPortfolio(body: { username: string; template: string }): Promise<Portfolio> {
+export function createPortfolio(body: {
+  username: string
+  template: string
+  acceptsTerms: true
+}): Promise<Portfolio> {
   return apiRequest<Portfolio>('/api/portfolio', { method: 'POST', body })
 }

@@ -20,6 +20,7 @@ interface TestAppOptions {
   trustProxyHops?: number;
   rateLimits?: Partial<RateLimits>;
   examplePortfolio?: string;
+  registration?: string;
   legal?: Partial<
     Record<'publisher' | 'contactEmail' | 'host' | 'networkProvider', string>
   >;
@@ -31,6 +32,7 @@ export async function createTestApp({
   trustProxyHops = 0,
   rateLimits,
   examplePortfolio = '',
+  registration = '',
   legal = {},
 }: TestAppOptions = {}): Promise<NestExpressApplication> {
   const { AppModule } = await import('../../src/app.module.js');
@@ -54,6 +56,7 @@ export async function createTestApp({
   const module = await builder.compile();
   module.get(ConfigService).set('TRUST_PROXY_HOPS', String(trustProxyHops));
   module.get(ConfigService).set('EXAMPLE_PORTFOLIO', examplePortfolio);
+  module.get(ConfigService).set('REGISTRATION', registration);
   const {
     publisher = '',
     contactEmail = '',

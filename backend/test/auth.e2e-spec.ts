@@ -135,6 +135,15 @@ describe('authentication', () => {
     return api('get', '/api/auth/me', { cookies: [access], target });
   }
 
+  function expectRateLimited(response: request.Response): void {
+    expect(response.status).toBe(302);
+    expect(response.headers.location).toBe(errorLocation('rate_limited'));
+    expect(response.headers['content-type']).not.toContain('json');
+    expect(response.headers['cache-control']).toBe('no-store');
+    expect(response.headers['retry-after']).toBeUndefined();
+    expect(response.headers['set-cookie']).toBeUndefined();
+  }
+
   function expectNoSession(response: request.Response, code: string): void {
     expect(response.status).toBe(302);
     expect(response.headers.location).toBe(errorLocation(code));
@@ -487,6 +496,38 @@ describe('authentication', () => {
     for (const token of github.tokens) {
       expect(exposed).not.toContain(token);
     }
+  });
+
+  describe('closed registration', () => {
+    const ada = profile(1001, 'ada', 'ada@example.org');
+    let closed: NestExpressApplication;
+
+    beforeAll(async () => {
+      closed = await createTestApp({
+        origins: {},
+        trustProxyHops: 1,
+        registration: 'closed',
+      });
+    });
+
+    afterAll(() => closed.close());
+
+    it('creates no account, and says so back on the sign-in page', async () => {
+      const { response } = await signIn(ada, { target: closed });
+      expectNoSession(response, 'registration_closed');
+      expect(await accounts()).toEqual({ users: [], oauth: [] });
+    });
+
+    it('still signs in an account created while it was open', async () => {
+      await signIn(ada);
+      const before = await accounts();
+
+      const { response, access } = await signIn(ada, { target: closed });
+
+      expect(response.headers.location).toBe(`${APP}/`);
+      expect((await me(access, closed)).status).toBe(200);
+      expect(await accounts()).toEqual(before);
+    });
   });
 
   describe('session', () => {
@@ -1099,6 +1140,17 @@ describe('authentication', () => {
       return answers;
     }
 
+    async function expectAllowed(
+      count: number,
+      send: (index: number) => request.Test,
+    ): Promise<void> {
+      for (let index = 0; index < count; index++) {
+        const { status, headers } = await send(index);
+        expect(status).toBe(302);
+        expect(headers.location).not.toBe(errorLocation('rate_limited'));
+      }
+    }
+
     async function open(trustProxyHops: number) {
       limited = await createTestApp({ origins: {}, trustProxyHops });
     }
@@ -1116,36 +1168,40 @@ describe('authentication', () => {
       const beyond = await get('/api/health', '203.0.113.1');
       expect(beyond.status).toBe(429);
       expect(beyond.body).toEqual({ error: 'Too many requests' });
+      for (const path of ['/api/auth/github', CALLBACK]) {
+        expectRateLimited(await get(path, '203.0.113.1'));
+      }
     });
 
     it('allows only 60 sign-in requests a minute', async () => {
       await open(0);
-      const sent = await statuses(60, (index) =>
+      await expectAllowed(60, (index) =>
         get(index % 2 ? CALLBACK : '/api/auth/github', '203.0.113.1'),
       );
-      expect(new Set(sent)).toEqual(new Set([302]));
       for (const path of ['/api/auth/github', CALLBACK]) {
-        expect((await get(path, '203.0.113.1')).status).toBe(429);
+        expectRateLimited(await get(path, '203.0.113.1'));
       }
       expect((await get('/api/health', '203.0.113.1')).status).toBe(200);
     });
 
     it('ignores X-Forwarded-For without a proxy', async () => {
       await open(0);
-      const sent = await statuses(61, (index) =>
+      await expectAllowed(60, (index) =>
         get('/api/auth/github', `203.0.113.${index}`),
       );
-      expect(sent.at(-1)).toBe(429);
+      expectRateLimited(await get('/api/auth/github', '203.0.113.60'));
     });
 
     it('counts the address written by the proxy, and only that one', async () => {
       await open(1);
-      const sent = await statuses(61, (index) =>
+      await expectAllowed(60, (index) =>
         get('/api/auth/github', `192.0.2.${index}, 203.0.113.7`),
       );
-      expect(sent).toEqual([...Array<number>(60).fill(302), 429]);
+      expectRateLimited(
+        await get('/api/auth/github', '192.0.2.60, 203.0.113.7'),
+      );
       const other = await get('/api/auth/github', '203.0.113.8');
-      expect(other.status).toBe(302);
+      expect(other.headers.location).toContain('https://github.com/');
     });
 
     it('neither limits nor blocks portfolios and projects', async () => {

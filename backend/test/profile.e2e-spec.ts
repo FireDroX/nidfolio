@@ -132,7 +132,7 @@ describe('profile, availability and links', () => {
       .set('Host', 'app.localhost:5173')
       .set('Origin', APP)
       .set('Cookie', account.cookie)
-      .send({ username, template })
+      .send({ username, template, acceptsTerms: true })
       .expect(201);
     return account;
   }

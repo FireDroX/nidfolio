@@ -92,6 +92,7 @@ const client = 'frontend/src/api/client.test.ts';
 const authApi = 'frontend/src/api/auth.test.ts';
 const safeRedirect = 'frontend/src/lib/safe-redirect.test.ts';
 const login = 'frontend/src/pages/LoginPage.test.tsx';
+const onboarding = 'frontend/src/pages/OnboardingPage.test.tsx';
 const accountPage = 'frontend/src/pages/AccountPage.test.tsx';
 const adminPage = 'frontend/src/pages/AdminPage.test.tsx';
 const homePage = 'frontend/src/pages/HomePage.test.tsx';
@@ -435,6 +436,52 @@ export const RULES: Rule[] = [
     ],
   },
   {
+    rule: "L'inscription est ouverte à toute personne qui a un compte GitHub et une adresse e-mail vérifiée, sans code ni action d'un administrateur.",
+    tests: [
+      at(
+        auth,
+        'authentication > signing in > creates the account on the first sign-in',
+      ),
+      at(auth, 'authentication > signing in > creates no account with %s'),
+    ],
+  },
+  {
+    rule: 'La variable `REGISTRATION` vaut `open` (le défaut, quand elle est absente ou vide) ou `closed` ; avec toute autre valeur, le serveur refuse de démarrer.',
+    tests: [
+      at(env, 'validateEnvironment > accepts %j as the registration state'),
+      at(
+        env,
+        'validateEnvironment > refuses %s as the registration state without printing it',
+      ),
+    ],
+  },
+  {
+    rule: "Inscriptions fermées, aucun compte n'est créé.",
+    tests: [
+      at(
+        auth,
+        'authentication > closed registration > creates no account, and says so back on the sign-in page',
+      ),
+      at(
+        usersService,
+        'UsersService.signInWithGithub > creates no account when registration is closed',
+      ),
+    ],
+  },
+  {
+    rule: 'Un compte existant se connecte toujours.',
+    tests: [
+      at(
+        auth,
+        'authentication > closed registration > still signs in an account created while it was open',
+      ),
+      at(
+        usersService,
+        'UsersService.signInWithGithub > still signs an account in when registration is closed',
+      ),
+    ],
+  },
+  {
     rule: "Aucun jeton GitHub n'est conservé, journalisé ni renvoyé.",
     tests: [
       at(
@@ -484,7 +531,7 @@ export const RULES: Rule[] = [
     ],
   },
   {
-    rule: 'Un échec renvoie vers `<APP_ORIGIN>/login?error=<code>` : `invalid_state`, `access_denied`, `invalid_code`, `github_unavailable`, `email_unverified`, `email_taken`, `server_error`.',
+    rule: 'Un échec renvoie vers `<APP_ORIGIN>/login?error=<code>` : `invalid_state`, `access_denied`, `invalid_code`, `github_unavailable`, `email_unverified`, `email_taken`, `registration_closed`, `rate_limited`, `server_error`.',
     tests: [
       at(
         auth,
@@ -507,6 +554,14 @@ export const RULES: Rule[] = [
       at(
         auth,
         'authentication > signing in > never attaches a second GitHub account to a known e-mail',
+      ),
+      at(
+        auth,
+        'authentication > closed registration > creates no account, and says so back on the sign-in page',
+      ),
+      at(
+        auth,
+        'authentication > rate limits > allows only 60 sign-in requests a minute',
       ),
     ],
   },
@@ -674,6 +729,23 @@ export const RULES: Rule[] = [
     ],
   },
   {
+    rule: 'Les deux routes de la connexion GitHub, le départ et le retour, font exception : un refus y répond 302 vers `<APP_ORIGIN>/login?error=rate_limited`, jamais en JSON, sans `Retry-After` ni cookie.',
+    tests: [
+      at(
+        auth,
+        'authentication > rate limits > allows only 60 sign-in requests a minute',
+      ),
+      at(
+        auth,
+        'authentication > rate limits > allows 300 requests a minute across the whole API',
+      ),
+      at(
+        rateLimits,
+        'rate limits > the sign-in > goes back to the sign-in page beyond 60 requests a minute',
+      ),
+    ],
+  },
+  {
     rule: "Les seuils se changent dans `backend/src/common/rate-limits/rate-limits.ts` ; ce tableau est identique au code, ce qu'un test vérifie.",
     tests: [
       at(
@@ -707,6 +779,14 @@ export const RULES: Rule[] = [
       ),
       at(rateLimits, 'rate limits > limits %s to %i per account'),
       at(rateLimits, 'rate limits > limits %s to %i per address'),
+      at(
+        rateLimits,
+        'rate limits > the sign-in > goes back to the sign-in page beyond 60 requests a minute',
+      ),
+      at(
+        rateLimits,
+        'rate limits > the sign-in > lets thirty students of one school sign up in the same minute',
+      ),
     ],
   },
   {
@@ -1012,6 +1092,32 @@ export const RULES: Rule[] = [
       ),
       at(gate, 'PortfolioGate > shows the account page without a portfolio'),
       at(gate, 'PortfolioGate > makes %s unreachable with a portfolio'),
+    ],
+  },
+  {
+    rule: "Au choix du pseudo, la case « J'ai au moins 15 ans et j'accepte les conditions d'utilisation », jamais précochée et suivie d'un lien vers les conditions, est obligatoire pour continuer.",
+    tests: [
+      at(
+        onboarding,
+        'OnboardingPage > terms of use > are never accepted in advance, and linked beside the box',
+      ),
+      at(
+        onboarding,
+        'OnboardingPage > terms of use > block the next step until they are accepted',
+      ),
+    ],
+  },
+  {
+    rule: "Page de connexion `/login` : elle dit que l'inscription est ouverte à tous et que la première connexion crée le compte, et qu'un compte GitHub est nécessaire, avec un lien pour en créer un. Après un refus parce que les inscriptions sont fermées, elle ne les annonce plus ouvertes.",
+    tests: [
+      at(
+        login,
+        'LoginPage > says registration is open and that a GitHub account is needed',
+      ),
+      at(
+        login,
+        'LoginPage > does not call registration open after it was refused as closed',
+      ),
     ],
   },
   {

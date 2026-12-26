@@ -1,7 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { EmailTakenException } from '../../common/exceptions/auth/email-taken.exception.js';
 import { EmailUnverifiedException } from '../../common/exceptions/auth/email-unverified.exception.js';
+import { RegistrationClosedException } from '../../common/exceptions/auth/registration-closed.exception.js';
 import { DuplicateAccountException } from '../../common/exceptions/users/duplicate-account.exception.js';
+import { isRegistrationOpen } from '../../config/registration.js';
 import type { OauthAccount } from '../entities/oauth-account.entity.js';
 import type { User } from '../entities/user.entity.js';
 import type { GithubIdentity } from '../interfaces/github-identity.interface.js';
@@ -13,6 +16,7 @@ const GITHUB = 'github';
 export class UsersService {
   constructor(
     @Inject('UsersRepository') private readonly repository: UsersRepository,
+    private readonly config: ConfigService,
   ) {}
 
   findById(id: number): Promise<User | null> {
@@ -50,6 +54,9 @@ export class UsersService {
         await this.repository.updateOauthLogin(GITHUB, providerUserId, login);
       }
       return known.user;
+    }
+    if (!isRegistrationOpen(this.config)) {
+      throw new RegistrationClosedException();
     }
     if (verifiedEmail === null) {
       throw new EmailUnverifiedException();

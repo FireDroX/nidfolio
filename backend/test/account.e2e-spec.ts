@@ -191,7 +191,7 @@ describe('account export and deletion', () => {
 
   async function fill(student: Student, username: string): Promise<Filled> {
     await api('post', '/api/portfolio', student.access)
-      .send({ username, template: 'minimal' })
+      .send({ username, template: 'minimal', acceptsTerms: true })
       .expect(201);
     const { id: portfolioId } = await database.manager.findOneByOrFail(
       Portfolio,
@@ -356,6 +356,7 @@ describe('account export and deletion', () => {
           email: student.email,
           plan: 'free',
           role: 'user',
+          termsAcceptedAt: null,
           signInMethods: [{ provider: 'github', login: student.login }],
         },
         portfolio: null,
@@ -383,6 +384,12 @@ describe('account export and deletion', () => {
       expect(
         entries.get(`projects/${hidden.publicId}/assets/game.js`)!.toString(),
       ).toBe('ada hidden script');
+      const { termsAcceptedAt } = await database.manager.findOneByOrFail(User, {
+        id: student.id,
+      });
+      expect(json(entries, 'data.json')).toMatchObject({
+        account: { termsAcceptedAt: termsAcceptedAt!.toISOString() },
+      });
       expect(json(entries, 'data.json').portfolio).toMatchObject({
         username: 'ada',
         status: 'published',
@@ -667,7 +674,7 @@ describe('account export and deletion', () => {
 
       const next = await createStudent();
       await api('post', '/api/portfolio', next.access)
-        .send({ username: 'ada', template: 'minimal' })
+        .send({ username: 'ada', template: 'minimal', acceptsTerms: true })
         .expect(201);
       await database.manager.update(
         Portfolio,

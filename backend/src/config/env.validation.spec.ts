@@ -172,6 +172,22 @@ describe('validateEnvironment', () => {
     },
   );
 
+  it.each([undefined, '', '  ', 'open', 'closed', ' closed '])(
+    'accepts %j as the registration state',
+    (value) => {
+      expect(problemsFor({ REGISTRATION: value })).toEqual([]);
+    },
+  );
+
+  it.each(['Closed', 'OPEN', 'true', 'false', '0', 'open,closed'])(
+    'refuses %s as the registration state without printing it',
+    (value) => {
+      expect(problemsFor({ REGISTRATION: value })).toEqual([
+        'REGISTRATION: must be open or closed',
+      ]);
+    },
+  );
+
   it.each(['PORT', 'DB_PORT', 'MINIO_PORT'])(
     'accepts an absent or valid %s',
     (key) => {

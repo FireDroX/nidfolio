@@ -77,7 +77,7 @@ describe('the skills of an account', () => {
   async function createAccount(template = 'minimal'): Promise<Account> {
     const account = await signUp();
     await api('post', '/api/portfolio', account)
-      .send({ username: account.username, template })
+      .send({ username: account.username, template, acceptsTerms: true })
       .expect(201);
     const { id } = await database.manager.findOneByOrFail(Portfolio, {
       userId: account.id,

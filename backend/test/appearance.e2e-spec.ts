@@ -182,7 +182,7 @@ describe('appearance and publication', () => {
     const student = await createStudent();
     const username = `owner-${students}`;
     await api('post', '/api/portfolio', student.access)
-      .send({ username, template })
+      .send({ username, template, acceptsTerms: true })
       .expect(201);
     const { id: portfolioId } = await database.manager.findOneByOrFail(
       Portfolio,

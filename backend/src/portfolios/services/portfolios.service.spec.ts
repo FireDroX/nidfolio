@@ -89,6 +89,8 @@ describe('PortfoliosService', () => {
   });
 
   it('creates a draft for the account', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-26T10:00:00Z'));
     const portfolio = { username: 'ada' } as Portfolio;
     getUsable.mockResolvedValue({ id: 3 });
     findByUserId.mockResolvedValue(portfolio);
@@ -96,16 +98,20 @@ describe('PortfoliosService', () => {
       portfolio,
     );
     expect(getUsable).toHaveBeenCalledWith('minimal', 'free');
-    expect(create).toHaveBeenCalledWith({
-      userId: 7,
-      username: 'ada',
-      displayName: 'ada',
-      templateId: 3,
-      status: 'draft',
-      defaultLocale: 'fr',
-      headline: { fr: 'Bienvenue sur mon portfolio' },
-      config: { version: 1 },
-    });
+    expect(create).toHaveBeenCalledWith(
+      {
+        userId: 7,
+        username: 'ada',
+        displayName: 'ada',
+        templateId: 3,
+        status: 'draft',
+        defaultLocale: 'fr',
+        headline: { fr: 'Bienvenue sur mon portfolio' },
+        config: { version: 1 },
+      },
+      new Date('2026-12-26T10:00:00Z'),
+    );
+    vi.useRealTimers();
   });
 
   it.each([

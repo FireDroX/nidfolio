@@ -43,6 +43,8 @@ const templateList =
 const input = () => screen.getByLabelText<HTMLInputElement>(labels.label)
 const result = () => document.getElementById('username-status')!
 const continueButton = () => screen.getByRole('button', { name: labels.continue })
+const terms = () => screen.getByRole<HTMLInputElement>('checkbox', { name: labels.acceptTerms })
+const termsStatus = () => document.getElementById('terms-status')!
 const submitButton = () => screen.getByRole('button', { name: templateLabels.submit })
 const backButton = () => screen.getByRole('button', { name: templateLabels.back })
 const radio = (name: string) => screen.getByRole<HTMLInputElement>('radio', { name })
@@ -66,12 +68,18 @@ async function open(overrides: Record<string, Reply> = {}) {
   return { ...api, ...app, user: userEvent.setup() }
 }
 
+async function openAccepted(overrides: Record<string, Reply> = {}) {
+  const opened = await open(overrides)
+  fireEvent.click(terms())
+  return opened
+}
+
 async function shows(text: string) {
   await vi.waitFor(() => expect(result()).toHaveTextContent(text), { timeout: 2000 })
 }
 
 async function reachTemplates(overrides: Record<string, Reply> = {}) {
-  const opened = await open(overrides)
+  const opened = await openAccepted(overrides)
   type('ada')
   await shows(labels.status.available)
   await opened.user.click(continueButton())
@@ -223,7 +231,7 @@ describe('OnboardingPage', () => {
 
     it('continues by itself when Enter was pressed during the check', async () => {
       const pending = deferred()
-      const { user, calls } = await open({ [check('ada')]: pending.reply })
+      const { user, calls } = await openAccepted({ [check('ada')]: pending.reply })
 
       await user.type(input(), 'ada{Enter}')
       await vi.waitFor(() => expect(calls).toContain(check('ada')))
@@ -234,7 +242,7 @@ describe('OnboardingPage', () => {
     })
 
     it('does not continue when the awaited username is refused', async () => {
-      const { user, replies } = await open({ [check('ada')]: answer('taken') })
+      const { user, replies } = await openAccepted({ [check('ada')]: answer('taken') })
 
       await user.type(input(), 'ada{Enter}')
       await shows(labels.status.taken)
@@ -248,7 +256,7 @@ describe('OnboardingPage', () => {
     })
 
     it('forgets the request to continue after an edit', async () => {
-      const { user } = await open({ [check('adab')]: answer('available') })
+      const { user } = await openAccepted({ [check('adab')]: answer('available') })
 
       await user.type(input(), 'ada{Enter}')
       await user.type(input(), 'b')
@@ -280,6 +288,77 @@ describe('OnboardingPage', () => {
 
       expect(checks(calls)).toHaveLength(2)
       expect(screen.getByText(texts.onboarding.step(1))).toBeInTheDocument()
+    })
+  })
+
+  describe('terms of use', () => {
+    it('are never accepted in advance, and linked beside the box', async () => {
+      await open()
+
+      expect(terms()).not.toBeChecked()
+      expect(terms()).toBeRequired()
+      expect(terms()).toHaveAccessibleName(labels.acceptTerms)
+      expect(termsStatus()).toBeEmptyDOMElement()
+      const link = screen.getByRole('link', { name: texts.legal.newTab(labels.readTerms) })
+      expect(link).toHaveAttribute('href', 'https://sites.example.test/terms?lang=fr')
+      expect(link).toHaveAttribute('target', '_blank')
+      expect(link).toHaveAttribute('rel', 'noreferrer')
+      expect(link.closest('label')).toBeNull()
+    })
+
+    it('block the next step until they are accepted', async () => {
+      const { user } = await open()
+      type('ada')
+      await shows(labels.status.available)
+
+      await user.click(continueButton())
+
+      expect(screen.getByText(texts.onboarding.step(1))).toBeInTheDocument()
+      expect(termsStatus()).toHaveTextContent(labels.termsRequired)
+      expect(termsStatus()).toHaveAttribute('role', 'status')
+      expect(terms()).toHaveFocus()
+      expect(terms()).toHaveAttribute('aria-invalid', 'true')
+      expect(terms()).toHaveAccessibleDescription(labels.termsRequired)
+
+      await user.click(terms())
+      expect(termsStatus()).toBeEmptyDOMElement()
+      expect(terms()).toHaveAttribute('aria-invalid', 'false')
+      await user.click(continueButton())
+      await heading(templateLabels.heading)
+    })
+
+    it('do not remember a request to continue made without them', async () => {
+      const pending = deferred()
+      const { user, calls } = await open({ [check('ada')]: pending.reply })
+
+      await user.type(input(), 'ada{Enter}')
+      expect(termsStatus()).toHaveTextContent(labels.termsRequired)
+      await vi.waitFor(() => expect(calls).toContain(check('ada')))
+      await act(async () => pending.resolve(Response.json({ status: 'available' })))
+      await settle()
+
+      expect(screen.getByText(texts.onboarding.step(1))).toBeInTheDocument()
+    })
+
+    it('forget the request to continue when unticked during the check', async () => {
+      const pending = deferred()
+      const { user, calls } = await openAccepted({ [check('ada')]: pending.reply })
+
+      await user.type(input(), 'ada{Enter}')
+      await user.click(terms())
+      await vi.waitFor(() => expect(calls).toContain(check('ada')))
+      await act(async () => pending.resolve(Response.json({ status: 'available' })))
+      await settle()
+
+      expect(screen.getByText(texts.onboarding.step(1))).toBeInTheDocument()
+    })
+
+    it('stay accepted after going back', async () => {
+      const { user } = await reachTemplates()
+
+      await user.click(backButton())
+
+      expect(terms()).toBeChecked()
     })
   })
 
@@ -371,7 +450,15 @@ describe('OnboardingPage', () => {
       await user.tab()
       await user.tab()
       expect(input()).toHaveFocus()
-      await user.keyboard('ada{Enter}')
+      await user.keyboard('ada')
+      await user.tab()
+      expect(terms()).toHaveFocus()
+      await user.keyboard(' ')
+      expect(terms()).toBeChecked()
+      await user.tab()
+      await user.tab()
+      expect(continueButton()).toHaveFocus()
+      await user.keyboard('{Enter}')
       const templateHeading = await heading(templateLabels.heading)
       await vi.waitFor(() => expect(templateHeading).toHaveFocus())
       await user.tab()
@@ -385,7 +472,7 @@ describe('OnboardingPage', () => {
       await vi.waitFor(() => expect(screen.getByRole('main')).toHaveFocus())
       expect(screen.getByRole('navigation')).toBeInTheDocument()
       expect(screen.getByText(PORTFOLIO.url)).toBeInTheDocument()
-      expect(bodies).toEqual([{ username: 'ada', template: 'minimal' }])
+      expect(bodies).toEqual([{ username: 'ada', template: 'minimal', acceptsTerms: true }])
       expect(count(calls, CREATE)).toBe(1)
     })
 

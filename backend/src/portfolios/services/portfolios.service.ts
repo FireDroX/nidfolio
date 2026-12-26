@@ -149,13 +149,16 @@ export class PortfoliosService {
       throw new ReservedUsernameException();
     }
     const template = await this.templates.getUsable(templateSlug, plan);
-    await this.portfolios.create({
-      ...NEW_PORTFOLIO,
-      userId: id,
-      username,
-      displayName: username,
-      templateId: template.id,
-    });
+    await this.portfolios.create(
+      {
+        ...NEW_PORTFOLIO,
+        userId: id,
+        username,
+        displayName: username,
+        templateId: template.id,
+      },
+      new Date(),
+    );
     return this.getOwn(id);
   }
 

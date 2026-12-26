@@ -106,12 +106,13 @@ export const LEGAL_FR: LegalMessages = {
                 'votre identifiant numérique et votre pseudo GitHub',
                 'le type de votre compte, qui fixe ses limites, et son rôle',
                 'la date de création du compte',
+                'la date à laquelle vous avez confirmé avoir au moins 15 ans et accepté les conditions d’utilisation, à la création de votre portfolio',
                 'un numéro de session, qui sert à fermer toutes vos sessions',
               ),
               facts(
                 {
                   label: 'But',
-                  text: 'Vous reconnaître à la connexion et gérer votre compte.',
+                  text: 'Vous reconnaître à la connexion, gérer votre compte et garder une trace de votre accord.',
                 },
                 { label: 'Durée', text: 'Jusqu’à la suppression du compte.' },
               ),

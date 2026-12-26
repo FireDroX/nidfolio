@@ -5,6 +5,8 @@ export type SignInErrorCode =
   | 'github_unavailable'
   | 'email_unverified'
   | 'email_taken'
+  | 'registration_closed'
+  | 'rate_limited'
   | 'server_error';
 
 export abstract class SignInException extends Error {

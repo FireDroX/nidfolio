@@ -1,4 +1,5 @@
 import { ExecutionContext, UnauthorizedException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { RequestSessionsService } from '../../auth/services/request-sessions.service.js';
 import type { SessionCookiesService } from '../../auth/services/session-cookies.service.js';
 import type {
@@ -25,7 +26,10 @@ describe('SessionGuard', () => {
         {
           readSession: () => Promise.resolve(read),
         } as unknown as SessionTokensService,
-        new UsersService({ findById } as unknown as UsersRepository),
+        new UsersService(
+          { findById } as unknown as UsersRepository,
+          new ConfigService(),
+        ),
       ),
     );
     const context = {

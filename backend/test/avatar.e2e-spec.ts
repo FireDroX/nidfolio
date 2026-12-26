@@ -129,7 +129,7 @@ describe('avatar', () => {
       return account;
     }
     await api('post', '/api/portfolio', account)
-      .send({ username, template: 'minimal' })
+      .send({ username, template: 'minimal', acceptsTerms: true })
       .expect(201);
     const portfolio = await database.manager.findOneByOrFail(Portfolio, {
       userId: id,

@@ -25,6 +25,7 @@ const PROJECTS = '/api/portfolio/projects';
 const BUNDLE = `${PROJECTS}/bundle`;
 const UNKNOWN_PROJECT = 'aaaaaaaaaaaaaaaa';
 const REFUSAL = { error: 'Too many requests' };
+const SIGN_IN_REFUSED = `${APP}/login?error=rate_limited`;
 const FILE_COUNT = 400;
 const BROWSER_CONNECTIONS = 6;
 const HEAVY_TIMEOUT = 60_000;
@@ -110,7 +111,11 @@ describe('rate limits', () => {
 
   async function createPortfolio(student: Student, ip: string): Promise<void> {
     await api('post', '/api/portfolio', { ip, cookie: student.access })
-      .send({ username: student.username, template: 'signature' })
+      .send({
+        username: student.username,
+        template: 'signature',
+        acceptsTerms: true,
+      })
       .expect(201);
   }
 
@@ -317,13 +322,6 @@ describe('rate limits', () => {
         (ip) => () => api('get', '/api/health', { ip }),
       ],
       [
-        'the sign-in',
-        60,
-        60,
-        302,
-        (ip) => () => api('get', '/api/auth/github', { ip }),
-      ],
-      [
         'the reports',
         10,
         3600,
@@ -385,6 +383,82 @@ describe('rate limits', () => {
       await expectNoNewQuota(limit, real, () => from(real)(0));
     },
   );
+
+  function expectSignInRefusal(response: request.Response): void {
+    expect(response.status).toBe(302);
+    expect(response.headers.location).toBe(SIGN_IN_REFUSED);
+    expect(response.headers['content-type']).not.toContain('json');
+    expect(response.headers['retry-after']).toBeUndefined();
+    expect(response.headers['set-cookie']).toBeUndefined();
+  }
+
+  describe('the sign-in', () => {
+    const signIn = (ip: string) => api('get', '/api/auth/github', { ip });
+
+    async function expectAllowed(count: number, send: Send): Promise<void> {
+      for (let index = 0; index < count; index++) {
+        const { status, headers } = await send(index);
+        expect(status).toBe(302);
+        expect(headers.location).not.toBe(SIGN_IN_REFUSED);
+      }
+    }
+
+    it('goes back to the sign-in page beyond 60 requests a minute', async () => {
+      const address = nextIp();
+
+      await expectAllowed(60, () => signIn(address));
+
+      for (const url of ['/api/auth/github', '/api/auth/github/callback']) {
+        expectSignInRefusal(await api('get', url, { ip: address }));
+      }
+      await expectAllowed(1, () => signIn(nextIp()));
+    });
+
+    it('gives no new quota to a forged address', async () => {
+      const real = nextIp();
+
+      await expectAllowed(60, (index) => forge(signIn(real), real, index));
+
+      for (let index = 0; index < 5; index++) {
+        expectSignInRefusal(await forge(signIn(real), real, index));
+      }
+    });
+
+    it(
+      'lets thirty students of one school sign up in the same minute',
+      async () => {
+        const school = nextIp();
+
+        await Promise.all(
+          Array.from({ length: 30 }, async (_, index) => {
+            const username = `school-${index}`;
+            const anonymous = await api('get', '/api/auth/me', { ip: school });
+            expect(anonymous.status).toBe(401);
+            await api('post', '/api/auth/refresh', { ip: school }).expect(401);
+            const { access } = await openSession(
+              app,
+              github,
+              profile(9900 + index, username, `${username}@example.org`),
+              school,
+            );
+            const session = { ip: school, cookie: access };
+            await api('get', '/api/auth/me', session).expect(200);
+            await api(
+              'get',
+              `/api/portfolio/username-availability?username=${username}`,
+              session,
+            ).expect(200, { status: 'available' });
+            await api('post', '/api/portfolio', session)
+              .send({ username, template: 'signature', acceptsTerms: true })
+              .expect(201);
+          }),
+        );
+
+        expectSignInRefusal(await signIn(school));
+      },
+      HEAVY_TIMEOUT,
+    );
+  });
 
   describe('writes refused for their origin', () => {
     const report = (ip: string) =>
@@ -753,7 +827,7 @@ describe('rate limits', () => {
       await statuses(9, report);
       await report().expect(429);
       await statuses(60, () => api('get', '/api/auth/github', { ip }));
-      await api('get', '/api/auth/github', { ip }).expect(429);
+      expectSignInRefusal(await api('get', '/api/auth/github', { ip }));
       await api('get', '/api/auth/me', { ip, cookie: 'accessToken=x' }).expect(
         401,
       );

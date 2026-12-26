@@ -72,7 +72,7 @@ export class TypeOrmPortfolioRepository implements PortfolioRepository {
     return this.portfolios.existsBy({ username });
   }
 
-  async create(portfolio: NewPortfolio): Promise<void> {
+  async create(portfolio: NewPortfolio, termsAcceptedAt: Date): Promise<void> {
     const { userId } = portfolio;
     try {
       await this.portfolios.manager.transaction(
@@ -92,6 +92,7 @@ export class TypeOrmPortfolioRepository implements PortfolioRepository {
             Portfolio,
             portfolio as QueryDeepPartialEntity<Portfolio>,
           );
+          await manager.update(User, userId, { termsAcceptedAt });
         },
       );
     } catch (error) {

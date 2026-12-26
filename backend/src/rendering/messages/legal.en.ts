@@ -107,12 +107,13 @@ export const LEGAL_EN: LegalMessages = {
                 'your GitHub numeric identifier and username',
                 'the type of your account, which sets its limits, and its role',
                 'the date the account was created',
+                'the date you confirmed that you are at least 15 years old and accepted the terms of use, when you created your portfolio',
                 'a session number, used to close all your sessions',
               ),
               facts(
                 {
                   label: 'Purpose',
-                  text: 'To recognise you when you sign in and to manage your account.',
+                  text: 'To recognise you when you sign in, to manage your account and to keep a record of your agreement.',
                 },
                 { label: 'Kept', text: 'Until the account is deleted.' },
               ),

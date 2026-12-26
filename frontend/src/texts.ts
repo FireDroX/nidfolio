@@ -41,6 +41,10 @@ export const texts = {
   login: {
     title: 'Connexion',
     intro: 'Connectez-vous pour gérer votre portfolio.',
+    openRegistration:
+      'L’inscription est ouverte à tous : votre première connexion crée votre compte.',
+    githubRequired: 'Un compte GitHub est nécessaire.',
+    createGithubAccount: 'Créer un compte GitHub',
     signIn: 'Se connecter avec GitHub',
     expired: 'Votre session a expiré. Reconnectez-vous pour continuer.',
     signedOut: 'Vous êtes déconnecté.',
@@ -57,6 +61,9 @@ export const texts = {
         'L’adresse e-mail principale de votre compte GitHub n’est pas vérifiée. Vérifiez-la dans les réglages GitHub, puis reconnectez-vous.',
       email_taken:
         'Un autre compte utilise déjà cette adresse e-mail. Connectez-vous avec le compte GitHub utilisé la première fois, ou changez l’adresse principale de ce compte GitHub.',
+      registration_closed:
+        'Les inscriptions sont fermées pour le moment : aucun compte n’a été créé. Si vous avez déjà un compte, connectez-vous avec le compte GitHub utilisé la première fois.',
+      rate_limited: 'Trop de connexions depuis votre réseau. Réessayez dans une minute.',
       server_error:
         'La connexion a échoué à cause d’une panne de notre côté. Réessayez dans quelques instants.',
     },
@@ -97,6 +104,9 @@ export const texts = {
         reserved: 'Ce pseudo est réservé. Choisissez-en un autre.',
         taken: 'Ce pseudo est déjà pris. Choisissez-en un autre.',
       },
+      acceptTerms: 'J’ai au moins 15 ans et j’accepte les conditions d’utilisation',
+      readTerms: 'Lire les conditions d’utilisation',
+      termsRequired: 'Cochez cette case pour continuer.',
       continue: 'Continuer',
     },
     template: {

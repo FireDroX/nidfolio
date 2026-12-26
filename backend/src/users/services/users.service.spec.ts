@@ -1,5 +1,7 @@
+import { ConfigService } from '@nestjs/config';
 import { EmailTakenException } from '../../common/exceptions/auth/email-taken.exception.js';
 import { EmailUnverifiedException } from '../../common/exceptions/auth/email-unverified.exception.js';
+import { RegistrationClosedException } from '../../common/exceptions/auth/registration-closed.exception.js';
 import { DuplicateAccountException } from '../../common/exceptions/users/duplicate-account.exception.js';
 import type { User } from '../entities/user.entity.js';
 import type {
@@ -80,6 +82,16 @@ class FakeUsersRepository implements UsersRepository {
   }
 }
 
+function serviceFor(
+  repository: UsersRepository,
+  registration = 'open',
+): UsersService {
+  return new UsersService(
+    repository,
+    new ConfigService({ REGISTRATION: registration }),
+  );
+}
+
 describe('UsersService.signInWithGithub', () => {
   let repository: FakeUsersRepository;
   let service: UsersService;
@@ -87,7 +99,7 @@ describe('UsersService.signInWithGithub', () => {
 
   beforeEach(() => {
     repository = new FakeUsersRepository();
-    service = new UsersService(repository);
+    service = serviceFor(repository);
   });
 
   it('creates the account on the first sign-in', async () => {
@@ -101,6 +113,27 @@ describe('UsersService.signInWithGithub', () => {
         login: 'ada',
       },
     ]);
+  });
+
+  it('creates no account when registration is closed', async () => {
+    const create = vi.spyOn(repository, 'createWithOauthAccount');
+    for (const attempt of [identity, { ...identity, verifiedEmail: null }]) {
+      await expect(
+        serviceFor(repository, 'closed').signInWithGithub(attempt),
+      ).rejects.toThrow(RegistrationClosedException);
+    }
+    expect(create).not.toHaveBeenCalled();
+    expect(repository.users).toEqual([]);
+  });
+
+  it('still signs an account in when registration is closed', async () => {
+    const known = repository.add('ada@example.org', '7', 'ada');
+    const account = await serviceFor(repository, 'closed').signInWithGithub({
+      ...identity,
+      login: 'countess',
+    });
+    expect(account).toBe(known);
+    expect(repository.accounts[0].login).toBe('countess');
   });
 
   it('finds it again by GitHub id, whatever the login and e-mail', async () => {
@@ -179,7 +212,7 @@ describe('UsersService sessions', () => {
 
   beforeEach(() => {
     repository = new FakeUsersRepository();
-    service = new UsersService(repository);
+    service = serviceFor(repository);
     account = repository.add('ada@example.org', '7', 'ada');
   });
 

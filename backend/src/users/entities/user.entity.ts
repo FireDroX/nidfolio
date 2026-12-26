@@ -31,4 +31,7 @@ export class User {
     default: 0,
   })
   sessionVersion: number;
+
+  @Column({ name: 'terms_accepted_at', type: 'datetime', nullable: true })
+  termsAcceptedAt: Date | null;
 }
