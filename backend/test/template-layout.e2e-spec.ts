@@ -157,6 +157,9 @@ describe('template layout in Chrome', () => {
         errors.push(message.text());
       }
     });
+    await page.route(/\/hero-effect\.js/, (route) =>
+      route.fulfill({ contentType: 'text/javascript', body: '' }),
+    );
     await page.clock.install();
     await visit(page, `/firedrox?template=${template}`);
     if (prepare) {
