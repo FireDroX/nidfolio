@@ -8,6 +8,7 @@ import { Project } from '../../../src/projects/entities/project.entity.js';
 import { createPublicId } from '../../../src/projects/public-id.js';
 import { Report } from '../../../src/reports/entities/report.entity.js';
 import { TURNSTILE_VERIFY_URL } from '../../../src/reports/services/turnstile.service.js';
+import type { RateLimits } from '../../../src/common/rate-limits/rate-limits.js';
 import type { Origins } from '../../../src/origins/origins.interface.js';
 import { User } from '../../../src/users/entities/user.entity.js';
 import { createTestApp } from '../../support/create-test-app.js';
@@ -65,12 +66,16 @@ interface RequestOptions {
 
 type Row = Record<string, unknown>;
 
-export async function openSecurityApp(origins: Partial<Origins> = {}) {
+export async function openSecurityApp(
+  origins: Partial<Origins> = {},
+  rateLimits: Partial<RateLimits> = {},
+) {
   const database = await openTestDatabase();
   const storage = await openTestStorage();
   const app: NestExpressApplication = await createTestApp({
     origins,
     trustProxyHops: 1,
+    rateLimits,
   });
   const application = origins.app ?? new URL(APP);
   const siteHost = origins.site?.host ?? SITE_HOST;

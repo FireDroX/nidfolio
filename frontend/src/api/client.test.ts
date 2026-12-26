@@ -93,11 +93,8 @@ describe('apiRequest', () => {
 
   it.each<[Record<string, string>, number | undefined]>([
     [{ 'Retry-After': '30' }, 30],
-    [{ 'Retry-After-signIn': '12' }, 12],
-    [{ 'Retry-After-usernameCheck': '41' }, 41],
-    [{ 'Retry-After-accountDeletion': '55' }, 55],
-    [{ 'Retry-After-projectUpload': '17' }, 17],
-    [{ 'Retry-After-githubImport': '23' }, 23],
+    [{ 'Retry-After': '3412' }, 3412],
+    [{ 'Retry-After-signIn': '12' }, undefined],
     [{ 'Retry-After': 'later' }, undefined],
     [{}, undefined],
   ])('reads the delay of a 429 from %o', async (headers, retryAfterSeconds) => {
@@ -543,7 +540,7 @@ describe('apiUpload', () => {
   it('reads the delay of a rate limit from the headers', async () => {
     const { uploads, result } = await start()
 
-    await uploads[0].respond(429, undefined, { 'Retry-After-projectUpload': '17' })
+    await uploads[0].respond(429, undefined, { 'Retry-After': '17' })
 
     await expect(result).rejects.toMatchObject({ retryAfterSeconds: 17 })
   })

@@ -12,7 +12,7 @@ import {
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { CurrentAccount } from '../common/decorators/current-account.decorator.js';
-import { ProjectImageUploadRateLimit } from '../common/decorators/project-image-upload-rate-limit.decorator.js';
+import { RateLimit } from '../common/decorators/rate-limit.decorator.js';
 import { SessionGuard } from '../common/guards/session.guard.js';
 import { keyVersion } from '../storage/key-version.js';
 import { StoredFileResponder } from '../storage/services/stored-file.responder.js';
@@ -41,7 +41,7 @@ export class ProjectImagesController {
   }
 
   @Put()
-  @ProjectImageUploadRateLimit()
+  @RateLimit('imageUpload')
   async replace(
     @CurrentAccount() account: User,
     @Param('publicId') publicId: string,

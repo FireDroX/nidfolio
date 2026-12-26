@@ -199,7 +199,7 @@ describe('AvatarSection', () => {
     ['409', status(409), labels.inProgress],
     [
       '429',
-      status(429, { 'Retry-After-avatarUpload': '30' }),
+      status(429, { 'Retry-After': '30' }),
       `${labels.notSaved} ${texts.apiErrors.rateLimited(30)}`,
     ],
     ['503', status(503), `${labels.notSaved} ${texts.apiErrors.server}`],

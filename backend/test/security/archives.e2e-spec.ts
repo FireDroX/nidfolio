@@ -1,6 +1,7 @@
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { RATE_LIMITS } from '../../src/common/rate-limits/rate-limits.js';
 import { Plan } from '../../src/plans/entities/plan.entity.js';
 import { fileForm, MULTIPART_TYPE, multipart } from '../support/multipart.js';
 import {
@@ -107,7 +108,10 @@ describe('trapped archives sent through the upload routes', () => {
   beforeAll(async () => {
     temporary = await mkdtemp(join(tmpdir(), 'security-archives-'));
     process.env.TMPDIR = temporary;
-    security = await openSecurityApp();
+    security = await openSecurityApp(
+      {},
+      { projectUpload: { ...RATE_LIMITS.projectUpload, limit: 1_000 } },
+    );
     plans = await security.database.manager.find(Plan);
     site = await security.createSite();
   });

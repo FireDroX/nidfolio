@@ -1,7 +1,13 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { PLATFORM_ROOT } from '../../common/paths.js';
 import type { Theme } from './theme.interface.js';
-import { applyConfig, listThemeColors, writeThemeCss } from './theme.js';
+import {
+  applyConfig,
+  listFontFiles,
+  listThemeColors,
+  writeThemeCss,
+} from './theme.js';
 import { parsePortfolioConfig, parseTheme } from './theme.validator.js';
 
 const palette = (bg: string) => ({
@@ -94,6 +100,29 @@ describe('theme', () => {
 
   it('contains nothing that HTML escaping would change', () => {
     expect(writeThemeCss(THEME)).not.toMatch(/[&<>"']/);
+  });
+
+  it.each([
+    [
+      { display: 'urbanist', text: 'urbanist' },
+      ['fonts/urbanist-latin-wght-normal.woff2'],
+    ],
+    [
+      { display: 'dm-mono', text: 'inter' },
+      [
+        'fonts/dm-mono-latin-400-normal.woff2',
+        'fonts/inter-latin-wght-normal.woff2',
+      ],
+    ],
+  ] as const)('lists the latin file of each font of %j', (fonts, files) => {
+    expect(listFontFiles({ ...THEME, fonts })).toEqual(files);
+    const faces = readFileSync(
+      path.join(PLATFORM_ROOT, 'public/fonts.css'),
+      'utf8',
+    );
+    for (const file of files) {
+      expect(faces).toContain(`url(${file})`);
+    }
   });
 
   it('refuses an incomplete theme', () => {

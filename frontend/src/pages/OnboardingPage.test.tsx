@@ -193,7 +193,7 @@ describe('OnboardingPage', () => {
       ['a network failure', offline, texts.apiErrors.network],
       [
         'a rate limit',
-        status(429, { 'Retry-After-usernameCheck': '42' }),
+        status(429, { 'Retry-After': '42' }),
         texts.apiErrors.rateLimited(42),
       ],
     ])('keeps the input and retries after %s', async (_, reply, message) => {

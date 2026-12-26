@@ -491,7 +491,11 @@ describe('private preview', () => {
     expectPrivate(reference);
 
     const comparable = ({ headers }: request.Response) => ({
-      ...headers,
+      ...Object.fromEntries(
+        Object.entries(headers).filter(
+          ([name]) => !name.startsWith('x-ratelimit-'),
+        ),
+      ),
       date: undefined,
     });
     async function expectGone(base: string, temporary: string, draft: Draft) {

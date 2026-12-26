@@ -1079,23 +1079,6 @@ describe('playable project uploads', () => {
           .expect(403);
       }
     });
-
-    it('limits the uploads of an address', async () => {
-      const account = await createAccount();
-      const path = `${PROJECTS}/aaaaaaaaaaaaaaaa/bundle`;
-      const send = (method: 'post' | 'put') =>
-        api(method, method === 'post' ? BUNDLE : path, account).set(
-          'X-Forwarded-For',
-          '10.9.9.9',
-        );
-      for (let attempt = 0; attempt < 5; attempt += 1) {
-        for (const method of ['post', 'put'] as const) {
-          expect((await send(method)).status).not.toBe(429);
-        }
-      }
-      await send('post').expect(429);
-      await send('put').expect(429);
-    });
   });
 
   describe('from a GitHub repository', () => {

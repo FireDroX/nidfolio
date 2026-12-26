@@ -11,6 +11,11 @@ const FONT_STACKS: Record<ThemeFont, string> = {
   inter: 'Inter, system-ui, sans-serif',
   'dm-mono': 'DM Mono, ui-monospace, Menlo, Consolas, monospace',
 };
+const FONT_FILES: Record<ThemeFont, string> = {
+  urbanist: 'fonts/urbanist-latin-wght-normal.woff2',
+  inter: 'fonts/inter-latin-wght-normal.woff2',
+  'dm-mono': 'fonts/dm-mono-latin-400-normal.woff2',
+};
 const LIGHT_MEDIA = '(prefers-color-scheme: light)';
 const DARK_MEDIA = '(prefers-color-scheme: dark)';
 
@@ -24,6 +29,12 @@ export function applyConfig(theme: Theme, config: PortfolioConfig): Theme {
     },
     fonts: { ...theme.fonts, ...config.fonts },
   };
+}
+
+export function listFontFiles({ fonts }: Theme): string[] {
+  return [...new Set([fonts.display, fonts.text])].map(
+    (font) => FONT_FILES[font],
+  );
 }
 
 function declareColors(palette: Palette): string {

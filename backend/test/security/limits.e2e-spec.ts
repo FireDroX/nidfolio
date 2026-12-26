@@ -10,6 +10,7 @@ import {
   it,
   vi,
 } from 'vitest';
+import { RATE_LIMITS } from '../../src/common/rate-limits/rate-limits.js';
 import {
   openSecurityApp,
   type SecurityApp,
@@ -41,7 +42,11 @@ describe('limits of the API', () => {
     const list = () => from('/api/portfolio/projects/github/1/folders');
     vi.useFakeTimers({ toFake: ['Date'] });
     const statuses: number[] = [];
-    for (let attempt = 0; attempt < 30; attempt += 1) {
+    for (
+      let attempt = 0;
+      attempt < RATE_LIMITS.githubFolders.limit;
+      attempt += 1
+    ) {
       statuses.push((await list()).status);
     }
     expect(statuses).not.toContain(429);
@@ -103,11 +108,11 @@ describe('limits of the API', () => {
           'RENAME TABLE daily_views_off TO daily_views',
         );
       }
-      for (let sent = 1; sent < 60; sent += 1) {
+      for (let sent = 1; sent < RATE_LIMITS.view.limit; sent += 1) {
         await view(address).expect(204);
       }
       await view(address).expect(429);
-      for (let sent = 0; sent < 5; sent += 1) {
+      for (let sent = 0; sent < RATE_LIMITS.report.limit; sent += 1) {
         await report(address).expect(204);
       }
       await report(address).expect(429);
@@ -129,7 +134,7 @@ describe('limits of the API', () => {
     expect(state.rows.daily_views).toHaveLength(1);
     expect(
       state.rows.reports.filter((row) => row.includes(message)),
-    ).toHaveLength(6);
+    ).toHaveLength(RATE_LIMITS.report.limit + 1);
     expect(JSON.stringify(state)).not.toContain(address);
     expect(stderr.join('')).toContain('A view could not be recorded');
     expect(stdout.join('')).toContain('Portfolio suspended');

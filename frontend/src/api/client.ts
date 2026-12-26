@@ -371,18 +371,7 @@ async function toApiError(response: Response): Promise<ApiError> {
     return new ApiError('notFound', status, await readErrorBody(response))
   }
   if (status === 429) {
-    const seconds = Number(
-      headers.get('Retry-After') ??
-        headers.get('Retry-After-signIn') ??
-        headers.get('Retry-After-usernameCheck') ??
-        headers.get('Retry-After-accountDeletion') ??
-        headers.get('Retry-After-avatarUpload') ??
-        headers.get('Retry-After-projectUpload') ??
-        headers.get('Retry-After-projectImageUpload') ??
-        headers.get('Retry-After-githubImport') ??
-        headers.get('Retry-After-githubFolders') ??
-        headers.get('Retry-After-report'),
-    )
+    const seconds = Number(headers.get('Retry-After'))
     const retryAfterSeconds = seconds > 0 ? Math.ceil(seconds) : undefined
     return new ApiError('rateLimited', status, { retryAfterSeconds })
   }

@@ -34,7 +34,14 @@ export class ProjectFileExceptionFilter implements ExceptionFilter {
         'X-Content-Type-Options': 'nosniff',
       })
       .type('text')
-      .send(status >= 500 ? 'Unavailable' : 'Not found');
+      .send(this.textOf(status));
+  }
+
+  private textOf(status: number): string {
+    if (status >= 500) {
+      return 'Unavailable';
+    }
+    return status === 429 ? 'Too many requests' : 'Not found';
   }
 
   private statusOf(exception: unknown): number {

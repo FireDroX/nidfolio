@@ -180,6 +180,11 @@
   pointer-events: none;
 }
 
+:root:has(footer :focus-visible) .pl-toasts {
+  top: max(12px, env(safe-area-inset-top));
+  bottom: auto;
+}
+
 .pl-toast {
   box-sizing: border-box;
   display: grid;

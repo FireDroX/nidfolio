@@ -202,7 +202,7 @@ export const LEGAL_FR: LegalMessages = {
             title: 'Données techniques',
             blocks: [
               text(
-                'Votre adresse IP sert à limiter le nombre de requêtes envoyées à l’application. Pour cela, elle est gardée en mémoire seulement et effacée au plus quelques minutes après votre dernière requête.',
+                'Votre adresse IP sert à limiter le nombre de requêtes envoyées à l’application, aux portfolios et aux projets. Pour cela, elle est gardée en mémoire seulement et effacée au plus une heure environ après votre dernière requête.',
               ),
               text('Le tableau de bord tient un journal d’accès.'),
               facts(

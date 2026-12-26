@@ -10,7 +10,7 @@ export const LEGAL_PAGES = ['legal', 'privacy', 'terms'] as const;
 
 export const LEGAL_UPDATED_ON = {
   legal: '2026-12-25',
-  privacy: '2026-12-25',
+  privacy: '2026-12-26',
   terms: '2026-12-25',
 } as const;
 

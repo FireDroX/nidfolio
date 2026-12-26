@@ -11,8 +11,7 @@ import {
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { CurrentAccount } from '../common/decorators/current-account.decorator.js';
-import { GithubFoldersRateLimit } from '../common/decorators/github-folders-rate-limit.decorator.js';
-import { GithubImportRateLimit } from '../common/decorators/github-import-rate-limit.decorator.js';
+import { RateLimit } from '../common/decorators/rate-limit.decorator.js';
 import { RepositoryNotFoundException } from '../common/exceptions/projects/repository-not-found.exception.js';
 import { SessionGuard } from '../common/guards/session.guard.js';
 import { SchemaValidationPipe } from '../common/pipes/schema-validation.pipe.js';
@@ -73,7 +72,7 @@ export class GithubImportsController {
   }
 
   @Get(':repositoryId/folders')
-  @GithubFoldersRateLimit()
+  @RateLimit('githubFolders')
   folders(
     @CurrentAccount() account: User,
     @Param('repositoryId') repositoryId: string,
@@ -86,7 +85,7 @@ export class GithubImportsController {
   }
 
   @Post()
-  @GithubImportRateLimit()
+  @RateLimit('githubImport')
   async import(
     @CurrentAccount() account: User,
     @Body(new SchemaValidationPipe(IMPORT_GITHUB_REPOSITORIES_SCHEMA))

@@ -6,7 +6,7 @@ import {
   HttpStatus,
   Post,
 } from '@nestjs/common';
-import { ReportRateLimit } from '../common/decorators/report-rate-limit.decorator.js';
+import { RateLimit } from '../common/decorators/rate-limit.decorator.js';
 import { SchemaValidationPipe } from '../common/pipes/schema-validation.pipe.js';
 import {
   CREATE_REPORT_SCHEMA,
@@ -30,7 +30,7 @@ export class ReportsController {
 
   @Post()
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ReportRateLimit()
+  @RateLimit('report')
   submit(
     @Body(new SchemaValidationPipe(CREATE_REPORT_SCHEMA))
     report: CreateReportDto,

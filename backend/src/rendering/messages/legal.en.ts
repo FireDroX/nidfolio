@@ -203,7 +203,7 @@ export const LEGAL_EN: LegalMessages = {
             title: 'Technical data',
             blocks: [
               text(
-                'Your IP address is used to limit the number of requests sent to the application. For this, it is kept in memory only and erased a few minutes at most after your last request.',
+                'Your IP address is used to limit the number of requests sent to the application, the portfolios and the projects. For this, it is kept in memory only and erased about an hour at most after your last request.',
               ),
               text('The dashboard keeps an access log.'),
               facts(

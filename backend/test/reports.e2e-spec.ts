@@ -474,17 +474,17 @@ describe('reporting a portfolio or a project', () => {
     },
   );
 
-  it('takes 5 reports a minute from one address', async () => {
+  it('takes 10 reports an hour from one address', async () => {
     const site = await createSite();
     const ip = nextIp();
-    for (let index = 0; index < 5; index += 1) {
+    for (let index = 0; index < 10; index += 1) {
       await report(filled(site.username), { ip }).expect(204);
     }
-    const sixth = await report(filled(site.username), { ip });
-    expect(sixth.status).toBe(429);
-    expect(Number(sixth.headers['retry-after-report'])).toBeGreaterThan(0);
-    expect(turnstile.requests).toHaveLength(5);
-    expect(await stored()).toHaveLength(5);
+    const beyond = await report(filled(site.username), { ip });
+    expect(beyond.status).toBe(429);
+    expect(Number(beyond.headers['retry-after'])).toBeGreaterThan(3500);
+    expect(turnstile.requests).toHaveLength(10);
+    expect(await stored()).toHaveLength(10);
     await report(filled(site.username)).expect(204);
   });
 

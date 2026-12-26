@@ -1,5 +1,6 @@
 import { Body, Controller, Inject, Post, UseGuards } from '@nestjs/common';
 import { CurrentAccount } from '../common/decorators/current-account.decorator.js';
+import { RateLimit } from '../common/decorators/rate-limit.decorator.js';
 import { SessionGuard } from '../common/guards/session.guard.js';
 import { SchemaValidationPipe } from '../common/pipes/schema-validation.pipe.js';
 import { PREVIEW_ROUTE } from '../common/variables.global.js';
@@ -21,6 +22,7 @@ export class PreviewsController {
   ) {}
 
   @Post('preview')
+  @RateLimit('preview')
   async create(
     @CurrentAccount() account: User,
     @Body(new SchemaValidationPipe(CREATE_PREVIEW_SCHEMA))

@@ -22,6 +22,12 @@ const sessionSibling = 'backend/test/security/session-cookies.e2e-spec.ts';
 const suspension = 'backend/test/security/suspension.e2e-spec.ts';
 const trapped = 'backend/test/security/archives.e2e-spec.ts';
 const limits = 'backend/test/security/limits.e2e-spec.ts';
+const rateLimits = 'backend/test/rate-limits.e2e-spec.ts';
+const thresholds = 'backend/src/common/rate-limits/rate-limits.spec.ts';
+const counter = 'backend/src/common/rate-limits/rate-limit-counter.spec.ts';
+const guards = 'backend/src/common/guards/rate-limit.guard.spec.ts';
+const requestSessions =
+  'backend/src/auth/services/request-sessions.service.spec.ts';
 const isolation = 'backend/test/project-isolation.e2e-spec.ts';
 const auth = 'backend/test/auth.e2e-spec.ts';
 const account = 'backend/test/account.e2e-spec.ts';
@@ -35,7 +41,6 @@ const bundles = 'backend/test/project-bundles.e2e-spec.ts';
 const projectFiles = 'backend/test/project-files.e2e-spec.ts';
 const projectImages = 'backend/test/project-images.e2e-spec.ts';
 const projects = 'backend/test/projects.e2e-spec.ts';
-const portfolios = 'backend/test/portfolios.e2e-spec.ts';
 const reports = 'backend/test/reports.e2e-spec.ts';
 const shareImages = 'backend/test/share-images.e2e-spec.ts';
 const site = 'backend/test/site.e2e-spec.ts';
@@ -658,62 +663,226 @@ export const RULES: Rule[] = [
     ],
   },
   {
-    rule: "Débit limité par adresse IP : 300 requêtes par minute sur l'ensemble de `/api`, 20 pour la connexion, 60 pour la vérification d'un pseudo, 5 pour la suppression du compte, 10 pour l'envoi d'un projet (création et remplacement ensemble), 10 pour l'envoi d'un avatar, 10 pour l'envoi d'une vignette, 10 pour l'import de dépôts GitHub, 30 pour la liste des dossiers d'un dépôt, 5 pour l'envoi d'un [signalement](#signaler), puis 429.",
+    rule: 'Au-delà d\'une limite, la réponse est 429 avec `Retry-After`, le nombre de secondes à attendre, et le corps `{error: "Too many requests"}` (le même message en texte pour un fichier de projet).',
     tests: [
+      at(rateLimits, 'rate limits > limits %s to %i per account'),
+      at(rateLimits, 'rate limits > limits %s to %i per address'),
+      at(
+        rateLimits,
+        'rate limits > playable projects > beyond their limit > refuses every method with a plain text that is not kept',
+      ),
+    ],
+  },
+  {
+    rule: "Les seuils se changent dans `backend/src/common/rate-limits/rate-limits.ts` ; ce tableau est identique au code, ce qu'un test vérifie.",
+    tests: [
+      at(
+        thresholds,
+        'rate limits > are the ones of the table of the specification',
+      ),
+    ],
+  },
+  {
+    rule: [
+      '| Usage | Limite | Par | Code |',
+      '|---|---|---|---|',
+      '| API avec session | 300 par minute | compte | `apiAccount` |',
+      '| API sans session | 300 par minute | adresse | `apiAddress` |',
+      '| Connexion | 60 par minute | adresse | `signIn` |',
+      '| Vérification de pseudo | 60 par minute | compte | `usernameCheck` |',
+      '| Suppression du compte | 5 par minute | compte | `accountDeletion` |',
+      "| Envoi de ZIP ou d'un dossier de dépôt (création et remplacement) | 10 par heure | compte | `projectUpload` |",
+      '| Import GitHub | 30 par heure | compte | `githubImport` |',
+      "| Dossiers d'un dépôt GitHub | 30 par minute | compte | `githubFolders` |",
+      "| Envoi d'images (avatar et vignettes) | 30 par heure | compte | `imageUpload` |",
+      '| Aperçus | 30 par minute | compte | `preview` |',
+      '| Signalements | 10 par heure | adresse | `report` |',
+      '| Vues | 120 par minute | adresse | `view` |',
+      '| Fichiers de projet | 6 000 par minute | adresse | `projectFiles` |',
+    ].join('\n'),
+    tests: [
+      at(
+        thresholds,
+        'rate limits > are the ones of the table of the specification',
+      ),
+      at(rateLimits, 'rate limits > limits %s to %i per account'),
+      at(rateLimits, 'rate limits > limits %s to %i per address'),
+    ],
+  },
+  {
+    rule: 'Les deux premières lignes couvrent tout `/api` : une route qui exige une session est comptée par compte, une route publique par adresse, même si un cookie de session est envoyé.',
+    tests: [
+      at(
+        guards,
+        'rate limit guards > counts %s by account, whatever the address',
+      ),
+      at(
+        guards,
+        'rate limit guards > counts %s by address, session cookie or not',
+      ),
       at(
         auth,
         'authentication > rate limits > allows 300 requests a minute across the whole API',
       ),
+    ],
+  },
+  {
+    rule: "Les autres lignes s'y ajoutent pour leur usage, et une requête refusée par la limite de `/api` n'entame pas celle de l'usage.",
+    tests: [
       at(
-        auth,
-        'authentication > rate limits > allows only 20 sign-in requests a minute',
+        guards,
+        'rate limit guards > adds the limit of the usage to the one of the API',
       ),
       at(
-        portfolios,
-        'creating a portfolio > username availability > has its own rate limit',
-      ),
-      at(
-        account,
-        'account export and deletion > deletion > limits how often one address can try',
-      ),
-      at(
-        bundles,
-        'playable project uploads > protection > limits the uploads of an address',
-      ),
-      at(avatar, 'avatar > limits an address to 10 uploads a minute'),
-      at(
-        projectImages,
-        'project images > limits an address to 10 uploads a minute',
-      ),
-      at(
-        imports,
-        'importing repositories from GitHub > limits the imports of an address to 10 a minute',
+        guards,
+        'rate limit guards > does not spend the usage on a request the API limit refuses',
       ),
       at(
         limits,
         'limits of the API > limits the listing of the folders of a repository on its own',
       ),
-      at(
-        reports,
-        'reporting a portfolio or a project > takes 5 reports a minute from one address',
-      ),
     ],
   },
   {
-    rule: 'Les [vues](#vues) sont limitées à part, à 60 par minute, sans entamer le quota de `/api`.',
+    rule: "Les [vues](#vues) et les fichiers de projet sont hors de `/api` et n'ont que leur propre limite.",
     tests: [
       at(
+        guards,
+        'rate limit guards > counts a usage outside the API, and nothing else there',
+      ),
+      at(
         views,
-        'views of a portfolio > allows 60 views a minute per address, apart from the API',
+        'views of a portfolio > allows 120 views a minute per address, apart from the API',
       ),
     ],
   },
   {
-    rule: "Le serveur garde l'IP en mémoire, le temps de la limite, sans l'écrire ni la journaliser.",
+    rule: "Une requête est d'abord comptée par la limite de `/api`, puis son `Origin` est vérifié, puis elle est comptée par la limite de son usage.",
+    tests: [
+      at(
+        rateLimits,
+        'rate limits > writes refused for their origin > leave the report quota alone and end on the API limit',
+      ),
+      at(
+        guards,
+        'rate limit guards > counts a write refused for its origin on the API address limit only',
+      ),
+    ],
+  },
+  {
+    rule: "Une écriture refusée pour son `Origin` (403) n'entame donc aucune limite d'usage ; sur `/api`, elle est toujours comptée par adresse, même avec un cookie de session, qui n'est pas lu.",
+    tests: [
+      at(
+        rateLimits,
+        'rate limits > writes refused for their origin > leave the report quota alone and end on the API limit',
+      ),
+      at(
+        rateLimits,
+        'rate limits > writes refused for their origin > count on the address even with a session',
+      ),
+      at(
+        guards,
+        'rate limit guards > does not read the session of a write refused for its origin',
+      ),
+    ],
+  },
+  {
+    rule: "Sur une route à session, une session absente, falsifiée, expirée, révoquée ou d'un compte supprimé est comptée par adresse et n'entame jamais le quota du compte.",
+    tests: [
+      at(
+        rateLimits,
+        'rate limits > invalid sessions > counts a forged token on the address',
+      ),
+      at(
+        rateLimits,
+        'rate limits > invalid sessions > counts an expired token on the address',
+      ),
+      at(
+        rateLimits,
+        'rate limits > invalid sessions > counts a revoked session on the address',
+      ),
+      at(
+        rateLimits,
+        'rate limits > invalid sessions > counts a deleted account on the address',
+      ),
+      at(
+        rateLimits,
+        'rate limits > invalid sessions > refuses them beyond the limit of the address',
+      ),
+      at(
+        guards,
+        'rate limit guards > counts %s by address and leaves the account alone',
+      ),
+    ],
+  },
+  {
+    rule: "Une session refusée parce qu'elle est révoquée ou que son compte est supprimé est retenue en mémoire (identifiant du compte et version de session) pendant 15 minutes, la durée d'un jeton d'accès, 10 000 au plus : la base n'est plus relue pour elle.",
+    tests: [
+      at(
+        rateLimits,
+        'rate limits > invalid sessions > reads the database once for %s, even over the limit',
+      ),
+      at(
+        requestSessions,
+        'RequestSessionsService > forgets a refusal once its token has expired',
+      ),
+      at(
+        requestSessions,
+        'RequestSessionsService > keeps a bounded number of refusals, dropping the oldest',
+      ),
+    ],
+  },
+  {
+    rule: "Une nouvelle connexion a une autre version et n'est pas concernée.",
+    tests: [
+      at(
+        rateLimits,
+        'rate limits > invalid sessions > accepts a new sign-in after a revocation',
+      ),
+      at(
+        requestSessions,
+        'RequestSessionsService > lets a new sign-in and another account through',
+      ),
+    ],
+  },
+  {
+    rule: 'La fenêtre est fixe : elle commence à la première requête et les suivantes ne la prolongent pas.',
+    tests: [
+      at(
+        counter,
+        'RateLimitCounter > starts a window at the first request and ends it on time',
+      ),
+    ],
+  },
+  {
+    rule: "Le serveur garde l'adresse IP en mémoire seulement, le temps de la limite (une heure environ au plus), sans l'écrire ni la journaliser.",
     tests: [
       at(
         limits,
         'limits of the API > keeps the address of a limited visitor out of the database and of the server output',
+      ),
+      at(
+        rateLimits,
+        'rate limits > writes no address in the database or in the logs',
+      ),
+      at(
+        counter,
+        'RateLimitCounter > sweeps the expired keys of an idle server',
+      ),
+    ],
+  },
+  {
+    rule: 'Les adresses IPv6 sont regroupées par préfixe `/64`.',
+    tests: [
+      at(guards, 'rate limit guards > groups the IPv6 addresses of a network'),
+    ],
+  },
+  {
+    rule: 'Chaque limite retient 20 000 clés au plus, puis oublie la plus ancienne.',
+    tests: [
+      at(
+        counter,
+        'RateLimitCounter > keeps 20 000 keys at most and forgets the oldest',
       ),
     ],
   },
@@ -731,6 +900,10 @@ export const RULES: Rule[] = [
       at(
         views,
         'views of a portfolio > does not give a new quota to a forged address',
+      ),
+      at(
+        rateLimits,
+        'rate limits > gives no new quota to a forged address on %s',
       ),
     ],
   },
@@ -753,8 +926,12 @@ export const RULES: Rule[] = [
     ],
   },
   {
-    rule: '`POST <SITE_ORIGIN>/_views/<pseudo>` exige un en-tête `Origin` exactement égal à `SITE_ORIGIN` : absent, `null` ou différent, elle reçoit 403 sans rien lire en base.',
+    rule: '`POST <SITE_ORIGIN>/_views/<pseudo>` exige un en-tête `Origin` exactement égal à `SITE_ORIGIN` : absent, `null` ou différent, elle reçoit 403 sans rien lire en base ni compter dans la [limite](#sécurité) des vues.',
     tests: [
+      at(
+        rateLimits,
+        'rate limits > writes refused for their origin > leave the view quota alone and record nothing',
+      ),
       at(views, 'views of a portfolio > refuses a request from %s'),
       at(
         writes,
@@ -2232,6 +2409,10 @@ export const RULES: Rule[] = [
 ];
 
 export const NOT_TESTED: Exemption[] = [
+  {
+    text: 'Les compteurs sont perdus au redémarrage et propres à un processus serveur.',
+    reason: 'documented limit of counters kept in memory',
+  },
   {
     text: "Le produit héberge du contenu et du code d'inconnus.",
     reason: 'context of the section, no rule',

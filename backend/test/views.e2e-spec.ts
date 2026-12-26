@@ -272,26 +272,26 @@ describe('views of a portfolio', () => {
   it('does not give a new quota to a forged address', async () => {
     const { username } = await createStudent();
     const visitor = '203.0.113.61';
-    for (let sent = 0; sent < 60; sent++) {
+    for (let sent = 0; sent < 120; sent++) {
       await send(username, { ip: `198.51.100.${sent}, ${visitor}` }).expect(
         204,
       );
     }
-    await send(username, { ip: `198.51.100.60, ${visitor}` }).expect(429);
+    await send(username, { ip: `198.51.100.120, ${visitor}` }).expect(429);
     await send(username, { ip: visitor }).expect(429);
-    await expect(rows()).resolves.toMatchObject([{ views: 60 }]);
+    await expect(rows()).resolves.toMatchObject([{ views: 120 }]);
   });
 
-  it('allows 60 views a minute per address, apart from the API', async () => {
+  it('allows 120 views a minute per address, apart from the API', async () => {
     const { username } = await createStudent();
     const ip = '203.0.113.60';
-    for (let sent = 0; sent < 60; sent++) {
+    for (let sent = 0; sent < 120; sent++) {
       await send(username, { ip }).expect(204);
     }
     const beyond = await send(username, { ip });
     expect(beyond.status).toBe(429);
     expect(beyond.body).toEqual({ error: 'Too many requests' });
-    await expect(rows()).resolves.toMatchObject([{ views: 60 }]);
+    await expect(rows()).resolves.toMatchObject([{ views: 120 }]);
     const health = await api('get', '/api/health', undefined, ip);
     expect(health.status).toBe(200);
     expect(health.headers['x-ratelimit-remaining']).toBe('299');

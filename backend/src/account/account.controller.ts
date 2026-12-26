@@ -14,7 +14,7 @@ import {
   ACCESS_TOKEN_COOKIE,
   REFRESH_TOKEN_COOKIE,
 } from '../auth/session-cookies.js';
-import { AccountDeletionRateLimit } from '../common/decorators/account-deletion-rate-limit.decorator.js';
+import { RateLimit } from '../common/decorators/rate-limit.decorator.js';
 import { CurrentAccount } from '../common/decorators/current-account.decorator.js';
 import { SessionGuard } from '../common/guards/session.guard.js';
 import { SchemaValidationPipe } from '../common/pipes/schema-validation.pipe.js';
@@ -45,7 +45,7 @@ export class AccountController {
 
   @Delete()
   @HttpCode(HttpStatus.NO_CONTENT)
-  @AccountDeletionRateLimit()
+  @RateLimit('accountDeletion')
   async delete(
     @CurrentAccount() account: User,
     @Body(new SchemaValidationPipe(DELETE_ACCOUNT_SCHEMA))

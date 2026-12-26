@@ -1118,9 +1118,9 @@ describe('authentication', () => {
       expect(beyond.body).toEqual({ error: 'Too many requests' });
     });
 
-    it('allows only 20 sign-in requests a minute', async () => {
+    it('allows only 60 sign-in requests a minute', async () => {
       await open(0);
-      const sent = await statuses(20, (index) =>
+      const sent = await statuses(60, (index) =>
         get(index % 2 ? CALLBACK : '/api/auth/github', '203.0.113.1'),
       );
       expect(new Set(sent)).toEqual(new Set([302]));
@@ -1132,7 +1132,7 @@ describe('authentication', () => {
 
     it('ignores X-Forwarded-For without a proxy', async () => {
       await open(0);
-      const sent = await statuses(21, (index) =>
+      const sent = await statuses(61, (index) =>
         get('/api/auth/github', `203.0.113.${index}`),
       );
       expect(sent.at(-1)).toBe(429);
@@ -1140,10 +1140,10 @@ describe('authentication', () => {
 
     it('counts the address written by the proxy, and only that one', async () => {
       await open(1);
-      const sent = await statuses(21, (index) =>
+      const sent = await statuses(61, (index) =>
         get('/api/auth/github', `192.0.2.${index}, 203.0.113.7`),
       );
-      expect(sent).toEqual([...Array<number>(20).fill(302), 429]);
+      expect(sent).toEqual([...Array<number>(60).fill(302), 429]);
       const other = await get('/api/auth/github', '203.0.113.8');
       expect(other.status).toBe(302);
     });
