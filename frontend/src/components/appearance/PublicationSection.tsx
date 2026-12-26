@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { publish, unpublish } from '#api/appearance'
+import { publish, recordLinkCopy, unpublish } from '#api/appearance'
 import { asApiError, type ApiError } from '#api/client'
 import type { Portfolio } from '#api/portfolio'
 import { ApiErrorMessage } from '#components/ApiErrorMessage'
@@ -78,8 +78,10 @@ export function PublicationSection({ unsaved }: { unsaved: boolean }) {
 
   const copyLink = async () => {
     setCopy(undefined)
+    const writing = (async () => navigator.clipboard.writeText(url))()
+    recordLinkCopy().catch(() => undefined)
     try {
-      await navigator.clipboard.writeText(url)
+      await writing
       setCopy('copied')
     } catch {
       setCopy('copyFailed')

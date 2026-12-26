@@ -7,7 +7,7 @@ import type { Readable } from 'node:stream';
 import { buffer } from 'node:stream/consumers';
 import { setTimeout as delay } from 'node:timers/promises';
 import request from 'supertest';
-import type { DataSource } from 'typeorm';
+import { type DataSource, IsNull, Not } from 'typeorm';
 import { DailyView } from '../src/portfolios/entities/daily-view.entity.js';
 import { Link } from '../src/portfolios/entities/link.entity.js';
 import { PathStep } from '../src/portfolios/entities/path-step.entity.js';
@@ -30,6 +30,7 @@ const APP = 'http://app.localhost:5173';
 const APP_HOST = 'app.localhost:5173';
 const SITE_HOST = 'localhost:3000';
 const EXPORT = '/api/account/export';
+const LINK_COPIED_AT = new Date('2026-12-20T10:00:00Z');
 const MISMATCH = {
   error: 'Confirmation does not match',
   field: 'confirmation',
@@ -203,6 +204,7 @@ describe('account export and deletion', () => {
       avatarKey,
       status: 'published',
       bio: { fr: `${username} bio` },
+      linkCopiedAt: LINK_COPIED_AT,
     });
     await database.manager.insert(Link, {
       portfolioId,
@@ -395,6 +397,7 @@ describe('account export and deletion', () => {
         status: 'published',
         template: 'minimal',
         bio: { fr: 'ada bio' },
+        linkCopiedAt: LINK_COPIED_AT.toISOString(),
         avatar: 'images/avatar.png',
         links: [{ label: 'ada site' }],
         pathSteps: [{ title: { fr: 'ada studies' }, startedOn: '2025-09-01' }],
@@ -600,6 +603,9 @@ describe('account export and deletion', () => {
       const neighbour = `portfolios/${filled.portfolioId}0/avatar.png`;
       await store(neighbour, 'neighbour');
       expect(await statusesOf(filled)).toEqual([200, 200, 200, 200, 200, 200]);
+      const linkCopies = () =>
+        database.manager.countBy(Portfolio, { linkCopiedAt: Not(IsNull()) });
+      expect(await linkCopies()).toBe(2);
 
       const response = await remove(student, 'ada');
 
@@ -637,6 +643,7 @@ describe('account export and deletion', () => {
       expect(await statusesOf(filled)).toEqual([404, 404, 404, 404, 404, 404]);
       expect(await keysOf(filled)).toEqual([]);
 
+      expect(await linkCopies()).toBe(1);
       expect(await countRows(other, kept)).toEqual(FULL_ROWS);
       expect(await keysOf(kept)).toHaveLength(7);
       expect(await storage.listKeys(neighbour)).toEqual([neighbour]);

@@ -23,6 +23,10 @@ export function unpublish(): Promise<Portfolio> {
   return apiRequest<Portfolio>('/api/portfolio/publication', { method: 'DELETE' })
 }
 
+export function recordLinkCopy(): Promise<void> {
+  return apiRequest<void>('/api/portfolio/link-copy', { method: 'PUT' })
+}
+
 export function createPreview(
   settings?: AppearanceSettings,
   signal?: AbortSignal,

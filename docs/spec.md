@@ -152,6 +152,7 @@ Toutes ces routes exigent une session, sinon 401. Un compte a au plus un portfol
 | `PATCH /api/portfolio/appearance` avec `{template, config}`, au moins l'un des deux | la description à jour |
 | `PUT /api/portfolio/publication` | publie, et donne la description à jour |
 | `DELETE /api/portfolio/publication` | repasse en brouillon, et donne la description à jour |
+| `PUT /api/portfolio/link-copy` | 204 : note la [première copie du lien](#apparence-et-publication) |
 | `GET /api/portfolio/profile` | le profil |
 | `PATCH /api/portfolio/profile` avec les seuls champs à changer | le profil à jour |
 | `PUT /api/portfolio/availability` avec `{lookingFor, availableFrom, durationMonths}` | le profil à jour |
@@ -184,6 +185,8 @@ Ces trois routes répondent 200 avec la description du portfolio, et 404 si le c
 **Publication.** Publier demande un nom et une accroche dans la langue par défaut, sinon 409 avec `{error, missing}`, où `missing` liste `displayName` et `headline`. Publier un portfolio déjà publié, ou dépublier un brouillon, ne change rien. Un portfolio suspendu ne peut ni être publié ni repasser en brouillon : 403 avec `{error: "This portfolio is suspended"}`. Dès la requête suivant la dépublication, ses pages, ses images et ses projets jouables répondent 404.
 
 **Date de première publication.** Elle est écrite à la première publication faite par l'API, puis jamais modifiée : dépublier et republier la garde. Elle n'est jamais inventée : un portfolio déjà publié sans date (avant son ajout) la garde vide pour toujours, même dépublié puis republié.
+
+**Date du premier lien copié.** Le dashboard appelle `PUT /api/portfolio/link-copy`, sans corps, au clic sur « Copier mon lien ». La date est écrite au premier appel sur un portfolio publié, puis jamais modifiée : copier à nouveau, dépublier et republier la gardent. Sur un brouillon, un portfolio suspendu ou une date déjà écrite, la réponse est 204 sans rien changer ; sans portfolio, 404. La description du portfolio ne donne pas cette date : seul l'[export](#api-du-compte) la renvoie.
 
 ### Profil, disponibilité et liens
 
@@ -452,7 +455,7 @@ Les deux routes exigent une session, sinon 401, et portent toujours sur le compt
 | `DELETE /api/account` avec `{confirmation}` | 204 : le compte et ses fichiers sont effacés, les cookies de session aussi |
 
 **Archive**, dans cet ordre :
-- `data.json`, indenté : `exportedAt` ; `account` (`email`, `plan`, `role`, `createdAt`, `termsAcceptedAt` (`null` s'il n'a jamais été enregistré), `signInMethods` : `provider`, `providerUserId`, `login`) ; `portfolio`, `null` sans portfolio, sinon le profil, `template` (slug), `config`, `firstPublishedAt`, `links`, `pathSteps`, `skills` et `projects`, non publiés compris. `avatar`, `image` et `files` donnent un chemin dans l'archive, ou `null`.
+- `data.json`, indenté : `exportedAt` ; `account` (`email`, `plan`, `role`, `createdAt`, `termsAcceptedAt` (`null` s'il n'a jamais été enregistré), `signInMethods` : `provider`, `providerUserId`, `login`) ; `portfolio`, `null` sans portfolio, sinon le profil, `template` (slug), `config`, `firstPublishedAt`, `linkCopiedAt` (première copie du lien, ou `null`), `links`, `pathSteps`, `skills` et `projects`, non publiés compris. `avatar`, `image` et `files` donnent un chemin dans l'archive, ou `null`.
 - `images/avatar.<ext>` et `images/projects/<publicId>.<ext>`.
 - `projects/<publicId>/…` : les fichiers des projets jouables.
 - `missing-files.json`, seulement si un fichier manque dans le stockage : la liste des chemins attendus dans l'archive. Un projet jouable sans aucun fichier y figure comme `projects/<publicId>/`.
@@ -475,6 +478,7 @@ Ces routes sont réservées aux comptes de rôle `admin`, relu en base à chaque
 | `POST /api/admin/reports/:id/resolve` avec `{outcome}` | 200 et le signalement |
 | `PUT /api/admin/portfolios/:id/suspension` avec `{reason}` | 200 et `{id, username, status, suspensionReason}` |
 | `DELETE /api/admin/portfolios/:id/suspension` | 200 et le même corps |
+| `GET /api/admin/milestones` | 200 et les totaux des [étapes](#étapes) |
 
 ### Signalements
 
@@ -509,6 +513,21 @@ Le propriétaire se connecte toujours, voit le motif (`suspensionReason`), peut 
 **Lever.** Le portfolio repasse en brouillon, sans motif : le propriétaire le republie lui-même. La date de première publication ne change pas, et un portfolio publié sans date n'en reçoit jamais. Lever un portfolio qui n'est pas suspendu ne change rien et donne son état actuel : un portfolio publié le reste.
 
 **Journal.** Chaque suspension ou levée qui change quelque chose écrit une ligne dans le journal du serveur : l'action, l'identifiant de l'administrateur, celui du portfolio, la date et le motif (celui qui est levé, pour une levée), sans e-mail. Aucun e-mail n'est envoyé.
+
+### Étapes
+
+Les totaux des étapes de la bêta, calculés au même instant, sans identifiant, pseudo ni e-mail.
+
+| Champ | Contenu |
+|---|---|
+| `accounts` | « Inscription » : tous les comptes, administrateurs compris |
+| `published` | « Première publication » : les comptes qui ont publié au moins une fois (date de première publication, portfolio publié sans date ou portfolio en ligne) |
+| `publishedUndated` | ceux d'entre eux qui n'ont pas de date de première publication |
+| `medianSecondsToPublish` | délai médian, en secondes, de l'inscription à la première publication, sur les seuls comptes datés ; `null` s'il n'y en a aucun |
+| `linkCopied` | « Lien partagé » : les comptes qui ont cliqué sur « Copier mon lien » |
+| `medianSecondsToLinkCopy` | délai médian, en secondes, de l'inscription à ce clic ; `null` s'il n'y en a aucun |
+
+L'inscription est datée par la création du compte, la première publication par la [date](#apparence-et-publication) déjà enregistrée, sans seconde copie ; seule la date du lien copié est propre aux étapes. Un compte publié sans date est compté, mais jamais dans le délai, et aucune date n'est inventée. Les médianes sont arrondies à la seconde et un délai négatif vaut 0. Sans aucun compte, les nombres valent 0 et les médianes `null`. Un compte supprimé n'est plus compté. Aucune donnée sur les visiteurs, aucun cookie ni outil de mesure externe.
 
 ## Modèles
 
@@ -707,6 +726,7 @@ Le nonce ne sert qu'au bloc de variables CSS écrit par la plateforme. Aucun coo
 - Page du compte : elle affiche l'e-mail, l'offre et le compte GitHub lié, permet de télécharger ses données (quantité reçue affichée, sans pourcentage ; après un échec, ou 70 secondes sans rien recevoir, nouvel essai) et de supprimer le compte. La suppression se fait dans une boîte de dialogue qui liste ce qui sera effacé, propose d'abord l'export et n'active le bouton que si la confirmation est exacte. Après la suppression, le dashboard revient à `/login` avec un message final, et le bouton « retour » ne montre aucune donnée.
 - Page d'administration `/admin` (avec ou sans portfolio), « Administration » dans la navigation d'un compte de rôle `admin` seulement. Pour un compte normal, l'adresse affiche la page 404 du dashboard et aucune route d'administration n'est appelée ; ce n'est qu'un affichage, seul le [serveur](#api-dadministration) décide. Un accès expiré donne aussi 404 sur ces routes, et non 401 : à chaque 404, le dashboard vérifie le compte, ce qui renouvelle l'accès, et rejoue la requête une seule fois si le rôle est toujours `admin`. Si la vérification échoue, l'erreur est affichée et la saisie reste en place. Un rôle retiré pendant la session (vu à une vérification du compte) ramène au dashboard normal.
   - File : les signalements ouverts par défaut, filtrés par état (`?status=actioned`, `dismissed` ou `all`) et paginés (`&page=n`) dans l'adresse ; une valeur inconnue revient aux ouverts et à la page 1, changer de filtre aussi à la page 1, et une page vidée ou hors limites mène à la dernière qui existe. Chaque signalement montre son motif, sa date, sa cible, le nombre de signalements sur la même cible et l'état du portfolio ; son détail montre le message et, quand l'API la donne, l'adresse e-mail saisie.
+  - Étapes : sous la file, le nombre de comptes à l'« Inscription », à la « Première publication » et au « Lien partagé » (l'écran indique qu'il s'agit d'un clic sur « Copier mon lien »), avec pour les deux dernières le délai médian depuis l'inscription, ou « Aucun délai à calculer ». Les comptes publiés sans date, absents du délai, sont signalés. Sans aucun compte, un état vide ; après un échec, un nouvel essai sans gêner la file.
   - Contenu hostile : le message, l'e-mail, le titre et le pseudo sont affichés comme du texte, isolés des caractères bidirectionnels, sans aucun lien cliquable, et le navigateur ne doit pas en créer (`format-detection`). Les seuls liens sont construits à partir de `SITE_ORIGIN`, ouverts dans un nouvel onglet avec `rel="noopener noreferrer"`, et seulement quand le portfolio est publié.
   - Cible supprimée : un portfolio supprimé n'a ni lien, ni suspension, ni levée, car son pseudo a pu être repris ; un projet supprimé d'un portfolio existant n'a pas de lien. Le signalement se classe toujours.
   - Actions : « Classer sans suite » et « Marquer comme traité » agissent sans confirmation, et ne suspendent rien. La suspension se confirme avec le pseudo et un motif obligatoire, la levée avec le rappel du retour en brouillon. Après une action, la file est relue et un message donne le résultat, y compris quand le signalement avait déjà été traité ailleurs. Après une coupure réseau, l'action se relance sans double effet. La page s'utilise au clavier et sur un écran étroit.
@@ -720,7 +740,7 @@ Le nonce ne sert qu'au bloc de variables CSS écrit par la plateforme. Aucun coo
   - Réglages : modèle, mode, polices, couleurs claires et sombres, pages masquées et achievements (désactivés par défaut, avec ce qu'en verra un recruteur). `config` ne contient que les écarts au modèle : ce qui n'est pas touché suit le modèle, et changer de modèle puis revenir ne perd rien. « Revenir aux valeurs du modèle » retire le mode, les couleurs et les polices, pas les pages ni les achievements. Rien n'est envoyé avant l'enregistrement ; un code couleur invalide l'empêche et reçoit le focus.
   - Contraste : un avertissement, qui n'empêche jamais d'enregistrer, nomme chaque paire sous 4,5:1 (WCAG 2) : texte, texte secondaire et accent sur le fond et sur le fond des cartes. Une paire dont les deux couleurs ont les valeurs par défaut du modèle actuel n'est pas signalée, l'étudiant n'ayant choisi ni l'une ni l'autre ; dès que l'une des deux diffère, elle est vérifiée. Seules les palettes que le mode affiche sont vérifiées.
   - Aperçu : le [vrai rendu](#aperçu-privé) des réglages non enregistrés, en largeur ordinateur (1280 × 800) ou mobile (390 × 844), réduit à la place disponible. Il est recréé 600 ms après le dernier changement, pas après un simple enregistrement, et suspendu tant qu'un code couleur est invalide. Expiré ou en échec, il se recharge sans perdre les réglages. L'iframe est sur l'origine des portfolios, donc sans accès au dashboard, avec `referrerpolicy="no-referrer"`, `allow="fullscreen; gamepad; autoplay"` et `sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-pointer-lock allow-popups allow-popups-to-escape-sandbox allow-downloads"` : le lecteur des projets jouables ne peut pas avoir plus de droits que la page qui le contient. Jamais `allow-top-navigation`.
-  - Publication : en brouillon, la future adresse et « Publier », indisponible tant que des réglages ne sont pas enregistrés ; ce qui manque est listé avec un lien vers `/profile`. Publié, l'adresse, « Copier mon lien » et « Dépublier » après confirmation. Suspendu : l'état est affiché, avec le motif quand l'API le donne, sans publication, dépublication ni aperçu ; les réglages restent modifiables.
+  - Publication : en brouillon, la future adresse et « Publier », indisponible tant que des réglages ne sont pas enregistrés ; ce qui manque est listé avec un lien vers `/profile`. Publié, l'adresse, « Copier mon lien » et « Dépublier » après confirmation. Le clic sur « Copier mon lien » [note la première copie](#apparence-et-publication), sans l'attendre : son échec ne change ni la copie ni son message. Suspendu : l'état est affiché, avec le motif quand l'API le donne, sans publication, dépublication ni aperçu ; les réglages restent modifiables.
 
 **Limites de débit**
 

@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import request from 'supertest';
 import type { DataSource } from 'typeorm';
+import { TypeOrmMilestoneRepository } from '../src/admin/persistence/typeorm.milestone.repository.js';
 import { Portfolio } from '../src/portfolios/entities/portfolio.entity.js';
 import { Project } from '../src/projects/entities/project.entity.js';
 import { createPublicId } from '../src/projects/public-id.js';
@@ -22,6 +23,7 @@ const APP_HOST = 'app.localhost:5173';
 const SITE = 'http://localhost:3000';
 const SITE_HOST = 'localhost:3000';
 const REPORTS = '/api/admin/reports';
+const MILESTONES = '/api/admin/milestones';
 const UNKNOWN = '/api/nothing';
 const DAY = 24 * 60 * 60 * 1000;
 const BACKEND_ROOT = path.resolve(import.meta.dirname, '..');
@@ -243,6 +245,7 @@ describe('administration', () => {
         ['put', suspension('abc'), {}],
         ['delete', suspension(portfolioId)],
         ['options', REPORTS],
+        ['get', MILESTONES],
       ] as [Method, string, object?][];
     }
 
@@ -903,6 +906,115 @@ describe('administration', () => {
         });
         expect(left.map(({ id }) => id)).toEqual([recent, open]);
       }
+    });
+  });
+
+  describe('milestones', () => {
+    const SIGNED_UP = new Date('2026-01-01T00:00:00Z');
+    const after = (seconds: number) =>
+      new Date(SIGNED_UP.getTime() + seconds * 1000);
+
+    async function signedUp(student: Student): Promise<Student> {
+      await database.manager.update(User, student.id, { createdAt: SIGNED_UP });
+      return student;
+    }
+
+    async function member(
+      portfolio?: Parameters<DataSource['manager']['update']>[2],
+    ): Promise<void> {
+      const student = await signedUp(await createStudent());
+      if (portfolio) {
+        await api('post', '/api/portfolio', student.access)
+          .send({
+            username: `member-${student.githubId}`,
+            template: 'signature',
+            acceptsTerms: true,
+          })
+          .expect(201);
+        await database.manager.update(
+          Portfolio,
+          { userId: student.id },
+          portfolio,
+        );
+      }
+    }
+
+    async function totals(admin: Student): Promise<unknown> {
+      const response = await api('get', MILESTONES, admin.access);
+      expect(response.status).toBe(200);
+      expect(response.headers['cache-control']).toBe('no-store');
+      return response.body;
+    }
+
+    it('counts the accounts of each step, with the median delays', async () => {
+      const admin = await signedUp(await createAdmin());
+      await member();
+      await member({});
+      await member({
+        status: 'published',
+        firstPublishedAt: after(60),
+        linkCopiedAt: after(120),
+      });
+      await member({
+        status: 'draft',
+        firstPublishedAt: after(600),
+        linkCopiedAt: after(1201),
+      });
+      await member({ status: 'suspended', firstPublishedAt: after(7200) });
+      await member({ status: 'published' });
+      await member({ status: 'draft', firstPublicationUndated: true });
+
+      expect(await totals(admin)).toEqual({
+        accounts: 8,
+        published: 5,
+        publishedUndated: 2,
+        medianSecondsToPublish: 600,
+        linkCopied: 2,
+        medianSecondsToLinkCopy: 661,
+      });
+    });
+
+    it('gives no median while nothing is dated', async () => {
+      const admin = await createAdmin();
+      await member({ status: 'published' });
+
+      expect(await totals(admin)).toEqual({
+        accounts: 2,
+        published: 1,
+        publishedUndated: 1,
+        medianSecondsToPublish: null,
+        linkCopied: 0,
+        medianSecondsToLinkCopy: null,
+      });
+    });
+
+    it('never gives a negative delay', async () => {
+      const admin = await createAdmin();
+      await member({
+        status: 'published',
+        firstPublishedAt: after(-3600),
+        linkCopiedAt: after(-60),
+      });
+
+      expect(await totals(admin)).toMatchObject({
+        medianSecondsToPublish: 0,
+        medianSecondsToLinkCopy: 0,
+      });
+    });
+
+    it('answers zeros and no median without any account', async () => {
+      const repository = new TypeOrmMilestoneRepository(
+        database.getRepository(User),
+      );
+
+      expect(await repository.getTotals()).toEqual({
+        accounts: 0,
+        published: 0,
+        publishedUndated: 0,
+        medianSecondsToPublish: null,
+        linkCopied: 0,
+        medianSecondsToLinkCopy: null,
+      });
     });
   });
 

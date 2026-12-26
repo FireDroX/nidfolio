@@ -47,6 +47,7 @@ export type PortfolioChanges = ProfileChanges &
       | 'suspensionReason'
       | 'firstPublishedAt'
       | 'firstPublicationUndated'
+      | 'linkCopiedAt'
       | 'avatarKey'
     >
   >;
