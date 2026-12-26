@@ -3,6 +3,10 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import path from 'node:path';
 import { configureApp } from '../../src/app.setup.js';
+import {
+  RATE_LIMITS,
+  type RateLimits,
+} from '../../src/common/rate-limits/rate-limits.js';
 import type { Origins } from '../../src/origins/origins.interface.js';
 
 export const FIXTURE_TEMPLATES = path.resolve(
@@ -14,6 +18,7 @@ interface TestAppOptions {
   templatesRoot?: string;
   origins?: Partial<Origins>;
   trustProxyHops?: number;
+  rateLimits?: Partial<RateLimits>;
   examplePortfolio?: string;
   legal?: Partial<
     Record<'publisher' | 'contactEmail' | 'host' | 'networkProvider', string>
@@ -24,11 +29,15 @@ export async function createTestApp({
   templatesRoot,
   origins,
   trustProxyHops = 0,
+  rateLimits,
   examplePortfolio = '',
   legal = {},
 }: TestAppOptions = {}): Promise<NestExpressApplication> {
   const { AppModule } = await import('../../src/app.module.js');
   const builder = Test.createTestingModule({ imports: [AppModule] });
+  builder
+    .overrideProvider('RateLimits')
+    .useValue({ ...RATE_LIMITS, ...rateLimits });
   if (templatesRoot) {
     builder.overrideProvider('TemplatesRoot').useValue(templatesRoot);
   }

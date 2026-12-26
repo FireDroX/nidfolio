@@ -2,6 +2,16 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
+## 0.6.0 — 2026-12-26
+
+- Security: limits now follow what a request does. Signed-in requests are counted per account, so students behind the same school address no longer share a quota; public requests stay counted per address, and a missing or invalid session counts on the address without touching the account.
+- Security: a write refused for its origin no longer uses up the limit of what it targets, such as reports or views, so another site cannot block them from a visitor's address.
+- Security: the files of playable projects (6,000 requests a minute from one address) and previews (30 a minute) are now limited too.
+- New thresholds: 60 sign-in requests a minute, 10 project uploads an hour, 30 GitHub imports an hour, 30 pictures an hour (avatar and project pictures together), 10 reports an hour and 120 views a minute. The full table is in the specification.
+- Dashboard: after too many requests, the wait is given in seconds or in minutes, instead of a large number of seconds.
+- API: a refused request answers 429 with the standard `Retry-After` header; the headers such as `Retry-After-signIn` are gone.
+- Privacy: the legal pages now say the IP address is kept in memory and erased about an hour at most after your last request.
+
 ## 0.5.3 — 2026-12-25
 
 - Portfolios: “Made with” at the bottom of every page is now a link to the product, in the language of the page.

@@ -13,7 +13,7 @@ import {
 } from '@nestjs/common';
 import type { Request } from 'express';
 import { CurrentAccount } from '../common/decorators/current-account.decorator.js';
-import { ProjectUploadRateLimit } from '../common/decorators/project-upload-rate-limit.decorator.js';
+import { RateLimit } from '../common/decorators/rate-limit.decorator.js';
 import { SessionGuard } from '../common/guards/session.guard.js';
 import { SchemaValidationPipe } from '../common/pipes/schema-validation.pipe.js';
 import type { Origins } from '../origins/origins.interface.js';
@@ -40,7 +40,7 @@ export class ProjectBundlesController {
   ) {}
 
   @Post('bundle')
-  @ProjectUploadRateLimit()
+  @RateLimit('projectUpload')
   async create(
     @CurrentAccount() account: User,
     @Req() request: Request,
@@ -49,7 +49,7 @@ export class ProjectBundlesController {
   }
 
   @Post('bundle/github')
-  @ProjectUploadRateLimit()
+  @RateLimit('projectUpload')
   async createFromRepository(
     @CurrentAccount() account: User,
     @Req() request: Request,
@@ -62,7 +62,7 @@ export class ProjectBundlesController {
   }
 
   @Put(':publicId/bundle/github')
-  @ProjectUploadRateLimit()
+  @RateLimit('projectUpload')
   async replaceFromRepository(
     @CurrentAccount() account: User,
     @Param('publicId') publicId: string,
@@ -81,7 +81,7 @@ export class ProjectBundlesController {
   }
 
   @Put(':publicId/bundle')
-  @ProjectUploadRateLimit()
+  @RateLimit('projectUpload')
   async replace(
     @CurrentAccount() account: User,
     @Param('publicId') publicId: string,

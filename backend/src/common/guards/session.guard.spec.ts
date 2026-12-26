@@ -1,4 +1,5 @@
 import { ExecutionContext, UnauthorizedException } from '@nestjs/common';
+import { RequestSessionsService } from '../../auth/services/request-sessions.service.js';
 import type { SessionCookiesService } from '../../auth/services/session-cookies.service.js';
 import type {
   Session,
@@ -16,14 +17,16 @@ describe('SessionGuard', () => {
   function activate(
     read: Session | null,
     findById: () => Promise<User | null>,
+    request = {} as AuthenticatedRequest,
   ) {
-    const request = {} as AuthenticatedRequest;
     const guard = new SessionGuard(
-      { read: () => 'token' } as unknown as SessionCookiesService,
-      {
-        readSession: () => Promise.resolve(read),
-      } as unknown as SessionTokensService,
-      new UsersService({ findById } as unknown as UsersRepository),
+      new RequestSessionsService(
+        { read: () => 'token' } as unknown as SessionCookiesService,
+        {
+          readSession: () => Promise.resolve(read),
+        } as unknown as SessionTokensService,
+        new UsersService({ findById } as unknown as UsersRepository),
+      ),
     );
     const context = {
       switchToHttp: () => ({ getRequest: () => request }),
@@ -37,6 +40,15 @@ describe('SessionGuard', () => {
     expect(await allowed).toBe(true);
     expect(request.account).toBe(account);
     expect(findById.mock.calls).toEqual([[7]]);
+  });
+
+  it('does not look up again the account already on the request', async () => {
+    const findById = vi.fn(() => Promise.resolve(account));
+    const { allowed } = activate(session, findById, {
+      account,
+    } as AuthenticatedRequest);
+    expect(await allowed).toBe(true);
+    expect(findById).not.toHaveBeenCalled();
   });
 
   it.each([

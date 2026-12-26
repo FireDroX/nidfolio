@@ -9,6 +9,7 @@ import {
   UseFilters,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { RateLimit } from '../common/decorators/rate-limit.decorator.js';
 import { ProjectNotFoundException } from '../common/exceptions/projects/project-not-found.exception.js';
 import { StorageObjectNotFoundException } from '../common/exceptions/storage/storage-object-not-found.exception.js';
 import { PROJECTS_ROUTE } from '../common/variables.global.js';
@@ -35,6 +36,7 @@ const PREFLIGHT_HEADERS = {
 
 @Controller(`${PROJECTS_ROUTE}/:publicId`)
 @UseFilters(ProjectFileExceptionFilter)
+@RateLimit('projectFiles')
 export class ProjectFilesController {
   constructor(
     @Inject('Origins') private readonly origins: Origins,

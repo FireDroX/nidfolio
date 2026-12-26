@@ -6,6 +6,7 @@ import { noStore } from './no-store.middleware.js';
 import { ConsumedStatesService } from './services/consumed-states.service.js';
 import { GithubClient } from './services/github-client.service.js';
 import { GithubRepositoriesClient } from './services/github-repositories-client.service.js';
+import { RequestSessionsService } from './services/request-sessions.service.js';
 import { SessionCookiesService } from './services/session-cookies.service.js';
 import { SessionTokensService } from './services/session-tokens.service.js';
 import { SignInService } from './services/sign-in.service.js';
@@ -18,6 +19,7 @@ import { SignInService } from './services/sign-in.service.js';
     ConsumedStatesService,
     GithubClient,
     GithubRepositoriesClient,
+    RequestSessionsService,
     SessionCookiesService,
     SessionTokensService,
     SignInService,
@@ -25,6 +27,7 @@ import { SignInService } from './services/sign-in.service.js';
   exports: [
     UsersModule,
     GithubRepositoriesClient,
+    RequestSessionsService,
     SessionCookiesService,
     SessionTokensService,
   ],

@@ -13,7 +13,7 @@ import {
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { CurrentAccount } from '../common/decorators/current-account.decorator.js';
-import { SignInRateLimit } from '../common/decorators/sign-in-rate-limit.decorator.js';
+import { RateLimit } from '../common/decorators/rate-limit.decorator.js';
 import { InvalidSessionException } from '../common/exceptions/auth/invalid-session.exception.js';
 import {
   SignInErrorCode,
@@ -49,7 +49,7 @@ export class AuthController {
   ) {}
 
   @Get('github')
-  @SignInRateLimit()
+  @RateLimit('signIn')
   async github(
     @Query('redirect') redirect: unknown,
     @Res() response: Response,
@@ -61,7 +61,7 @@ export class AuthController {
   }
 
   @Get('github/callback')
-  @SignInRateLimit()
+  @RateLimit('signIn')
   async githubCallback(
     @Req() request: Request,
     @Res() response: Response,
