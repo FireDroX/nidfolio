@@ -50,6 +50,14 @@ function createSaves(publicId) {
 
   return {
     all: () => ({ ...texts }),
+    refresh() {
+      const text = readSave(key);
+      if (!key || text === texts.local) {
+        return false;
+      }
+      texts.local = text;
+      return true;
+    },
     store(area, text) {
       if (
         !Object.hasOwn(texts, area) ||
@@ -69,11 +77,12 @@ function createSaves(publicId) {
 function setUpPlayer(player) {
   let frame = player.querySelector("iframe");
   const address = frame.dataset.src;
-  const saves = createSaves(player.dataset.plSave);
+  const saves = createSaves(frame.dataset.plSave);
   const button = (action) =>
     player.querySelector(`[data-pl-action="${action}"]`);
   const fullscreen = button("fullscreen");
   const phone = button("phone");
+  const copy = button("copy");
 
   function load(target) {
     target.src = `${address}#pl-save=${toPayload({ ...saves.all(), hash: "" })}`;
@@ -94,17 +103,40 @@ function setUpPlayer(player) {
   });
   load(frame);
 
-  button("reload").addEventListener("click", () => {
+  function restart() {
     const fresh = frame.cloneNode();
     load(fresh);
     frame.replaceWith(fresh);
     frame = fresh;
+  }
+
+  button("reload").addEventListener("click", restart);
+  window.addEventListener("pageshow", ({ persisted }) => {
+    if (persisted && saves.refresh()) {
+      restart();
+    }
   });
 
-  phone.addEventListener("click", () => {
+  phone?.addEventListener("click", () => {
     const isPhone = player.classList.toggle("is-phone");
     phone.setAttribute("aria-pressed", String(isPhone));
   });
+
+  if (copy && navigator.clipboard) {
+    const link = player.querySelector("[data-pl-link]");
+    const status = player.querySelector('[role="status"]');
+    copy.addEventListener("click", () => {
+      navigator.clipboard.writeText(link.href).then(
+        () => {
+          status.textContent = copy.dataset.plCopied;
+        },
+        () => {
+          status.textContent = copy.dataset.plFailed;
+        },
+      );
+    });
+    copy.hidden = false;
+  }
 
   if (document.fullscreenEnabled) {
     fullscreen.addEventListener("click", () => {

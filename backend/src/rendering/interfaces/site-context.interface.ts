@@ -110,6 +110,7 @@ export interface ContributorContext {
 
 export interface ProjectContext extends ProjectSummaryContext {
   player_url: string | null;
+  play_url: string | null;
   player_title: string;
   repo_url: string | null;
   demo_url: string | null;

@@ -48,6 +48,7 @@ import {
 } from './site-links.js';
 import {
   pagePath,
+  playPath,
   publicPageUrl,
   shareImagePath,
   type SiteAddresses,
@@ -415,6 +416,12 @@ export class SiteContextMapper {
               this.source.origins,
               this.source.addresses.playerId(project.publicId),
             )}/`,
+      play_url:
+        project.bundleKey === null
+          ? null
+          : this.withQuery(
+              playPath(this.source.addresses.basePath, project.slug),
+            ),
       player_title: this.messages.player_title(project.name),
       repo_url: httpsUrl(project.repoUrl),
       demo_url: httpsUrl(project.demoUrl),

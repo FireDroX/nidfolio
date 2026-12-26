@@ -17,7 +17,11 @@ import {
   toAchievementsContext,
   toAchievementsPageContext,
 } from '../achievements/achievements-context.js';
-import type { SitePageKey } from '../interfaces/site-context.interface.js';
+import type {
+  SiteContext,
+  SitePageKey,
+} from '../interfaces/site-context.interface.js';
+import { toPlayPageContext } from '../mappers/play-page.mapper.js';
 import {
   previewAddresses,
   publicAddresses,
@@ -38,6 +42,7 @@ export interface PreviewPageRequest {
   pageKey: SitePageKey;
   projectSlug: string | null;
   locale: string | null;
+  fullPage: boolean;
 }
 
 export interface PageRequest extends PreviewPageRequest {
@@ -47,7 +52,7 @@ export interface PageRequest extends PreviewPageRequest {
 
 export interface RenderedPage {
   html: string;
-  nonce: string;
+  nonce?: string;
   locale: string;
   frameOrigin: string | null;
 }
@@ -152,6 +157,9 @@ export class SitePagesService {
     if (context === null) {
       throw new PageNotFoundException();
     }
+    if (request.fullPage) {
+      return this.renderFullPage(context, isPreview);
+    }
 
     const slug = templateOverride ?? portfolio.template.slug;
     const theme = this.readTheme(slug, config);
@@ -183,13 +191,36 @@ export class SitePagesService {
         preview: isPreview,
       },
     );
-    const playerUrl = context.project?.player_url ?? null;
     return {
       html,
       nonce,
       locale: context.locale,
-      frameOrigin: playerUrl === null ? null : new URL(playerUrl).origin,
+      frameOrigin: this.toFrameOrigin(context),
     };
+  }
+
+  private async renderFullPage(
+    context: SiteContext,
+    isPreview: boolean,
+  ): Promise<RenderedPage> {
+    const { project } = context;
+    if (!project?.play_url) {
+      throw new PageNotFoundException();
+    }
+    const html = await this.renderer.renderPlay(
+      toPlayPageContext(context, project),
+      { preview: isPreview },
+    );
+    return {
+      html,
+      locale: context.locale,
+      frameOrigin: this.toFrameOrigin(context),
+    };
+  }
+
+  private toFrameOrigin({ project }: SiteContext): string | null {
+    const playerUrl = project?.player_url ?? null;
+    return playerUrl === null ? null : new URL(playerUrl).origin;
   }
 
   async findNotFoundPortfolio(

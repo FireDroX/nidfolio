@@ -2,6 +2,14 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
+## 0.6.3 — 2026-12-26
+
+- Projects: a playable project now has a full page of its own, `/<username>/projects/<slug>/play`, where it takes the whole screen under a thin banner with its name, a link to the portfolio, restart, full screen and report. The address can be shared, and the save is the same as on the project page.
+- Projects: the project page offers “Open full page” and “Copy link”.
+- Projects: opening the address of a project's files directly now leads to its full page instead of the project page.
+- Projects: going back with the browser no longer risks overwriting a newer save with the one the project page started with.
+- Security: on the full page a project cannot go full screen by itself, so it cannot hide the banner and pass for another page.
+
 ## 0.6.2 — 2026-12-26
 
 - Achievements: each template now draws its own notification and cards.

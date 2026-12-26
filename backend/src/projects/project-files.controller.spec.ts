@@ -18,7 +18,7 @@ const ORIGINS = {
 } as Origins;
 
 const ORIGIN = 'http://public.projects.localhost:3000';
-const PAGE = 'http://site.localhost/ada/projects/game';
+const PAGE = 'http://site.localhost/ada/projects/game/play';
 const rewrite = vi.fn((address: string | null) => ({
   version: address ?? 'private',
   create: () => new PassThrough(),
@@ -170,7 +170,7 @@ describe('ProjectFilesController', () => {
     expect(send.mock.calls[0][4]).toBeUndefined();
   });
 
-  it('sends a direct visit to the portfolio page of the project', async () => {
+  it('sends a direct visit to the full page of the project', async () => {
     await serve('document');
     expect(set.mock.calls).toEqual([
       ['Vary', 'Sec-Fetch-Dest'],
