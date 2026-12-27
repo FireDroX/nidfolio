@@ -16,6 +16,7 @@ export type RateLimitName =
   | 'imageUpload'
   | 'preview'
   | 'report'
+  | 'feedback'
   | 'view'
   | 'projectFiles';
 
@@ -41,6 +42,7 @@ export const RATE_LIMITS: RateLimits = {
   imageUpload: { limit: 30, windowMs: HOUR_MS, by: 'account' },
   preview: { limit: 30, windowMs: MINUTE_MS, by: 'account' },
   report: { limit: 10, windowMs: HOUR_MS, by: 'address' },
+  feedback: { limit: 10, windowMs: HOUR_MS, by: 'account' },
   view: { limit: 120, windowMs: MINUTE_MS, by: 'address' },
   projectFiles: { limit: 6000, windowMs: MINUTE_MS, by: 'address' },
 };

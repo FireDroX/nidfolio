@@ -1,5 +1,6 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
+import { FeedbackMessage } from '../../../src/feedback/entities/feedback-message.entity.js';
 import { Link } from '../../../src/portfolios/entities/link.entity.js';
 import { PathStep } from '../../../src/portfolios/entities/path-step.entity.js';
 import { Portfolio } from '../../../src/portfolios/entities/portfolio.entity.js';
@@ -45,6 +46,7 @@ export interface Site extends Account {
   pathSteps: number[];
   skills: number[];
   reportId: number;
+  feedbackId: number;
 }
 
 export interface Snapshot {
@@ -237,6 +239,11 @@ export async function openSecurityApp(
       reason: 'other',
       message: 'Looks wrong',
     });
+    const feedback = await database.manager.insert(FeedbackMessage, {
+      userId: account.id,
+      page: '/projects',
+      message: 'Stuck here',
+    });
     await api('put', '/api/portfolio/publication', { cookie }).expect(200);
     return {
       ...account,
@@ -247,6 +254,7 @@ export async function openSecurityApp(
       pathSteps,
       skills,
       reportId: (report.identifiers[0] as { id: number }).id,
+      feedbackId: (feedback.identifiers[0] as { id: number }).id,
     };
   }
 

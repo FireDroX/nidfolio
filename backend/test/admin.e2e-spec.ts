@@ -5,6 +5,7 @@ import path from 'node:path';
 import request from 'supertest';
 import type { DataSource } from 'typeorm';
 import { TypeOrmMilestoneRepository } from '../src/admin/persistence/typeorm.milestone.repository.js';
+import { FeedbackMessage } from '../src/feedback/entities/feedback-message.entity.js';
 import { Portfolio } from '../src/portfolios/entities/portfolio.entity.js';
 import { Project } from '../src/projects/entities/project.entity.js';
 import { createPublicId } from '../src/projects/public-id.js';
@@ -24,6 +25,7 @@ const SITE = 'http://localhost:3000';
 const SITE_HOST = 'localhost:3000';
 const REPORTS = '/api/admin/reports';
 const MILESTONES = '/api/admin/milestones';
+const FEEDBACK = '/api/admin/feedback';
 const UNKNOWN = '/api/nothing';
 const DAY = 24 * 60 * 60 * 1000;
 const BACKEND_ROOT = path.resolve(import.meta.dirname, '..');
@@ -52,6 +54,19 @@ interface ReportItem {
   portfolio: Record<string, unknown>;
   project: Record<string, unknown> | null;
   targetReports: number | null;
+}
+
+interface FeedbackItem {
+  id: number;
+  status: string;
+  resolvedAt: string | null;
+}
+
+interface FeedbackList {
+  items: FeedbackItem[];
+  total: number;
+  page: number;
+  pageSize: number;
 }
 
 interface ReportList {
@@ -187,6 +202,19 @@ describe('administration', () => {
     });
   }
 
+  async function addFeedback(
+    userId: number,
+    values: Partial<Omit<FeedbackMessage, 'user'>> = {},
+  ): Promise<number> {
+    const { identifiers } = await database.manager.insert(FeedbackMessage, {
+      userId,
+      page: '/projects',
+      message: 'Stuck here',
+      ...values,
+    });
+    return (identifiers[0] as { id: number }).id;
+  }
+
   async function list(admin: Student, query = ''): Promise<ReportList> {
     const response = await api('get', `${REPORTS}${query}`, admin.access);
     expect(response.status).toBe(200);
@@ -234,7 +262,7 @@ describe('administration', () => {
   });
 
   describe('access', () => {
-    function routes(portfolioId: number, reportId: number) {
+    function routes(portfolioId: number, reportId: number, feedbackId: number) {
       return [
         ['get', REPORTS],
         ['get', `${REPORTS}?status=open&page=1`],
@@ -246,6 +274,12 @@ describe('administration', () => {
         ['delete', suspension(portfolioId)],
         ['options', REPORTS],
         ['get', MILESTONES],
+        ['get', FEEDBACK],
+        ['get', `${FEEDBACK}?status=open&page=1`],
+        ['get', `${FEEDBACK}?page=zero`],
+        ['post', `${FEEDBACK}/${feedbackId}/resolve`],
+        ['post', `${FEEDBACK}/abc/resolve`],
+        ['options', FEEDBACK],
       ] as [Method, string, object?][];
     }
 
@@ -253,7 +287,12 @@ describe('administration', () => {
       const site = await createSite();
       const reportId = await reportOf(site);
       const student = await createStudent();
-      for (const [method, url, body] of routes(site.portfolioId, reportId)) {
+      const feedbackId = await addFeedback(student.id);
+      for (const [method, url, body] of routes(
+        site.portfolioId,
+        reportId,
+        feedbackId,
+      )) {
         for (const cookie of [
           undefined,
           'accessToken=forged',
@@ -276,6 +315,11 @@ describe('administration', () => {
       expect(
         await database.manager.findOneByOrFail(Report, { id: reportId }),
       ).toMatchObject({ status: 'open', resolvedAt: null });
+      expect(
+        await database.manager.findOneByOrFail(FeedbackMessage, {
+          id: feedbackId,
+        }),
+      ).toMatchObject({ resolvedAt: null });
     });
 
     it('reads the role again at every request', async () => {
@@ -906,6 +950,160 @@ describe('administration', () => {
         });
         expect(left.map(({ id }) => id)).toEqual([recent, open]);
       }
+    });
+  });
+
+  describe('feedback', () => {
+    async function listFeedback(
+      admin: Student,
+      query = '',
+    ): Promise<FeedbackList> {
+      const response = await api('get', `${FEEDBACK}${query}`, admin.access);
+      expect(response.status).toBe(200);
+      expect(response.headers['cache-control']).toBe('no-store');
+      return response.body as FeedbackList;
+    }
+
+    function handle(admin: Student, id: number | string): request.Test {
+      return api('post', `${FEEDBACK}/${id}/resolve`, admin.access);
+    }
+
+    it('lists the messages newest first, in pages of 20', async () => {
+      const admin = await createAdmin();
+      const start = Date.parse('2026-12-01T00:00:00Z');
+      const ids: number[] = [];
+      for (let index = 0; index < 23; index += 1) {
+        ids.push(
+          await addFeedback(admin.id, {
+            createdAt: new Date(start + Math.floor(index / 2) * DAY),
+          }),
+        );
+      }
+      const newest = [...ids].reverse();
+      const first = await listFeedback(admin);
+      expect(first).toMatchObject({ total: 23, page: 1, pageSize: 20 });
+      expect(first.items.map(({ id }) => id)).toEqual(newest.slice(0, 20));
+      const second = await listFeedback(admin, '?page=2');
+      expect(second).toMatchObject({ total: 23, page: 2, pageSize: 20 });
+      expect(second.items.map(({ id }) => id)).toEqual(newest.slice(20));
+      expect(await listFeedback(admin, '?page=999999999')).toMatchObject({
+        items: [],
+        total: 23,
+      });
+    });
+
+    it('filters them by state', async () => {
+      const admin = await createAdmin();
+      const byStatus = {
+        open: await addFeedback(admin.id),
+        resolved: await addFeedback(admin.id, { resolvedAt: new Date() }),
+      };
+      for (const [status, id] of Object.entries(byStatus)) {
+        const found = await listFeedback(admin, `?status=${status}`);
+        expect(found.total).toBe(1);
+        expect(found.items).toMatchObject([{ id, status }]);
+      }
+      expect((await listFeedback(admin)).total).toBe(2);
+    });
+
+    it('describes a message and its author, with or without a portfolio', async () => {
+      const admin = await createAdmin();
+      const site = await createSite();
+      const without = await createStudent();
+      const createdAt = new Date('2026-01-02T00:00:00Z');
+      const older = await addFeedback(without.id, {
+        page: '/',
+        message: 'No portfolio yet',
+        createdAt: new Date('2026-01-01T00:00:00Z'),
+        resolvedAt: createdAt,
+      });
+      const newer = await addFeedback(site.id, { createdAt });
+
+      expect((await listFeedback(admin)).items).toStrictEqual([
+        {
+          id: newer,
+          page: '/projects',
+          message: 'Stuck here',
+          status: 'open',
+          createdAt: createdAt.toISOString(),
+          resolvedAt: null,
+          author: { username: site.username, email: site.email },
+        },
+        {
+          id: older,
+          page: '/',
+          message: 'No portfolio yet',
+          status: 'resolved',
+          createdAt: '2026-01-01T00:00:00.000Z',
+          resolvedAt: createdAt.toISOString(),
+          author: { username: null, email: without.email },
+        },
+      ]);
+    });
+
+    it.each([
+      ['status=closed', 'status'],
+      ['status=', 'status'],
+      ['page=0', 'page'],
+      ['page=two', 'page'],
+      ['page=1000000000', 'page'],
+      ['page=1&page=2', 'page'],
+      ['pageSize=100', 'pageSize'],
+    ])('refuses the query %s', async (query, field) => {
+      const admin = await createAdmin();
+      const response = await api('get', `${FEEDBACK}?${query}`, admin.access);
+      expect(response.status).toBe(400);
+      expect(response.body).toMatchObject({ field });
+    });
+
+    it('marks a message handled and keeps the first date', async () => {
+      const admin = await createAdmin();
+      const author = await createStudent();
+      const id = await addFeedback(author.id);
+      const first = await handle(admin, id);
+      expect(first.status).toBe(200);
+      expect(first.body).toMatchObject({
+        id,
+        status: 'resolved',
+        author: { username: null, email: author.email },
+      });
+      const { resolvedAt } = first.body as FeedbackItem;
+      expect(Math.abs(Date.now() - Date.parse(resolvedAt!))).toBeLessThan(5000);
+      await database.manager.update(FeedbackMessage, id, {
+        resolvedAt: new Date('2026-01-01T00:00:00Z'),
+      });
+      const again = await handle(admin, id);
+      expect(again.status).toBe(200);
+      expect(again.body).toMatchObject({
+        status: 'resolved',
+        resolvedAt: '2026-01-01T00:00:00.000Z',
+      });
+    });
+
+    it('gives the same answer to two simultaneous resolves', async () => {
+      const admin = await createAdmin();
+      const id = await addFeedback(admin.id);
+      const responses = await Promise.all([
+        handle(admin, id),
+        handle(admin, id),
+      ]);
+      expect(responses.map(({ status }) => status)).toEqual([200, 200]);
+      const [first, second] = responses.map(({ body }) => body as FeedbackItem);
+      expect(first).toEqual(second);
+      expect(first.status).toBe('resolved');
+    });
+
+    it('answers 404 to an unknown or malformed message', async () => {
+      const admin = await createAdmin();
+      const id = await addFeedback(admin.id);
+      for (const unknown of ['4294967295', '0', 'abc', '1.5']) {
+        const response = await handle(admin, unknown);
+        expect(response.status).toBe(404);
+        expect(response.body).toEqual({ error: 'Feedback message not found' });
+      }
+      expect((await listFeedback(admin)).items).toMatchObject([
+        { id, status: 'open' },
+      ]);
     });
   });
 

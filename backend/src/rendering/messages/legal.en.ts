@@ -168,6 +168,29 @@ export const LEGAL_EN: LegalMessages = {
             ],
           },
           {
+            title: 'Feedback messages',
+            blocks: [
+              text(
+                'From the dashboard, you can send the publisher a message. We store, linked to your account:',
+              ),
+              list(
+                'the text of the message',
+                'the dashboard page concerned',
+                'the date of the message, its state and the date it was handled',
+              ),
+              facts(
+                {
+                  label: 'Purpose',
+                  text: 'To understand what blocks you and to fix the service.',
+                },
+                { label: 'Kept', text: 'Until the account is deleted.' },
+              ),
+              text(
+                'Only the administrator reads these messages, with your username, if you have a portfolio, and your e-mail address.',
+              ),
+            ],
+          },
+          {
             title: 'Moderation',
             blocks: [
               text(
@@ -370,10 +393,10 @@ export const LEGAL_EN: LegalMessages = {
             title: 'Exporting or deleting your account',
             blocks: [
               text(
-                'Export: in the dashboard, which is in French, open the “Mon compte” (My account) page and choose “Télécharger mes données” (Download my data). You get a ZIP archive with the account data, the portfolio and its files. It holds neither the session number, nor the reason of a suspension, nor the numbers of page views, nor the logs.',
+                'Export: in the dashboard, which is in French, open the “Mon compte” (My account) page and choose “Télécharger mes données” (Download my data). You get a ZIP archive with the account data, your feedback messages, the portfolio and its files. It holds neither the session number, nor the reason of a suspension, nor the numbers of page views, nor the logs.',
               ),
               text(
-                'Delete: on the same page, choose “Supprimer mon compte” (Delete my account) and confirm with your username, or with your e-mail if you have no portfolio. The account, the portfolio and their data are erased from the database at once, the files right after.',
+                'Delete: on the same page, choose “Supprimer mon compte” (Delete my account) and confirm with your username, or with your e-mail if you have no portfolio. The account, the feedback messages, the portfolio and their data are erased from the database at once, the files right after.',
               ),
               text(
                 'If the storage does not answer at that moment, files may remain in it, but they are no longer reachable on the site. An automatic cleanup erases those more than 24 hours old, once the storage is recognised as belonging to the service. Until then, these files stay until the publisher erases them. The same applies to the files of a project or a picture you delete or replace.',
@@ -404,6 +427,7 @@ export const LEGAL_EN: LegalMessages = {
                   label: 'Reports and robot check',
                   text: 'Legitimate interest.',
                 },
+                { label: 'Feedback messages', text: 'Legitimate interest.' },
               ),
               text(
                 'You have rights of access, rectification, erasure, portability, restriction and objection. To use them, write to the contact.',

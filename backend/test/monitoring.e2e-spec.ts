@@ -9,6 +9,7 @@ import request from 'supertest';
 import { Like } from 'typeorm';
 import { SignInService } from '../src/auth/services/sign-in.service.js';
 import { HttpExceptionFilter } from '../src/common/filters/http-exception.filter.js';
+import type { FeedbackRepository } from '../src/feedback/persistence/feedback.repository.js';
 import { SEND_TIMEOUT_MS } from '../src/monitoring/services/bugsink-client.service.js';
 import { PortfoliosService } from '../src/portfolios/services/portfolios.service.js';
 import { Project } from '../src/projects/entities/project.entity.js';
@@ -205,6 +206,30 @@ describe('error tracking', () => {
         .expect(500);
       await settle();
       expectOne('POST /api/reports');
+    });
+
+    it('on a feedback message is sent without the message or the e-mail', async () => {
+      const email = 'monitoring-feedback@example.org';
+      const access = await signIn(
+        app,
+        github,
+        profile(6599, 'monitoring-feedback', email),
+        nextIp(),
+      );
+      vi.spyOn(
+        app.get<FeedbackRepository>('FeedbackRepository'),
+        'record',
+      ).mockRejectedValue(privateError());
+
+      await api('post', '/api/feedback')
+        .set('Cookie', access)
+        .send({ message: TYPED, page: '/projects' })
+        .expect(500);
+      await settle();
+
+      expectOne('POST /api/feedback');
+      expect(bugsink.requests[0].body).not.toContain(email);
+      await removeStudents();
     });
 
     it('on a portfolio page is sent with the pattern of the address', async () => {

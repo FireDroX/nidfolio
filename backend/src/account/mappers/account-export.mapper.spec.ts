@@ -1,3 +1,4 @@
+import type { FeedbackMessage } from '../../feedback/entities/feedback-message.entity.js';
 import type { Portfolio } from '../../portfolios/entities/portfolio.entity.js';
 import type { Project } from '../../projects/entities/project.entity.js';
 import type { User } from '../../users/entities/user.entity.js';
@@ -66,8 +67,29 @@ function exported(changes: Partial<ExportedPortfolio> = {}): ExportedPortfolio {
   };
 }
 
+const FEEDBACK = [
+  {
+    id: 49,
+    userId: 41,
+    page: '/projects',
+    message: 'Stuck here',
+    createdAt: DATE,
+    resolvedAt: null,
+  },
+  {
+    id: 50,
+    userId: 41,
+    page: '/path',
+    message: 'Fixed since',
+    createdAt: DATE,
+    resolvedAt: DATE,
+  },
+] as FeedbackMessage[];
+
 function serialize(source: ExportedPortfolio | null) {
-  return JSON.stringify(toAccountExport(DATE, ACCOUNT, [SIGN_IN], source));
+  return JSON.stringify(
+    toAccountExport(DATE, ACCOUNT, [SIGN_IN], source, FEEDBACK),
+  );
 }
 
 describe('toAccountExport', () => {
@@ -85,7 +107,25 @@ describe('toAccountExport', () => {
         ],
       },
       portfolio: null,
+      feedback: [
+        {
+          page: '/projects',
+          message: 'Stuck here',
+          createdAt: DATE.toISOString(),
+          resolvedAt: null,
+        },
+        {
+          page: '/path',
+          message: 'Fixed since',
+          createdAt: DATE.toISOString(),
+          resolvedAt: DATE.toISOString(),
+        },
+      ],
     });
+  });
+
+  it('gives an empty list to an account without feedback messages', () => {
+    expect(toAccountExport(DATE, ACCOUNT, [], null, []).feedback).toEqual([]);
   });
 
   it('gives the date the terms were accepted', () => {
@@ -94,12 +134,13 @@ describe('toAccountExport', () => {
       { ...ACCOUNT, termsAcceptedAt: DATE },
       [],
       null,
+      [],
     );
     expect(account.termsAcceptedAt).toBe(DATE);
   });
 
   it('replaces storage keys with the paths inside the archive', () => {
-    const { portfolio } = toAccountExport(DATE, ACCOUNT, [], exported());
+    const { portfolio } = toAccountExport(DATE, ACCOUNT, [], exported(), []);
     expect(portfolio).toMatchObject({
       username: 'ada',
       template: 'minimal',
@@ -126,6 +167,7 @@ describe('toAccountExport', () => {
         ACCOUNT,
         [],
         exported({ portfolio: { ...PORTFOLIO, firstPublishedAt } }),
+        [],
       );
       expect(portfolio?.firstPublishedAt).toBe(firstPublishedAt);
     },
@@ -139,6 +181,7 @@ describe('toAccountExport', () => {
         ACCOUNT,
         [],
         exported({ portfolio: { ...PORTFOLIO, linkCopiedAt } }),
+        [],
       );
       expect(portfolio?.linkCopiedAt).toBe(linkCopiedAt);
     },
@@ -161,6 +204,7 @@ describe('toAccountExport', () => {
         portfolio: { ...PORTFOLIO, avatarKey: null },
         projects: [{ ...PROJECT, imageKey: null, bundleKey: null }],
       }),
+      [],
     );
     expect(portfolio?.avatar).toBeNull();
     expect(portfolio?.projects[0]).toMatchObject({ image: null, files: null });

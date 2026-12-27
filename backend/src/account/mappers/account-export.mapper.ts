@@ -1,4 +1,5 @@
 import path from 'node:path';
+import type { FeedbackMessage } from '../../feedback/entities/feedback-message.entity.js';
 import type { Portfolio } from '../../portfolios/entities/portfolio.entity.js';
 import type { PortfolioContent } from '../../portfolios/persistence/portfolio.repository.js';
 import type { Project } from '../../projects/entities/project.entity.js';
@@ -27,6 +28,7 @@ export function toAccountExport(
   { email, plan, role, createdAt, termsAcceptedAt }: User,
   signInMethods: OauthAccount[],
   exported: ExportedPortfolio | null,
+  feedback: FeedbackMessage[],
 ) {
   return {
     exportedAt,
@@ -45,6 +47,12 @@ export function toAccountExport(
       ),
     },
     portfolio: exported && toPortfolio(exported),
+    feedback: feedback.map(({ page, message, createdAt, resolvedAt }) => ({
+      page,
+      message,
+      createdAt,
+      resolvedAt,
+    })),
   };
 }
 
