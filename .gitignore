@@ -35,5 +35,8 @@ graphify-out/
 .dev/
 .worktrees/
 
+# Written by scripts/deploy.sh on the server
+.last-healthy-tag*
+
 # Local mission brief
 /PROMPT.md

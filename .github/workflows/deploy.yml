@@ -8,10 +8,6 @@ on:
 
 permissions: {}
 
-concurrency:
-  group: deploy
-  cancel-in-progress: false
-
 env:
   REGISTRY: ghcr.io
   CLOUDFLARED_VERSION: 2026.10.1
@@ -28,6 +24,9 @@ jobs:
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_branch == 'main' &&
       github.event.workflow_run.head_repository.full_name == github.repository
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
     permissions:
       packages: read
     env:

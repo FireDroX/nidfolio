@@ -21,6 +21,7 @@ FRONTEND="$PREFIX-frontend-1"
 UPGRADE=TrialUpgrade1999000000000
 UNHEALTHY=TrialColumn1999000000001
 FAILING=TrialFailing1999000000002
+STUCK=TrialStuck1999000000003
 
 if docker ps -a --format '{{.Names}}' | grep -q "^$PREFIX-" \
   || docker network inspect "$DATABASE_NET" > /dev/null 2>&1; then
@@ -141,6 +142,10 @@ printed() {
   grep -qF -- "$1" "$WORK/output"
 }
 
+last_healthy() {
+  [ "$(cat "$APP/.last-healthy-tag")" = "$1" ]
+}
+
 migration() {
   local name=$1 up=$2 down=$3
   cat > "$WORK/context/$name.js" <<EOF
@@ -166,6 +171,7 @@ publish_images() {
   migration "$UPGRADE" 'CREATE TABLE trial_upgrade (id INT)' 'DROP TABLE trial_upgrade'
   migration "$UNHEALTHY" 'ALTER TABLE trial_upgrade ADD COLUMN note INT' 'ALTER TABLE trial_upgrade DROP COLUMN note'
   migration "$FAILING" 'ALTER TABLE trial_missing ADD COLUMN note INT' 'SELECT 1'
+  migration "$STUCK" 'SELECT 1' 'DROP TABLE trial_gate'
 
   docker tag "$BACKEND_IMAGE" "$IMAGES-backend:v1"
   docker build --quiet -t "$IMAGES-backend:v2" -f - "$WORK/context" > /dev/null <<EOF
@@ -184,11 +190,16 @@ EOF
 FROM $IMAGES-backend:v2
 COPY $FAILING.js dist/database/migrations/
 EOF
-  for tag in v1 v2 v3 v4; do
+  docker build --quiet -t "$IMAGES-backend:v5" -f - "$WORK/context" > /dev/null <<EOF
+FROM $IMAGES-backend:v3
+COPY $STUCK.js dist/database/migrations/
+EOF
+  docker tag "$IMAGES-backend:v5" "$IMAGES-backend:v6"
+  for tag in v1 v2 v3 v4 v5 v6; do
     docker tag "$FRONTEND_IMAGE" "$IMAGES-frontend:$tag"
     publish "$IMAGES-frontend:$tag"
   done
-  for tag in v4 v3 v2 v1; do
+  for tag in v6 v5 v4 v3 v2 v1; do
     publish "$IMAGES-backend:$tag"
   done
 }
@@ -299,6 +310,21 @@ printed 'nothing was changed' || fail "the failed pull is not reported"
 serving v2 || fail "v2 is not serving"
 ok "missing tag: the running version is untouched"
 
+cp "$APP/.env" "$WORK/env"
+head="head$(random_secret)"
+tail="tail$(random_secret)"
+printf 'TRIAL_DOLLAR=%s$%s\n' "$head" "$tail" >> "$APP/.env"
+deploy v2
+cp "$WORK/env" "$APP/.env"
+[ "$STATUS" = 1 ] || fail "an unquoted \$ in .env must stop the deployment"
+printed 'cannot be read' || fail "the refused configuration is not reported"
+if printed "$head" || printed "$tail"; then
+  fail "a part of a value of .env is in the output"
+fi
+[ "$(docker inspect -f '{{.Id}} {{.State.StartedAt}}' "$BACKEND")" = "$before" ] \
+  || fail "the running container was touched"
+ok "unquoted \$ in .env: nothing changed, no part of the value printed"
+
 deploy v4
 [ "$STATUS" = 1 ] || fail "a failing migration must give exit code 1"
 printed 'did not complete' && grep -qx "$FAILING" "$WORK/output" || fail "the pending migration is not named"
@@ -307,10 +333,28 @@ serving v2 || fail "v2 is not back in service"
 kept_data || fail "the data is gone"
 ok "failing migration: v2 back in service, the pending migration named"
 
+deploy v5
+[ "$STATUS" = 1 ] || fail "a failed return must give exit code 1"
+printed 'the backend is stopped' || fail "the failed return is not reported"
+last_healthy v2 || fail "v2 is no longer recorded as the last healthy version"
+db_query 'CREATE TABLE trial_gate (id INT)'
+deploy v6
+[ "$STATUS" = 1 ] || fail "an unhealthy version must give exit code 1"
+printed 'Version v2 is back in service' || fail "the return did not go to the last healthy version"
+serving v2 || fail "v2 is not back in service"
+last_healthy v2 || fail "v2 is not recorded as the last healthy version"
+if has_column trial_upgrade note; then
+  fail "the migration of v3 is still applied"
+fi
+[ "$(migration_count)" = $((initial + 1)) ] || fail "the migration table is not the one of v2"
+kept_data || fail "the data is gone"
+ok "failed return then failed deployment: v2, the last healthy version, back in service"
+
 deploy --rollback v1
 [ "$STATUS" = 0 ] || fail "the rollback failed"
 printed "Reverting the migration $UPGRADE" || fail "the migration of v2 was not reverted"
 serving v1 || fail "v1 is not serving"
+last_healthy v1 || fail "the rollback is not recorded as the last healthy version"
 if table_exists trial_upgrade; then
   fail "the table of v2 is still there"
 fi

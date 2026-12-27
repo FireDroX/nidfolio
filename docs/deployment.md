@@ -6,7 +6,7 @@ Ce document décrit la mise en production de Nidfolio : un serveur qui a déjà 
 
 1. Un push sur `main` lance la CI (`ci.yml`), qui teste puis publie les images `ghcr.io/firedrox/nidfolio-{backend,frontend}`, avec les tags `sha-<commit>` et `<version>`.
 2. Si la CI est verte, `.github/workflows/deploy.yml` se connecte au serveur en SSH par le tunnel, avance le clone sur le commit testé et lance `scripts/deploy.sh sha-<commit>`.
-3. `scripts/deploy.sh` télécharge les images, démarre `docker-compose.prod.yml` et attend que `/api/health` réponde. En cas d'échec, il remet la version précédente.
+3. `scripts/deploy.sh` télécharge les images, démarre `docker-compose.prod.yml` et attend que `/api/health` réponde. Il note alors la version dans `.last-healthy-tag`, à la racine du clone. En cas d'échec, il remet la dernière version ainsi notée : une version qui n'a jamais répondu n'est jamais reprise.
 
 `deploy.yml` ne se déclenche que s'il est présent sur la branche par défaut (`main`). Les variables de dépôt `APP_NAME` et `SITE_ORIGIN` (Settings → Secrets and variables → Actions → Variables) sont obligatoires pour publier les images. Elles sont inscrites dans le dashboard : elles doivent être identiques à celles du `.env` du serveur, sinon l'aperçu ne s'affiche pas.
 
@@ -55,7 +55,7 @@ cp .env.example .env
 chmod 600 .env
 ```
 
-Tous les secrets sont neufs, propres à la production, et restent sur le serveur (`openssl rand -hex 32` pour en tirer un). Une valeur qui contient `$` s'écrit entre apostrophes.
+Tous les secrets sont neufs, propres à la production, et restent sur le serveur (`openssl rand -hex 32` pour en tirer un). Une valeur qui contient `$` s'écrit entre apostrophes. Au moindre avertissement de Docker Compose sur la configuration, `deploy.sh` s'arrête sans rien changer et sans recopier l'avertissement, qui peut contenir un morceau de secret.
 
 | Variables | Valeur en production |
 | --- | --- |
@@ -144,11 +144,13 @@ journalctl CONTAINER_NAME=nidfolio-prod-backend-1 --since -1h
 
 | Message | Ce qui s'est passé |
 | --- | --- |
+| `cannot be read` | rien n'a changé : Compose refuse la configuration ou émet un avertissement ; lancer la commande indiquée, sur le serveur uniquement |
 | `Could not pull the images` | rien n'a changé |
 | `Version <ancienne> is back in service` | la nouvelle version ne répondait pas ; ses migrations ont été annulées et l'ancienne tourne |
 | `Migrations of <tag> that did not complete` | une migration a échoué : voir « Migration appliquée à moitié » |
 | `the backend is stopped` | le retour en arrière n'a pas abouti : corriger la cause puis lancer la commande indiquée |
-| `First deployment` | il n'y a pas de version précédente : corriger, puis relancer le job |
+| `No version has been healthy yet` | aucune version n'a encore répondu, il n'y a rien à reprendre : corriger, puis relancer le job |
+| `is the last healthy one` | la version déployée est la dernière qui avait répondu, il n'y en a pas d'autre à reprendre : corriger la cause, puis relancer le job |
 
 Le clone du serveur reste sur le nouveau commit même quand l'ancienne version a repris. Pour corriger, pousser un correctif (ou un `git revert`) sur `main`.
 
@@ -177,7 +179,7 @@ MariaDB n'annule pas les instructions DDL (`CREATE`, `ALTER`, `DROP`) d'une migr
 
 ### Essayer le retour en arrière
 
-`.github/scripts/test-deploy.sh` essaie `scripts/deploy.sh` sur une pile jetable (son propre registre, sa base et son stockage, sans toucher au `.env` du dépôt) : premier déploiement, mise à jour avec migration, version qui ne répond pas, tag absent, migration en échec, retour en arrière et redémarrage. Il demande Docker, Node, `curl` et `openssl`, et dure plusieurs minutes.
+`.github/scripts/test-deploy.sh` essaie `scripts/deploy.sh` sur une pile jetable (son propre registre, sa base et son stockage, sans toucher au `.env` du dépôt) : premier déploiement, mise à jour avec migration, version qui ne répond pas, tag absent, `$` sans apostrophes dans `.env`, migration en échec, retour qui échoue puis nouvel échec, retour en arrière et redémarrage. Il demande Docker, Node, `curl` et `openssl`, et dure plusieurs minutes.
 
 ```bash
 docker build -f backend/Dockerfile -t nidfolio-backend .

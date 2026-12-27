@@ -2,6 +2,8 @@
 set -euo pipefail
 exec < /dev/null
 
+HEALTHY_TAG_FILE=.last-healthy-tag
+
 usage() {
   echo "usage: $0 [--rollback] <tag>" >&2
   exit 2
@@ -50,7 +52,13 @@ running_tag() {
 }
 
 start() {
-  compose "$1" up -d --wait --wait-timeout 180
+  compose "$1" up -d --wait --wait-timeout 180 || return 1
+  { echo "$1" > "$HEALTHY_TAG_FILE.new" && mv "$HEALTHY_TAG_FILE.new" "$HEALTHY_TAG_FILE"; } \
+    || echo "Could not record $1 as the last healthy version" >&2
+}
+
+healthy_tag() {
+  [ ! -f "$HEALTHY_TAG_FILE" ] || cat "$HEALTHY_TAG_FILE"
 }
 
 go_back() {
@@ -79,7 +87,7 @@ go_back() {
 
 deploy() {
   local tag=$1 previous current pending
-  previous=$(running_tag)
+  previous=$(healthy_tag)
   compose "$tag" pull --quiet || die "Could not pull the images of $tag: nothing was changed"
   if start "$tag"; then
     echo "Version $tag is running"
@@ -87,8 +95,8 @@ deploy() {
   fi
 
   echo "Version $tag did not become healthy. Its logs, on the server: journalctl CONTAINER_NAME=${COMPOSE_PROJECT_NAME:-nidfolio-prod}-backend-1 --since -15min" >&2
-  [ -n "$previous" ] || die "First deployment: there is no previous version to go back to"
-  [ "$previous" != "$tag" ] || die "Version $tag was already the running one: there is no other version to go back to"
+  [ -n "$previous" ] || die "No version has been healthy yet: there is no version to go back to"
+  [ "$previous" != "$tag" ] || die "Version $tag is the last healthy one: there is no other version to go back to"
 
   compose "$tag" stop backend || die "Could not stop the backend of $tag"
   if current=$(list_migrations "$tag"); then
@@ -121,6 +129,6 @@ fi
 [ "$#" -eq 1 ] && [[ $1 =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]*$ ]] || usage
 
 cd "$(dirname "$0")/.."
-compose "$1" config --quiet > /dev/null 2>&1 \
+check=$(compose "$1" config --quiet 2>&1) && [ -z "$check" ] \
   || die "docker-compose.prod.yml or .env cannot be read. On the server, run: NIDFOLIO_TAG=$1 docker compose -f docker-compose.prod.yml config --quiet"
 "$action" "$1"
