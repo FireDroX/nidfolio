@@ -2,18 +2,23 @@ import { Logger } from '@nestjs/common';
 import { MemoryStorage } from '../../../test/support/memory-storage.js';
 import { ConfirmationMismatchException } from '../../common/exceptions/account/confirmation-mismatch.exception.js';
 import { StorageUnavailableException } from '../../common/exceptions/storage/storage-unavailable.exception.js';
+import type { ErrorTrackerService } from '../../monitoring/services/error-tracker.service.js';
 import { STORAGE_TIMEOUT_MS } from '../../storage/with-time-limit.js';
 import { AccountDeletionService } from './account-deletion.service.js';
 
 describe('AccountDeletionService', () => {
   const deleteConfirmed = vi.fn();
+  const captureUnexpected = vi.fn();
   let storage: MemoryStorage;
   let service: AccountDeletionService;
 
   beforeEach(async () => {
     deleteConfirmed.mockReset().mockResolvedValue(1);
+    captureUnexpected.mockReset();
     storage = new MemoryStorage();
-    service = new AccountDeletionService({ deleteConfirmed }, storage);
+    service = new AccountDeletionService({ deleteConfirmed }, storage, {
+      captureUnexpected,
+    } as unknown as ErrorTrackerService);
     for (const key of [
       'portfolios/1/avatar.png',
       'portfolios/1/projects/a/bundle-b/index.html',
@@ -73,7 +78,7 @@ describe('AccountDeletionService', () => {
       'StorageUnavailableException',
     ],
   ])(
-    'succeeds when %s fails and logs the reason only',
+    'succeeds when %s fails, logs the reason only and alerts',
     async (method, failure, reason) => {
       const log = vi.spyOn(Logger.prototype, 'error').mockReturnValue();
       vi.spyOn(storage, method).mockRejectedValue(failure);
@@ -81,6 +86,10 @@ describe('AccountDeletionService', () => {
       expect(log.mock.calls).toEqual([
         [`Files of a deleted account not removed: ${reason}`],
       ]);
+      expect(captureUnexpected).toHaveBeenCalledExactlyOnceWith(
+        failure,
+        'DELETE /api/account',
+      );
     },
   );
 

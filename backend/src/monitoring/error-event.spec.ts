@@ -126,6 +126,29 @@ describe('describeError', () => {
     expect(describeError(error).frames).toEqual([]);
   });
 
+  it('stops at the message of a nested error', () => {
+    const error = new Error('outer');
+    const frame = `    at run (${process.cwd()}/src/a.ts:1:2)`;
+    error.stack = [
+      'Error: outer',
+      frame,
+      `Caused by: Error: ${TYPED}`,
+      FAKE_FRAMES,
+      frame,
+    ].join('\n');
+    expect(describeError(error).frames).toEqual([
+      {
+        function: 'run',
+        filename: 'backend/src/a.ts',
+        lineno: 1,
+        colno: 2,
+        in_app: true,
+      },
+    ]);
+    error.stack = `Error: outer\nCaused by: ${TYPED}\n${FAKE_FRAMES}`;
+    expect(describeError(error).frames).toEqual([]);
+  });
+
   it('sends no frame when the message is not a text', () => {
     const error = Object.assign(new Error('boom'), { message: 42 });
     expect(describeError(error).frames).toEqual([]);

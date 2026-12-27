@@ -329,4 +329,3 @@ docker network connect storage-nidfolio nidfolio-prod-backend-1
 ```
 
 `<pseudo>` est un portfolio publié qui a une photo. Attendu : une réponse `500`, puis sur Discord une alerte au nom de l'erreur, et dans Bugsink l'événement avec la version en service. Ensuite, signaler un portfolio de test depuis son lien « Signaler » : une alerte `Report #<numéro>: <motif> - https://app.<domaine>/admin` arrive ; un second signalement de la même cible n'en envoie pas. Traiter les deux signalements dans l'espace d'administration.
-

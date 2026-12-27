@@ -77,6 +77,7 @@ describe('ErrorTrackerService', () => {
   it('does nothing when tracking is off', () => {
     client.enabled = false;
     tracker.captureUnexpected(new Error('boom'), 'GET /things');
+    tracker.captureCrash(new Error('boom'));
     tracker.captureReport({ id: 1, reason: 'other' });
     expect(tracker.enabled).toBe(false);
     expect(send).not.toHaveBeenCalled();
@@ -117,6 +118,20 @@ describe('ErrorTrackerService', () => {
     await new Promise((resolve) => setImmediate(resolve));
     tracker.captureUnexpected(new Error('boom'), 'GET /later');
     expect(send).toHaveBeenCalledTimes(MAX_PENDING_ERRORS + 2);
+  });
+
+  it('sends a crash whatever the limits and the kind of error', () => {
+    send.mockReturnValue(new Promise(() => undefined));
+    for (let index = 0; index < MAX_PENDING_ERRORS + 1; index += 1) {
+      tracker.captureUnexpected(new Error('boom'), 'process');
+    }
+    send.mockClear();
+    tracker.captureCrash(new Error('boom'));
+    tracker.captureCrash(new ServiceUnavailableException());
+    expect(sent()).toEqual([
+      expect.objectContaining({ level: 'error', transaction: 'process' }),
+      expect.objectContaining({ level: 'error', transaction: 'process' }),
+    ]);
   });
 
   it('links a report to the admin page', () => {

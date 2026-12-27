@@ -22,7 +22,7 @@ export function installCrashReporter(
       return;
     }
     isExiting = true;
-    tracker.captureUnexpected(error, 'process');
+    tracker.captureCrash(error);
     void tracker.flush(CRASH_FLUSH_MS).then(() => processLike.exit(1));
   });
 }

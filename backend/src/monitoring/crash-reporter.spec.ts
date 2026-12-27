@@ -7,9 +7,9 @@ import {
 import type { ErrorTrackerService } from './services/error-tracker.service.js';
 
 describe('installCrashReporter', () => {
-  const captureUnexpected = vi.fn();
+  const captureCrash = vi.fn();
   const flush = vi.fn();
-  const tracker = { enabled: true, captureUnexpected, flush };
+  const tracker = { enabled: true, captureCrash, flush };
   const exit = vi.fn();
   let processLike: EventEmitter & CrashableProcess;
 
@@ -42,7 +42,7 @@ describe('installCrashReporter', () => {
     const error = new Error('boom');
     processLike.emit('uncaughtException', error);
     expect(console.error).toHaveBeenCalledWith(error);
-    expect(captureUnexpected).toHaveBeenCalledWith(error, 'process');
+    expect(captureCrash).toHaveBeenCalledExactlyOnceWith(error);
     expect(flush).toHaveBeenCalledWith(CRASH_FLUSH_MS);
     expect(exit).not.toHaveBeenCalled();
     flushed.resolve();
@@ -55,7 +55,7 @@ describe('installCrashReporter', () => {
     install();
     processLike.emit('uncaughtException', new Error('first'));
     processLike.emit('uncaughtException', new Error('second'));
-    expect(captureUnexpected).toHaveBeenCalledOnce();
+    expect(captureCrash).toHaveBeenCalledOnce();
     expect(exit).toHaveBeenCalledExactlyOnceWith(1);
   });
 });

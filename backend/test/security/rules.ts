@@ -2244,7 +2244,7 @@ base-uri 'none'; object-src 'none'; frame-ancestors 'none'
       ),
       at(
         deletion,
-        'AccountDeletionService > succeeds when %s fails and logs the reason only',
+        'AccountDeletionService > succeeds when %s fails, logs the reason only and alerts',
       ),
       at(
         cleanup,
@@ -2664,7 +2664,7 @@ base-uri 'none'; object-src 'none'; frame-ancestors 'none'
     ],
   },
   {
-    rule: "Avec `BUGSINK_DSN`, le serveur envoie à Bugsink ses erreurs inattendues, avec la version du service : celles qui répondent 5xx, et les pannes qu'il absorbe à la connexion, au comptage d'une vue, à la purge des signalements, au nettoyage du stockage et pendant un export.",
+    rule: "Avec `BUGSINK_DSN`, le serveur envoie à Bugsink ses erreurs inattendues, avec la version du service : celles qui répondent 5xx, et les pannes qu'il absorbe à la connexion, au comptage d'une vue, au chargement du portfolio d'exemple de l'accueil ou de celui d'une page introuvable, à l'effacement des fichiers d'un compte supprimé, à la purge des signalements, au nettoyage du stockage et pendant un export.",
     tests: [
       at(
         monitoring,
@@ -2677,6 +2677,18 @@ base-uri 'none'; object-src 'none'; frame-ancestors 'none'
       at(
         monitoring,
         'error tracking > an unexpected error > at sign-in is sent from the pattern of the callback',
+      ),
+      at(
+        monitoring,
+        'error tracking > an unexpected error > on the example of the home page is sent',
+      ),
+      at(
+        monitoring,
+        'error tracking > an unexpected error > on a missing page is sent when its portfolio cannot be read',
+      ),
+      at(
+        'backend/src/account/services/account-deletion.service.spec.ts',
+        'AccountDeletionService > succeeds when %s fails, logs the reason only and alerts',
       ),
       at(
         'backend/src/reports/services/report-purge.service.spec.ts',
@@ -2741,12 +2753,13 @@ base-uri 'none'; object-src 'none'; frame-ancestors 'none'
     ],
   },
   {
-    rule: "Si le message a changé depuis la création de la pile, aucune de ses lignes n'est envoyée.",
+    rule: "Si le message a changé depuis la création de la pile, aucune de ses lignes n'est envoyée. La lecture de la pile s'arrête à la première ligne qui n'en décrit pas un appel, comme le message d'une erreur imbriquée.",
     tests: [
       at(
         errorEvents,
         'describeError > sends no frame when the message changed after creation',
       ),
+      at(errorEvents, 'describeError > stops at the message of a nested error'),
     ],
   },
   {
@@ -2794,11 +2807,15 @@ base-uri 'none'; object-src 'none'; frame-ancestors 'none'
     ],
   },
   {
-    rule: "Avec le suivi, une erreur qui arrête le serveur est écrite dans le journal et envoyée avant l'arrêt, qui n'attend pas plus de 2 secondes.",
+    rule: "Avec le suivi, une erreur qui arrête le serveur une fois démarré est écrite dans le journal et envoyée avant l'arrêt, sans compter dans les limites par minute ; l'arrêt n'attend pas plus de 2 secondes.",
     tests: [
       at(
         crashReporter,
         'installCrashReporter > prints and sends a crash, then exits once it is sent',
+      ),
+      at(
+        errorTracker,
+        'ErrorTrackerService > sends a crash whatever the limits and the kind of error',
       ),
       at(
         bugsinkClient,

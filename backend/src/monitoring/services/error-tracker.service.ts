@@ -61,6 +61,14 @@ export class ErrorTrackerService {
     });
   }
 
+  captureCrash(error: unknown): void {
+    this.guard(() => {
+      void this.client.send(
+        buildErrorEvent({ error, transaction: 'process', ...this.context }),
+      );
+    });
+  }
+
   captureReport({ id, reason }: { id: number; reason: string }): void {
     this.guard(() => {
       const adminUrl = new URL('/admin', this.origins.app).href;

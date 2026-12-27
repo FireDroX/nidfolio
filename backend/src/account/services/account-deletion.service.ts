@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { errorReason } from '../../common/error-reason.js';
+import { ErrorTrackerService } from '../../monitoring/services/error-tracker.service.js';
 import type { StorageService } from '../../storage/services/storage.service.js';
 import { withTimeLimit } from '../../storage/with-time-limit.js';
 import type { AccountRepository } from '../persistence/account.repository.js';
@@ -12,6 +13,7 @@ export class AccountDeletionService {
     @Inject('AccountRepository')
     private readonly accounts: AccountRepository,
     @Inject('StorageService') private readonly storage: StorageService,
+    private readonly tracker: ErrorTrackerService,
   ) {}
 
   async delete(userId: number, confirmation: string): Promise<void> {
@@ -34,6 +36,7 @@ export class AccountDeletionService {
       this.logger.error(
         `Files of a deleted account not removed: ${errorReason(error)}`,
       );
+      this.tracker.captureUnexpected(error, 'DELETE /api/account');
     }
   }
 }

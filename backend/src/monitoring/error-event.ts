@@ -8,6 +8,7 @@ const MAX_FRAMES = 50;
 const MAX_LINE_LENGTH = 2000;
 const TYPE_NAME = /^[A-Za-z_$][\w$]{0,99}$/;
 const ERROR_CODE = /^(?:[A-Z][A-Z0-9_]{1,63}|[A-Z][A-Za-z]{1,63})$/;
+const FRAME_START = '    at ';
 const CALL_FRAME = /^ {4}at (.*?) \((.+):(\d{1,9}):(\d{1,9})\)$/;
 const BARE_FRAME = /^ {4}at (?:async )?(.+):(\d{1,9}):(\d{1,9})$/;
 const FUNCTION_NAME = /^[\w$.<>[\] #]{1,200}$/;
@@ -61,15 +62,18 @@ function readCode(error: unknown): string | null {
   return typeof code === 'string' && ERROR_CODE.test(code) ? code : null;
 }
 
-function readTrace({ message, stack }: Error): string {
-  if (typeof stack !== 'string') {
-    return '';
+function readTrace({ message, stack }: Error): string[] {
+  const text: unknown = message || '';
+  if (typeof stack !== 'string' || typeof text !== 'string') {
+    return [];
   }
-  if (!message) {
-    return stack;
+  const start = stack.indexOf(text);
+  if (start < 0) {
+    return [];
   }
-  const start = typeof message === 'string' ? stack.indexOf(message) : -1;
-  return start < 0 ? '' : stack.slice(start + message.length);
+  const [, ...lines] = stack.slice(start + text.length).split('\n');
+  const end = lines.findIndex((line) => !line.startsWith(FRAME_START));
+  return end < 0 ? lines : lines.slice(0, end);
 }
 
 function toFilename(location: string): string | null {
@@ -126,7 +130,6 @@ export function describeError(error: unknown): ErrorDescription {
     type: TYPE_NAME.test(name) ? name : 'Error',
     code: readCode(error),
     frames: readTrace(error)
-      .split('\n')
       .flatMap((line) => toFrame(line) ?? [])
       .slice(0, MAX_FRAMES)
       .reverse(),

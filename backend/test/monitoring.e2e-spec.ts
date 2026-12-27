@@ -138,6 +138,7 @@ describe('error tracking', () => {
       origins: {},
       trustProxyHops: 1,
       bugsinkDsn: FAKE_BUGSINK_DSN,
+      examplePortfolio: 'firedrox',
       rateLimits: { view: { limit: 1, windowMs: 60_000, by: 'address' } },
     });
     untracked = await createTestApp({ origins: {}, trustProxyHops: 1 });
@@ -237,6 +238,15 @@ describe('error tracking', () => {
       await visit('/firedrox/unknown').expect(404);
       await settle();
       expectOne('GET /_site/{*path}');
+    });
+
+    it('on the example of the home page is sent', async () => {
+      vi.spyOn(app.get(PortfoliosService), 'getPublished').mockRejectedValue(
+        privateError(),
+      );
+      await visit('/').expect(200);
+      await settle();
+      expectOne('GET /_site');
     });
 
     it('at sign-in is sent from the pattern of the callback', async () => {
