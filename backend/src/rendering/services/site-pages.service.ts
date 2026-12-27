@@ -264,10 +264,8 @@ export class SitePagesService {
   }
 
   private readTemplateOverride(slug: string | null): string | null {
-    return !this.origins.isProduction &&
-      slug !== null &&
-      this.templates.exists(slug)
-      ? slug
-      : null;
+    return this.origins.isProduction || slug === null
+      ? null
+      : (this.templates.find(slug) ?? null);
   }
 }

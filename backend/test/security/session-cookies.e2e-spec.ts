@@ -24,6 +24,9 @@ const DOMAIN = 'folio.test';
 const SIBLING = `sibling.${DOMAIN}`;
 const NAMES = ['accessToken', 'refreshToken', 'oauthState'];
 const PATHS = ['/', '/api'];
+const UNPREFIXED = NAMES.flatMap((name) =>
+  PATHS.map((cookiePath) => `${name} .${DOMAIN}${cookiePath}`),
+);
 
 interface Received {
   host: string;
@@ -42,6 +45,7 @@ describe('session cookies against a sibling subdomain', () => {
   let folder: string;
   let server: Server;
   let witness: Server;
+  let github: Server;
   let security: SecurityApp;
   let victim: Site;
   let attacker: Account;
@@ -51,6 +55,11 @@ describe('session cookies against a sibling subdomain', () => {
   let site: string;
   let application: string;
   let sibling: string;
+
+  const cookiesOf = async (context: BrowserContext) =>
+    (await context.cookies()).map(
+      ({ name, domain, path: cookiePath }) => `${name} ${domain}${cookiePath}`,
+    );
 
   function record({ headers }: IncomingMessage): void {
     received.push({ host: headers.host!, cookie: headers.cookie ?? '' });
@@ -112,6 +121,9 @@ describe('session cookies against a sibling subdomain', () => {
     await page.evaluate(
       `for (const cookie of ${JSON.stringify(cookies)}) document.cookie = cookie`,
     );
+    await expect
+      .poll(() => cookiesOf(page.context()))
+      .toEqual(expect.arrayContaining(UNPREFIXED));
   }
 
   async function signIn(page: Page): Promise<void> {
@@ -136,22 +148,16 @@ describe('session cookies against a sibling subdomain', () => {
     return user.sessionVersion;
   };
 
-  const cookiesOf = async (context: BrowserContext) =>
-    (await context.cookies()).map(
-      ({ name, domain, path: cookiePath }) => `${name} ${domain}${cookiePath}`,
-    );
-
   beforeAll(async () => {
     folder = await mkdtemp(path.join(tmpdir(), 'cookies-'));
     const tls = createCertificate(folder, [DOMAIN, `*.${DOMAIN}`]);
     let serve = (_request: IncomingMessage, response: ServerResponse) => {
       response.writeHead(503).end();
     };
+    github = createServer(tls, (request, response) => {
+      authorize(request.url!, response);
+    });
     server = createServer(tls, (request, response) => {
-      if (request.headers.host === 'github.com') {
-        authorize(request.url!, response);
-        return;
-      }
       record(request);
       request.headers['x-forwarded-for'] = security.nextIp();
       serve(request, response);
@@ -166,7 +172,7 @@ describe('session cookies against a sibling subdomain', () => {
     site = `https://${DOMAIN}:${port}`;
     application = `https://app.${DOMAIN}:${port}`;
     sibling = `https://${SIBLING}:${await listen(witness)}`;
-    resolverRules = `MAP github.com 127.0.0.1:${port}, MAP * 127.0.0.1`;
+    resolverRules = `MAP github.com 127.0.0.1:${await listen(github)}, MAP * 127.0.0.1`;
     security = await openSecurityApp({
       app: new URL(application),
       site: new URL(site),
@@ -192,6 +198,7 @@ describe('session cookies against a sibling subdomain', () => {
     await security?.close();
     await close(server);
     await close(witness);
+    await close(github);
     rmSync(folder, { recursive: true, force: true });
   });
 
@@ -199,11 +206,7 @@ describe('session cookies against a sibling subdomain', () => {
     const { context, page } = await open();
     await plant(page);
 
-    expect((await cookiesOf(context)).sort()).toEqual(
-      NAMES.flatMap((name) =>
-        PATHS.map((cookiePath) => `${name} .${DOMAIN}${cookiePath}`),
-      ).sort(),
-    );
+    expect((await cookiesOf(context)).sort()).toEqual([...UNPREFIXED].sort());
   }, 60_000);
 
   it('keeps, renews and closes the session of the victim despite planted cookies', async () => {
