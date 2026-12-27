@@ -228,6 +228,19 @@ export class PortfoliosService {
     );
   }
 
+  async recordLinkCopy(userId: number): Promise<void> {
+    const portfolio = await this.portfolios.updateByUserId(
+      userId,
+      ({ status, linkCopiedAt }) =>
+        status === 'published' && linkCopiedAt === null
+          ? { linkCopiedAt: new Date() }
+          : {},
+    );
+    if (portfolio === null) {
+      throw new PortfolioNotFoundException();
+    }
+  }
+
   suspend(
     portfolioId: number,
     adminId: number,

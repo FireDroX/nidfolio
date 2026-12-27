@@ -24,11 +24,13 @@ const APP_HOST = 'app.localhost:5173';
 const SITE_HOST = 'localhost:3000';
 const APPEARANCE = '/api/portfolio/appearance';
 const PUBLICATION = '/api/portfolio/publication';
+const LINK_COPY = '/api/portfolio/link-copy';
 
 const ROUTES = [
   ['patch', APPEARANCE],
   ['put', PUBLICATION],
   ['delete', PUBLICATION],
+  ['put', LINK_COPY],
 ] as const;
 
 const INVALID_CONFIG = { error: 'Invalid field', field: 'config' };
@@ -130,6 +132,10 @@ describe('appearance and publication', () => {
       portfolio: { firstPublishedAt: string | null };
     };
     return data.portfolio.firstPublishedAt;
+  }
+
+  function copyLink({ access }: Student): request.Test {
+    return api('put', LINK_COPY, access);
   }
 
   function open(url: string, host = SITE_HOST): request.Test {
@@ -282,7 +288,7 @@ describe('appearance and publication', () => {
   it.each(ROUTES)('refuses %s %s from another origin', async (method, url) => {
     const owner = await createOwner();
     await change(owner, {
-      status: method === 'delete' ? 'published' : 'draft',
+      status: method === 'delete' || url === LINK_COPY ? 'published' : 'draft',
     });
     const before = await row(owner);
     for (const origin of ['', 'https://evil.example']) {
@@ -621,6 +627,44 @@ describe('appearance and publication', () => {
     });
   });
 
+  describe('link copy', () => {
+    it('dates the first copy once, through unpublishing', async () => {
+      const owner = await createOwner();
+      await publish(owner).expect(200);
+      expect((await row(owner)).linkCopiedAt).toBeNull();
+
+      const before = Date.now() - 1000;
+      const response = await copyLink(owner);
+      expect(response.status).toBe(204);
+      expect(response.text).toBe('');
+      expect(response.headers['cache-control']).toBe('no-store');
+      const { linkCopiedAt } = await row(owner);
+      expect(linkCopiedAt!.getTime()).toBeGreaterThanOrEqual(before);
+      expect(linkCopiedAt!.getTime()).toBeLessThanOrEqual(Date.now() + 1000);
+
+      const old = new Date('2025-03-04T05:06:07Z');
+      await change(owner, { linkCopiedAt: old });
+      await copyLink(owner).expect(204);
+      await unpublish(owner).expect(200);
+      await copyLink(owner).expect(204);
+      await publish(owner).expect(200);
+      await copyLink(owner).expect(204);
+      expect((await row(owner)).linkCopiedAt).toEqual(old);
+      expect(await describeOwn(owner)).not.toHaveProperty('linkCopiedAt');
+    });
+
+    it.each(['draft', 'suspended'] as const)(
+      'records nothing for a %s portfolio',
+      async (status) => {
+        const owner = await createOwner();
+        await change(owner, { status });
+        const before = await row(owner);
+        await copyLink(owner).expect(204);
+        expect(await row(owner)).toEqual(before);
+      },
+    );
+  });
+
   it('never changes the portfolio of another account', async () => {
     const owner = await createOwner('signature');
     const other = await createOwner('signature');
@@ -631,6 +675,7 @@ describe('appearance and publication', () => {
       200,
     );
     await publish(other).expect(200);
+    await copyLink(other).expect(204);
     await unpublish(other).expect(200);
     await appearance(other, { config: SETTINGS, userId: owner.id }).expect(400);
 

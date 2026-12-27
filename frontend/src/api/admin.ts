@@ -38,6 +38,15 @@ export interface Suspension {
   suspensionReason: string | null
 }
 
+export interface Milestones {
+  accounts: number
+  published: number
+  publishedUndated: number
+  medianSecondsToPublish: number | null
+  linkCopied: number
+  medianSecondsToLinkCopy: number | null
+}
+
 export class AdminRoleLostError extends ApiError {
   constructor() {
     super('notFound', 404)
@@ -83,4 +92,8 @@ export function suspendPortfolio(portfolioId: number, reason: string): Promise<S
 
 export function liftSuspension(portfolioId: number): Promise<Suspension> {
   return adminRequest<Suspension>(suspensionPath(portfolioId), { method: 'DELETE' })
+}
+
+export function getMilestones(signal?: AbortSignal): Promise<Milestones> {
+  return adminRequest<Milestones>('/api/admin/milestones', { signal })
 }

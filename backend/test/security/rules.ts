@@ -1238,6 +1238,27 @@ base-uri 'none'; object-src 'none'; frame-ancestors 'none'
     ],
   },
   {
+    rule: "Étapes : sous la file, le nombre de comptes à l'« Inscription », à la « Première publication » et au « Lien partagé » (l'écran indique qu'il s'agit d'un clic sur « Copier mon lien »), avec pour les deux dernières le délai médian depuis l'inscription, ou « Aucun délai à calculer ». Les comptes publiés sans date, absents du délai, sont signalés. Sans aucun compte, un état vide ; après un échec, un nouvel essai sans gêner la file.",
+    tests: [
+      at(
+        adminPage,
+        'AdminPage > milestones > counts the accounts of each step with the median delays',
+      ),
+      at(
+        adminPage,
+        'AdminPage > milestones > says when there is no delay to compute, without any undated line',
+      ),
+      at(
+        adminPage,
+        'AdminPage > milestones > shows an empty state without any account',
+      ),
+      at(
+        adminPage,
+        'AdminPage > milestones > offers to retry after a failure, leaving the queue usable',
+      ),
+    ],
+  },
+  {
     rule: 'Contenu hostile : le message, l\'e-mail, le titre et le pseudo sont affichés comme du texte, isolés des caractères bidirectionnels, sans aucun lien cliquable, et le navigateur ne doit pas en créer (`format-detection`). Les seuls liens sont construits à partir de `SITE_ORIGIN`, ouverts dans un nouvel onglet avec `rel="noopener noreferrer"`, et seulement quand le portfolio est publié.',
     tests: [
       at(
@@ -1356,11 +1377,19 @@ base-uri 'none'; object-src 'none'; frame-ancestors 'none'
     ],
   },
   {
-    rule: "Publication : en brouillon, la future adresse et « Publier », indisponible tant que des réglages ne sont pas enregistrés ; ce qui manque est listé avec un lien vers `/profile`. Publié, l'adresse, « Copier mon lien » et « Dépublier » après confirmation. Suspendu : l'état est affiché, avec le motif quand l'API le donne, sans publication, dépublication ni aperçu ; les réglages restent modifiables.",
+    rule: "Publication : en brouillon, la future adresse et « Publier », indisponible tant que des réglages ne sont pas enregistrés ; ce qui manque est listé avec un lien vers `/profile`. Publié, l'adresse, « Copier mon lien » et « Dépublier » après confirmation. Le clic sur « Copier mon lien » [note la première copie](#apparence-et-publication), sans l'attendre : son échec ne change ni la copie ni son message. Suspendu : l'état est affiché, avec le motif quand l'API le donne, sans publication, dépublication ni aperçu ; les réglages restent modifiables.",
     tests: [
       at(
         appearancePage,
         'AppearancePage publication > unpublishes only after a confirmation',
+      ),
+      at(
+        appearancePage,
+        'AppearancePage publication > copies the link and records the copy',
+      ),
+      at(
+        appearancePage,
+        'AppearancePage publication > copies the link when recording the copy %s',
       ),
       at(
         appearancePage,

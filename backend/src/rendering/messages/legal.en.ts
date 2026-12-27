@@ -137,9 +137,13 @@ export const LEGAL_EN: LegalMessages = {
                 'settings: template, appearance, main language, displayed pages, published or featured projects and their order',
                 'the state of the portfolio (draft, published or suspended), creation and change dates, first publication date',
                 'the profile picture and the project files, images included',
+                'the date of the first click on “Copier mon lien” (“Copy my link”)',
               ),
               facts(
-                { label: 'Purpose', text: 'To display your portfolio.' },
+                {
+                  label: 'Purpose',
+                  text: 'To display your portfolio and to measure the steps accounts go through.',
+                },
                 {
                   label: 'Kept',
                   text: 'Until you delete or replace the item, or delete your account.',
@@ -156,6 +160,9 @@ export const LEGAL_EN: LegalMessages = {
               ),
               text(
                 'Ask people for their agreement before naming them as contributors or showing them.',
+              ),
+              text(
+                'The sign-up, first publication and link copy dates are also used to count how many accounts reach each step, and how long it takes (median delay). The administrator sees only totals. Nothing about visitors is used.',
               ),
             ],
           },

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Navigate, useLocation, useNavigate, useOutletContext, useSearchParams } from 'react-router'
 import type { ReportStatus } from '#api/admin'
 import type { Account } from '#api/auth'
+import { MilestonesSection } from '#components/admin/MilestonesSection'
 import { ReportItem } from '#components/admin/ReportItem'
 import type { ReportActions } from '#components/admin/report-actions'
 import { ApiErrorMessage } from '#components/ApiErrorMessage'
@@ -49,7 +50,12 @@ export function AdminPage() {
   if (!admin) {
     return wasAdmin ? <Navigate to="/" replace /> : <NotFoundPage />
   }
-  return <ReportQueue />
+  return (
+    <>
+      <ReportQueue />
+      <MilestonesSection />
+    </>
+  )
 }
 
 function ReportQueue() {

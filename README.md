@@ -144,7 +144,42 @@ To test both images against a throwaway database and storage (needs Docker, Node
 
 Production deployment behind a Cloudflare Tunnel is described in [docs/deployment.md](docs/deployment.md) (in French).
 
-CI builds and tests the images on every pull request and push. Only a push to `main` publishes them, once every job has passed, as `ghcr.io/<owner>/<repository>-backend` and `-frontend` (`linux/amd64`), tagged `sha-<commit>` and `<version>`. A published version tag is never overwritten. The publication needs the repository variables `APP_NAME` and `SITE_ORIGIN`.
+CI builds, tests and [scans](#security-scans) the images on every pull request, on every push to `dev` and `main` and once a week. Only a push to `main` publishes them, once every CI job has passed, as `ghcr.io/<owner>/<repository>-backend` and `-frontend` (`linux/amd64`), tagged `sha-<commit>` and `<version>`. A published version tag is never overwritten. The publication needs the repository variables `APP_NAME` and `SITE_ORIGIN`.
+
+## Security scans
+
+Two analyses run on every pull request, on every push to `dev` and `main`, and once a week. GitHub runs schedules on the default branch only, so the weekly run covers `main` only. Their results are in the Security tab of the repository, under Code scanning.
+
+- CodeQL (`.github/workflows/codeql.yml`) analyses the JavaScript and TypeScript code and the GitHub Actions workflows, with the `security-extended` rules.
+- Trivy (the `Trivy` jobs of `.github/workflows/ci.yml`) scans the repository (production dependencies, secrets and Dockerfiles) and both production images. A HIGH or CRITICAL alert that has a fix fails the job and stops the publication. One without a fix only shows in the Security tab.
+
+To run the Trivy scans locally (needs Docker; in the repository, only the files tracked by Git are scanned):
+
+```bash
+.github/scripts/trivy-scan.sh repository /tmp/trivy-repository.sarif
+.github/scripts/trivy-scan.sh image nidfolio-backend /tmp/trivy-backend.sarif
+```
+
+Fix an alert rather than dismiss it. Dismiss only a false positive or an alert without a fix, and write down why.
+
+- Trivy: add an entry to `.trivyignore.yaml`, under `vulnerabilities`, `misconfigurations` or `secrets`:
+
+  ```yaml
+  vulnerabilities:
+    - id: CVE-2026-00000
+      paths:
+        - pnpm-lock.yaml
+      statement: The affected function is never called
+      expired_at: 2027-03-31
+  ```
+
+  `id` and `paths` are the ones the job's table shows; leave `paths` out for a package of an image's base system. `statement` gives the reason, and the entry stops applying after `expired_at`.
+- CodeQL: open the alert in the Security tab, choose "Dismiss alert", pick a reason and add a comment.
+
+Part of the setup is in GitHub, not in the code:
+
+- The repository must be public. On a private one, the CodeQL job is skipped, and Trivy still blocks but does not send its results.
+- A ruleset on `dev` and `main` (Settings, Rules, Rulesets) requires code scanning results from CodeQL, with security alerts set to "High or higher", and the status checks `Trivy (repository)`, `Trivy (backend)` and `Trivy (frontend)`.
 
 ## Structure
 

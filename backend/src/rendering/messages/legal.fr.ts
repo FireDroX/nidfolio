@@ -136,9 +136,13 @@ export const LEGAL_FR: LegalMessages = {
                 'les réglages : modèle, apparence, langue principale, pages affichées, projets publiés ou mis en avant et leur ordre',
                 'l’état du portfolio (brouillon, publié ou suspendu), les dates de création et de modification, la date de première publication',
                 'la photo de profil et les fichiers des projets, images comprises',
+                'la date du premier clic sur « Copier mon lien »',
               ),
               facts(
-                { label: 'But', text: 'Afficher votre portfolio.' },
+                {
+                  label: 'But',
+                  text: 'Afficher votre portfolio et mesurer les étapes franchies par les comptes.',
+                },
                 {
                   label: 'Durée',
                   text: 'Jusqu’à ce que vous supprimiez ou remplaciez l’élément, ou que vous supprimiez votre compte.',
@@ -155,6 +159,9 @@ export const LEGAL_FR: LegalMessages = {
               ),
               text(
                 'Demandez leur accord aux personnes avant de les nommer comme contributeurs ou de les montrer.',
+              ),
+              text(
+                'Les dates d’inscription, de première publication et de copie du lien servent aussi à compter combien de comptes atteignent chaque étape, et en combien de temps (délai médian). L’administrateur ne voit que des totaux. Aucune donnée sur les visiteurs n’est utilisée.',
               ),
             ],
           },
