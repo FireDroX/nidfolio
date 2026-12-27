@@ -2,6 +2,11 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
+## 0.6.9 — 2026-12-27
+
+- Feedback: the API now takes a message to the publisher from any signed-in account, with the dashboard page it is about (`POST /api/feedback`, 10 messages an hour), and administrators list the messages and mark them handled (`/api/admin/feedback`). ⚠️ Run the database migrations when updating (the server image does it when it starts).
+- Privacy: feedback messages are included in your data download, erased with your account and described on the privacy page.
+
 ## 0.6.8 — 2026-12-27
 
 - Error tracking: the server can now report its unexpected errors, with its version, to a Bugsink instance. Expected refusals (4xx and deliberate 503) raise nothing, and an event holds no error message, cookie, token, e-mail address, IP address or typed content. A loop of errors is limited, and a tracker that is down or not configured changes nothing for the application. ⚠️ Off by default: to turn it on, start Bugsink (`docker-compose.bugsink.yml` in production) and set `BUGSINK_DSN`, as described in `docs/deployment.md`.

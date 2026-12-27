@@ -56,6 +56,8 @@ const VARIANTS: ((name: string) => string)[] = [
 ];
 
 const HOSTILE = [
+  'feedback_messages.message',
+  'feedback_messages.page',
   'links.label',
   'links.url',
   'oauth_accounts.login',
@@ -106,6 +108,8 @@ const CLOSED: Record<string, string> = {
 };
 
 const NOT_ON_PAGES = [
+  'feedback_messages.message',
+  'feedback_messages.page',
   'oauth_accounts.login',
   'portfolios.suspensionReason',
   'reports.message',
@@ -483,6 +487,13 @@ describe('hostile content', () => {
     ).expect(200);
   }
 
+  async function writeFeedback(): Promise<void> {
+    await write(owner, 'post', '/api/feedback', {
+      message: payload('feedback', 1000),
+      page: `/"'><svg/onload=hit('page')>`,
+    }).expect(204);
+  }
+
   async function visitsOf(template: string): Promise<Visit[]> {
     await write(owner, 'patch', '/api/portfolio/appearance', {
       template,
@@ -646,6 +657,7 @@ describe('hostile content', () => {
     await writePath();
     await writeProjects();
     await writeReports();
+    await writeFeedback();
   }, 60_000);
 
   afterEach(closeBrowsers);
@@ -896,6 +908,7 @@ describe('hostile content', () => {
     ['owner', '/api/portfolio/projects'],
     ['suspended', '/api/portfolio'],
     ['admin', '/api/admin/reports'],
+    ['admin', '/api/admin/feedback'],
   ])(
     'answers the %s with hostile content as JSON from %s',
     async (who, url) => {

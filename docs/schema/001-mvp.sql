@@ -208,6 +208,18 @@ CREATE TABLE reports (
   CONSTRAINT fk_reports_project   FOREIGN KEY (project_id)   REFERENCES projects (id)   ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- Messages de retour d'un compte à l'éditeur. L'état se déduit de resolved_at (NULL : à traiter).
+CREATE TABLE feedback_messages (
+  id           INT UNSIGNED  NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  user_id      INT UNSIGNED  NOT NULL,
+  page         VARCHAR(200)  NOT NULL,  -- chemin du dashboard
+  message      VARCHAR(1000) NOT NULL,
+  created_at   DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  resolved_at  DATETIME      NULL DEFAULT NULL,
+  KEY ix_feedback_messages_state (resolved_at, created_at),
+  CONSTRAINT fk_feedback_messages_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 -- Identité de cette base : une seule ligne, tirée au hasard par la migration.
 -- La même valeur, écrite dans le bucket, autorise le nettoyage à y supprimer.
 CREATE TABLE storage_identity (

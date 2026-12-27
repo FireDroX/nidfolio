@@ -457,7 +457,7 @@ Les deux routes exigent une session, sinon 401, et portent toujours sur le compt
 | `DELETE /api/account` avec `{confirmation}` | 204 : le compte et ses fichiers sont effacés, les cookies de session aussi |
 
 **Archive**, dans cet ordre :
-- `data.json`, indenté : `exportedAt` ; `account` (`email`, `plan`, `role`, `createdAt`, `termsAcceptedAt` (`null` s'il n'a jamais été enregistré), `signInMethods` : `provider`, `providerUserId`, `login`) ; `portfolio`, `null` sans portfolio, sinon le profil, `template` (slug), `config`, `firstPublishedAt`, `linkCopiedAt` (première copie du lien, ou `null`), `links`, `pathSteps`, `skills` et `projects`, non publiés compris. `avatar`, `image` et `files` donnent un chemin dans l'archive, ou `null`.
+- `data.json`, indenté : `exportedAt` ; `account` (`email`, `plan`, `role`, `createdAt`, `termsAcceptedAt` (`null` s'il n'a jamais été enregistré), `signInMethods` : `provider`, `providerUserId`, `login`) ; `feedback` (les [messages de retour](#messages-de-retour) du compte, du plus ancien au plus récent : `page`, `message`, `createdAt`, `resolvedAt`, sans identifiant ; `[]` sans message) ; `portfolio`, `null` sans portfolio, sinon le profil, `template` (slug), `config`, `firstPublishedAt`, `linkCopiedAt` (première copie du lien, ou `null`), `links`, `pathSteps`, `skills` et `projects`, non publiés compris. `avatar`, `image` et `files` donnent un chemin dans l'archive, ou `null`.
 - `images/avatar.<ext>` et `images/projects/<publicId>.<ext>`.
 - `projects/<publicId>/…` : les fichiers des projets jouables.
 - `missing-files.json`, seulement si un fichier manque dans le stockage : la liste des chemins attendus dans l'archive. Un projet jouable sans aucun fichier y figure comme `projects/<publicId>/`.
@@ -466,7 +466,22 @@ L'archive ne contient ni clé de stockage, ni identifiant numérique interne. Le
 
 Un seul export à la fois par compte : un second reçoit 409. Une panne avant le début de l'envoi répond par une erreur ; pendant l'envoi, la connexion est coupée et le téléchargement échoue : une archive tronquée n'est jamais terminée comme si elle était complète. Le stockage a 60 secondes pour répondre à chaque demande (liste de fichiers, ouverture d'un fichier), au-delà c'est une panne. Pendant l'envoi, une connexion inactive pendant 60 secondes est coupée ; un téléchargement qui avance n'a pas de durée maximale. Un client qui s'en va libère l'export du compte, même avant le début de l'envoi.
 
-**Suppression** : les [signalements](#signalements) du portfolio restent, sans lien avec lui. `confirmation` est le pseudo exact, ou l'e-mail du compte s'il n'a pas de portfolio, casse comprise. Sinon 400 avec `field: "confirmation"`, et rien n'est effacé. Un champ absent, vide, de plus de 254 caractères ou inconnu reçoit 400 aussi. Comme toute écriture, la route exige l'en-tête `Origin` (403).
+**Suppression** : les [messages de retour](#messages-de-retour) du compte sont effacés avec lui ; les [signalements](#signalements) du portfolio restent, sans lien avec lui. `confirmation` est le pseudo exact, ou l'e-mail du compte s'il n'a pas de portfolio, casse comprise. Sinon 400 avec `field: "confirmation"`, et rien n'est effacé. Un champ absent, vide, de plus de 254 caractères ou inconnu reçoit 400 aussi. Comme toute écriture, la route exige l'en-tête `Origin` (403).
+
+## Messages de retour
+
+Un compte connecté peut envoyer un message à l'éditeur, par exemple pour dire ce qui le bloque.
+
+| Route | Réponse |
+|---|---|
+| `POST /api/feedback` avec `{message, page}` | 204, sans corps : le message est enregistré, lié au compte de la session |
+
+Tout compte peut envoyer, sans portfolio ou suspendu compris. L'auteur est toujours le compte de la session : le corps n'en désigne aucun. Sans session, 401 ; sans l'`Origin` de l'application, 403. Au-delà de 10 messages par heure et par compte, 429 (voir les limites de débit de la section [Sécurité](#sécurité)) ; une requête refusée pour son contenu compte aussi.
+
+- `message` : obligatoire, 1 000 caractères au plus, comptés avant le retrait des espaces du début et de la fin, et pas seulement des espaces. Le texte est enregistré sans ces espaces.
+- `page` : obligatoire, le chemin de la page du dashboard concernée, 200 caractères au plus. Il commence par un seul `/`, n'est ni `/api` ni sous `/api`, et ne contient ni espace, ni `?`, ni `#`, ni antislash, ni caractère de contrôle. Tout chemin de cette forme est accepté, celui de la page 404 du dashboard compris.
+
+Une autre valeur, un champ absent ou un champ inconnu donne 400 avec `field`, et rien n'est enregistré.
 
 ## API d'administration
 
@@ -481,6 +496,8 @@ Ces routes sont réservées aux comptes de rôle `admin`, relu en base à chaque
 | `PUT /api/admin/portfolios/:id/suspension` avec `{reason}` | 200 et `{id, username, status, suspensionReason}` |
 | `DELETE /api/admin/portfolios/:id/suspension` | 200 et le même corps |
 | `GET /api/admin/milestones` | 200 et les totaux des [étapes](#étapes) |
+| `GET /api/admin/feedback?status=…&page=…` | 200 et `{items, total, page, pageSize}` |
+| `POST /api/admin/feedback/:id/resolve` | 200 et le [message de retour](#retours) |
 
 ### Signalements
 
@@ -530,6 +547,21 @@ Les totaux des étapes de la bêta, calculés au même instant, sans identifiant
 | `medianSecondsToLinkCopy` | délai médian, en secondes, de l'inscription à ce clic ; `null` s'il n'y en a aucun |
 
 L'inscription est datée par la création du compte, la première publication par la [date](#apparence-et-publication) déjà enregistrée, sans seconde copie ; seule la date du lien copié est propre aux étapes. Un compte publié sans date est compté, mais jamais dans le délai, et aucune date n'est inventée. Les médianes sont arrondies à la seconde et un délai négatif vaut 0. Sans aucun compte, les nombres valent 0 et les médianes `null`. Un compte supprimé n'est plus compté. Aucune donnée sur les visiteurs, aucun cookie ni outil de mesure externe.
+
+### Retours
+
+**Liste.** Les [messages de retour](#messages-de-retour). `status` vaut `open` (à traiter) ou `resolved` (traité) ; sans lui, tous les messages. `page` est un entier à partir de 1 (1 par défaut). Il y a 20 messages par page, du plus récent au plus ancien. Une autre valeur ou un paramètre inconnu donne 400 avec `field`.
+
+| Champ d'un message | Contenu |
+|---|---|
+| `id` | identifiant du message |
+| `page` | chemin de la page du dashboard concernée |
+| `message` | texte du message |
+| `status` | `open` ou `resolved` |
+| `createdAt`, `resolvedAt` | dates ISO 8601 ; `resolvedAt` vaut `null` tant que le message est à traiter |
+| `author` | `{username, email}` : le pseudo du portfolio de l'auteur, ou `null` sans portfolio, et l'e-mail de son compte |
+
+**Traitement.** `POST /api/admin/feedback/:id/resolve`, sans corps, marque le message traité. Le refaire répond 200 avec le message inchangé, date comprise. Un identifiant inconnu ou mal formé donne 404 avec `{error: "Feedback message not found"}`.
 
 ## Modèles
 
@@ -761,6 +793,7 @@ Au-delà d'une limite, la réponse est 429 avec `Retry-After`, le nombre de seco
 | Envoi d'images (avatar et vignettes) | 30 par heure | compte | `imageUpload` |
 | Aperçus | 30 par minute | compte | `preview` |
 | Signalements | 10 par heure | adresse | `report` |
+| Messages de retour | 10 par heure | compte | `feedback` |
 | Vues | 120 par minute | adresse | `view` |
 | Fichiers de projet | 6 000 par minute | adresse | `projectFiles` |
 
@@ -837,7 +870,7 @@ Un projet est le code d'un inconnu. Il est isolé par le bac à sable du navigat
 
 **Quotas** : la base ne les bloque pas. Dans une transaction, verrouiller la ligne du portfolio (`SELECT … FOR UPDATE`), puis compter, puis insérer ou remplacer. Une vérification faite avant la réception d'un fichier n'est qu'un confort.
 
-**Vie privée** : pas d'IP, de user-agent ni de cookie dans les statistiques. Pour les [vues](#vues), seuls un portfolio, un jour et un nombre sont enregistrés, sans identifiant de visiteur. Les signalements gardent une copie du pseudo, de l'adresse et du titre du projet signalé, et l'e-mail du signaleur s'il le donne, qui ne sert qu'à lui répondre et n'est jamais montré au propriétaire signalé ; Turnstile, sur la seule page de signalement, fait traiter à Cloudflare l'adresse IP et des informations sur le navigateur du visiteur ; ils survivent à la suppression de leur cible et sont [effacés 30 jours après leur traitement](#signalements). Supprimer un compte efface ses autres lignes en cascade puis, une fois cette suppression validée en base, tous les fichiers S3 sous `portfolios/<id>/`. Si le stockage est en panne, le compte est supprimé quand même et l'échec est journalisé sans donnée personnelle ; les fichiers restants, qu'aucune ligne ne désigne plus, sont effacés par le [nettoyage périodique](#fichiers-jouables). Les images d'un portfolio sont servies avec `Cache-Control: no-cache` : le navigateur les revalide à chaque affichage.
+**Vie privée** : pas d'IP, de user-agent ni de cookie dans les statistiques. Pour les [vues](#vues), seuls un portfolio, un jour et un nombre sont enregistrés, sans identifiant de visiteur. Les [messages de retour](#messages-de-retour) ne sont montrés qu'à leur auteur, dans son export, et aux administrateurs, ne sont jamais journalisés ni envoyés à Bugsink, et sont effacés avec le compte. Les signalements gardent une copie du pseudo, de l'adresse et du titre du projet signalé, et l'e-mail du signaleur s'il le donne, qui ne sert qu'à lui répondre et n'est jamais montré au propriétaire signalé ; Turnstile, sur la seule page de signalement, fait traiter à Cloudflare l'adresse IP et des informations sur le navigateur du visiteur ; ils survivent à la suppression de leur cible et sont [effacés 30 jours après leur traitement](#signalements). Supprimer un compte efface ses autres lignes en cascade puis, une fois cette suppression validée en base, tous les fichiers S3 sous `portfolios/<id>/`. Si le stockage est en panne, le compte est supprimé quand même et l'échec est journalisé sans donnée personnelle ; les fichiers restants, qu'aucune ligne ne désigne plus, sont effacés par le [nettoyage périodique](#fichiers-jouables). Les images d'un portfolio sont servies avec `Cache-Control: no-cache` : le navigateur les revalide à chaque affichage.
 
 **Suivi des erreurs**
 - Avec `BUGSINK_DSN`, le serveur envoie à Bugsink ses erreurs inattendues, avec la version du service : celles qui répondent 5xx, et les pannes qu'il absorbe à la connexion, au comptage d'une vue, au chargement du portfolio d'exemple de l'accueil ou de celui d'une page introuvable, à l'effacement des fichiers d'un compte supprimé, à la purge des signalements, au nettoyage du stockage et pendant un export.

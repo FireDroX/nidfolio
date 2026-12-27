@@ -8,6 +8,7 @@ import { buffer } from 'node:stream/consumers';
 import { setTimeout as delay } from 'node:timers/promises';
 import request from 'supertest';
 import { type DataSource, IsNull, Not } from 'typeorm';
+import { FeedbackMessage } from '../src/feedback/entities/feedback-message.entity.js';
 import { DailyView } from '../src/portfolios/entities/daily-view.entity.js';
 import { Link } from '../src/portfolios/entities/link.entity.js';
 import { PathStep } from '../src/portfolios/entities/path-step.entity.js';
@@ -255,6 +256,21 @@ describe('account export and deletion', () => {
     return { portfolioId, username, avatarKey, game, hidden, linked };
   }
 
+  async function addFeedback(
+    { id }: Student,
+    message: string,
+    day: number,
+    resolvedAt: Date | null = null,
+  ): Promise<void> {
+    await database.manager.insert(FeedbackMessage, {
+      userId: id,
+      page: '/projects',
+      message,
+      createdAt: new Date(Date.UTC(2026, 11, day)),
+      resolvedAt,
+    });
+  }
+
   async function countRows(student: Student, filled: Filled) {
     const { manager } = database;
     const where = { portfolioId: filled.portfolioId };
@@ -362,7 +378,39 @@ describe('account export and deletion', () => {
           signInMethods: [{ provider: 'github', login: student.login }],
         },
         portfolio: null,
+        feedback: [],
       });
+    });
+
+    it('holds its own feedback messages, without a portfolio too', async () => {
+      const student = await createStudent();
+      const other = await createStudent();
+      const handled = new Date('2026-12-05T00:00:00Z');
+      await addFeedback(student, 'second message', 3);
+      await addFeedback(student, 'first message', 2, handled);
+      await addFeedback(other, 'message of somebody else', 1);
+      const messages = [
+        {
+          page: '/projects',
+          message: 'first message',
+          createdAt: '2026-12-02T00:00:00.000Z',
+          resolvedAt: handled.toISOString(),
+        },
+        {
+          page: '/projects',
+          message: 'second message',
+          createdAt: '2026-12-03T00:00:00.000Z',
+          resolvedAt: null,
+        },
+      ];
+      expect(json(await exportOf(student), 'data.json').feedback).toStrictEqual(
+        messages,
+      );
+
+      await fill(student, 'ada');
+      expect(json(await exportOf(student), 'data.json').feedback).toStrictEqual(
+        messages,
+      );
     });
 
     it('holds the data, the images and the playable projects', async () => {
@@ -648,6 +696,19 @@ describe('account export and deletion', () => {
       expect(await keysOf(kept)).toHaveLength(7);
       expect(await storage.listKeys(neighbour)).toEqual([neighbour]);
       expect(await statusesOf(kept)).toEqual([200, 200, 200, 200, 200, 200]);
+    });
+
+    it('erases the feedback messages with the account', async () => {
+      const student = await createStudent();
+      const other = await createStudent();
+      await addFeedback(student, 'mine', 1);
+      await addFeedback(other, 'theirs', 1);
+
+      await remove(student, student.email).expect(204);
+
+      expect(await database.manager.find(FeedbackMessage)).toEqual([
+        expect.objectContaining({ userId: other.id, message: 'theirs' }),
+      ]);
     });
 
     it.each(['listKeys', 'deleteMany'] as const)(

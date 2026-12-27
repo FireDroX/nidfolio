@@ -6,6 +6,7 @@ import { ZipFile } from 'yazl';
 import { errorReason } from '../../common/error-reason.js';
 import { ExportInProgressException } from '../../common/exceptions/account/export-in-progress.exception.js';
 import { StorageObjectNotFoundException } from '../../common/exceptions/storage/storage-object-not-found.exception.js';
+import { FeedbackService } from '../../feedback/services/feedback.service.js';
 import { ErrorTrackerService } from '../../monitoring/services/error-tracker.service.js';
 import { PortfoliosService } from '../../portfolios/services/portfolios.service.js';
 import { ProjectsService } from '../../projects/services/projects.service.js';
@@ -52,6 +53,7 @@ export class AccountExportService {
     private readonly projects: ProjectsService,
     @Inject('StorageService') private readonly storage: StorageService,
     private readonly tracker: ErrorTrackerService,
+    private readonly feedback: FeedbackService,
   ) {}
 
   async send(account: User, response: Response): Promise<void> {
@@ -82,10 +84,17 @@ export class AccountExportService {
     const exportedAt = new Date();
     const signInMethods = await this.users.findOauthAccounts(account.id);
     const exported = await this.findPortfolio(account.id);
+    const feedback = await this.feedback.findOwn(account.id);
     const { files, missing } = await this.findFiles(exported, signal);
     return {
       exportedAt,
-      data: toAccountExport(exportedAt, account, signInMethods, exported),
+      data: toAccountExport(
+        exportedAt,
+        account,
+        signInMethods,
+        exported,
+        feedback,
+      ),
       files,
       missing,
     };

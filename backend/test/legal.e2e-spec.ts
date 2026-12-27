@@ -429,6 +429,45 @@ describe('legal pages', () => {
   );
 
   it.each([
+    [
+      'fr',
+      [
+        '<h2>Messages de retour</h2>',
+        'Depuis le tableau de bord, vous pouvez envoyer un message à l’éditeur.',
+        'la page du tableau de bord concernée',
+        'la date du message, son état et la date de son traitement',
+        'Comprendre ce qui vous bloque et corriger le service.',
+        'Jusqu’à la suppression du compte.',
+        'Seul l’administrateur lit ces messages, avec votre pseudo, si vous avez un portfolio, et votre adresse e-mail.',
+        'les données du compte, vos messages de retour, le portfolio et ses fichiers',
+        'Messages de retour</dt>\n<dd>L’intérêt légitime.',
+      ],
+    ],
+    [
+      'en',
+      [
+        '<h2>Feedback messages</h2>',
+        'From the dashboard, you can send the publisher a message.',
+        'the dashboard page concerned',
+        'the date of the message, its state and the date it was handled',
+        'To understand what blocks you and to fix the service.',
+        'Until the account is deleted.',
+        'Only the administrator reads these messages, with your username, if you have a portfolio, and your e-mail address.',
+        'the account data, your feedback messages, the portfolio and its files',
+        'Feedback messages</dt>\n<dd>Legitimate interest.',
+      ],
+    ],
+  ])(
+    'says what a feedback message stores and who reads it in %s',
+    async (locale, facts) => {
+      const { text } = await visit(`/privacy?lang=${locale}`);
+      for (const fact of facts) {
+        expect(text).toContain(fact);
+      }
+    },
+  );
+
+  it.each([
     ['fr', 'Utilisez le lien « Signaler » en bas de chaque portfolio'],
     ['en', 'Use the “Report” link at the bottom of each portfolio'],
   ])('points to the report link in %s', async (locale, sentence) => {

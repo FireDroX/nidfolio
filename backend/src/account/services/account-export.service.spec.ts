@@ -7,6 +7,7 @@ import { MemoryStorage } from '../../../test/support/memory-storage.js';
 import { readZip } from '../../../test/support/read-zip.js';
 import { ExportInProgressException } from '../../common/exceptions/account/export-in-progress.exception.js';
 import { StorageUnavailableException } from '../../common/exceptions/storage/storage-unavailable.exception.js';
+import type { FeedbackService } from '../../feedback/services/feedback.service.js';
 import type { PortfoliosService } from '../../portfolios/services/portfolios.service.js';
 import type { ProjectsService } from '../../projects/services/projects.service.js';
 import type { User } from '../../users/entities/user.entity.js';
@@ -50,12 +51,14 @@ describe('AccountExportService', () => {
   const findOauthAccounts = vi.fn();
   const findOwn = vi.fn();
   const captureUnexpected = vi.fn();
+  const findFeedback = vi.fn();
   let storage: MemoryStorage;
   let service: AccountExportService;
 
   beforeEach(async () => {
     captureUnexpected.mockReset();
     findOauthAccounts.mockReset().mockResolvedValue([]);
+    findFeedback.mockReset().mockResolvedValue([]);
     findOwn.mockReset().mockResolvedValue({
       id: 1,
       username: 'ada',
@@ -90,6 +93,7 @@ describe('AccountExportService', () => {
       } as unknown as ProjectsService,
       storage,
       { captureUnexpected } as unknown as ErrorTrackerService,
+      { findOwn: findFeedback } as unknown as FeedbackService,
     );
   });
 
@@ -148,6 +152,17 @@ describe('AccountExportService', () => {
       /^attachment; filename="export-\d{4}-\d{2}-\d{2}\.zip"$/,
     );
     expect(response.timeoutAfter).toBe(STALL_TIMEOUT_MS);
+  });
+
+  it('puts the feedback messages of the account in the data', async () => {
+    findFeedback.mockResolvedValue([
+      { id: 3, userId: 7, page: '/projects', message: 'Stuck here' },
+    ]);
+    const entries = await download();
+    expect(findFeedback).toHaveBeenCalledExactlyOnceWith(ACCOUNT.id);
+    expect(JSON.parse(entries.get('data.json')!.toString())).toMatchObject({
+      feedback: [{ page: '/projects', message: 'Stuck here' }],
+    });
   });
 
   it('opens one stored file at a time', async () => {

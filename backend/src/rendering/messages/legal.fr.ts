@@ -167,6 +167,29 @@ export const LEGAL_FR: LegalMessages = {
             ],
           },
           {
+            title: 'Messages de retour',
+            blocks: [
+              text(
+                'Depuis le tableau de bord, vous pouvez envoyer un message à l’éditeur. Nous enregistrons, liés à votre compte :',
+              ),
+              list(
+                'le texte du message',
+                'la page du tableau de bord concernée',
+                'la date du message, son état et la date de son traitement',
+              ),
+              facts(
+                {
+                  label: 'But',
+                  text: 'Comprendre ce qui vous bloque et corriger le service.',
+                },
+                { label: 'Durée', text: 'Jusqu’à la suppression du compte.' },
+              ),
+              text(
+                'Seul l’administrateur lit ces messages, avec votre pseudo, si vous avez un portfolio, et votre adresse e-mail.',
+              ),
+            ],
+          },
+          {
             title: 'Modération',
             blocks: [
               text(
@@ -372,10 +395,10 @@ export const LEGAL_FR: LegalMessages = {
             title: 'Exporter ou supprimer votre compte',
             blocks: [
               text(
-                'Exporter : dans le tableau de bord, ouvrez la page « Mon compte » et choisissez « Télécharger mes données ». Vous recevez une archive ZIP avec les données du compte, le portfolio et ses fichiers. Elle ne contient ni le numéro de session, ni le motif d’une suspension, ni les nombres de pages vues, ni les journaux.',
+                'Exporter : dans le tableau de bord, ouvrez la page « Mon compte » et choisissez « Télécharger mes données ». Vous recevez une archive ZIP avec les données du compte, vos messages de retour, le portfolio et ses fichiers. Elle ne contient ni le numéro de session, ni le motif d’une suspension, ni les nombres de pages vues, ni les journaux.',
               ),
               text(
-                'Supprimer : sur la même page, choisissez « Supprimer mon compte » et confirmez avec votre pseudo, ou avec votre e-mail si vous n’avez pas de portfolio. Le compte, le portfolio et leurs données sont effacés de la base de données immédiatement, les fichiers juste après.',
+                'Supprimer : sur la même page, choisissez « Supprimer mon compte » et confirmez avec votre pseudo, ou avec votre e-mail si vous n’avez pas de portfolio. Le compte, les messages de retour, le portfolio et leurs données sont effacés de la base de données immédiatement, les fichiers juste après.',
               ),
               text(
                 'Si le stockage ne répond pas à ce moment-là, des fichiers peuvent y rester, mais ils ne sont plus accessibles sur le site. Un nettoyage automatique efface ceux de plus de 24 heures, une fois l’espace de stockage reconnu comme celui du service. Tant qu’il ne l’est pas, ces fichiers restent jusqu’à ce que l’éditeur les efface. Il en va de même pour les fichiers d’un projet ou une photo que vous supprimez ou remplacez.',
@@ -404,6 +427,10 @@ export const LEGAL_FR: LegalMessages = {
                 },
                 {
                   label: 'Signalements et contrôle anti-robot',
+                  text: 'L’intérêt légitime.',
+                },
+                {
+                  label: 'Messages de retour',
                   text: 'L’intérêt légitime.',
                 },
               ),

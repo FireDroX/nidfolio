@@ -1,5 +1,6 @@
 import type { DataSource } from 'typeorm';
 import dataSource from '../../src/config/data-source.js';
+import { FeedbackMessage } from '../../src/feedback/entities/feedback-message.entity.js';
 import { Plan } from '../../src/plans/entities/plan.entity.js';
 import { DailyView } from '../../src/portfolios/entities/daily-view.entity.js';
 import { Link } from '../../src/portfolios/entities/link.entity.js';
@@ -18,6 +19,7 @@ export function openTestDatabase(): Promise<DataSource> {
     database: process.env.DB_DATABASE,
     entities: [
       DailyView,
+      FeedbackMessage,
       Link,
       OauthAccount,
       PathStep,

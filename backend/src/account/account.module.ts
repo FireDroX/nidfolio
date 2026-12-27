@@ -1,6 +1,7 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { noStore } from '../auth/no-store.middleware.js';
+import { FeedbackModule } from '../feedback/feedback.module.js';
 import { PortfoliosModule } from '../portfolios/portfolios.module.js';
 import { ProjectsModule } from '../projects/projects.module.js';
 import { StorageModule } from '../storage/storage.module.js';
@@ -18,6 +19,7 @@ import { AccountExportService } from './services/account-export.service.js';
     PortfoliosModule,
     ProjectsModule,
     StorageModule,
+    FeedbackModule,
   ],
   controllers: [AccountController],
   providers: [

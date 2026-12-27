@@ -42,6 +42,7 @@ const projectFiles = 'backend/test/project-files.e2e-spec.ts';
 const projectImages = 'backend/test/project-images.e2e-spec.ts';
 const projects = 'backend/test/projects.e2e-spec.ts';
 const reports = 'backend/test/reports.e2e-spec.ts';
+const feedback = 'backend/test/feedback.e2e-spec.ts';
 const shareImages = 'backend/test/share-images.e2e-spec.ts';
 const site = 'backend/test/site.e2e-spec.ts';
 const storedArchives = 'backend/test/archives.e2e-spec.ts';
@@ -776,6 +777,7 @@ export const RULES: Rule[] = [
       "| Envoi d'images (avatar et vignettes) | 30 par heure | compte | `imageUpload` |",
       '| Aperçus | 30 par minute | compte | `preview` |',
       '| Signalements | 10 par heure | adresse | `report` |',
+      '| Messages de retour | 10 par heure | compte | `feedback` |',
       '| Vues | 120 par minute | adresse | `view` |',
       '| Fichiers de projet | 6 000 par minute | adresse | `projectFiles` |',
     ].join('\n'),
@@ -2186,6 +2188,31 @@ base-uri 'none'; object-src 'none'; frame-ancestors 'none'
       at(
         views,
         'views of a portfolio > loses no view sent at the same time, in a single row',
+      ),
+    ],
+  },
+  {
+    rule: "Les [messages de retour](#messages-de-retour) ne sont montrés qu'à leur auteur, dans son export, et aux administrateurs, ne sont jamais journalisés ni envoyés à Bugsink, et sont effacés avec le compte.",
+    tests: [
+      at(
+        account,
+        'account export and deletion > export > holds its own feedback messages, without a portfolio too',
+      ),
+      at(
+        admin,
+        'administration > access > answers as an unknown route without a session or the role',
+      ),
+      at(
+        feedback,
+        'feedback messages > says that a message was not saved, without logging it',
+      ),
+      at(
+        monitoring,
+        'error tracking > an unexpected error > on a feedback message is sent without the message or the e-mail',
+      ),
+      at(
+        account,
+        'account export and deletion > deletion > erases the feedback messages with the account',
       ),
     ],
   },

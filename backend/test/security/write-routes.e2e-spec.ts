@@ -124,6 +124,12 @@ describe('write routes', () => {
       ids: (victim) => ({ ':id': victim.reportId }),
       json: () => ({ outcome: 'dismissed' }),
     },
+    'POST /api/admin/feedback/:id/resolve': {
+      access: 'admin',
+      status: 200,
+      other: 404,
+      ids: (victim) => ({ ':id': victim.feedbackId }),
+    },
     'PUT /api/admin/portfolios/:id/suspension': {
       access: 'admin',
       status: 200,
@@ -149,6 +155,12 @@ describe('write routes', () => {
       status: 204,
       other: 204,
       anonymous: 204,
+    },
+    'POST /api/feedback': {
+      access: 'session',
+      status: 204,
+      other: 204,
+      json: () => ({ message: 'Stuck here', page: '/projects' }),
     },
     'POST /api/portfolio': {
       access: 'owner',
