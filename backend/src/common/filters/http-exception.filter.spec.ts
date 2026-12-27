@@ -1,10 +1,12 @@
 import {
+  ArgumentsHost,
   BadRequestException,
   ConflictException,
   InternalServerErrorException,
   Logger,
 } from '@nestjs/common';
 import type { Response } from 'express';
+import type { ErrorTrackerService } from '../../monitoring/services/error-tracker.service.js';
 import { HttpExceptionFilter } from './http-exception.filter.js';
 
 function answer(exception: unknown): [number, unknown] {
@@ -35,6 +37,35 @@ describe('HttpExceptionFilter', () => {
   });
 
   afterEach(() => vi.restoreAllMocks());
+
+  it.each([
+    ['a client error', new BadRequestException('no'), 0],
+    [
+      'an exposed client error',
+      Object.assign(new Error('no'), { status: 413, expose: true }),
+      0,
+    ],
+    ['an unexpected error', new TypeError('boom'), 1],
+  ])(
+    'hands %s to error tracking when unexpected',
+    (_case, exception, calls) => {
+      const captureUnexpected = vi.fn();
+      const response = { status: () => response, json: () => response };
+      const request = { method: 'GET', route: { path: '/api/things/:id' } };
+      const host = {
+        switchToHttp: () => ({
+          getRequest: () => request,
+          getResponse: () => response,
+        }),
+      } as unknown as ArgumentsHost;
+      new HttpExceptionFilter({
+        captureUnexpected,
+      } as unknown as ErrorTrackerService).catch(exception, host);
+      expect(captureUnexpected.mock.calls).toEqual(
+        calls ? [[exception, 'GET /api/things/:id']] : [],
+      );
+    },
+  );
 
   it('never repeats the message of an unexpected error', () => {
     const error = new Error("Table 'users' doesn't exist");

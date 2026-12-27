@@ -15,6 +15,7 @@ import {
   MAX_ORPHANS_PER_RUN,
   StorageCleanupService,
 } from './storage-cleanup.service.js';
+import type { ErrorTrackerService } from '../../../monitoring/services/error-tracker.service.js';
 
 const NOW = new Date('2026-06-01T12:00:00Z');
 const OLD = new Date(NOW.getTime() - GRACE_PERIOD_MS);
@@ -53,6 +54,8 @@ describe('StorageCleanupService', () => {
     findBundleKeys: vi.fn(),
   } satisfies StorageReferenceRepository;
   let storage: MemoryStorage;
+  const captureUnexpected = vi.fn();
+  const tracker = { captureUnexpected } as unknown as ErrorTrackerService;
   let service: StorageCleanupService;
   let logs: Record<'log' | 'warn' | 'error', MockInstance>;
 
@@ -132,7 +135,12 @@ describe('StorageCleanupService', () => {
       ),
     );
     storage = new MemoryStorage();
-    service = new StorageCleanupService(references, storage, () => NOW);
+    service = new StorageCleanupService(
+      references,
+      storage,
+      () => NOW,
+      tracker,
+    );
     await mark(IDENTITY);
   });
 
@@ -192,6 +200,10 @@ describe('StorageCleanupService', () => {
     await expect(service.run()).resolves.toBeUndefined();
     expect(keys()).toEqual(before);
     expect(logs.error).toHaveBeenCalledWith('Storage cleanup stopped: Error');
+    expect(captureUnexpected).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ message: 'down' }),
+      'job storage-cleanup',
+    );
   });
 
   it.each(['listObjects', 'deleteMany'] as const)(
@@ -483,6 +495,7 @@ describe('StorageCleanupService', () => {
       },
       storage,
       () => NOW,
+      tracker,
     );
     await Promise.all([service.run(), other.run()]);
     expect(keys()).toEqual([...REFERENCED].sort());

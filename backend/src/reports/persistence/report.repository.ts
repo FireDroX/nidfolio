@@ -26,8 +26,13 @@ export interface NewReport {
   reporterEmail: string | null;
 }
 
+export interface RecordedReport {
+  id: number;
+  isFirstOpen: boolean;
+}
+
 export interface ReportRepository {
-  record(report: NewReport): Promise<void>;
+  record(report: NewReport): Promise<RecordedReport | null>;
   findPage(query: ReportQuery): Promise<[Report[], number]>;
   findById(id: number): Promise<Report | null>;
   countByTargets(portfolioIds: number[]): Promise<TargetReportTotal[]>;

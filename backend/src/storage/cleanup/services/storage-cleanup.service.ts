@@ -8,6 +8,7 @@ import {
 import type { Readable } from 'node:stream';
 import { errorReason } from '../../../common/error-reason.js';
 import { StorageObjectNotFoundException } from '../../../common/exceptions/storage/storage-object-not-found.exception.js';
+import { ErrorTrackerService } from '../../../monitoring/services/error-tracker.service.js';
 import type { StorageService } from '../../services/storage.service.js';
 import { withTimeLimit } from '../../with-time-limit.js';
 import type { StorageReferenceRepository } from '../persistence/storage-reference.repository.js';
@@ -95,6 +96,7 @@ export class StorageCleanupService
     private readonly references: StorageReferenceRepository,
     @Inject('StorageService') private readonly storage: StorageService,
     @Inject('StorageCleanupClock') private readonly now: () => Date,
+    private readonly tracker: ErrorTrackerService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -128,6 +130,7 @@ export class StorageCleanupService
       }
     } catch (error) {
       this.logger.error(`Storage cleanup stopped: ${errorReason(error)}`);
+      this.tracker.captureUnexpected(error, 'job storage-cleanup');
     }
   }
 

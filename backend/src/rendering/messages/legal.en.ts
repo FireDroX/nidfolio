@@ -79,7 +79,8 @@ export const LEGAL_EN: LegalMessages = {
       };
     },
     privacy: (details) => {
-      const { appName, publisher, host, networkProvider } = details;
+      const { appName, publisher, host, networkProvider, tracksErrors } =
+        details;
       return {
         title: 'Privacy',
         description: `The data ${appName} stores, what for, how long, and your rights.`,
@@ -247,6 +248,30 @@ export const LEGAL_EN: LegalMessages = {
                     ),
                   ]
                 : []),
+              ...(tracksErrors
+                ? [
+                    text(
+                      'Unexpected server errors are recorded in Bugsink, a tracking tool that the publisher hosts on the server of the service. A new report also sends its number and reason there, without its message or the e-mail address of its author.',
+                    ),
+                    facts(
+                      {
+                        label: 'For each error',
+                        text: 'Type and code of the error, place in the program, pattern of the requested address without what it contains, date and version of the service. No cookie, token, e-mail address, IP address or typed content.',
+                      },
+                      {
+                        label: 'Purpose',
+                        text: 'To fix failures and handle reports.',
+                      },
+                      {
+                        label: 'Kept',
+                        text: '10,000 events at most are kept. Beyond that, events are erased, the oldest first in priority.',
+                      },
+                    ),
+                    text(
+                      'Bugsink warns the publisher on Discord, with the name of the error or the number and reason of the report, with no personal data.',
+                    ),
+                  ]
+                : []),
             ],
           },
           {
@@ -309,6 +334,11 @@ export const LEGAL_EN: LegalMessages = {
                 'Cloudflare, for the robot check of the report page',
                 ...(networkProvider
                   ? [`${networkProvider}, which relays the connections`]
+                  : []),
+                ...(tracksErrors
+                  ? [
+                      'Discord, which passes the tracking alerts on to the publisher, with no personal data',
+                    ]
                   : []),
                 'anyone, for what you publish',
               ),

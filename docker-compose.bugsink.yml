@@ -1,0 +1,40 @@
+name: nidfolio-bugsink
+
+services:
+  bugsink:
+    image: bugsink/bugsink:2.7.3
+    restart: unless-stopped
+    mem_limit: 768m
+    environment:
+      SECRET_KEY: ${BUGSINK_SECRET_KEY:?set it in .env.bugsink, see docs/deployment.md}
+      CREATE_SUPERUSER: ${BUGSINK_ADMIN_EMAIL:-admin@example.org}:${BUGSINK_ADMIN_PASSWORD:?set it in .env.bugsink, see docs/deployment.md}
+      BASE_URL: http://localhost:${BUGSINK_PORT:-8000}
+      ALLOWED_HOSTS: localhost,bugsink
+      SINGLE_USER: 'true'
+      PHONEHOME: 'false'
+      MAX_RETENTION_PER_PROJECT_EVENT_COUNT: '10000'
+      MAX_RETENTION_EVENT_COUNT: '10000'
+    ports:
+      - '127.0.0.1:${BUGSINK_PORT:-8000}:8000'
+    volumes:
+      - bugsink-data:/data
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: ${LOG_DRIVER:-journald}
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - python -c 'import requests; requests.get("http://localhost:8000/health/ready").raise_for_status()'
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+networks:
+  default:
+    external: true
+    name: nidfolio-prod_default
+
+volumes:
+  bugsink-data:

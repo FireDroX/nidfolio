@@ -16,6 +16,7 @@ import { RATE_LIMITS } from './common/rate-limits/rate-limits.js';
 import { validateEnvironment } from './config/env.validation.js';
 import { typeOrmConfig } from './config/typeorm.config.js';
 import { HealthModule } from './health/health.module.js';
+import { MonitoringModule } from './monitoring/monitoring.module.js';
 import { OriginsModule } from './origins/origins.module.js';
 import { PortfoliosModule } from './portfolios/portfolios.module.js';
 import { PreviewsModule } from './previews/previews.module.js';
@@ -38,6 +39,7 @@ import { ViewsModule } from './views/views.module.js';
       useFactory: typeOrmConfig,
     }),
     OriginsModule,
+    MonitoringModule,
     AuthModule,
     HealthModule,
     PortfoliosModule,

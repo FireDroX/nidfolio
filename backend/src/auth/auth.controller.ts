@@ -21,6 +21,8 @@ import {
   SignInException,
 } from '../common/exceptions/auth/sign-in.exception.js';
 import { SessionGuard } from '../common/guards/session.guard.js';
+import { transactionOf } from '../monitoring/error-event.js';
+import { ErrorTrackerService } from '../monitoring/services/error-tracker.service.js';
 import type { Origins } from '../origins/origins.interface.js';
 import { User } from '../users/entities/user.entity.js';
 import { UsersService } from '../users/services/users.service.js';
@@ -49,6 +51,7 @@ export class AuthController {
     private readonly sessionCookies: SessionCookiesService,
     private readonly usersService: UsersService,
     @Inject('Origins') private readonly origins: Origins,
+    private readonly tracker: ErrorTrackerService,
   ) {}
 
   @Get('github')
@@ -82,7 +85,10 @@ export class AuthController {
     } catch (error) {
       response.redirect(
         HttpStatus.FOUND,
-        loginErrorUrl(this.origins.app, this.errorCode(error)),
+        loginErrorUrl(
+          this.origins.app,
+          this.errorCode(error, transactionOf(request)),
+        ),
       );
     }
   }
@@ -171,13 +177,14 @@ export class AuthController {
     this.sessionCookies.clear(response, REFRESH_TOKEN_COOKIE);
   }
 
-  private errorCode(error: unknown): SignInErrorCode {
+  private errorCode(error: unknown, transaction: string): SignInErrorCode {
     if (error instanceof SignInException) {
       return error.code;
     }
     this.logger.error(
       `server_error: ${error instanceof Error ? error.name : typeof error}`,
     );
+    this.tracker.captureUnexpected(error, transaction);
     return 'server_error';
   }
 }

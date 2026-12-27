@@ -14,6 +14,7 @@ export interface LegalDetails {
   contactUrl: string | null;
   host: string;
   networkProvider: string | null;
+  tracksErrors: boolean;
 }
 
 export interface LegalFact {

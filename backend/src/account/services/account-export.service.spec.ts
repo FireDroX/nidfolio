@@ -16,6 +16,7 @@ import {
   AccountExportService,
   STALL_TIMEOUT_MS,
 } from './account-export.service.js';
+import type { ErrorTrackerService } from '../../monitoring/services/error-tracker.service.js';
 
 const ACCOUNT = { id: 7, email: 'ada@example.org' } as User;
 const AVATAR = 'portfolios/1/avatar-a.png';
@@ -48,10 +49,12 @@ function endless(): Readable {
 describe('AccountExportService', () => {
   const findOauthAccounts = vi.fn();
   const findOwn = vi.fn();
+  const captureUnexpected = vi.fn();
   let storage: MemoryStorage;
   let service: AccountExportService;
 
   beforeEach(async () => {
+    captureUnexpected.mockReset();
     findOauthAccounts.mockReset().mockResolvedValue([]);
     findOwn.mockReset().mockResolvedValue({
       id: 1,
@@ -86,6 +89,7 @@ describe('AccountExportService', () => {
           ]),
       } as unknown as ProjectsService,
       storage,
+      { captureUnexpected } as unknown as ErrorTrackerService,
     );
   });
 
@@ -227,6 +231,10 @@ describe('AccountExportService', () => {
     expect(log.mock.calls).toEqual([
       ['Export interrupted: StorageUnavailableException'],
     ]);
+    expect(captureUnexpected).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ name: 'StorageUnavailableException' }),
+      'GET /api/account/export',
+    );
     expect((await download()).size).toBe(5);
   });
 
@@ -248,6 +256,7 @@ describe('AccountExportService', () => {
     expect(source.destroyed).toBe(true);
     expect(openStream).toHaveBeenCalledTimes(1);
     expect(log).not.toHaveBeenCalled();
+    expect(captureUnexpected).not.toHaveBeenCalled();
     expect((await download()).size).toBe(5);
   });
 

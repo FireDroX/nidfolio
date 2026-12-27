@@ -1,14 +1,18 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import type { ResultSetHeader } from 'mysql2';
 import { LessThan, Not, Repository } from 'typeorm';
 import { Report } from '../entities/report.entity.js';
 import {
   NewReport,
+  RecordedReport,
   ReportOutcome,
   ReportQuery,
   ReportRepository,
   TargetReportTotal,
 } from './report.repository.js';
+
+const LOCK_PORTFOLIO = String.raw`SELECT id FROM portfolios WHERE username = ? FOR UPDATE`;
 
 const RECORD_PORTFOLIO_REPORT = String.raw`INSERT INTO reports (portfolio_id, portfolio_username, reason, message, reporter_email)
 SELECT id, username, ?, ?, ? FROM portfolios WHERE username = ? AND status = 'published'`;
@@ -18,23 +22,45 @@ SELECT portfolios.id, projects.id, portfolios.username, projects.slug, projects.
 FROM portfolios JOIN projects ON projects.portfolio_id = portfolios.id
 WHERE portfolios.username = ? AND portfolios.status = 'published' AND projects.slug = ? AND projects.published`;
 
+const FIND_OTHER_OPEN_REPORT = String.raw`SELECT other.id FROM reports AS created
+JOIN reports AS other ON other.portfolio_id = created.portfolio_id AND other.id <> created.id
+WHERE created.id = ? AND other.status = 'open' AND other.project_id <=> created.project_id
+AND (other.project_id IS NOT NULL OR other.project_slug IS NULL)
+LIMIT 1`;
+
 @Injectable()
 export class TypeOrmReportRepository implements ReportRepository {
   constructor(
     @InjectRepository(Report) private readonly reports: Repository<Report>,
   ) {}
 
-  async record({
+  record({
     username,
     projectSlug,
     reason,
     message,
     reporterEmail,
-  }: NewReport): Promise<void> {
+  }: NewReport): Promise<RecordedReport | null> {
     const values = [reason, message, reporterEmail, username];
-    await (projectSlug === null
-      ? this.reports.query(RECORD_PORTFOLIO_REPORT, values)
-      : this.reports.query(RECORD_PROJECT_REPORT, [...values, projectSlug]));
+    return this.reports.manager.transaction(
+      'READ COMMITTED',
+      async (manager) => {
+        await manager.query(LOCK_PORTFOLIO, [username]);
+        const { affectedRows, insertId } = await (projectSlug === null
+          ? manager.query<ResultSetHeader>(RECORD_PORTFOLIO_REPORT, values)
+          : manager.query<ResultSetHeader>(RECORD_PROJECT_REPORT, [
+              ...values,
+              projectSlug,
+            ]));
+        if (affectedRows === 0) {
+          return null;
+        }
+        const others = await manager.query<unknown[]>(FIND_OTHER_OPEN_REPORT, [
+          insertId,
+        ]);
+        return { id: insertId, isFirstOpen: others.length === 0 };
+      },
+    );
   }
 
   findPage({

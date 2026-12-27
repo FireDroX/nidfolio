@@ -14,6 +14,7 @@ const DETAILS: LegalDetails = {
   contactUrl: 'mailto:contact@example.org',
   host: 'Exemple Hébergement, Paris, France',
   networkProvider: null,
+  tracksErrors: false,
 };
 
 function shape({ sections }: LegalDocument) {
@@ -34,11 +35,14 @@ function shape({ sections }: LegalDocument) {
 describe('legal documents', () => {
   it.each(
     LEGAL_PAGES.flatMap((page) => [
-      [page, null],
-      [page, 'Exemple Réseau'],
+      [page, null, false],
+      [page, 'Exemple Réseau', false],
+      [page, null, true],
+      [page, 'Exemple Réseau', true],
     ]),
-  )('have the same structure in both languages: %s, %j', (page, provider) => {
-    const details = { ...DETAILS, networkProvider: provider };
+  )('have the same structure in both languages: %s, %j, %j', (...entry) => {
+    const [page, networkProvider, tracksErrors] = entry;
+    const details = { ...DETAILS, networkProvider, tracksErrors };
     const french = LEGAL_FR.documents[page](details);
     const english = LEGAL_EN.documents[page](details);
     expect(shape(english)).toEqual(shape(french));
@@ -59,9 +63,25 @@ describe('legal documents', () => {
     },
   );
 
+  it.each(LEGAL_PAGES)(
+    'speak of error tracking only when it is on: %s',
+    (page) => {
+      for (const { documents } of [LEGAL_FR, LEGAL_EN]) {
+        const without = JSON.stringify(documents[page](DETAILS));
+        const tracked = JSON.stringify(
+          documents[page]({ ...DETAILS, tracksErrors: true }),
+        );
+        expect(without).not.toMatch(/Bugsink|Discord/);
+        expect(/Bugsink.*Discord/.test(tracked)).toBe(page === 'privacy');
+      }
+    },
+  );
+
   it.each(LEGAL_PAGES)('never speak of money: %s', (page) => {
     for (const { documents } of [LEGAL_FR, LEGAL_EN]) {
-      expect(JSON.stringify(documents[page](DETAILS))).not.toMatch(
+      expect(
+        JSON.stringify(documents[page]({ ...DETAILS, tracksErrors: true })),
+      ).not.toMatch(
         /gratuit|payant|paiement|\bprix\b|\bpro\b|\bfree\b|payment|\bprice|\bpaid\b|commercial/i,
       );
     }

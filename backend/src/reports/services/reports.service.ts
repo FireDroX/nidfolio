@@ -5,6 +5,7 @@ import {
   CONTACT_EMAIL_PATTERN,
   SLUG_PATTERN,
 } from '../../common/variables.global.js';
+import { ErrorTrackerService } from '../../monitoring/services/error-tracker.service.js';
 import { cleanText } from '../../portfolios/clean-text.js';
 import { findUsernameProblem } from '../../portfolios/username-rules.js';
 import type { CreateReportDto } from '../dto/create-report.dto.js';
@@ -33,6 +34,7 @@ export class ReportsService {
     @Inject('ReportsRepository')
     private readonly reports: ReportRepository,
     private readonly turnstile: TurnstileService,
+    private readonly tracker: ErrorTrackerService,
   ) {}
 
   async submit({
@@ -48,13 +50,16 @@ export class ReportsService {
     if (!isPossibleTarget(portfolio, project)) {
       return;
     }
-    await this.reports.record({
+    const stored = await this.reports.record({
       username: portfolio,
       projectSlug: project,
       reason,
       message: cleanText(message),
       reporterEmail,
     });
+    if (stored?.isFirstOpen) {
+      this.tracker.captureReport({ id: stored.id, reason });
+    }
   }
 
   async list({

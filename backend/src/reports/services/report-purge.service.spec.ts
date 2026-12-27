@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common';
+import type { ErrorTrackerService } from '../../monitoring/services/error-tracker.service.js';
 import type { ReportRepository } from '../persistence/report.repository.js';
 import {
   FIRST_PURGE_DELAY_MS,
@@ -10,6 +11,7 @@ describe('ReportPurgeService', () => {
   const deleteResolvedBefore = vi.fn();
   const log = vi.fn();
   const logError = vi.fn();
+  const captureUnexpected = vi.fn();
   let now: Date;
   let service: ReportPurgeService;
 
@@ -22,6 +24,7 @@ describe('ReportPurgeService', () => {
     service = new ReportPurgeService(
       { deleteResolvedBefore } as unknown as ReportRepository,
       () => now,
+      { captureUnexpected } as unknown as ErrorTrackerService,
     );
   });
 
@@ -66,6 +69,10 @@ describe('ReportPurgeService', () => {
     );
     await expect(service.run()).resolves.toBeUndefined();
     expect(logError).toHaveBeenCalledWith('Report purge failed: ER_LOCK');
+    expect(captureUnexpected).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ code: 'ER_LOCK' }),
+      'job report-purge',
+    );
     await service.run();
     expect(deleteResolvedBefore).toHaveBeenCalledTimes(2);
   });
