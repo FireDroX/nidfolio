@@ -997,6 +997,53 @@ export const RULES: Rule[] = [
     ],
   },
   {
+    rule: "Quand les trois origines sont en `https`, toute réponse des portfolios, des projets, d'un hôte inconnu et de l'application porte `Strict-Transport-Security: max-age=31536000`, avec `includeSubDomains` en plus pour la seule API de l'application.",
+    tests: [
+      at(
+        hostRouter,
+        'createHostRouter and HTTPS > asks browsers to stay on HTTPS for %s',
+      ),
+      at(
+        hostRouter,
+        'createHostRouter and HTTPS > leaves the application API its own policy',
+      ),
+    ],
+  },
+  {
+    rule: "En `http`, comme en développement, les portfolios, les projets et un hôte inconnu n'envoient pas cet en-tête.",
+    tests: [
+      at(
+        hostRouter,
+        'createHostRouter and HTTPS > asks nothing over HTTP for %s',
+      ),
+    ],
+  },
+  {
+    rule: 'Les pages et les fichiers du dashboard le portent quand le proxy devant leur nginx annonce `https` dans `X-Forwarded-Proto`, et jamais sinon.',
+    tests: [
+      at(
+        headers,
+        'headers of the dashboard image > asks browsers to stay on HTTPS only behind an HTTPS proxy',
+      ),
+    ],
+  },
+  {
+    rule: `Le nginx de l'image du dashboard limite ses pages et ses fichiers au dashboard lui-même, à l'aperçu et à Turnstile, avec cette CSP :
+\`\`\`
+default-src 'none'; script-src 'self' https://challenges.cloudflare.com;
+style-src 'self' 'unsafe-inline'; img-src 'self' blob:; font-src 'self'; connect-src 'self';
+frame-src <origine des portfolios> https://challenges.cloudflare.com; form-action 'none';
+base-uri 'none'; object-src 'none'; frame-ancestors 'none'
+\`\`\`
+\`'unsafe-inline'\` ne vaut que pour les styles, que les boîtes de dialogue insèrent dans la page.`,
+    tests: [
+      at(
+        headers,
+        'headers of the dashboard image > limits its pages to itself, the preview and Turnstile',
+      ),
+    ],
+  },
+  {
     rule: 'Deux écritures sont publiques.',
     tests: [
       at(

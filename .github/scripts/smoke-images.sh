@@ -420,22 +420,36 @@ check_share_image() {
 }
 
 check_frontend() {
-  local path page headers asset
+  local path page headers asset site policy
   FOCUS=$FRONTEND
   for path in / /login; do
     page=$(curl -sf --max-time 10 "$FRONTEND_URL$path") || fail g "$path did not answer 200"
     grep -q '<div id="root"></div>' <<< "$page" || fail g "$path is not the application shell"
   done
   headers=$(curl -sfI --max-time 10 "$FRONTEND_URL/login" | tr -d '\r')
+  site=$(docker image inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$FRONTEND_IMAGE" \
+    | sed -n 's/^SITE_ORIGIN=//p')
+  [ -n "$site" ] || fail g "the frontend image does not give SITE_ORIGIN"
+  policy="default-src 'none'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; font-src 'self'; connect-src 'self'; frame-src $site https://challenges.cloudflare.com; form-action 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'"
   for path in 'X-Content-Type-Options: nosniff' \
     'Referrer-Policy: strict-origin-when-cross-origin' \
-    "Content-Security-Policy: frame-ancestors 'none'" \
+    "Content-Security-Policy: $policy" \
     'Cache-Control: no-cache' \
     'X-Robots-Tag: noindex, nofollow' \
     'Server: nginx'; do
-    grep -qix "$path" <<< "$headers" || fail g "/login lacks the header $path"
+    grep -qixF "$path" <<< "$headers" || fail g "/login lacks the header $path"
   done
   asset=$(grep -o '/assets/[^"]*\.js' <<< "$page" | head -n 1) || fail g "the shell loads no script"
+  for path in /login "$asset"; do
+    headers=$(curl -sfI --max-time 10 -H 'X-Forwarded-Proto: https' "$FRONTEND_URL$path" | tr -d '\r') \
+      || fail g "$path did not answer 200"
+    grep -qix 'Strict-Transport-Security: max-age=31536000' <<< "$headers" \
+      || fail g "$path does not send HSTS behind HTTPS"
+    headers=$(curl -sfI --max-time 10 "$FRONTEND_URL$path" | tr -d '\r') || fail g "$path did not answer 200"
+    if grep -qi '^Strict-Transport-Security:' <<< "$headers"; then
+      fail g "$path sends HSTS over HTTP"
+    fi
+  done
   headers=$(curl -sfI --max-time 10 "$FRONTEND_URL$asset" | tr -d '\r') || fail g "$asset did not answer 200"
   grep -qix 'Cache-Control: public, max-age=31536000, immutable' <<< "$headers" \
     || fail g "$asset is not cached as immutable"

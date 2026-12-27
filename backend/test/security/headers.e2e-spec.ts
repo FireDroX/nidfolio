@@ -1,4 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import { readFile } from 'node:fs/promises';
 import request from 'supertest';
 import { PreviewsService } from '../../src/previews/services/previews.service.js';
 import { User } from '../../src/users/entities/user.entity.js';
@@ -107,6 +108,30 @@ interface Case {
 }
 
 type Cases = Record<string, () => Case>;
+
+const NGINX = new URL('../../../frontend/nginx.conf', import.meta.url);
+
+describe('headers of the dashboard image', () => {
+  const sent = (config: string, header: string) =>
+    config.split(`\n    add_header ${header} always;\n`).length - 1;
+
+  it('limits its pages to itself, the preview and Turnstile', async () => {
+    const config = await readFile(NGINX, 'utf8');
+    expect(/set \$content_policy "([^"]*)";/.exec(config)?.[1]).toBe(
+      "default-src 'none'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; font-src 'self'; connect-src 'self'; frame-src ${SITE_ORIGIN} https://challenges.cloudflare.com; form-action 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'",
+    );
+    expect(sent(config, 'Content-Security-Policy $content_policy')).toBe(2);
+    expect(config.match(/add_header Content-Security-Policy/g)).toHaveLength(2);
+  });
+
+  it('asks browsers to stay on HTTPS only behind an HTTPS proxy', async () => {
+    const config = await readFile(NGINX, 'utf8');
+    expect(config).toContain(
+      "map $forwarded_proto $transport_policy {\n  default '';\n  https 'max-age=31536000';\n}",
+    );
+    expect(sent(config, 'Strict-Transport-Security $transport_policy')).toBe(2);
+  });
+});
 
 describe('security headers', () => {
   let security: SecurityApp;

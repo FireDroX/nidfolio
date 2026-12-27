@@ -28,9 +28,11 @@ COPY frontend frontend
 RUN pnpm --filter frontend run build
 
 FROM ${NGINX_IMAGE} AS runtime
+ARG SITE_ORIGIN
 ENV BACKEND_URL=http://backend:3000 \
+    SITE_ORIGIN=${SITE_ORIGIN} \
     NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 \
-    NGINX_ENVSUBST_FILTER='^(BACKEND_URL|NGINX_LOCAL_RESOLVERS)$'
+    NGINX_ENVSUBST_FILTER='^(BACKEND_URL|NGINX_LOCAL_RESOLVERS|SITE_ORIGIN)$'
 USER root
 RUN apk del --no-cache nginx-module-geoip nginx-module-image-filter nginx-module-njs nginx-module-xslt \
     && apk add --no-cache -X "https://nginx.org/packages/alpine/v$(cut -d. -f1,2 /etc/alpine-release)/main" nginx=1.30.9-r1 \

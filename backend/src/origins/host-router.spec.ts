@@ -169,3 +169,48 @@ describe('createHostRouter with a single domain', () => {
     expect(at(host)).toBe(404);
   });
 });
+
+describe('createHostRouter and HTTPS', () => {
+  function transportPolicy(
+    host: string,
+    url: string,
+    origins: Origins,
+  ): string | undefined {
+    const headers = new Map<string, string>();
+    const request = { headers: { host }, url, method: 'GET' } as Request;
+    const response = {
+      setHeader: (name: string, value: string) => {
+        headers.set(name, value);
+        return response;
+      },
+      removeHeader: () => response,
+      status: () => response,
+      json: () => response,
+    } as unknown as Response;
+    void createHostRouter(origins)(request, response, () => undefined);
+    return headers.get('Strict-Transport-Security');
+  }
+
+  it.each([
+    ['the site', 'example.test', '/demo'],
+    ['a project', `${PUBLIC_ID}.example.test`, '/'],
+    ['an unknown host', 'other.test', '/'],
+    ['the application off its API', 'app.example.test', '/'],
+  ])('asks browsers to stay on HTTPS for %s', (_name, host, url) => {
+    expect(transportPolicy(host, url, ONE_DOMAIN)).toBe('max-age=31536000');
+  });
+
+  it('leaves the application API its own policy', () => {
+    expect(transportPolicy('app.example.test', '/api/health', ONE_DOMAIN)).toBe(
+      'max-age=31536000; includeSubDomains',
+    );
+  });
+
+  it.each([
+    ['the site', 'localhost:3000', '/demo'],
+    ['a project', `${PUBLIC_ID}.projects.localhost:3000`, '/'],
+    ['an unknown host', 'example.org', '/'],
+  ])('asks nothing over HTTP for %s', (_name, host, url) => {
+    expect(transportPolicy(host, url, ORIGINS)).toBeUndefined();
+  });
+});
