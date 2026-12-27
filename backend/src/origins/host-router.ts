@@ -9,6 +9,7 @@ import {
 import type { Origins } from './origins.interface.js';
 
 const NOT_FOUND = { error: 'Not found' };
+const TRANSPORT_POLICY = 'max-age=31536000';
 
 function readHostname(header: string | undefined): string {
   return (header ?? '').toLowerCase().replace(/:\d+$/, '');
@@ -25,6 +26,9 @@ function readPublicId(hostname: string, origins: Origins): string | null {
 
 export function createHostRouter(origins: Origins): RequestHandler {
   const appSecurity = helmet();
+  const isSecure = [origins.app, origins.site, origins.projects].every(
+    ({ protocol }) => protocol === 'https:',
+  );
 
   return (request: Request, response: Response, next: NextFunction): void => {
     const hostname = readHostname(request.headers.host);
@@ -32,6 +36,10 @@ export function createHostRouter(origins: Origins): RequestHandler {
     const notFound = () => {
       response.status(404).json(NOT_FOUND);
     };
+
+    if (isSecure) {
+      response.setHeader('Strict-Transport-Security', TRANSPORT_POLICY);
+    }
 
     if (hostname !== origins.site.hostname || !origins.isProduction) {
       response.setHeader('X-Robots-Tag', ROBOTS_POLICY);

@@ -1,0 +1,67 @@
+name: nidfolio-prod
+
+services:
+  backend:
+    image: ${NIDFOLIO_IMAGE:-ghcr.io/firedrox/nidfolio}-backend:${NIDFOLIO_TAG:?run scripts/deploy.sh}
+    restart: unless-stopped
+    mem_limit: ${BACKEND_MEM_LIMIT:-1g}
+    env_file:
+      - .env
+    environment:
+      PORT: '3000'
+    ports:
+      - '${BIND_ADDRESS:-127.0.0.1}:${BACKEND_HOST_PORT:-3100}:3000'
+    networks:
+      - default
+      - database
+      - storage
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging:
+      driver: ${LOG_DRIVER:-journald}
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          require('node:http').get({host: '127.0.0.1', port: 3000, path: '/api/health',
+          headers: {host: new URL(process.env.APP_ORIGIN).host}},
+          (response) => process.exit(response.statusCode === 200 ? 0 : 1))
+          .on('error', () => process.exit(1))
+      interval: 5s
+      timeout: 5s
+      retries: 6
+      start_period: 120s
+
+  frontend:
+    image: ${NIDFOLIO_IMAGE:-ghcr.io/firedrox/nidfolio}-frontend:${NIDFOLIO_TAG:?run scripts/deploy.sh}
+    restart: unless-stopped
+    ports:
+      - '${BIND_ADDRESS:-127.0.0.1}:${DASHBOARD_HOST_PORT:-8180}:8080'
+    depends_on:
+      - backend
+    networks:
+      - default
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging:
+      driver: ${LOG_DRIVER:-journald}
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '--spider', 'http://127.0.0.1:8080/']
+      interval: 5s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+networks:
+  database:
+    external: true
+    name: ${DATABASE_NETWORK:-mariadb-network}
+  storage:
+    external: true
+    name: ${STORAGE_NETWORK:-mariadb-network}

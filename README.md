@@ -142,6 +142,8 @@ To test both images against a throwaway database and storage (needs Docker, Node
 .github/scripts/smoke-images.sh nidfolio-backend nidfolio-frontend
 ```
 
+Production deployment behind a Cloudflare Tunnel is described in [docs/deployment.md](docs/deployment.md) (in French).
+
 CI builds and tests the images on every pull request and push. Only a push to `main` publishes them, once every job has passed, as `ghcr.io/<owner>/<repository>-backend` and `-frontend` (`linux/amd64`), tagged `sha-<commit>` and `<version>`. A published version tag is never overwritten. The publication needs the repository variables `APP_NAME` and `SITE_ORIGIN`.
 
 ## Structure

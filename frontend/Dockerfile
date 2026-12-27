@@ -28,9 +28,11 @@ COPY frontend frontend
 RUN pnpm --filter frontend run build
 
 FROM ${NGINX_IMAGE} AS runtime
+ARG SITE_ORIGIN
 ENV BACKEND_URL=http://backend:3000 \
+    SITE_ORIGIN=${SITE_ORIGIN} \
     NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 \
-    NGINX_ENVSUBST_FILTER='^(BACKEND_URL|NGINX_LOCAL_RESOLVERS)$'
+    NGINX_ENVSUBST_FILTER='^(BACKEND_URL|NGINX_LOCAL_RESOLVERS|SITE_ORIGIN)$'
 COPY frontend/nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /app/frontend/dist /usr/share/nginx/html
 EXPOSE 8080

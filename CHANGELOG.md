@@ -2,6 +2,12 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
+## 0.6.5 — 2026-12-26
+
+- Deployment: the site can now run in production behind a Cloudflare Tunnel. A change on `main` that passes every check is deployed automatically, and a version that does not answer is replaced by the previous one, its database changes undone. Going back to an earlier version is a single command. The server, Cloudflare and GitHub settings are described in `docs/deployment.md`. ⚠️ On a production server, add to `.env` the variables of the “Production server only” block of `.env.example`, and set `TRUST_PROXY_HOPS=1` and `LEGAL_NETWORK_PROVIDER=Cloudflare`.
+- Security: over HTTPS, the portfolios, the playable projects and the dashboard now tell browsers to keep using HTTPS.
+- Security: the dashboard now loads only its own files, the portfolio preview and the Turnstile check.
+
 ## 0.6.4 — 2026-12-26
 
 - Registration is open to everyone with a GitHub account and a verified e-mail: the first sign-in creates the account. The home page and the sign-in page say so, and the sign-in page links to GitHub to create a GitHub account.

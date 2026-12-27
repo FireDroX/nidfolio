@@ -1,0 +1,88 @@
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  CLOUDFLARED_VERSION: 2026.10.1
+  CLOUDFLARED_SHA256: 3bfc539f45d2620c71debb7a86be0efa737ed5ccbad9eb85c787116900e5c586
+
+jobs:
+  deploy:
+    name: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    if: >-
+      github.repository == 'FireDroX/nidfolio' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    permissions:
+      packages: read
+    env:
+      TUNNEL_SERVICE_TOKEN_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+      TUNNEL_SERVICE_TOKEN_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+    steps:
+      - name: Install cloudflared (pinned version, checksum verified)
+        run: |
+          curl -fsSL -o cloudflared "https://github.com/cloudflare/cloudflared/releases/download/${CLOUDFLARED_VERSION}/cloudflared-linux-amd64"
+          echo "${CLOUDFLARED_SHA256}  cloudflared" | sha256sum -c -
+          chmod +x cloudflared
+          sudo mv cloudflared /usr/local/bin/cloudflared
+          cloudflared --version
+
+      - name: Configure SSH over the Cloudflare Tunnel
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
+          SSH_HOST_KEY: ${{ secrets.DEPLOY_SSH_HOST_KEY }}
+          SSH_HOSTNAME: ${{ secrets.DEPLOY_SSH_HOSTNAME }}
+          SSH_USER: ${{ secrets.DEPLOY_SSH_USER }}
+        run: |
+          if [ -z "$SSH_HOST_KEY" ]; then
+            echo "The DEPLOY_SSH_HOST_KEY secret is missing: see docs/deployment.md." >&2
+            exit 1
+          fi
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s %s\n' "$SSH_HOSTNAME" "$SSH_HOST_KEY" > ~/.ssh/known_hosts
+          cat >> ~/.ssh/config <<EOF
+          Host deploy-target
+            HostName ${SSH_HOSTNAME}
+            User ${SSH_USER}
+            IdentityFile ~/.ssh/id_ed25519
+            StrictHostKeyChecking yes
+            UserKnownHostsFile ~/.ssh/known_hosts
+            ProxyCommand cloudflared access ssh --hostname %h
+          EOF
+
+      - name: Log in to the Container registry on the deploy target
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REGISTRY_USER: ${{ github.actor }}
+        run: |
+          printf '%s' "$REGISTRY_TOKEN" | ssh deploy-target "docker login ${REGISTRY} -u ${REGISTRY_USER} --password-stdin"
+
+      - name: Deploy the tested commit
+        env:
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          ssh deploy-target bash -s <<EOF
+          set -e
+          cd ${DEPLOY_PATH}
+          git fetch origin main
+          git merge --ff-only ${HEAD_SHA}
+          ./scripts/deploy.sh "sha-\$(git rev-parse HEAD)"
+          EOF
