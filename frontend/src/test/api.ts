@@ -62,6 +62,16 @@ export function stubApi(overrides: Record<string, Reply>) {
   const replies: Record<string, Reply> = {
     'GET /api/portfolio': portfolio,
     'GET /api/portfolio/views': () => Response.json({ days: 30, total: 0 }),
+    'PUT /api/portfolio/link-copy': status(204),
+    'GET /api/admin/milestones': () =>
+      Response.json({
+        accounts: 1,
+        published: 0,
+        publishedUndated: 0,
+        medianSecondsToPublish: null,
+        linkCopied: 0,
+        medianSecondsToLinkCopy: null,
+      }),
     ...overrides,
   }
   const calls: string[] = []

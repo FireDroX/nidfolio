@@ -39,6 +39,7 @@ const PORTFOLIO = {
   createdAt: DATE,
   updatedAt: DATE,
   firstPublishedAt: null,
+  linkCopiedAt: null,
 } as unknown as Portfolio;
 
 const PROJECT = {
@@ -127,6 +128,19 @@ describe('toAccountExport', () => {
         exported({ portfolio: { ...PORTFOLIO, firstPublishedAt } }),
       );
       expect(portfolio?.firstPublishedAt).toBe(firstPublishedAt);
+    },
+  );
+
+  it.each([null, DATE])(
+    'gives the date of the first copy of the link: %s',
+    (linkCopiedAt) => {
+      const { portfolio } = toAccountExport(
+        DATE,
+        ACCOUNT,
+        [],
+        exported({ portfolio: { ...PORTFOLIO, linkCopiedAt } }),
+      );
+      expect(portfolio?.linkCopiedAt).toBe(linkCopiedAt);
     },
   );
 

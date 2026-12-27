@@ -3,6 +3,8 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   Inject,
   Patch,
   Post,
@@ -91,6 +93,12 @@ export class PortfoliosController {
     @CurrentAccount() account: User,
   ): Promise<PortfolioResponseDto> {
     return this.toResponse(await this.portfolios.unpublish(account.id));
+  }
+
+  @Put('link-copy')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async recordLinkCopy(@CurrentAccount() account: User): Promise<void> {
+    await this.portfolios.recordLinkCopy(account.id);
   }
 
   private toResponse({

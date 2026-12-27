@@ -821,6 +821,22 @@ export const texts = {
       actioned: 'Signalement marqué comme traité.',
       dismissed: 'Signalement classé sans suite.',
     },
+    milestones: {
+      heading: 'Étapes de la bêta',
+      loading: 'Chargement des étapes…',
+      empty: 'Aucun compte pour le moment : rien à compter.',
+      accounts: 'Inscription',
+      published: 'Première publication',
+      linkCopied: 'Lien partagé',
+      counted: (total: number) => (total > 1 ? 'comptes' : 'compte'),
+      delay: (duration: string) => `Délai médian : ${duration}`,
+      noDelay: 'Aucun délai à calculer.',
+      undated: (total: number) =>
+        total > 1
+          ? `${total} comptes publiés n’ont pas de date enregistrée : ils ne comptent pas dans le délai.`
+          : `${total} compte publié n’a pas de date enregistrée : il ne compte pas dans le délai.`,
+      note: '« Lien partagé » correspond à un clic sur « Copier mon lien ». Les délais sont des médianes, comptées à partir de l’inscription.',
+    },
     handledElsewhere: (status: string) =>
       `Ce signalement avait déjà été traité ailleurs : ${status.toLowerCase()}.`,
     reportGone: 'Ce signalement n’existe plus.',

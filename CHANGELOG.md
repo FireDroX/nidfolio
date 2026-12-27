@@ -2,6 +2,11 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
+## 0.6.5 — 2026-12-26
+
+- Administration: the page now counts the accounts at each step of the beta (sign-up, first publication, link shared) with the median delay since sign-up. “Link shared” means a click on “Copier mon lien”, and portfolios published before their publication date was recorded are counted but left out of the delay.
+- Privacy: the date of your first click on “Copier mon lien” is now recorded with your portfolio, included in your data download, erased with your account and described on the privacy page. Nothing about visitors is collected. ⚠️ Run the database migrations when updating (the server image does it when it starts).
+
 ## 0.6.4 — 2026-12-26
 
 - Registration is open to everyone with a GitHub account and a verified e-mail: the first sign-in creates the account. The home page and the sign-in page say so, and the sign-in page links to GitHub to create a GitHub account.
