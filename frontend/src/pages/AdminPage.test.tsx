@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { Report } from '#api/admin'
+import type { Milestones, Report } from '#api/admin'
 import {
   account,
   ACCOUNT,
@@ -24,6 +24,7 @@ const ALL = 'GET /api/admin/reports?page=1'
 const RESOLVE = 'POST /api/admin/reports/1/resolve'
 const SUSPEND = 'PUT /api/admin/portfolios/7/suspension'
 const LIFT = 'DELETE /api/admin/portfolios/7/suspension'
+const MILESTONES = 'GET /api/admin/milestones'
 const REFRESH = 'POST /api/auth/refresh'
 
 const labels = texts.admin
@@ -222,16 +223,107 @@ describe('AdminPage', () => {
     })
   })
 
+  describe('milestones', () => {
+    const milestoneLabels = labels.milestones
+
+    const totals =
+      (overrides: Partial<Milestones> = {}): Reply =>
+      () =>
+        Response.json({
+          accounts: 1234,
+          published: 12,
+          publishedUndated: 2,
+          medianSecondsToPublish: 5400,
+          linkCopied: 1,
+          medianSecondsToLinkCopy: 30,
+          ...overrides,
+        })
+
+    const section = () => within(screen.getByRole('region', { name: milestoneLabels.heading }))
+    const step = (name: string) => section().getByText(name).parentElement
+
+    it('counts the accounts of each step with the median delays', async () => {
+      await open({ [MILESTONES]: totals() })
+
+      await section().findByText(milestoneLabels.accounts)
+      expect(step(milestoneLabels.accounts)).toHaveTextContent('1 234 comptes')
+      expect(step(milestoneLabels.published)).toHaveTextContent('12 comptes')
+      expect(step(milestoneLabels.published)).toHaveTextContent(milestoneLabels.delay('2 heures'))
+      expect(step(milestoneLabels.published)).toHaveTextContent(milestoneLabels.undated(2))
+      expect(step(milestoneLabels.linkCopied)).toHaveTextContent('1 compte')
+      expect(step(milestoneLabels.linkCopied)).toHaveTextContent(
+        milestoneLabels.delay('moins d’une minute'),
+      )
+      expect(section().getByText(milestoneLabels.note)).toBeInTheDocument()
+    })
+
+    it('says when there is no delay to compute, without any undated line', async () => {
+      await open({
+        [MILESTONES]: totals({
+          published: 0,
+          publishedUndated: 0,
+          medianSecondsToPublish: null,
+          linkCopied: 0,
+          medianSecondsToLinkCopy: null,
+        }),
+      })
+
+      await section().findByText(milestoneLabels.accounts)
+      expect(section().getAllByText(milestoneLabels.noDelay)).toHaveLength(2)
+      expect(section().queryByText(/date enregistrée/)).not.toBeInTheDocument()
+    })
+
+    it('shows an empty state without any account', async () => {
+      await open({
+        [MILESTONES]: totals({
+          accounts: 0,
+          published: 0,
+          publishedUndated: 0,
+          medianSecondsToPublish: null,
+          linkCopied: 0,
+          medianSecondsToLinkCopy: null,
+        }),
+      })
+
+      expect(await section().findByText(milestoneLabels.empty)).toBeInTheDocument()
+      expect(section().queryByText(milestoneLabels.accounts)).not.toBeInTheDocument()
+    })
+
+    it('offers to retry after a failure, leaving the queue usable', async () => {
+      const { replies } = await open({ [MILESTONES]: status(500) })
+      expect(await section().findByRole('alert')).toHaveTextContent(texts.apiErrors.server)
+      expect(item()).toBeInTheDocument()
+
+      replies[MILESTONES] = totals()
+      await userEvent.click(section().getByRole('button', { name: texts.common.retry }))
+
+      expect(await section().findByText(milestoneLabels.accounts)).toBeInTheDocument()
+      expect(section().queryByRole('alert')).not.toBeInTheDocument()
+      expect(section().getByRole('heading', { name: milestoneLabels.heading })).toHaveFocus()
+    })
+
+    it('leaves the page when the role is withdrawn before the totals answer', async () => {
+      const { replies } = stubApi({ [ME]: admin, [LIST]: deferred().reply })
+      replies[MILESTONES] = () => {
+        replies[ME] = account
+        return new Response(null, { status: 404 })
+      }
+      const { address } = renderApp('/admin')
+
+      await screen.findByRole('heading', { name: texts.home.heading })
+
+      expect(address()).toBe('/')
+    })
+  })
+
   describe('queue', () => {
     it('shows the open reports by default, whatever the address says', async () => {
       const { calls } = await open({}, '/admin?status=closed&page=zero')
 
       expect(filter()).toHaveValue('open')
       expect(screen.getByText(labels.total(1))).toBeInTheDocument()
-      expect(adminCalls(calls).every((call) => call === LIST)).toBe(true)
-      expect(
-        screen.queryByRole('navigation', { name: labels.pagination }),
-      ).not.toBeInTheDocument()
+      expect(adminCalls(calls).filter((call) => call !== MILESTONES && call !== LIST)).toEqual([])
+      expect(screen.queryByRole('navigation', { name: labels.pagination })).not.toBeInTheDocument()
     })
 
     it('filters by status through the address and goes back to the first page', async () => {
@@ -485,10 +577,7 @@ describe('AdminPage', () => {
 
       expect(inItem().getByText(labels.projectDeleted)).toBeInTheDocument()
       expect(inItem().getAllByRole('link')).toHaveLength(1)
-      expect(inItem().getByRole('link')).toHaveAttribute(
-        'href',
-        'https://sites.example.test/grace',
-      )
+      expect(inItem().getByRole('link')).toHaveAttribute('href', 'https://sites.example.test/grace')
       expect(button(labels.suspend.open)).toBeInTheDocument()
     })
   })
@@ -701,9 +790,7 @@ describe('AdminPage', () => {
       await userEvent.click(reasonField())
       await userEvent.paste('Hameçonnage')
 
-      await userEvent.dblClick(
-        inDialog().getByRole('button', { name: labels.suspend.confirm }),
-      )
+      await userEvent.dblClick(inDialog().getByRole('button', { name: labels.suspend.confirm }))
       await userEvent.click(reasonField())
       await userEvent.keyboard('{Escape}')
 

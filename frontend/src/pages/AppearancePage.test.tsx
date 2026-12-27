@@ -21,6 +21,7 @@ const TEMPLATES = 'GET /api/templates'
 const PATCH = 'PATCH /api/portfolio/appearance'
 const PUBLISH = 'PUT /api/portfolio/publication'
 const UNPUBLISH = 'DELETE /api/portfolio/publication'
+const LINK_COPY = 'PUT /api/portfolio/link-copy'
 const PREVIEW = 'POST /api/portfolio/preview'
 
 const SANDBOX =
@@ -550,23 +551,42 @@ describe('AppearancePage publication', () => {
     expect(button(publication.publish)).toHaveAttribute('aria-disabled', 'false')
   })
 
-  it('copies the link', async () => {
-    const { user } = await open({ status: 'published' })
+  it('copies the link and records the copy', async () => {
+    const { user, sent } = await open({ status: 'published' })
+    expect(sent(LINK_COPY)).toEqual([])
 
     await user.click(button(publication.copy))
 
     expect(await screen.findByText(publication.copied)).toBeInTheDocument()
     await expect(navigator.clipboard.readText()).resolves.toBe(PORTFOLIO.url)
+    expect(sent(LINK_COPY)).toEqual([undefined])
   })
 
-  it('says when the link cannot be copied', async () => {
-    const { user } = await open({ status: 'published' })
+  it.each([
+    ['fails', status(500)],
+    ['is cut', offline],
+    ['never answers', deferred().reply],
+  ])('copies the link when recording the copy %s', async (_, reply) => {
+    const { user, sent } = await open({ status: 'published' }, { [LINK_COPY]: reply })
+
+    await user.click(button(publication.copy))
+    await settle()
+
+    expect(screen.getByText(publication.copied)).toBeInTheDocument()
+    await expect(navigator.clipboard.readText()).resolves.toBe(PORTFOLIO.url)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(sent(LINK_COPY)).toHaveLength(1)
+  })
+
+  it('says when the link cannot be copied, and still records the click', async () => {
+    const { user, sent } = await open({ status: 'published' })
     vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('refused'))
 
     await user.click(button(publication.copy))
 
     expect(await screen.findByText(publication.copyFailed)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: PORTFOLIO.url })).toBeInTheDocument()
+    expect(sent(LINK_COPY)).toHaveLength(1)
   })
 
   it('unpublishes only after a confirmation', async () => {

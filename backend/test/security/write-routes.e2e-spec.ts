@@ -178,6 +178,11 @@ describe('write routes', () => {
       status: 200,
       other: 200,
     },
+    'PUT /api/portfolio/link-copy': {
+      access: 'owner',
+      status: 204,
+      other: 204,
+    },
     'PATCH /api/portfolio/profile': {
       access: 'owner',
       status: 200,

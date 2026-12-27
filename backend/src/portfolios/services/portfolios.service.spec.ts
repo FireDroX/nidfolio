@@ -235,6 +235,7 @@ describe('PortfoliosService', () => {
       config: { version: 1 },
       firstPublishedAt: null,
       firstPublicationUndated: false,
+      linkCopiedAt: null,
       ...changes,
     } as Portfolio;
   }
@@ -414,6 +415,42 @@ describe('PortfoliosService', () => {
         );
       },
     );
+  });
+
+  describe('link copy', () => {
+    it('dates the first copy of a published link', async () => {
+      const written = store(portfolio({ status: 'published' }));
+      await service.recordLinkCopy(7);
+      expect(written).toEqual([{ linkCopiedAt: expect.any(Date) as Date }]);
+      expect(updateByUserId).toHaveBeenCalledWith(7, expect.any(Function));
+    });
+
+    it('keeps the date of the first copy', async () => {
+      const written = store(
+        portfolio({
+          status: 'published',
+          linkCopiedAt: new Date('2026-01-01T00:00:00Z'),
+        }),
+      );
+      await service.recordLinkCopy(7);
+      expect(written).toEqual([{}]);
+    });
+
+    it.each(['draft', 'suspended'] as const)(
+      'records nothing for a %s portfolio',
+      async (status) => {
+        const written = store(portfolio({ status }));
+        await service.recordLinkCopy(7);
+        expect(written).toEqual([{}]);
+      },
+    );
+
+    it('refuses an account without a portfolio', async () => {
+      updateByUserId.mockResolvedValue(null);
+      await expect(service.recordLinkCopy(7)).rejects.toThrow(
+        PortfolioNotFoundException,
+      );
+    });
   });
 
   describe('moderation', () => {

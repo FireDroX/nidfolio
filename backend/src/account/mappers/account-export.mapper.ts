@@ -74,6 +74,7 @@ function toPortfolio({
     createdAt: portfolio.createdAt,
     updatedAt: portfolio.updatedAt,
     firstPublishedAt: portfolio.firstPublishedAt,
+    linkCopiedAt: portfolio.linkCopiedAt,
     avatar: avatarKey === null ? null : toAvatarPath(avatarKey),
     links: links.map(({ kind, label, url, position }) => ({
       kind,

@@ -112,6 +112,9 @@ export class Portfolio {
   })
   firstPublicationUndated: boolean;
 
+  @Column({ name: 'link_copied_at', type: 'datetime', nullable: true })
+  linkCopiedAt: Date | null;
+
   @CreateDateColumn({ name: 'created_at', type: 'datetime' })
   createdAt: Date;
 
