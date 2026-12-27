@@ -2,6 +2,13 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
+## 0.6.6 — 2026-12-27
+
+- Security: the dependencies, the Dockerfiles and both production images are now scanned for known vulnerabilities, leaked secrets and unsafe settings, on every change and once a week. A serious problem that has a fix stops the publication of the images.
+- Security: CodeQL also analyses the code and the CI workflows, as long as the repository is public.
+- Security: the dashboard image now declares the non-root user it already ran as.
+- Security: both production images now update the Alpine packages of their base image when they are built, and the dashboard image runs nginx 1.30.9 without the unused nginx modules.
+
 ## 0.6.5 — 2026-12-26
 
 - Administration: the page now counts the accounts at each step of the beta (sign-up, first publication, link shared) with the median delay since sign-up. “Link shared” means a click on “Copier mon lien”, and portfolios published before their publication date was recorded are counted but left out of the delay.
