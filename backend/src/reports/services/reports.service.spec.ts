@@ -1,6 +1,7 @@
 import { ChallengeFailedException } from '../../common/exceptions/reports/challenge-failed.exception.js';
 import { InvalidReporterEmailException } from '../../common/exceptions/reports/invalid-reporter-email.exception.js';
 import { ReportNotFoundException } from '../../common/exceptions/reports/report-not-found.exception.js';
+import type { ErrorTrackerService } from '../../monitoring/services/error-tracker.service.js';
 import type { Report } from '../entities/report.entity.js';
 import { REPORT_PAGE_SIZE, ReportsService } from './reports.service.js';
 import type { TurnstileService } from './turnstile.service.js';
@@ -12,6 +13,7 @@ describe('ReportsService', () => {
   const countByTargets = vi.fn();
   const record = vi.fn();
   const verify = vi.fn();
+  const captureReport = vi.fn();
   const service = new ReportsService(
     {
       record,
@@ -22,6 +24,7 @@ describe('ReportsService', () => {
       deleteResolvedBefore: vi.fn(),
     },
     { verify } as unknown as TurnstileService,
+    { captureReport } as unknown as ErrorTrackerService,
   );
 
   beforeEach(() => {
@@ -191,9 +194,32 @@ describe('ReportsService', () => {
       expect(record).not.toHaveBeenCalled();
     });
 
+    it('announces the first open report of a target', async () => {
+      record.mockResolvedValue({ id: 12, isFirstOpen: true });
+      await service.submit({
+        ...report,
+        message: 'private text',
+        email: 'grace@example.org',
+      });
+      expect(captureReport).toHaveBeenCalledExactlyOnceWith({
+        id: 12,
+        reason: 'phishing',
+      });
+    });
+
+    it.each([null, { id: 12, isFirstOpen: false }])(
+      'announces nothing when the write gives %j',
+      async (stored) => {
+        record.mockResolvedValue(stored);
+        await expect(service.submit(report)).resolves.toBeUndefined();
+        expect(captureReport).not.toHaveBeenCalled();
+      },
+    );
+
     it('does not hide a failed write', async () => {
       record.mockRejectedValue(new Error('database down'));
       await expect(service.submit(report)).rejects.toThrow('database down');
+      expect(captureReport).not.toHaveBeenCalled();
     });
   });
 });

@@ -74,6 +74,13 @@ const sessionGuard = 'backend/src/common/guards/session.guard.spec.ts';
 const env = 'backend/src/config/env.validation.spec.ts';
 const turnstile = 'backend/src/reports/services/turnstile.service.spec.ts';
 const reportsService = 'backend/src/reports/services/reports.service.spec.ts';
+const monitoring = 'backend/test/monitoring.e2e-spec.ts';
+const errorEvents = 'backend/src/monitoring/error-event.spec.ts';
+const errorTracker =
+  'backend/src/monitoring/services/error-tracker.service.spec.ts';
+const bugsinkClient =
+  'backend/src/monitoring/services/bugsink-client.service.spec.ts';
+const crashReporter = 'backend/src/monitoring/crash-reporter.spec.ts';
 const archives = 'backend/src/archives/services/archives.service.spec.ts';
 const externalUrls = 'backend/src/archives/external-urls.spec.ts';
 const deletion =
@@ -2237,7 +2244,7 @@ base-uri 'none'; object-src 'none'; frame-ancestors 'none'
       ),
       at(
         deletion,
-        'AccountDeletionService > succeeds when %s fails and logs the reason only',
+        'AccountDeletionService > succeeds when %s fails, logs the reason only and alerts',
       ),
       at(
         cleanup,
@@ -2656,6 +2663,175 @@ base-uri 'none'; object-src 'none'; frame-ancestors 'none'
       ),
     ],
   },
+  {
+    rule: "Avec `BUGSINK_DSN`, le serveur envoie à Bugsink ses erreurs inattendues, avec la version du service : celles qui répondent 5xx, et les pannes qu'il absorbe à la connexion, au comptage d'une vue, au chargement du portfolio d'exemple de l'accueil ou de celui d'une page introuvable, à l'effacement des fichiers d'un compte supprimé, à la purge des signalements, au nettoyage du stockage et pendant un export.",
+    tests: [
+      at(
+        monitoring,
+        'error tracking > an unexpected error > on an API route is sent without anything of the request',
+      ),
+      at(
+        monitoring,
+        'error tracking > an unexpected error > absorbed by the server is sent, database errors included',
+      ),
+      at(
+        monitoring,
+        'error tracking > an unexpected error > at sign-in is sent from the pattern of the callback',
+      ),
+      at(
+        monitoring,
+        'error tracking > an unexpected error > on the example of the home page is sent',
+      ),
+      at(
+        monitoring,
+        'error tracking > an unexpected error > on a missing page is sent when its portfolio cannot be read',
+      ),
+      at(
+        'backend/src/account/services/account-deletion.service.spec.ts',
+        'AccountDeletionService > succeeds when %s fails, logs the reason only and alerts',
+      ),
+      at(
+        'backend/src/reports/services/report-purge.service.spec.ts',
+        'ReportPurgeService > logs a failure without data and retries at the next run',
+      ),
+      at(
+        'backend/src/storage/cleanup/services/storage-cleanup.service.spec.ts',
+        'StorageCleanupService > deletes nothing when query %s fails',
+      ),
+      at(
+        'backend/src/account/services/account-export.service.spec.ts',
+        'AccountExportService > breaks the download when a file %s',
+      ),
+    ],
+  },
+  {
+    rule: "Une réponse 4xx et un refus volontaire du serveur, 503 compris, n'envoient rien.",
+    tests: [
+      at(
+        monitoring,
+        'error tracking > an expected answer > with the status %i sends nothing',
+      ),
+      at(
+        monitoring,
+        'error tracking > an expected answer > with the status 429 sends nothing',
+      ),
+      at(
+        monitoring,
+        'error tracking > an expected answer > with a deliberate 503 sends nothing',
+      ),
+      at(
+        errorTracker,
+        'ErrorTrackerService > ignores the deliberate answer %s',
+      ),
+    ],
+  },
+  {
+    rule: "Un événement d'erreur ne contient que le type et le code de l'erreur, les lignes de la pile situées dans le dépôt ou dans Node, le modèle de la route (`GET /_site/:username`, jamais l'adresse demandée), l'environnement, la version et la date.",
+    tests: [
+      at(errorEvents, 'buildErrorEvent > has only the allowed fields'),
+      at(
+        errorEvents,
+        'describeError > reads each kind of frame, oldest first, and drops the others',
+      ),
+      at(
+        monitoring,
+        'error tracking > an unexpected error > on a portfolio page is sent with the pattern of the address',
+      ),
+    ],
+  },
+  {
+    rule: "Le message de l'erreur n'est jamais envoyé, ni l'adresse, les en-têtes, le corps, l'utilisateur ou le nom de la machine : ni cookie, ni jeton, ni e-mail, ni adresse IP, ni contenu saisi ne partent.",
+    tests: [
+      at(
+        errorEvents,
+        'buildErrorEvent > sends nothing that was typed or that identifies someone',
+      ),
+      at(
+        monitoring,
+        'error tracking > an unexpected error > on an API route is sent without anything of the request',
+      ),
+    ],
+  },
+  {
+    rule: "Si le message a changé depuis la création de la pile, aucune de ses lignes n'est envoyée. La lecture de la pile s'arrête à la première ligne qui n'en décrit pas un appel, comme le message d'une erreur imbriquée.",
+    tests: [
+      at(
+        errorEvents,
+        'describeError > sends no frame when the message changed after creation',
+      ),
+      at(errorEvents, 'describeError > stops at the message of a nested error'),
+    ],
+  },
+  {
+    rule: "Par minute, 5 événements au plus partent pour une même erreur et 60 en tout, avec 10 envois d'erreurs en attente au plus ; le reste est abandonné.",
+    tests: [
+      at(
+        errorTracker,
+        'ErrorTrackerService > limits one repeated error, then starts over the next minute',
+      ),
+      at(
+        errorTracker,
+        'ErrorTrackerService > limits all errors of a minute, but no report',
+      ),
+      at(
+        errorTracker,
+        'ErrorTrackerService > drops errors while too many are still being sent',
+      ),
+    ],
+  },
+  {
+    rule: "Aucune requête n'attend Bugsink : un envoi est abandonné après 5 secondes, et le journal signale une panne une seule fois, sans le DSN.",
+    tests: [
+      at(
+        monitoring,
+        'error tracking > when Bugsink is down > stores the report without waiting for it: %s',
+      ),
+      at(bugsinkClient, 'BugsinkClientService > gives up after the time limit'),
+      at(
+        bugsinkClient,
+        'BugsinkClientService > warns once with %s until a success, without the DSN',
+      ),
+    ],
+  },
+  {
+    rule: "Sans `BUGSINK_DSN`, le suivi est coupé. Avec une valeur mal formée, il l'est aussi, le journal nomme la variable sans sa valeur et l'application démarre.",
+    tests: [
+      at(
+        monitoring,
+        'error tracking > when it is off > starts and works with the DSN %j, and sends nothing',
+      ),
+      at(
+        bugsinkClient,
+        'BugsinkClientService > is off with a malformed DSN, without repeating it',
+      ),
+    ],
+  },
+  {
+    rule: "Avec le suivi, une erreur qui arrête le serveur une fois démarré est écrite dans le journal et envoyée avant l'arrêt, sans compter dans les limites par minute ; l'arrêt n'attend pas plus de 2 secondes.",
+    tests: [
+      at(
+        crashReporter,
+        'installCrashReporter > prints and sends a crash, then exits once it is sent',
+      ),
+      at(
+        errorTracker,
+        'ErrorTrackerService > sends a crash whatever the limits and the kind of error',
+      ),
+      at(
+        bugsinkClient,
+        'BugsinkClientService > waits for the pending sends, but not for long',
+      ),
+    ],
+  },
+  {
+    rule: "Le dashboard, les portfolios et les projets n'envoient rien depuis le navigateur : leurs CSP ne changent pas avec le suivi.",
+    tests: [
+      at(
+        monitoring,
+        'error tracking > leaves the content security policies unchanged',
+      ),
+    ],
+  },
 ];
 
 export const NOT_TESTED: Exemption[] = [
@@ -2728,5 +2904,9 @@ export const NOT_TESTED: Exemption[] = [
     text: "Rien n'est exécuté.",
     reason:
       'absence of a feature: no code runs an uploaded file, so there is no protection to remove',
+  },
+  {
+    text: 'Bugsink garde 10 000 événements au plus.',
+    reason: 'setting of the Bugsink service in docker-compose.bugsink.yml',
   },
 ];

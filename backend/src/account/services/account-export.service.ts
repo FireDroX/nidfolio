@@ -6,6 +6,7 @@ import { ZipFile } from 'yazl';
 import { errorReason } from '../../common/error-reason.js';
 import { ExportInProgressException } from '../../common/exceptions/account/export-in-progress.exception.js';
 import { StorageObjectNotFoundException } from '../../common/exceptions/storage/storage-object-not-found.exception.js';
+import { ErrorTrackerService } from '../../monitoring/services/error-tracker.service.js';
 import { PortfoliosService } from '../../portfolios/services/portfolios.service.js';
 import { ProjectsService } from '../../projects/services/projects.service.js';
 import type { StorageService } from '../../storage/services/storage.service.js';
@@ -50,6 +51,7 @@ export class AccountExportService {
     private readonly portfolios: PortfoliosService,
     private readonly projects: ProjectsService,
     @Inject('StorageService') private readonly storage: StorageService,
+    private readonly tracker: ErrorTrackerService,
   ) {}
 
   async send(account: User, response: Response): Promise<void> {
@@ -167,12 +169,14 @@ export class AccountExportService {
       zip.end();
       await delivered;
     } catch (error) {
-      const reason = errorReason(
-        delivery.signal.aborted ? delivery.signal.reason : error,
-      );
+      const cause: unknown = delivery.signal.aborted
+        ? delivery.signal.reason
+        : error;
+      const reason = errorReason(cause);
       response.destroy();
       if (reason !== CLIENT_LEFT) {
         this.logger.error(`Export interrupted: ${reason}`);
+        this.tracker.captureUnexpected(cause, 'GET /api/account/export');
       }
     }
   }

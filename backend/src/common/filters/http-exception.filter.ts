@@ -8,18 +8,26 @@ import {
   Logger,
   UnauthorizedException,
 } from '@nestjs/common';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
+import { transactionOf } from '../../monitoring/error-event.js';
+import type { ErrorTrackerService } from '../../monitoring/services/error-tracker.service.js';
 import { ErrorResponseDto } from '../dto/error-response.dto.js';
 
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
   private static readonly logger = new Logger(HttpExceptionFilter.name);
 
+  constructor(private readonly tracker: ErrorTrackerService) {}
+
   catch(exception: unknown, host: ArgumentsHost): void {
-    HttpExceptionFilter.respond(
-      exception,
-      host.switchToHttp().getResponse<Response>(),
-    );
+    const http = host.switchToHttp();
+    if (HttpExceptionFilter.statusOf(exception) >= 500) {
+      this.tracker.captureUnexpected(
+        exception,
+        transactionOf(http.getRequest<Request>()),
+      );
+    }
+    HttpExceptionFilter.respond(exception, http.getResponse<Response>());
   }
 
   static respond(exception: unknown, response: Response): void {

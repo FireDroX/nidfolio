@@ -10,6 +10,7 @@ import type { LegalPage } from '../src/rendering/interfaces/legal.interface.js';
 import { formatDay } from '../src/rendering/mappers/site-dates.js';
 import { LEGAL_UPDATED_ON } from '../src/rendering/rendering.constants.js';
 import { createTestApp } from './support/create-test-app.js';
+import { FAKE_BUGSINK_DSN } from './support/fake-bugsink.js';
 
 const ORIGINS = {
   appName: 'Atelier',
@@ -43,6 +44,7 @@ describe('legal pages', () => {
   let app: NestExpressApplication;
   let relayed: NestExpressApplication;
   let unconfigured: NestExpressApplication;
+  let tracked: NestExpressApplication;
 
   function visit(url: string, target = app) {
     return request(target.getHttpServer())
@@ -57,12 +59,18 @@ describe('legal pages', () => {
       legal: { ...LEGAL, networkProvider: 'Exemple Réseau' },
     });
     unconfigured = await createTestApp({ origins: ORIGINS });
+    tracked = await createTestApp({
+      origins: ORIGINS,
+      legal: LEGAL,
+      bugsinkDsn: FAKE_BUGSINK_DSN,
+    });
   });
 
   afterAll(async () => {
     await app.close();
     await relayed.close();
     await unconfigured.close();
+    await tracked.close();
   });
 
   it.each(CASES)(
@@ -383,6 +391,40 @@ describe('legal pages', () => {
       for (const fact of facts) {
         expect(text).toContain(fact);
       }
+    },
+  );
+
+  it.each([
+    [
+      'fr',
+      [
+        'Les erreurs inattendues du serveur sont enregistrées dans Bugsink, un outil de suivi que l’éditeur héberge sur le serveur du service.',
+        'son numéro et son motif, sans son message ni l’adresse e-mail de son auteur.',
+        'Type et code de l’erreur, endroit du programme, modèle de l’adresse demandée sans ce qu’elle contient, date et version du service. Ni cookie, ni jeton, ni adresse e-mail, ni adresse IP, ni contenu saisi.',
+        '10 000 événements au plus sont gardés.',
+        'Discord, qui transmet à l’éditeur les alertes de suivi, sans donnée personnelle',
+      ],
+    ],
+    [
+      'en',
+      [
+        'Unexpected server errors are recorded in Bugsink, a tracking tool that the publisher hosts on the server of the service.',
+        'its number and reason there, without its message or the e-mail address of its author.',
+        'Type and code of the error, place in the program, pattern of the requested address without what it contains, date and version of the service. No cookie, token, e-mail address, IP address or typed content.',
+        '10,000 events at most are kept.',
+        'Discord, which passes the tracking alerts on to the publisher, with no personal data',
+      ],
+    ],
+  ])(
+    'describes error tracking in %s only when it is on',
+    async (locale, facts) => {
+      const on = (await visit(`/privacy?lang=${locale}`, tracked)).text;
+      const off = (await visit(`/privacy?lang=${locale}`)).text;
+      for (const fact of facts) {
+        expect(on).toContain(fact);
+        expect(off).not.toContain(fact);
+      }
+      expect(off).not.toMatch(/Bugsink|Discord/);
     },
   );
 

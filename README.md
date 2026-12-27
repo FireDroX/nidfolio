@@ -92,13 +92,15 @@ The command prints the account id. It exits with an error, and changes nothing, 
 
 ## Error tracking (Bugsink)
 
-`docker compose up -d --wait` also starts [Bugsink](https://www.bugsink.com) on http://localhost:8000, reachable from this machine only. The server does not send its errors to it yet.
+`docker compose up -d --wait` also starts [Bugsink](https://www.bugsink.com) on http://localhost:8000, reachable from this machine only.
+
+To have the server send it its unexpected errors and the new reports, put the DSN that Bugsink displays for the project (`http://<key>@localhost:8000/1`) in `BUGSINK_DSN` and restart the server. An empty value turns error tracking off. An event never holds the message of an error, nor anything of the request: see [docs/spec.md](docs/spec.md), under “Sécurité”. Nothing is sent from the browser.
 
 `pnpm run env:init` generates `BUGSINK_SECRET_KEY` and `BUGSINK_ADMIN_PASSWORD`. If your `.env` is older, copy the `BUGSINK_*` variables from `.env.example` and set both yourself, the secret key with at least 50 characters. Sign in with `BUGSINK_ADMIN_EMAIL` and `BUGSINK_ADMIN_PASSWORD`; the account is created on the first start only.
 
 On a new volume, create the project by hand: a team and a project named after the product, then in the project's alert settings a Discord service with `BUGSINK_DISCORD_WEBHOOK_URL`, and "Test".
 
-A container of the same Docker network sends its errors to `bugsink:8000`: replace `localhost` with `bugsink` in the DSN that Bugsink displays.
+A container of the same Docker network reaches it at `bugsink:8000`: replace `localhost` with `bugsink` in the DSN. In production, Bugsink runs from its own file, `docker-compose.bugsink.yml`: see [docs/deployment.md](docs/deployment.md).
 
 ## Checks
 

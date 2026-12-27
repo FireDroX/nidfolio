@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common';
+import type { ErrorTrackerService } from '../../monitoring/services/error-tracker.service.js';
 import type { PortfoliosService } from '../../portfolios/services/portfolios.service.js';
 import type { ViewRepository } from '../persistence/view.repository.js';
 import { ViewsService } from './views.service.js';
@@ -7,9 +8,12 @@ describe('ViewsService', () => {
   const record = vi.fn<ViewRepository['record']>();
   const sumSince = vi.fn<ViewRepository['sumSince']>();
   const getOwn = vi.fn();
-  const service = new ViewsService({ record, sumSince }, {
-    getOwn,
-  } as unknown as PortfoliosService);
+  const captureUnexpected = vi.fn();
+  const service = new ViewsService(
+    { record, sumSince },
+    { getOwn } as unknown as PortfoliosService,
+    { captureUnexpected } as unknown as ErrorTrackerService,
+  );
 
   beforeEach(() => {
     vi.resetAllMocks();
@@ -44,6 +48,10 @@ describe('ViewsService', () => {
     expect(log.mock.calls).toEqual([
       ['A view could not be recorded: ER_NO_SUCH_TABLE'],
     ]);
+    expect(captureUnexpected).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ code: 'ER_NO_SUCH_TABLE' }),
+      'POST views',
+    );
   });
 
   it('counts the 30 days ending today for the portfolio of the account', async () => {

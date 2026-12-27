@@ -6,6 +6,7 @@ import {
   OnModuleDestroy,
 } from '@nestjs/common';
 import { errorReason } from '../../common/error-reason.js';
+import { ErrorTrackerService } from '../../monitoring/services/error-tracker.service.js';
 import type { ReportRepository } from '../persistence/report.repository.js';
 
 export const FIRST_PURGE_DELAY_MS = 10 * 60 * 1000;
@@ -24,6 +25,7 @@ export class ReportPurgeService
     @Inject('ReportsRepository')
     private readonly reports: ReportRepository,
     @Inject('ReportPurgeClock') private readonly now: () => Date,
+    private readonly tracker: ErrorTrackerService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -56,6 +58,7 @@ export class ReportPurgeService
       this.logger.log(`Report purge: ${deleted} reports deleted`);
     } catch (error) {
       this.logger.error(`Report purge failed: ${errorReason(error)}`);
+      this.tracker.captureUnexpected(error, 'job report-purge');
     }
   }
 }

@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { errorReason } from '../../common/error-reason.js';
+import { ErrorTrackerService } from '../../monitoring/services/error-tracker.service.js';
 import { PortfoliosService } from '../../portfolios/services/portfolios.service.js';
 import { findUsernameProblem } from '../../portfolios/username-rules.js';
 import type { RecentViewsResponseDto } from '../dto/recent-views-response.dto.js';
@@ -20,6 +21,7 @@ export class ViewsService {
   constructor(
     @Inject('ViewsRepository') private readonly views: ViewRepository,
     private readonly portfolios: PortfoliosService,
+    private readonly tracker: ErrorTrackerService,
   ) {}
 
   async record(username: string): Promise<void> {
@@ -30,6 +32,7 @@ export class ViewsService {
       await this.views.record(username, utcDay(Date.now()));
     } catch (error) {
       this.logger.error(`A view could not be recorded: ${errorReason(error)}`);
+      this.tracker.captureUnexpected(error, 'POST views');
     }
   }
 

@@ -75,8 +75,9 @@ Tous les secrets sont neufs, propres à la production, et restent sur le serveur
 | `BACKEND_HOST_PORT`, `DASHBOARD_HOST_PORT` | `3100`, `8180` (NestWiki occupe déjà `3000` et `8080`) |
 | `BIND_ADDRESS` | `127.0.0.1` |
 | `LOG_DRIVER` | `journald` |
+| `BUGSINK_DSN` | facultative : le DSN du projet Bugsink, avec `bugsink` à la place de `localhost` (voir [Suivi des erreurs et alertes](#suivi-des-erreurs-et-alertes)) ; vide, rien n'est envoyé |
 
-Les lignes `BUGSINK_*` et `BACKING_BIND_ADDRESS` ne servent pas en production. Vérifier avant le premier déploiement que les ports sont libres (`ss -ltn | grep -E ':(3100|8180)\b'` ne renvoie rien).
+`BACKING_BIND_ADDRESS` ne sert pas en production. Les autres lignes `BUGSINK_*` non plus dans ce fichier : les secrets de Bugsink vont dans `.env.bugsink`, que le serveur ne lit pas. Vérifier avant le premier déploiement que les ports sont libres (`ss -ltn | grep -E ':(3100|8180)\b'` ne renvoie rien).
 
 ## Le tunnel Cloudflare
 
@@ -133,6 +134,52 @@ MaxFileSec=1month
 puis `sudo systemctl restart systemd-journald`. Un fichier couvre un mois au plus et il est supprimé cinq mois après : rien ne dépasse 6 mois.
 
 Si `cloudflared` tourne dans un conteneur, vérifier son pilote (`docker inspect -f '{{.HostConfig.LogConfig.Type}}' <conteneur>`). S'il n'est pas `journald`, le passer à `journald` à sa prochaine recréation prévue (`--log-driver journald`), ce qui coupe le tunnel un instant et se fait à la main, jamais depuis un déploiement. Vérifier aussi qu'aucun autre fichier de journal (`--logfile`) n'est écrit, ou le faire tourner avec la même limite.
+
+## Suivi des erreurs et alertes
+
+Bugsink tourne sur le serveur, à part : `docker-compose.bugsink.yml` forme son propre projet Compose. Son arrêt ou son absence ne fait jamais échouer un déploiement, et `deploy.sh` n'y touche pas. Il rejoint le réseau `nidfolio-prod_default`, créé par la pile de production : le démarrer après le premier déploiement.
+
+### Démarrer Bugsink
+
+Ses secrets vont dans `.env.bugsink`, à côté de `.env`, pour ne pas arriver dans le conteneur du serveur. `git` l'ignore.
+
+```bash
+cd /chemin/vers/nidfolio
+ss -ltn | grep -E ':8000\b'
+install -m 600 /dev/null .env.bugsink
+printf 'BUGSINK_SECRET_KEY=%s\nBUGSINK_ADMIN_EMAIL=%s\nBUGSINK_ADMIN_PASSWORD=%s\n' \
+  "$(openssl rand -hex 32)" '<adresse e-mail>' "$(openssl rand -hex 32)" > .env.bugsink
+docker compose --env-file .env.bugsink -f docker-compose.bugsink.yml up -d --wait
+```
+
+La première commande ne doit rien renvoyer ; sinon, ajouter à `.env.bugsink` un `BUGSINK_PORT` libre et remplacer `8000` dans le tunnel SSH ci-dessous. Le compte n'est créé qu'au premier démarrage ; garder la même clé secrète tant que le volume existe.
+
+Bugsink n'écoute que sur `127.0.0.1` et n'a **aucune route dans le tunnel Cloudflare**. Depuis son poste, l'ouvrir par un tunnel SSH, puis aller sur <http://localhost:8000> :
+
+```bash
+ssh -L 8000:127.0.0.1:8000 <utilisateur>@<serveur>
+```
+
+Créer une équipe et un projet au nom du produit. Dans les réglages d'alerte du projet, ajouter un service Discord avec l'adresse du webhook (elle permet d'écrire dans le salon : ne pas la commiter), puis « Test ».
+
+### Relier le serveur
+
+Copier le DSN du projet dans `.env`, en remplaçant `localhost:8000` par `bugsink:8000` (`BUGSINK_DSN=http://<clé>@bugsink:8000/1`), puis redéployer : relancer le job `Deploy`, ou `./scripts/deploy.sh sha-<commit>` avec la version en service. Un DSN mal formé n'empêche pas le démarrage : le journal dit `BUGSINK_DSN is not a valid DSN` et rien n'est envoyé.
+
+### Ce qui est envoyé
+
+- Une erreur inattendue du serveur : son type et son code, les lignes de la pile situées dans le dépôt ou dans Node, le modèle de la route (`GET /_site/:username`), l'environnement, la version et la date.
+- Un nouveau signalement, quand sa cible n'a pas déjà un signalement ouvert : son numéro, son motif et le lien vers l'espace d'administration.
+
+Ne partent jamais : le message d'une erreur, l'adresse demandée, les en-têtes, le corps, les cookies, les jetons, les adresses e-mail, les adresses IP ni le contenu saisi. Les réponses 4xx et les refus volontaires (503 compris) n'envoient rien, et rien n'est envoyé depuis le navigateur. Le détail d'une erreur se lit dans le journal du serveur, à la même heure.
+
+### Une erreur en boucle ne remplit pas le disque
+
+Le serveur envoie au plus 5 événements par minute pour une même erreur et 60 en tout. L'erreur qui arrête le serveur part toujours, une seule fois. Bugsink garde au plus **10 000 événements** (`MAX_RETENTION_EVENT_COUNT` et `MAX_RETENTION_PER_PROJECT_EVENT_COUNT`) et efface le surplus. Un projet neuf en propose 2 000 : la valeur se change dans ses réglages, sans dépasser 10 000.
+
+### Ce qui ne déclenche aucune alerte
+
+**Si Nidfolio seul s'arrête, aucune alerte n'est envoyée.** Il en va de même si Bugsink s'arrête. Le tunnel Cloudflare appartient à tout le serveur et reste actif : Cloudflare n'écrit un e-mail que lorsque cette liaison est coupée. Une alerte est aussi perdue si Bugsink est arrêté au moment où le signalement arrive : le signalement est enregistré, et la page d'administration reste la référence. Une panne de Bugsink laisse dans le journal du serveur `Error tracking unavailable`.
 
 ## Quand un déploiement échoue
 
@@ -272,3 +319,13 @@ node -e "require('sharp')({create:{width:5000,height:5000,channels:3,background:
 **Redémarrage** : noter le contenu d'un portfolio, redémarrer le serveur (`sudo reboot`), puis vérifier que la page, l'avatar et le projet sont toujours là, que `docker compose -f docker-compose.prod.yml ps` (avec `NIDFOLIO_TAG=x`) montre les deux services `healthy` et que le tunnel est revenu.
 
 **Retour à la version précédente** : à la deuxième mise en production, faire une sauvegarde, lancer `./scripts/deploy.sh --rollback <version précédente>`, vérifier le site, puis revenir avec `./scripts/deploy.sh <version>`.
+
+**Alertes** (avec Bugsink démarré et `BUGSINK_DSN` renseigné). Provoquer une erreur en coupant le stockage, le temps d'ouvrir une page qui le lit :
+
+```bash
+docker network disconnect storage-nidfolio nidfolio-prod-backend-1
+curl -s -o /dev/null -w '%{http_code}\n' https://<domaine>/assets/portfolios/<pseudo>/avatar
+docker network connect storage-nidfolio nidfolio-prod-backend-1
+```
+
+`<pseudo>` est un portfolio publié qui a une photo. Attendu : une réponse `500`, puis sur Discord une alerte au nom de l'erreur, et dans Bugsink l'événement avec la version en service. Ensuite, signaler un portfolio de test depuis son lien « Signaler » : une alerte `Report #<numéro>: <motif> - https://app.<domaine>/admin` arrive ; un second signalement de la même cible n'en envoie pas. Traiter les deux signalements dans l'espace d'administration.

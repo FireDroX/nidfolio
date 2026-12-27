@@ -8,6 +8,7 @@ import { Project } from '../src/projects/entities/project.entity.js';
 import { createPublicId } from '../src/projects/public-id.js';
 import { StorageIdentity } from '../src/storage/cleanup/entities/storage-identity.entity.js';
 import { TypeOrmStorageReferenceRepository } from '../src/storage/cleanup/persistence/typeorm.storage-reference.repository.js';
+import { ErrorTrackerService } from '../src/monitoring/services/error-tracker.service.js';
 import {
   MARKER_KEY,
   StorageCleanupService,
@@ -34,6 +35,7 @@ describe('storage cleanup', () => {
       references,
       storage,
       () => new Date(Date.now() + age),
+      app.get(ErrorTrackerService),
     ).run();
   }
 

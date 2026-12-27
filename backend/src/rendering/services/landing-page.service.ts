@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { errorReason } from '../../common/error-reason.js';
 import { PortfolioNotFoundException } from '../../common/exceptions/portfolios/portfolio-not-found.exception.js';
 import { isRegistrationOpen } from '../../config/registration.js';
+import { ErrorTrackerService } from '../../monitoring/services/error-tracker.service.js';
 import type { Origins } from '../../origins/origins.interface.js';
 import type { Locale } from '../../portfolios/entities/localized-text.js';
 import { PortfoliosService } from '../../portfolios/services/portfolios.service.js';
@@ -30,6 +31,7 @@ export class LandingPageService {
     private readonly portfolios: PortfoliosService,
     private readonly pages: SitePagesService,
     private readonly renderer: LiquidRendererService,
+    private readonly tracker: ErrorTrackerService,
   ) {}
 
   async render(locale: Locale, requested: Locale | null): Promise<string> {
@@ -81,6 +83,7 @@ export class LandingPageService {
         this.logger.error(
           `The example portfolio could not be loaded: ${errorReason(error)}`,
         );
+        this.tracker.captureUnexpected(error, 'GET /_site');
       }
       return null;
     }

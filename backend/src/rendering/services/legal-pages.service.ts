@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { ErrorTrackerService } from '../../monitoring/services/error-tracker.service.js';
 import type { Origins } from '../../origins/origins.interface.js';
 import type { Locale } from '../../portfolios/entities/localized-text.js';
 import type {
@@ -19,6 +20,7 @@ export class LegalPagesService {
     @Inject('Origins') private readonly origins: Origins,
     private readonly config: ConfigService,
     private readonly renderer: LiquidRendererService,
+    private readonly tracker: ErrorTrackerService,
   ) {}
 
   render(
@@ -67,6 +69,7 @@ export class LegalPagesService {
       contactUrl: email && `mailto:${email}`,
       host: shown('LEGAL_HOST'),
       networkProvider: read('LEGAL_NETWORK_PROVIDER'),
+      tracksErrors: this.tracker.enabled,
     };
   }
 }

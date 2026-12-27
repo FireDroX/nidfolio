@@ -14,6 +14,8 @@ import { ProjectNotFoundException } from '../../common/exceptions/projects/proje
 import { PageNotFoundException } from '../../common/exceptions/rendering/page-not-found.exception.js';
 import { StorageObjectNotFoundException } from '../../common/exceptions/storage/storage-object-not-found.exception.js';
 import { PREVIEW_ROUTE, SITE_ROUTE } from '../../common/variables.global.js';
+import { transactionOf } from '../../monitoring/error-event.js';
+import { ErrorTrackerService } from '../../monitoring/services/error-tracker.service.js';
 import type { Origins } from '../../origins/origins.interface.js';
 import type { Locale } from '../../portfolios/entities/localized-text.js';
 import type { Messages } from '../messages/messages.interface.js';
@@ -47,6 +49,7 @@ export class SiteExceptionFilter implements ExceptionFilter {
     @Inject('Origins') private readonly origins: Origins,
     private readonly renderer: LiquidRendererService,
     private readonly pages: SitePagesService,
+    private readonly tracker: ErrorTrackerService,
   ) {}
 
   async catch(exception: unknown, host: ArgumentsHost): Promise<void> {
@@ -63,6 +66,7 @@ export class SiteExceptionFilter implements ExceptionFilter {
       this.logger.error(
         `A page could not be served: ${errorReason(exception)}`,
       );
+      this.tracker.captureUnexpected(exception, transactionOf(request));
     }
     const locale = readVisitorLocale(request);
     const messages = MESSAGES[locale];
@@ -71,7 +75,7 @@ export class SiteExceptionFilter implements ExceptionFilter {
       status === 404 &&
       !isPreview &&
       !(exception instanceof PortfolioNotFoundException)
-        ? await this.findPortfolio(request.path, locale)
+        ? await this.findPortfolio(request, locale)
         : null;
     const html = await this.renderer.renderError(
       {
@@ -124,11 +128,11 @@ export class SiteExceptionFilter implements ExceptionFilter {
   }
 
   private async findPortfolio(
-    pathname: string,
+    request: Request,
     locale: Locale,
   ): Promise<NotFoundPortfolio | null> {
     try {
-      const [, , username = ''] = pathname.split('/');
+      const [, , username = ''] = request.path.split('/');
       return await this.pages.findNotFoundPortfolio(
         decodeURIComponent(username),
         locale,
@@ -137,6 +141,7 @@ export class SiteExceptionFilter implements ExceptionFilter {
       this.logger.error(
         `The portfolio of a missing page could not be loaded: ${errorReason(error)}`,
       );
+      this.tracker.captureUnexpected(error, transactionOf(request));
       return null;
     }
   }

@@ -78,7 +78,8 @@ export const LEGAL_FR: LegalMessages = {
       };
     },
     privacy: (details) => {
-      const { appName, publisher, host, networkProvider } = details;
+      const { appName, publisher, host, networkProvider, tracksErrors } =
+        details;
       return {
         title: 'Confidentialité',
         description: `Les données que ${appName} enregistre, leur but, leur durée et vos droits.`,
@@ -249,6 +250,30 @@ export const LEGAL_FR: LegalMessages = {
                     ),
                   ]
                 : []),
+              ...(tracksErrors
+                ? [
+                    text(
+                      'Les erreurs inattendues du serveur sont enregistrées dans Bugsink, un outil de suivi que l’éditeur héberge sur le serveur du service. Un nouveau signalement y envoie aussi son numéro et son motif, sans son message ni l’adresse e-mail de son auteur.',
+                    ),
+                    facts(
+                      {
+                        label: 'Pour chaque erreur',
+                        text: 'Type et code de l’erreur, endroit du programme, modèle de l’adresse demandée sans ce qu’elle contient, date et version du service. Ni cookie, ni jeton, ni adresse e-mail, ni adresse IP, ni contenu saisi.',
+                      },
+                      {
+                        label: 'But',
+                        text: 'Corriger les pannes et traiter les signalements.',
+                      },
+                      {
+                        label: 'Durée',
+                        text: '10 000 événements au plus sont gardés. Au-delà, des événements sont effacés, les plus anciens en priorité.',
+                      },
+                    ),
+                    text(
+                      'Bugsink prévient l’éditeur sur Discord, avec le nom de l’erreur ou le numéro et le motif du signalement, sans donnée personnelle.',
+                    ),
+                  ]
+                : []),
             ],
           },
           {
@@ -311,6 +336,11 @@ export const LEGAL_FR: LegalMessages = {
                 'Cloudflare, pour le contrôle anti-robot de la page de signalement',
                 ...(networkProvider
                   ? [`${networkProvider}, qui relaie les connexions`]
+                  : []),
+                ...(tracksErrors
+                  ? [
+                      'Discord, qui transmet à l’éditeur les alertes de suivi, sans donnée personnelle',
+                    ]
                   : []),
                 'toute personne, pour ce que vous publiez',
               ),

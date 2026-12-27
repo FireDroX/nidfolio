@@ -2,6 +2,12 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
+## 0.6.8 — 2026-12-27
+
+- Error tracking: the server can now report its unexpected errors, with its version, to a Bugsink instance. Expected refusals (4xx and deliberate 503) raise nothing, and an event holds no error message, cookie, token, e-mail address, IP address or typed content. A loop of errors is limited, and a tracker that is down or not configured changes nothing for the application. ⚠️ Off by default: to turn it on, start Bugsink (`docker-compose.bugsink.yml` in production) and set `BUGSINK_DSN`, as described in `docs/deployment.md`.
+- Reports: with error tracking on, a new report sends its number, its reason and a link to the administration page, once per portfolio or project that has no open report. The message and the address of the reporter are not sent.
+- Privacy: when error tracking is on, the privacy page describes what is recorded, for how long, and names Discord as the service that carries the alerts.
+
 ## 0.6.7 — 2026-12-27
 
 - Deployment: the site can now run in production behind a Cloudflare Tunnel. A change on `main` that passes every check is deployed automatically, and a version that does not answer is replaced by the last one that did, its database changes undone. Going back to an earlier version is a single command. The server, Cloudflare and GitHub settings are described in `docs/deployment.md`. ⚠️ On a production server, add to `.env` the variables of the “Production server only” block of `.env.example`, and set `TRUST_PROXY_HOPS=1` and `LEGAL_NETWORK_PROVIDER=Cloudflare`.
