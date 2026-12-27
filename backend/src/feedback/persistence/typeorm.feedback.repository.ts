@@ -1,6 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, Repository, type SelectQueryBuilder } from 'typeorm';
+import {
+  IsNull,
+  QueryFailedError,
+  Repository,
+  type SelectQueryBuilder,
+} from 'typeorm';
+import { InvalidSessionException } from '../../common/exceptions/auth/invalid-session.exception.js';
 import { Portfolio } from '../../portfolios/entities/portfolio.entity.js';
 import { FeedbackMessage } from '../entities/feedback-message.entity.js';
 import {
@@ -20,7 +26,18 @@ export class TypeOrmFeedbackRepository implements FeedbackRepository {
   ) {}
 
   async record(feedback: NewFeedback): Promise<void> {
-    await this.messages.insert(feedback);
+    try {
+      await this.messages.insert(feedback);
+    } catch (error) {
+      if (
+        error instanceof QueryFailedError &&
+        (error.driverError as { code?: string }).code ===
+          'ER_NO_REFERENCED_ROW_2'
+      ) {
+        throw new InvalidSessionException();
+      }
+      throw error;
+    }
   }
 
   async findPage({

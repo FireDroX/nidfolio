@@ -209,6 +209,19 @@ describe('feedback messages', () => {
     },
   );
 
+  it('asks to sign in again when the account goes away while sending', async () => {
+    const { id, access } = await createStudent();
+    const repository = app.get<FeedbackRepository>('FeedbackRepository');
+    const record = repository.record.bind(repository);
+    vi.spyOn(repository, 'record').mockImplementation(async (feedback) => {
+      await database.manager.delete(User, { id });
+      await record(feedback);
+    });
+    const response = await send(filled(), { access });
+    expect(response.status).toBe(401);
+    expect(await stored()).toEqual([]);
+  });
+
   it('says that a message was not saved, without logging it', async () => {
     const { access, email } = await createStudent();
     const logged: unknown[] = [];
