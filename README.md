@@ -146,7 +146,7 @@ CI builds, tests and [scans](#security-scans) the images on every pull request, 
 
 ## Security scans
 
-Two analyses run on every pull request, on every push to `dev` and `main`, and once a week. Their results are in the Security tab of the repository, under Code scanning.
+Two analyses run on every pull request, on every push to `dev` and `main`, and once a week. GitHub runs schedules on the default branch only, so the weekly run covers `main` only. Their results are in the Security tab of the repository, under Code scanning.
 
 - CodeQL (`.github/workflows/codeql.yml`) analyses the JavaScript and TypeScript code and the GitHub Actions workflows, with the `security-extended` rules.
 - Trivy (the `Trivy` jobs of `.github/workflows/ci.yml`) scans the repository (production dependencies, secrets and Dockerfiles) and both production images. A HIGH or CRITICAL alert that has a fix fails the job and stops the publication. One without a fix only shows in the Security tab.
