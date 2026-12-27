@@ -175,7 +175,7 @@ Ne partent jamais : le message d'une erreur, l'adresse demandée, les en-têtes,
 
 ### Une erreur en boucle ne remplit pas le disque
 
-Le serveur envoie au plus 5 événements par minute pour une même erreur et 60 en tout. Bugsink garde au plus **10 000 événements** (`MAX_RETENTION_EVENT_COUNT` et `MAX_RETENTION_PER_PROJECT_EVENT_COUNT`) et efface le surplus. Un projet neuf en propose 2 000 : la valeur se change dans ses réglages, sans dépasser 10 000.
+Le serveur envoie au plus 5 événements par minute pour une même erreur et 60 en tout. L'erreur qui arrête le serveur part toujours, une seule fois. Bugsink garde au plus **10 000 événements** (`MAX_RETENTION_EVENT_COUNT` et `MAX_RETENTION_PER_PROJECT_EVENT_COUNT`) et efface le surplus. Un projet neuf en propose 2 000 : la valeur se change dans ses réglages, sans dépasser 10 000.
 
 ### Ce qui ne déclenche aucune alerte
 
