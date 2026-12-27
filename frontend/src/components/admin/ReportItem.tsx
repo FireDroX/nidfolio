@@ -7,15 +7,10 @@ import { Button } from '#components/ui/button'
 import { actionErrorText } from '#lib/action-error-text'
 import { texts } from '../../texts'
 import { LiftDialog } from './LiftDialog'
+import { Moment } from './Moment'
 import type { ReportActions } from './report-actions'
 import { ReportTarget } from './ReportTarget'
 import { SuspendDialog } from './SuspendDialog'
-
-const DATE_FORMAT = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeStyle: 'short' })
-
-function Moment({ date }: { date: string }) {
-  return <time dateTime={date}>{DATE_FORMAT.format(new Date(date))}</time>
-}
 
 export function ReportItem({ report, actions }: { report: Report; actions: ReportActions }) {
   const [expanded, setExpanded] = useState(false)

@@ -24,11 +24,25 @@ export interface Report {
   reporterEmail?: string | null
 }
 
-export interface ReportPage {
-  items: Report[]
+export interface AdminList<Item> {
+  items: Item[]
   total: number
   page: number
   pageSize: number
+}
+
+export type ReportPage = AdminList<Report>
+
+export type FeedbackStatus = 'open' | 'resolved'
+
+export interface Feedback {
+  id: number
+  page: string
+  message: string
+  status: FeedbackStatus
+  createdAt: string
+  resolvedAt: string | null
+  author: { username: string | null; email: string }
 }
 
 export interface Suspension {
@@ -70,13 +84,17 @@ async function adminRequest<T>(path: string, options: RequestOptions = {}): Prom
 
 const suspensionPath = (portfolioId: number) => `/api/admin/portfolios/${portfolioId}/suspension`
 
+function listPath(path: string, status: string | undefined, page: number) {
+  const query = new URLSearchParams(status ? { status } : undefined)
+  query.set('page', String(page))
+  return `${path}?${query}`
+}
+
 export function getReports(
   { status, page }: { status?: ReportStatus; page: number },
   signal?: AbortSignal,
 ): Promise<ReportPage> {
-  const query = new URLSearchParams(status ? { status } : undefined)
-  query.set('page', String(page))
-  return adminRequest<ReportPage>(`/api/admin/reports?${query}`, { signal })
+  return adminRequest<ReportPage>(listPath('/api/admin/reports', status, page), { signal })
 }
 
 export function resolveReport(id: number, outcome: ReportOutcome): Promise<Report> {
@@ -92,6 +110,17 @@ export function suspendPortfolio(portfolioId: number, reason: string): Promise<S
 
 export function liftSuspension(portfolioId: number): Promise<Suspension> {
   return adminRequest<Suspension>(suspensionPath(portfolioId), { method: 'DELETE' })
+}
+
+export function getFeedback(
+  { status, page }: { status?: FeedbackStatus; page: number },
+  signal?: AbortSignal,
+): Promise<AdminList<Feedback>> {
+  return adminRequest(listPath('/api/admin/feedback', status, page), { signal })
+}
+
+export function resolveFeedback(id: number): Promise<Feedback> {
+  return adminRequest<Feedback>(`/api/admin/feedback/${id}/resolve`, { method: 'POST' })
 }
 
 export function getMilestones(signal?: AbortSignal): Promise<Milestones> {

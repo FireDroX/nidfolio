@@ -401,6 +401,9 @@ describe('App', () => {
     expect(screen.getByRole('main')).toHaveFocus()
 
     await user.tab({ shift: true })
+    const feedbackButton = screen.getByRole('button', { name: texts.feedback.open })
+    expect(feedbackButton).toHaveFocus()
+    await user.tab({ shift: true })
     const accountLink = screen.getByRole('link', { name: texts.layout.account })
     expect(accountLink).toHaveFocus()
     await user.keyboard('{Enter}')
@@ -409,6 +412,7 @@ describe('App', () => {
     expect(screen.getByRole('main')).toHaveFocus()
     expect(accountLink).toHaveAttribute('aria-current', 'page')
 
+    await user.tab({ shift: true })
     await user.tab({ shift: true })
     await user.tab({ shift: true })
     expect(screen.getByRole('link', { name: texts.layout.appearance })).toHaveFocus()

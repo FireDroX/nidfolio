@@ -25,6 +25,7 @@ const RESOLVE = 'POST /api/admin/reports/1/resolve'
 const SUSPEND = 'PUT /api/admin/portfolios/7/suspension'
 const LIFT = 'DELETE /api/admin/portfolios/7/suspension'
 const MILESTONES = 'GET /api/admin/milestones'
+const FEEDBACK = 'GET /api/admin/feedback?status=open&page=1'
 const REFRESH = 'POST /api/auth/refresh'
 
 const labels = texts.admin
@@ -322,7 +323,9 @@ describe('AdminPage', () => {
 
       expect(filter()).toHaveValue('open')
       expect(screen.getByText(labels.total(1))).toBeInTheDocument()
-      expect(adminCalls(calls).filter((call) => call !== MILESTONES && call !== LIST)).toEqual([])
+      expect(
+        adminCalls(calls).filter((call) => ![LIST, FEEDBACK, MILESTONES].includes(call)),
+      ).toEqual([])
       expect(screen.queryByRole('navigation', { name: labels.pagination })).not.toBeInTheDocument()
     })
 

@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { Navigate, useLocation, useNavigate, useOutletContext, useSearchParams } from 'react-router'
 import type { ReportStatus } from '#api/admin'
 import type { Account } from '#api/auth'
+import { FeedbackSection } from '#components/admin/FeedbackSection'
 import { MilestonesSection } from '#components/admin/MilestonesSection'
+import { Pagination } from '#components/admin/Pagination'
 import { ReportItem } from '#components/admin/ReportItem'
 import type { ReportActions } from '#components/admin/report-actions'
 import { ApiErrorMessage } from '#components/ApiErrorMessage'
@@ -53,6 +55,7 @@ export function AdminPage() {
   return (
     <>
       <ReportQueue />
+      <FeedbackSection />
       <MilestonesSection />
     </>
   )
@@ -187,27 +190,7 @@ function ReportQueue() {
               ))}
             </ul>
           )}
-          {pages > 1 && (
-            <nav aria-label={labels.pagination} className="flex flex-wrap items-center gap-3">
-              <Button
-                variant="outline"
-                className="h-10"
-                disabled={page === 1}
-                onClick={() => turnTo(page - 1)}
-              >
-                {labels.previous}
-              </Button>
-              <span className="text-sm">{labels.page(page, pages)}</span>
-              <Button
-                variant="outline"
-                className="h-10"
-                disabled={page === pages}
-                onClick={() => turnTo(page + 1)}
-              >
-                {labels.next}
-              </Button>
-            </nav>
-          )}
+          <Pagination label={labels.pagination} page={page} pages={pages} onTurn={turnTo} />
         </>
       )}
     </div>

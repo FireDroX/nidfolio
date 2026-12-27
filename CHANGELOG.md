@@ -2,6 +2,11 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
+## 0.6.10 — 2026-12-27
+
+- Feedback: a “Send feedback” button on every page of the dashboard opens a form to write to the publisher. It shows what goes along with the message (the current page, your username and your e-mail address), and keeps your text if the sending fails.
+- Administration: the administration page lists the feedback messages, those to handle first, with their author, date and page, and lets you mark them handled.
+
 ## 0.6.9 — 2026-12-27
 
 - Feedback: the API now takes a message to the publisher from any signed-in account, with the dashboard page it is about (`POST /api/feedback`, 10 messages an hour), and administrators list the messages and mark them handled (`/api/admin/feedback`). ⚠️ Run the database migrations when updating (the server image does it when it starts).
