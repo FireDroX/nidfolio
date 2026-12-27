@@ -7,7 +7,7 @@ export function useBlobImage(blob: Blob | undefined) {
         return
       }
       const url = URL.createObjectURL(blob)
-      image.src = url
+      image.src = encodeURI(url)
       return () => URL.revokeObjectURL(url)
     },
     [blob],

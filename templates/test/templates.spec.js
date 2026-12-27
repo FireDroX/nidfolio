@@ -27,6 +27,12 @@ function readAll(slug, extension) {
     .map((file) => [path.relative(ROOT, file), readFileSync(file, "utf8")]);
 }
 
+function maskLiquid(source) {
+  return source.replace(/\{\{[\s\S]*?\}\}|\{%[\s\S]*?%\}/g, (tag) =>
+    tag.replaceAll(">", "_"),
+  );
+}
+
 function reducedMotionBlocks(css) {
   return css
     .split(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{/)
@@ -140,8 +146,7 @@ describe.each(slugs)("template %s", (slug) => {
 
   it("gives every image a text, its size and a loading priority", () => {
     for (const [file, source] of readAll(slug, ".liquid")) {
-      const images =
-        source.match(/<img\b(?:\{\{[\s\S]*?\}\}|\{%[\s\S]*?%\}|[^>])*>/g) ?? [];
+      const images = maskLiquid(source).match(/<img\b[^>]*>/g) ?? [];
       expect(images, file).toHaveLength(source.split("<img").length - 1);
       for (const image of images) {
         for (const attribute of [/\salt="/, /\swidth="\d/, /\sheight="\d/]) {

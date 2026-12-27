@@ -113,10 +113,7 @@ async function setUp({
   source?: string;
   writeText?: (text: string) => Promise<void>;
 } = {}) {
-  const markup = (await renderPlayer(preview, source)).replace(
-    /<script[^>]*><\/script>/g,
-    '',
-  );
+  const markup = await renderPlayer(preview, source);
   const { window } = new JSDOM(markup.repeat(players), {
     url: 'https://example.test/ada/projects/game',
     runScripts: 'outside-only',

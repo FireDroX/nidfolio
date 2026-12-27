@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { InvalidTemplateException } from '../../common/exceptions/rendering/invalid-template.exception.js';
 import { SLUG_PATTERN } from '../../common/variables.global.js';
@@ -16,8 +16,13 @@ export class TemplateRegistryService {
     @Inject('TemplatesRoot') private readonly templatesRoot: string,
   ) {}
 
-  exists(slug: string): boolean {
-    return SLUG_PATTERN.test(slug) && existsSync(this.themeFile(slug));
+  find(slug: string): string | undefined {
+    return readdirSync(this.templatesRoot).find(
+      (name) =>
+        name === slug &&
+        SLUG_PATTERN.test(name) &&
+        existsSync(this.themeFile(name)),
+    );
   }
 
   getTheme(slug: string): Theme {
@@ -25,14 +30,15 @@ export class TemplateRegistryService {
     if (known !== undefined && this.origins.isProduction) {
       return known;
     }
-    if (!this.exists(slug)) {
+    const found = this.find(slug);
+    if (found === undefined) {
       throw new InvalidTemplateException(slug, 'theme.json is missing');
     }
     const theme = parseTheme(
-      slug,
-      JSON.parse(readFileSync(this.themeFile(slug), 'utf8')),
+      found,
+      JSON.parse(readFileSync(this.themeFile(found), 'utf8')),
     );
-    this.themes.set(slug, theme);
+    this.themes.set(found, theme);
     return theme;
   }
 
