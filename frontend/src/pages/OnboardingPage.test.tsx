@@ -449,6 +449,8 @@ describe('OnboardingPage', () => {
       await user.tab()
       await user.tab()
       await user.tab()
+      expect(screen.getByRole('button', { name: texts.feedback.open })).toHaveFocus()
+      await user.tab()
       expect(input()).toHaveFocus()
       await user.keyboard('ada')
       await user.tab()

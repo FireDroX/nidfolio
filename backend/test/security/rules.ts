@@ -103,6 +103,8 @@ const login = 'frontend/src/pages/LoginPage.test.tsx';
 const onboarding = 'frontend/src/pages/OnboardingPage.test.tsx';
 const accountPage = 'frontend/src/pages/AccountPage.test.tsx';
 const adminPage = 'frontend/src/pages/AdminPage.test.tsx';
+const feedbackSection =
+  'frontend/src/components/admin/FeedbackSection.test.tsx';
 const homePage = 'frontend/src/pages/HomePage.test.tsx';
 const profilePage = 'frontend/src/pages/ProfilePage.test.tsx';
 const avatarSection = 'frontend/src/components/profile/AvatarSection.test.tsx';
@@ -1247,7 +1249,40 @@ base-uri 'none'; object-src 'none'; frame-ancestors 'none'
     ],
   },
   {
-    rule: "Étapes : sous la file, le nombre de comptes à l'« Inscription », à la « Première publication » et au « Lien partagé » (l'écran indique qu'il s'agit d'un clic sur « Copier mon lien »), avec pour les deux dernières le délai médian depuis l'inscription, ou « Aucun délai à calculer ». Les comptes publiés sans date, absents du délai, sont signalés. Sans aucun compte, un état vide ; après un échec, un nouvel essai sans gêner la file.",
+    rule: "Messages de retour : sous la file, les [messages](#retours) à traiter par défaut, filtrés (à traiter, traités, tous) et paginés sans que le filtre ni la page n'entrent dans l'adresse, qui reste celle de la file. Chaque message montre son auteur (le pseudo, sinon l'e-mail), l'e-mail, la date, la page concernée et le texte en entier. Le texte, la page, le pseudo et l'e-mail sont affichés comme du texte, isolés des caractères bidirectionnels, sans aucun lien. « Marquer comme traité » agit sans confirmation, met la liste à jour, y compris quand le message avait déjà été traité ailleurs, et se relance sans risque après une coupure réseau. Sans message, un état vide ; après un échec, un nouvel essai sans gêner la file.",
+    tests: [
+      at(
+        feedbackSection,
+        'FeedbackSection > lists the messages to handle with their date, page and author',
+      ),
+      at(
+        feedbackSection,
+        'FeedbackSection > filters the list, showing how a message was handled',
+      ),
+      at(
+        feedbackSection,
+        'FeedbackSection > shows what was written as text only',
+      ),
+      at(
+        feedbackSection,
+        'FeedbackSection > updates the list for a message handled %s',
+      ),
+      at(
+        feedbackSection,
+        'FeedbackSection > can be sent again after a network error',
+      ),
+      at(
+        feedbackSection,
+        'FeedbackSection > says when there is nothing to handle',
+      ),
+      at(
+        feedbackSection,
+        'FeedbackSection > offers to load again after a failure, leaving the reports usable',
+      ),
+    ],
+  },
+  {
+    rule: "Étapes : sous les messages de retour, le nombre de comptes à l'« Inscription », à la « Première publication » et au « Lien partagé » (l'écran indique qu'il s'agit d'un clic sur « Copier mon lien »), avec pour les deux dernières le délai médian depuis l'inscription, ou « Aucun délai à calculer ». Les comptes publiés sans date, absents du délai, sont signalés. Sans aucun compte, un état vide ; après un échec, un nouvel essai sans gêner la file.",
     tests: [
       at(
         adminPage,

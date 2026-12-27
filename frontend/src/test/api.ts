@@ -72,6 +72,8 @@ export function stubApi(overrides: Record<string, Reply>) {
         linkCopied: 0,
         medianSecondsToLinkCopy: null,
       }),
+    'GET /api/admin/feedback?status=open&page=1': () =>
+      Response.json({ items: [], total: 0, page: 1, pageSize: 20 }),
     ...overrides,
   }
   const calls: string[] = []

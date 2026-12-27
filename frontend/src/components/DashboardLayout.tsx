@@ -14,6 +14,7 @@ import { useEffect, useRef, type MouseEvent, type ReactNode } from 'react'
 import { NavLink, useLocation } from 'react-router'
 import type { Account } from '#api/auth'
 import { ApiErrorMessage } from '#components/ApiErrorMessage'
+import { FeedbackDialog } from '#components/feedback/FeedbackDialog'
 import { LegalLinks } from '#components/LegalLinks'
 import { Button } from '#components/ui/button'
 import { useSignOut } from '#hooks/useSignOut'
@@ -128,6 +129,7 @@ export function DashboardLayout({ account, children }: { account: Account; child
               {label}
             </NavLink>
           ))}
+          <FeedbackDialog account={account} />
         </nav>
         <main ref={main} id="content" tabIndex={-1} className="min-w-0 flex-1 p-4 md:p-8">
           {children}
