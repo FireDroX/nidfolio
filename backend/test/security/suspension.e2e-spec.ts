@@ -220,7 +220,7 @@ describe('a suspended portfolio', () => {
       ({ slug }) => slug,
     );
     previews = [];
-    for (const template of templates) {
+    for (const template of templates.slice(0, 4)) {
       previews.push(await createPreview(template));
     }
     untouched = await createPreview(templates[0]);

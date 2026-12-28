@@ -1,0 +1,17 @@
+{% layout 'layout' %}
+{% block content %}
+<section class="win achievements">
+  <div class="bar"><h1>{{ t.achievements_title }}</h1></div>
+  <div class="body">
+    <p class="lead intro">{{ t.achievements_text }}</p>
+    {% render 'platform/achievements-progress', achievements: achievements %}
+  </div>
+</section>
+<section class="win achievements">
+  <div class="bar"><h2>{{ t.achievements_list_title }}</h2></div>
+  <div class="body">
+    <p class="lead intro">{{ t.achievements_list_text }}</p>
+    {% render 'platform/achievements-list', achievements: achievements %}
+  </div>
+</section>
+{% endblock %}

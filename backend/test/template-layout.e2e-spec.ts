@@ -16,6 +16,8 @@ import { Project } from '../src/projects/entities/project.entity.js';
 import { createTestApp } from './support/create-test-app.js';
 import { type DemoContent, openDemoContent } from './support/seed-demos.js';
 
+const TEMPLATES = ['signature', 'minimal', 'neon', 'commit', 'nuage', 'bureau'];
+
 const word = (length: number) =>
   'Anticonstitutionnellement'.repeat(20).slice(0, length);
 const both = (length: number) => ({ fr: word(length), en: word(length) });
@@ -276,7 +278,7 @@ describe('template layout in Chrome', () => {
     await content?.close();
   });
 
-  it.each(['signature', 'minimal'])(
+  it.each(TEMPLATES)(
     'keeps %s inside the screen and still with very long content',
     async (template) => {
       const page = await open();
@@ -294,7 +296,7 @@ describe('template layout in Chrome', () => {
     60_000,
   );
 
-  it.each(['signature', 'minimal'])(
+  it.each(TEMPLATES)(
     'shows the notification of %s still with reduced motion',
     async (template) => {
       const page = await open();
@@ -322,6 +324,26 @@ describe('template layout in Chrome', () => {
       ],
     },
     { template: 'minimal', locked: 'none', animations: ['pl-toast'] },
+    {
+      template: 'neon',
+      locked: 'flex',
+      animations: ['neon-boot', 'neon-crack', 'pl-toast'],
+    },
+    {
+      template: 'commit',
+      locked: 'flex',
+      animations: ['commit-print', 'commit-running', 'pl-toast'],
+    },
+    {
+      template: 'nuage',
+      locked: 'flex',
+      animations: ['nuage-away', 'nuage-bob', 'nuage-rise', 'pl-toast'],
+    },
+    {
+      template: 'bureau',
+      locked: 'flex',
+      animations: ['bureau-away', 'bureau-open', 'bureau-wiggle', 'pl-toast'],
+    },
   ])(
     'animates the notification of $template, then shows what was unlocked',
     async ({ template, locked, animations }) => {
@@ -412,7 +434,7 @@ describe('template layout in Chrome', () => {
     await content.seeder.seed(FIREDROX_PORTFOLIO);
   });
 
-  it.each(['signature', 'minimal'])(
+  it.each(TEMPLATES)(
     'reserves the room of a project picture in %s',
     async (template) => {
       const page = await open(WIDTHS[0], 'no-preference');

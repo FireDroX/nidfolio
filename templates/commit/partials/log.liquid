@@ -1,0 +1,14 @@
+<ol class="log">
+  {% assign entries = path_steps | reverse %}{% for step in entries -%}
+  <li class="commit--{{ step.kind }}">
+    <span class="graph" aria-hidden="true"><i></i></span>
+    <p class="when">{{ step.period | default: step.kind_label }}</p>
+    <div>
+      <h3>{{ step.title }}</h3>
+      <p class="quiet"><span class="ref">{{ step.kind_label }}</span>{{ step.place }}</p>
+      {% if step.description %}<p>{{ step.description }}</p>{% endif %}
+      {% if step.stack.size > 0 %}<p class="quiet">{{ step.stack | join: ', ' }}</p>{% endif %}
+    </div>
+  </li>
+  {% endfor %}
+</ol>

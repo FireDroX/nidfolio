@@ -1,0 +1,80 @@
+{% layout 'layout' %}
+{% block content %}
+{%- assign projects_page = nav | where: 'key', 'projects' | first -%}
+{%- assign about_page = nav | where: 'key', 'about' | first -%}
+{%- assign contact_page = nav | where: 'key', 'contact' | first -%}
+{%- assign school = path_steps | where: 'kind', 'education' | first -%}
+{%- assign featured = projects | where: 'featured', true -%}
+{%- if featured.size == 0 %}{% assign featured = projects %}{% endif -%}
+{%- assign star = featured | where: 'playable', true | first -%}
+{%- unless star %}{% assign star = featured | first %}{% endunless -%}
+{%- assign words = profile.name | split: ' ' -%}
+{%- assign longest = 0 -%}
+{%- for word in words %}{% if word.size > longest %}{% assign longest = word.size %}{% endif %}{% endfor -%}
+{%- if longest <= 6 %}{% assign fit = 'short' %}{% elsif longest <= 9 %}{% assign fit = 'mid' %}{% elsif longest <= 12 %}{% assign fit = 'long' %}{% else %}{% assign fit = 'huge' %}{% endif -%}
+<section class="hero">
+  <div class="wrap">
+    <div class="hero-text">
+      <h1 class="display name name--{{ fit }}"><span data-text="{{ profile.name }}">{{ profile.name }}</span></h1>
+      <p class="headline">{{ profile.headline }}</p>
+      {% if profile.bio %}<p class="lead">{{ profile.bio }}</p>{% endif %}
+      {% if projects_page or contact_page %}<ul class="actions">
+        {% if projects_page %}<li><a class="btn" href="{{ projects_page.url }}">{{ t.view_projects }}</a></li>{% endif %}
+        {% if contact_page %}<li><a class="btn btn--ghost" href="{{ contact_page.url }}">{{ t.contact_title }}</a></li>{% endif %}
+      </ul>{% endif %}
+    </div>
+    {% if star and star.image_url %}<div class="screen">
+      <div class="shot">
+        <img src="{{ star.image_url }}" alt="{{ star.image_alt }}" width="640" height="400" fetchpriority="high">
+        <img class="ghost" src="{{ star.image_url }}" alt="" width="640" height="400" loading="lazy">
+      </div>
+      <p class="screen-foot"><strong>{{ star.name }}</strong><a class="btn" href="{{ star.url }}">{% if star.playable %}{{ t.playable }}{% else %}{{ t.project_about }}{% endif %}</a></p>
+    </div>{% endif %}
+  </div>
+</section>
+{% if availability or school or profile.location or profile.email %}<div class="ticker">
+  <dl class="wrap">
+    {% if availability %}<div><dt>{{ availability.type_label }}</dt><dd>{{ availability.from_label }}{% if availability.duration_label %} · {{ availability.duration_label }}{% endif %}</dd></div>{% endif %}
+    {% if school %}<div><dt>{{ t.fact_school }}</dt><dd>{{ school.place }}</dd></div>{% endif %}
+    {% if profile.location %}<div><dt>{{ t.fact_location }}</dt><dd>{{ profile.location }}</dd></div>{% endif %}
+    {% if profile.email %}<div><dt>{{ t.footer_contact }}</dt><dd><a href="mailto:{{ profile.email }}">{{ profile.email }}</a></dd></div>{% endif %}
+  </dl>
+</div>{% endif %}
+{% if projects.size > 0 -%}
+<section class="block wrap">
+  {% render 'partials/heading', text: t.selected_projects %}
+  {% assign shown = featured | slice: 0, 4 %}{% render 'partials/projects', projects: shown %}
+  {% if projects_page %}<p class="more"><a class="btn btn--line" href="{{ projects_page.url }}">{{ t.all_projects }}</a></p>{% endif %}
+</section>
+{%- endif %}
+{% if profile.about and about_page -%}
+<section class="block wrap about">
+  {% render 'partials/heading', text: t.about_title %}
+  <div>
+    {% assign story = profile.about | paragraphs %}<p class="big">{{ story.first }}</p>
+    <p class="more"><a class="btn btn--line" href="{{ about_page.url }}">{{ t.about_link }}</a></p>
+  </div>
+</section>
+{%- endif %}
+{% if skills.size > 0 -%}
+<section class="block wrap">
+  {% render 'partials/heading', text: t.skills_title %}
+  {% render 'partials/skills', skills: skills %}
+</section>
+{%- endif %}
+{% if path_steps.size > 0 -%}
+<section class="block wrap">
+  {% render 'partials/heading', text: t.path_title %}
+  {% render 'partials/path', path_steps: path_steps %}
+</section>
+{%- endif %}
+{% if contact_page -%}
+{% if profile.email or links.size > 0 %}<section class="band">
+  <div class="wrap">
+    {% render 'partials/heading', text: t.contact_title %}
+    {% if profile.email %}<p class="address"><a href="mailto:{{ profile.email }}">{{ profile.email }}</a></p>{% endif %}
+    {% if links.size > 0 %}{% render 'partials/links', links: links %}{% endif %}
+  </div>
+</section>{% endif %}
+{%- endif %}
+{% endblock %}

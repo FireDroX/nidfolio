@@ -1,0 +1,12 @@
+<ul class="files">
+  {% for project in projects -%}
+  <li class="file{% unless project.image_url %} file--text{% endunless %}">
+    {% if project.image_url %}<img src="{{ project.image_url }}" alt="" width="640" height="400" loading="lazy" decoding="async">{% endif %}
+    <div>
+      {% if level == 2 %}<h2 class="file-name"><a href="{{ project.url }}">{{ project.name }}</a></h2>{% else %}<h3 class="file-name"><a href="{{ project.url }}">{{ project.name }}</a></h3>{% endif %}
+      {% assign lead = project.description | paragraphs | first %}{% if lead %}<p class="file-text">{{ lead }}</p>{% endif %}
+      <p class="meta"><time datetime="{{ project.created_on }}">{{ project.short_date_label }}</time>{% if project.type_label %}<span>{{ project.type_label }}</span>{% endif %}{% if project.stack.size > 0 %}<span>{{ project.stack | join: ', ' }}</span>{% endif %}{% if project.playable %}<strong>{{ t.playable }}</strong>{% endif %}</p>
+    </div>
+  </li>
+  {% endfor %}
+</ul>

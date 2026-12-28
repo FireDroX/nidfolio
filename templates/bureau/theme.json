@@ -1,0 +1,24 @@
+{
+  "name": "Bureau",
+  "mode": "light",
+  "colors": {
+    "dark": {
+      "bg": "#152325",
+      "surface": "#213335",
+      "ink": "#f1ede0",
+      "muted": "#b3beb6",
+      "accent": "#ff8f70"
+    },
+    "light": {
+      "bg": "#c2ded1",
+      "surface": "#fbf8ee",
+      "ink": "#1c1a22",
+      "muted": "#46434f",
+      "accent": "#982b16"
+    }
+  },
+  "fonts": {
+    "display": "familjen-grotesk",
+    "text": "familjen-grotesk"
+  }
+}

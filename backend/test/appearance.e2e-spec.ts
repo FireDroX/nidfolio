@@ -513,6 +513,10 @@ describe('appearance and publication', () => {
           defaults: defaultsOf('signature'),
         },
         { slug: 'minimal', name: 'Minimal', defaults: defaultsOf('minimal') },
+        { slug: 'neon', name: 'Néon', defaults: defaultsOf('neon') },
+        { slug: 'commit', name: 'Commit', defaults: defaultsOf('commit') },
+        { slug: 'nuage', name: 'Nuage', defaults: defaultsOf('nuage') },
+        { slug: 'bureau', name: 'Bureau', defaults: defaultsOf('bureau') },
       ]);
     });
   });

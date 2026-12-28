@@ -18,6 +18,14 @@ const FONT_FILES: Record<ThemeFont, string[]> = {
     'dm-mono-latin-400-normal.woff2',
     'dm-mono-latin-ext-400-normal.woff2',
   ],
+  figtree: [
+    'figtree-latin-wght-normal.woff2',
+    'figtree-latin-ext-wght-normal.woff2',
+  ],
+  'familjen-grotesk': [
+    'familjen-grotesk-latin-wght-normal.woff2',
+    'familjen-grotesk-latin-ext-wght-normal.woff2',
+  ],
 };
 
 @Injectable()

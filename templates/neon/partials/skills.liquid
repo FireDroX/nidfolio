@@ -1,0 +1,4 @@
+<div class="load">
+  {% for group in skills %}<div><h3 class="display">{{ group.category }}</h3><ul class="chips">{% for name in group.items %}<li>{{ name }}</li>{% endfor %}</ul></div>
+  {% endfor %}
+</div>

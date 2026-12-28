@@ -268,14 +268,20 @@ describe('creating a portfolio', () => {
     });
     const signature = listed('signature', 'Signature');
     const minimal = listed('minimal', 'Minimal');
+    const others = [
+      listed('neon', 'Néon'),
+      listed('commit', 'Commit'),
+      listed('nuage', 'Nuage'),
+      listed('bureau', 'Bureau'),
+    ];
 
     it('lists only what the plan can use, in creation order', async () => {
-      expect(await listFor('free')).toEqual([signature, minimal]);
+      expect(await listFor('free')).toEqual([signature, minimal, ...others]);
       await changeTemplate('signature', { minPlan: 'pro' });
-      expect(await listFor('free')).toEqual([minimal]);
-      expect(await listFor('pro')).toEqual([signature, minimal]);
+      expect(await listFor('free')).toEqual([minimal, ...others]);
+      expect(await listFor('pro')).toEqual([signature, minimal, ...others]);
       await changeTemplate('signature', { available: false });
-      expect(await listFor('pro')).toEqual([minimal]);
+      expect(await listFor('pro')).toEqual([minimal, ...others]);
     });
 
     it('refuses an unknown, withdrawn or paid template alike', async () => {

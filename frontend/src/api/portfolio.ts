@@ -1,7 +1,13 @@
 import { ApiError, apiRequest } from './client'
 
 export const THEME_MODES = ['auto', 'light', 'dark'] as const
-export const THEME_FONTS = ['urbanist', 'inter', 'dm-mono'] as const
+export const THEME_FONTS = [
+  'urbanist',
+  'inter',
+  'dm-mono',
+  'figtree',
+  'familjen-grotesk',
+] as const
 export const FONT_ROLES = ['display', 'text'] as const
 export const SCHEMES = ['light', 'dark'] as const
 export const COLOR_NAMES = ['bg', 'surface', 'ink', 'muted', 'accent'] as const

@@ -1,0 +1,18 @@
+{% layout 'layout' %}
+{% block content %}
+<section class="hero achievements vault">
+  <div class="wrap">
+    <div class="hero-text">
+      <p class="vault-label">{{ t.achievements_label }}</p>
+      <h1 class="display name name--mid"><span data-text="{{ t.achievements_title }}">{{ t.achievements_title }}</span></h1>
+      <p class="lead">{{ t.achievements_text }}</p>
+    </div>
+    {% render 'platform/achievements-progress', achievements: achievements %}
+  </div>
+</section>
+<section class="block wrap achievements">
+  {% render 'partials/heading', text: t.achievements_list_title %}
+  <p class="quiet">{{ t.achievements_list_text }}</p>
+  {% render 'platform/achievements-list', achievements: achievements %}
+</section>
+{% endblock %}

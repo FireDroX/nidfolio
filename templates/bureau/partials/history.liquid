@@ -1,0 +1,15 @@
+<ol class="history">
+  {% assign entries = path_steps | reverse %}{% for step in entries -%}
+  <li{% if step.kind == 'next' %} class="next"{% endif %}>
+    <p class="when">{{ step.period | default: step.kind_label }}</p>
+    <div>
+      <h3>{{ step.title }}</h3>
+      <p>{{ step.kind_label }} · {{ step.place }}</p>
+    </div>
+    {% if step.description or step.stack.size > 0 %}<div>
+      {% if step.description %}<p>{{ step.description }}</p>{% endif %}
+      {% if step.stack.size > 0 %}<p>{{ step.stack | join: ', ' }}</p>{% endif %}
+    </div>{% endif %}
+  </li>
+  {% endfor %}
+</ol>

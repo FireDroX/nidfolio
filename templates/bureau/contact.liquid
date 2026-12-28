@@ -1,0 +1,17 @@
+{% layout 'layout' %}
+{% block content %}
+<section class="win dialog">
+  <div class="bar"><h1>{{ t.contact_title }}</h1></div>
+  {% if profile.email or links.size == 0 or availability or profile.location %}<div class="body">
+    {% if profile.email %}<p>{{ t.contact_text }}</p>
+    <p class="address"><a href="mailto:{{ profile.email }}">{{ profile.email }}</a></p>{% elsif links.size == 0 %}<p>{{ t.contact_empty }}</p>{% endif %}
+    {% if availability or profile.location %}<p class="quiet">{{ availability.label }}{% if availability and profile.location %} · {% endif %}{{ profile.location }}</p>{% endif %}
+  </div>{% endif %}
+</section>
+{% if links.size > 0 -%}
+<section class="win dialog">
+  <div class="bar"><h2>{{ t.contact_links }}</h2></div>
+  <div class="body">{% render 'partials/links', links: links %}</div>
+</section>
+{%- endif %}
+{% endblock %}

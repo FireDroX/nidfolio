@@ -1,0 +1,31 @@
+{% layout 'layout' %}
+{% block content %}
+{%- assign projects_page = nav | where: 'key', 'projects' | first -%}
+{%- assign story = project.description | paragraphs -%}
+<article class="intro wrap">
+  <p class="back"><a class="btn" href="{{ projects_page.url }}">{{ t.project_back }}</a></p>
+  <h1>{{ project.name }}</h1>
+  {% if project.player_url %}{% render 'platform/project-player', project: project %}
+  {% elsif project.image_url %}<img class="picture" src="{{ project.image_url }}" alt="{{ project.image_alt }}" width="640" height="400" fetchpriority="high">{% endif %}
+  <div class="detail">
+    <dl class="card sheet">
+      {% if project.type_label %}<div><dt>{{ project.type_label }}</dt><dd><time datetime="{{ project.created_on }}">{{ project.date_label }}</time></dd></div>
+      {% else %}<div><dd><time datetime="{{ project.created_on }}">{{ project.date_label }}</time></dd></div>{% endif %}
+      {% if project.stack.size > 0 %}<div><dt>{{ t.project_stack }}</dt><dd>{{ project.stack | join: ', ' }}</dd></div>{% endif %}
+      {% if project.contributors.size > 0 %}<div><dt>{{ t.project_contributors }}</dt><dd>{% for person in project.contributors %}{% unless forloop.first %}, {% endunless %}{% if person.url %}<a href="{{ person.url }}" target="_blank" rel="noopener noreferrer">{{ person.name }}</a>{% else %}{{ person.name }}{% endif %}{% endfor %}</dd></div>{% endif %}
+    </dl>
+    {% if story.size > 0 or project.demo_url or project.repo_url or project.player_url and project.image_url %}<div class="prose">
+      {% if story.size > 0 %}<h2>{{ t.project_about }}</h2>
+      {% for paragraph in story %}<p>{{ paragraph }}</p>
+      {% endfor %}{% endif %}
+      {% if project.demo_url or project.repo_url -%}
+      <ul class="actions">
+        {% if project.demo_url %}<li><a class="btn btn--main" href="{{ project.demo_url }}" target="_blank" rel="noopener noreferrer">{{ t.project_demo }}</a></li>{% endif %}
+        {% if project.repo_url %}<li><a class="btn" href="{{ project.repo_url }}" target="_blank" rel="noopener noreferrer">{{ t.project_code }}</a></li>{% endif %}
+      </ul>
+      {%- endif %}
+      {% if project.player_url and project.image_url %}<img class="picture" src="{{ project.image_url }}" alt="{{ project.image_alt }}" width="640" height="400" loading="lazy" decoding="async">{% endif %}
+    </div>{% endif %}
+  </div>
+</article>
+{% endblock %}

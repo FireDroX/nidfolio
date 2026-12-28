@@ -1,0 +1,4 @@
+<ul class="stack">
+  {% for group in skills %}<li class="layer layer--{% cycle '1', '2', '3' %}"><h3>{{ group.category }}</h3><ul>{% for name in group.items %}<li>{{ name }}</li>{% endfor %}</ul></li>
+  {% endfor %}
+</ul>

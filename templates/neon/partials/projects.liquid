@@ -1,0 +1,13 @@
+<ul class="jobs">
+  {% for project in projects -%}
+  <li class="job">
+    {% if project.image_url %}<img src="{{ project.image_url }}" alt="" width="640" height="400" loading="lazy" decoding="async">{% endif %}
+    <div class="job-body">
+      {% if level == 2 %}<h2 class="display job-name"><a href="{{ project.url }}">{{ project.name }}</a></h2>{% else %}<h3 class="display job-name"><a href="{{ project.url }}">{{ project.name }}</a></h3>{% endif %}
+      {% assign lead = project.description | paragraphs | first %}{% if lead %}<p class="job-text">{{ lead }}</p>{% endif %}
+      {% if project.stack.size > 0 %}<ul class="chips">{% for name in project.stack %}<li>{{ name }}</li>{% endfor %}</ul>{% endif %}
+      <p class="job-meta"><time datetime="{{ project.created_on }}">{{ project.short_date_label }}</time>{% if project.type_label %}<span>{{ project.type_label }}</span>{% endif %}{% if project.playable %}<strong>{{ t.playable }}</strong>{% endif %}</p>
+    </div>
+  </li>
+  {% endfor %}
+</ul>

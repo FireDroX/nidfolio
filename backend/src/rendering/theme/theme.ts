@@ -10,11 +10,15 @@ const FONT_STACKS: Record<ThemeFont, string> = {
   urbanist: 'Urbanist, system-ui, sans-serif',
   inter: 'Inter, system-ui, sans-serif',
   'dm-mono': 'DM Mono, ui-monospace, Menlo, Consolas, monospace',
+  figtree: 'Figtree, system-ui, sans-serif',
+  'familjen-grotesk': 'Familjen Grotesk, system-ui, sans-serif',
 };
 const FONT_FILES: Record<ThemeFont, string> = {
   urbanist: 'fonts/urbanist-latin-wght-normal.woff2',
   inter: 'fonts/inter-latin-wght-normal.woff2',
   'dm-mono': 'fonts/dm-mono-latin-400-normal.woff2',
+  figtree: 'fonts/figtree-latin-wght-normal.woff2',
+  'familjen-grotesk': 'fonts/familjen-grotesk-latin-wght-normal.woff2',
 };
 const LIGHT_MEDIA = '(prefers-color-scheme: light)';
 const DARK_MEDIA = '(prefers-color-scheme: dark)';
