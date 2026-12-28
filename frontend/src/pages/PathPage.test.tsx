@@ -9,6 +9,7 @@ import {
   PORTFOLIO,
   status,
   stubApi,
+  writes,
   type Reply,
 } from '../test/api'
 import { renderApp } from '../test/app'
@@ -63,7 +64,11 @@ const addButton = () => screen.getByRole('button', { name: labels.add })
 const button = (action: string, name: string) =>
   screen.getByRole('button', { name: list.action(action, name) })
 const editButton = (name: string) => button(collection.edit, name)
-const titles = () => screen.queryAllByRole('heading', { level: 2 }).map((node) => node.textContent)
+const titles = () =>
+  screen
+    .queryAllByRole('heading', { level: 2 })
+    .map((node) => node.textContent)
+    .filter((title) => title !== texts.preview.heading)
 const newForm = () => within(screen.getByRole('form', { name: labels.newHeading }))
 const editForm = (title: string) =>
   within(screen.getByRole('form', { name: labels.editHeading(title) }))
@@ -83,8 +88,8 @@ const description = (scope: Scope) =>
   scope.getByLabelText<HTMLTextAreaElement>(formTexts.french(labels.description))
 const submit = (scope: Scope, name = collection.save) => scope.getByRole('button', { name })
 
-const writes = (calls: string[]) => calls.filter((call) => !call.startsWith('GET '))
 const paste = (field: HTMLElement, value: string) => fireEvent.change(field, { target: { value } })
+const highlighted = () => [...document.querySelectorAll('[data-variant="mark"]')]
 const goHome = () => userEvent.click(screen.getByRole('link', { name: texts.layout.home }))
 const dialog = (name: string) =>
   screen.queryByRole('alertdialog', { name: collection.deleteTitle(name) })
@@ -669,7 +674,7 @@ describe('PathPage order', () => {
 
     expect(titles()).toEqual(['Stage', 'BUT', 'Master'])
     expect(button(list.down, 'BUT')).toHaveFocus()
-    expect(screen.getByText(list.moved('BUT', 2, 3))).toHaveAttribute('role', 'status')
+    expect(screen.getByText(list.moved('BUT', 2, 3)).parentElement).toHaveAttribute('role', 'status')
     expect(bodies).toEqual([{ pathSteps: [2, 1, 3] }])
   })
 
@@ -705,7 +710,7 @@ describe('PathPage order', () => {
     const pending = deferred()
     const { replies, user } = await open(STEPS, { [ORDER]: pending.reply })
     await user.click(button(list.down, 'BUT'))
-    expect(screen.getByText(list.moved('BUT', 2, 3))).toHaveAttribute('role', 'status')
+    expect(screen.getByText(list.moved('BUT', 2, 3)).parentElement).toHaveAttribute('role', 'status')
 
     await act(async () => pending.resolve(new Response(null, { status: 500 })))
 
@@ -715,7 +720,7 @@ describe('PathPage order', () => {
     replies[ORDER] = reordered(2, 1, 3)
     await user.click(button(list.down, 'BUT'))
 
-    expect(screen.getByText(list.moved('BUT', 2, 3))).toHaveAttribute('role', 'status')
+    expect(screen.getByText(list.moved('BUT', 2, 3)).parentElement).toHaveAttribute('role', 'status')
   })
 
   it('keeps the announcement of a move made while the list reloads', async () => {
@@ -729,7 +734,7 @@ describe('PathPage order', () => {
     await act(async () => reload.resolve(Response.json(STEPS)))
 
     expect(await screen.findByRole('alert')).toBeInTheDocument()
-    expect(screen.getByText(list.moved('Stage', 3, 3))).toHaveAttribute('role', 'status')
+    expect(screen.getByText(list.moved('Stage', 3, 3)).parentElement).toHaveAttribute('role', 'status')
   })
 
   it('sends only the latest order after quick moves', async () => {
@@ -793,5 +798,139 @@ describe('PathPage order', () => {
 
     expect(writes(calls)).toEqual([deleteOf(3), ORDER])
     expect(bodies).toEqual([{ pathSteps: [2, 1] }])
+  })
+})
+
+describe('PathPage highlighted action', () => {
+  it('is the add button of an empty list, then the save button of the new step', async () => {
+    const { user } = await open([])
+    expect(highlighted()).toEqual([addButton()])
+
+    await user.click(addButton())
+
+    expect(highlighted()).toEqual([submit(newForm(), collection.create)])
+  })
+
+  it('is the save button of the last editor opened, or of the new step', async () => {
+    const { user } = await open()
+    expect(highlighted()).toEqual([])
+
+    await user.click(editButton('BUT'))
+    await user.click(editButton('Stage'))
+    expect(highlighted()).toEqual([submit(editForm('Stage'))])
+
+    await user.click(addButton())
+    expect(highlighted()).toEqual([submit(newForm(), collection.create)])
+
+    await user.click(submit(newForm(), collection.cancel))
+    await user.click(submit(editForm('Stage'), collection.cancel))
+    expect(highlighted()).toEqual([submit(editForm('BUT'))])
+  })
+})
+
+describe('PathPage list', () => {
+  it('names the arrows after their step', async () => {
+    await open()
+
+    const up = button(list.up, 'Stage')
+
+    expect(up).toHaveAttribute('title', list.up)
+    expect(up.textContent).toBe('')
+    expect(button(list.down, 'Stage')).toHaveAttribute('title', list.down)
+  })
+
+  it('shows the start of the description, in the default language when there is one', async () => {
+    await open([
+      step(1, 'BUT', { description: { fr: 'En français', en: 'In English' } }),
+      step(2, 'Stage', { description: { fr: null, en: 'Only English' } }),
+    ])
+
+    expect(screen.getByText('En français')).toBeInTheDocument()
+    expect(screen.queryByText('In English')).not.toBeInTheDocument()
+    expect(screen.getByText('Only English')).toBeInTheDocument()
+  })
+})
+
+describe('PathPage next step', () => {
+  const OWN_HEADLINE = { ...PORTFOLIO, headline: { fr: 'Développeuse' } }
+  const SKILLS_CALL = 'GET /api/portfolio/skills'
+  const anyNextLink = () => screen.queryByRole('link', { name: texts.nextStep.home })
+
+  function tracked(reply: () => Response) {
+    const reads: Promise<unknown>[] = []
+    return {
+      reply: () => {
+        const response = reply()
+        const json = response.json.bind(response)
+        response.json = () => {
+          const read = json()
+          reads.push(read)
+          return read
+        }
+        return response
+      },
+      settle: async () => {
+        await waitFor(() => expect(reads.length).toBeGreaterThan(0))
+        await act(async () => {
+          await Promise.all(reads)
+        })
+      },
+    }
+  }
+
+  async function createStep(steps: PathStep[], replies: Record<string, Reply> = {}) {
+    const created = step(4, 'Licence')
+    const view = await open(steps, {
+      [PORTFOLIO_CALL]: json(OWN_HEADLINE),
+      [CREATE]: json(created, 201),
+      ...replies,
+    })
+    await view.user.click(addButton())
+    await view.user.type(titleField(newForm()), 'Licence')
+    await view.user.type(place(newForm()), 'Lyon')
+    view.replies[READ] = json([...steps, created])
+    await view.user.click(submit(newForm(), collection.create))
+    await waitFor(() => expect(editButton('Licence')).toHaveFocus())
+    return view
+  }
+
+  it('leads on after the first step', async () => {
+    await createStep([])
+
+    const link = await screen.findByRole('link', {
+      name: texts.nextStep.next(texts.home.stepNames.skills),
+    })
+    expect(link).toHaveAttribute('href', '/skills')
+    expect(link).toHaveAttribute('data-variant', 'outline')
+    expect(anyNextLink()).toHaveAttribute('href', '/')
+  })
+
+  it('says nothing when the list was not empty', async () => {
+    const { calls } = await createStep(STEPS)
+
+    expect(calls).not.toContain(SKILLS_CALL)
+    expect(anyNextLink()).not.toBeInTheDocument()
+  })
+
+  it('says nothing when the content cannot be counted', async () => {
+    const skills = tracked(() => Response.json({}, { status: 503 }))
+    await createStep([], { [SKILLS_CALL]: skills.reply })
+
+    await skills.settle()
+
+    expect(anyNextLink()).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('says nothing for a suspended portfolio', async () => {
+    const projects = tracked(() => Response.json([]))
+    await createStep([], {
+      [PORTFOLIO_CALL]: json({ ...OWN_HEADLINE, status: 'suspended' }),
+      'GET /api/portfolio/projects': projects.reply,
+    })
+
+    await projects.settle()
+
+    expect(anyNextLink()).not.toBeInTheDocument()
   })
 })

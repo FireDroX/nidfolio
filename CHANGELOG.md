@@ -2,6 +2,14 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
+## 1.1.8 — 2026-12-28
+
+- Profile, path and skills pages: a new look, with the same possibilities as before and help texts that say what to write in each field.
+- These three pages show a preview of your site, beside them on a wide screen and behind a button on a phone. It is refreshed at each save.
+- While something is left to do, a button takes you to the next step: on the profile, after you save your name, headline and texts, once the headline is no longer the default one; on path and skills, after you add your first item.
+- Projects, path and skills: a short message at the bottom of the screen confirms each item added, changed, moved or deleted.
+- Profile links: “Move up” and “Move down” are now arrows, as in the other lists. Screen readers announce each move and removal.
+
 ## 1.1.7 — 2026-12-28
 
 - Projects and GitHub import: both screens take the new look, with the same possibilities as before.

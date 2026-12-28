@@ -49,6 +49,7 @@ export function SkillForm({
   saveDescribedBy,
   onSaved,
   onCancel,
+  highlighted,
 }: SkillFormProps) {
   const categoriesId = useId()
   const labels = texts.skills
@@ -107,8 +108,9 @@ export function SkillForm({
       saveDescribedBy={saveDescribedBy}
       form={form}
       onCancel={onCancel}
+      highlighted={highlighted}
     >
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,230px),1fr))] gap-4">
         <Field
           label={labels.category}
           limit={{ value: draft.category, max: SKILL_CATEGORY_MAX }}
@@ -131,7 +133,7 @@ export function SkillForm({
         <Field
           label={labels.name}
           limit={{ value: draft.name, max: SKILL_NAME_MAX }}
-          hint={labels.required}
+          hint={labels.nameHint}
           error={errors.name}
         >
           {(control) => (

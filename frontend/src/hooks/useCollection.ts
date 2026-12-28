@@ -88,12 +88,12 @@ export function useCollection<T extends { id: Id }, Input, Patch>(
     setAttempt((previous) => previous + 1)
   }, [])
 
-  const commit = (next: T[], saved = true) => {
+  const commit = (next: T[], { isConfirmed = true } = {}) => {
     const focused = document.activeElement
     latest.current = next
     flushSync(() => {
       setItems(next)
-      if (saved) {
+      if (isConfirmed) {
         setRevision((previous) => previous + 1)
       }
     })
@@ -162,7 +162,7 @@ export function useCollection<T extends { id: Id }, Input, Patch>(
       const failure = asApiError(error)
       orderQueued.current = false
       onRollback()
-      commit(sortLike(latest.current, confirmed.current))
+      commit(sortLike(latest.current, confirmed.current), { isConfirmed: false })
       let reason = apiErrorText(failure)
       if (failure.status === 400 && failure.field === api.orderField) {
         reason = await reload().then(
@@ -176,7 +176,7 @@ export function useCollection<T extends { id: Id }, Input, Patch>(
 
   const reorder = (next: T[], onRollback: () => void) => {
     setNotice(undefined)
-    commit(sortLike(latest.current, idsOf(next)), false)
+    commit(sortLike(latest.current, idsOf(next)), { isConfirmed: false })
     if (!orderQueued.current) {
       orderQueued.current = true
       void enqueue(() => sendOrder(onRollback))

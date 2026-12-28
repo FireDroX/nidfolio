@@ -1,10 +1,10 @@
+import { Plus } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
-import { Plus } from 'lucide-react'
 import { ApiErrorMessage } from '#components/ApiErrorMessage'
 import { EmptyState } from '#components/EmptyState'
-import { focusMoveButton, listAction, swap } from '#components/form/list-moves'
-import { MoveButton } from '#components/form/MoveButton'
+import { ActionButton, MoveButton } from '#components/form/ListButtons'
+import { focusMoveButton, swap } from '#components/form/list-moves'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -22,6 +22,7 @@ export interface ItemFormProps<T> {
   item?: T
   onSaved: (item: T) => void
   onCancel: () => void
+  highlighted: boolean
 }
 
 interface CollectionListProps<T extends { id: string | number }, Input, Patch> {
@@ -31,6 +32,7 @@ interface CollectionListProps<T extends { id: string | number }, Input, Patch> {
   groupOf?: (item: T) => string
   renderSummary: (item: T) => ReactNode
   renderForm: (props: ItemFormProps<T>) => ReactNode
+  afterFirst?: ReactNode
 }
 
 interface Group<T> {
@@ -59,6 +61,7 @@ export function CollectionList<T extends { id: string | number }, Input, Patch>(
   groupOf,
   renderSummary,
   renderForm,
+  afterFirst,
 }: CollectionListProps<T, Input, Patch>) {
   const { state, retry, items, notice, max } = collection
   const [editing, setEditing] = useState<ReadonlySet<T['id']>>(new Set<T['id']>())
@@ -66,7 +69,8 @@ export function CollectionList<T extends { id: string | number }, Input, Patch>(
   const [target, setTarget] = useState<T>()
   const [confirming, setConfirming] = useState(false)
   const [deleting, setDeleting] = useState<ReadonlySet<T['id']>>(new Set<T['id']>())
-  const [announcement, setAnnouncement] = useState('')
+  const [announcement, setAnnouncement] = useState({ message: '', count: 0 })
+  const [startedList, setStartedList] = useState(false)
   const [root, setRoot] = useState<HTMLDivElement | null>(null)
   const rendered = useRef(items)
   const dialogItem = useRef<T['id']>(undefined)
@@ -76,6 +80,7 @@ export function CollectionList<T extends { id: string | number }, Input, Patch>(
   const groups = groupOf ? toGroups(items, groupOf) : [{ name: '', items }]
   const ordered = groups.flatMap((group) => group.items)
   const full = max !== null && items.length >= max
+  const lastEditor = [...editing].filter((id) => items.some((item) => item.id === id)).at(-1)
 
   useEffect(() => {
     const editorVanished = rendered.current.some(
@@ -113,12 +118,14 @@ export function CollectionList<T extends { id: string | number }, Input, Patch>(
   const focusFirstField = (container: Element | null | undefined) =>
     container?.querySelector<HTMLElement>('input, select, textarea')?.focus()
 
-  const announce = (message: string) => flushSync(() => setAnnouncement(message))
+  const show = (message: string) =>
+    setAnnouncement(({ count }) => ({ message, count: count + 1 }))
+  const announce = (message: string) => flushSync(() => show(message))
 
   const reorder = (next: Group<T>[]) =>
     collection.reorder(
       next.flatMap((group) => group.items),
-      () => setAnnouncement(''),
+      () => show(''),
     )
 
   const move = (group: Group<T>, index: number, offset: -1 | 1) => {
@@ -159,7 +166,7 @@ export function CollectionList<T extends { id: string | number }, Input, Patch>(
   const saved = (item: T) => {
     flushSync(() => {
       setEditing((previous) => without(previous, item.id))
-      setAnnouncement(texts.collection.saved(itemName(item)))
+      show(texts.collection.saved(itemName(item)))
     })
     focusAction(item.id, 'edit')
   }
@@ -180,7 +187,10 @@ export function CollectionList<T extends { id: string | number }, Input, Patch>(
   const created = (item: T) => {
     flushSync(() => {
       setCreating(false)
-      setAnnouncement(texts.collection.added(itemName(item)))
+      show(texts.collection.added(itemName(item)))
+      if (items.length === 0) {
+        setStartedList(true)
+      }
     })
     focusAction(item.id, 'edit')
   }
@@ -242,22 +252,33 @@ export function CollectionList<T extends { id: string | number }, Input, Patch>(
   }
 
   const renderList = (group: Group<T>, labelledBy?: string) => (
-    <ol aria-labelledby={labelledBy} className="flex flex-col border-t">
+    <ol aria-labelledby={labelledBy} className="border-t">
       {group.items.map((item, index) => {
         const name = itemName(item)
         return (
           <li
             key={item.id}
             data-item={item.id}
-            className="flex min-w-0 flex-col gap-1.5 border-b pt-4 pb-3"
+            className={cn(
+              'min-w-0 border-b',
+              groupOf
+                ? 'flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-1.5'
+                : 'pt-4 pb-3',
+            )}
           >
-            <div className="min-w-0 wrap-anywhere">{renderSummary(item)}</div>
-            <div data-actions className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <Button
-                {...listAction(texts.collection.edit, name)}
-                variant="link"
-                className="min-w-11"
-                data-action="edit"
+            <div className={cn('min-w-0 wrap-anywhere', groupOf && 'max-md:w-full')}>
+              {renderSummary(item)}
+            </div>
+            <div
+              data-actions
+              className={cn(
+                'flex flex-wrap items-center gap-x-2 gap-y-1',
+                groupOf ? 'max-md:w-full md:ml-auto' : 'mt-1.5',
+              )}
+            >
+              <ActionButton
+                action="edit"
+                name={name}
                 aria-expanded={editing.has(item.id)}
                 onClick={() => edit(item)}
               />
@@ -273,17 +294,16 @@ export function CollectionList<T extends { id: string | number }, Input, Patch>(
                 aria-disabled={index === group.items.length - 1}
                 onClick={() => move(group, index, 1)}
               />
-              <Button
-                {...listAction(texts.list.remove, name)}
-                variant="link"
-                className="ml-auto min-w-11 text-destructive"
-                data-action="remove"
-                onClick={() => askDeletion(item)}
-              />
+              <ActionButton action="remove" name={name} onClick={() => askDeletion(item)} />
             </div>
             {editing.has(item.id) && (
-              <div data-editor>
-                {renderForm({ item, onSaved: saved, onCancel: () => cancelEdit(item) })}
+              <div data-editor className={groupOf ? 'w-full' : 'mt-1.5'}>
+                {renderForm({
+                  item,
+                  onSaved: saved,
+                  onCancel: () => cancelEdit(item),
+                  highlighted: !creating && item.id === lastEditor,
+                })}
               </div>
             )}
           </li>
@@ -312,17 +332,18 @@ export function CollectionList<T extends { id: string | number }, Input, Patch>(
         </EmptyState>
       )}
       {items.length > 0 &&
-        (groupOf
-          ? groups.map((group, index) => {
+        (groupOf ? (
+          <div className="flex flex-col gap-7">
+            {groups.map((group, index) => {
               const headingId = `${id}-group-${index}`
               const name = texts.collection.group(group.name)
               return (
-                <section key={group.name} data-group={index} className="flex flex-col gap-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                <section key={group.name} data-group={index} className="flex flex-col gap-2">
+                  <div className="flex items-center justify-between gap-3">
                     <h2 id={headingId} className="min-w-0 wrap-anywhere">
                       {group.name}
                     </h2>
-                    <div data-actions className="flex flex-wrap gap-2">
+                    <div data-actions className="flex shrink-0 gap-2">
                       <MoveButton
                         direction="up"
                         name={name}
@@ -340,9 +361,16 @@ export function CollectionList<T extends { id: string | number }, Input, Patch>(
                   {renderList(group, headingId)}
                 </section>
               )
-            })
-          : renderList(groups[0]))}
-      {creating && <div data-new>{renderForm({ onSaved: created, onCancel: cancelCreation })}</div>}
+            })}
+          </div>
+        ) : (
+          renderList(groups[0])
+        ))}
+      {creating && (
+        <div data-new>
+          {renderForm({ onSaved: created, onCancel: cancelCreation, highlighted: true })}
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <Button
           data-add
@@ -352,15 +380,26 @@ export function CollectionList<T extends { id: string | number }, Input, Patch>(
           aria-describedby={`${id}-max`}
           onClick={add}
         >
-          <Plus aria-hidden />
+          <Plus aria-hidden="true" />
           {labels.add}
         </Button>
         <p id={`${id}-max`} className="text-sm text-muted-foreground">
           {labels.max}
         </p>
       </div>
-      <p role="status" className="sr-only">
-        {announcement}
+      {startedList && items.length > 0 && afterFirst}
+      <p
+        role="status"
+        className="pointer-events-none fixed inset-x-4 bottom-5 z-30 flex justify-center"
+      >
+        {announcement.message && (
+          <span
+            key={announcement.count}
+            className="animate-out rounded-md bg-foreground px-4 py-2.5 text-sm wrap-anywhere text-background delay-4000 fade-out fill-mode-forwards"
+          >
+            {announcement.message}
+          </span>
+        )}
       </p>
       <AlertDialog open={confirming} onOpenChange={(open) => !open && closeDialog()}>
         <AlertDialogContent

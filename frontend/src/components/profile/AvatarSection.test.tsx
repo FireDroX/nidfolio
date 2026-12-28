@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Profile } from '#api/profile'
 import { MAX_IMAGE_BYTES } from '#lib/image-file'
-import { account, deferred, offline, status, stubApi, type Reply } from '../../test/api'
+import { account, deferred, offline, status, stubApi, writes, type Reply } from '../../test/api'
 import { renderApp } from '../../test/app'
 import { texts } from '../../texts'
 
@@ -72,7 +72,6 @@ const dialog = () => screen.queryByRole('alertdialog', { name: labels.removeTitl
 const confirmRemoval = () =>
   within(dialog()!).getByRole('button', { name: labels.removeConfirm })
 const announced = () => form().getByRole('status')
-const writes = (calls: string[]) => calls.filter((call) => !call.startsWith('GET '))
 const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)))
 
 async function choose(user: ReturnType<typeof userEvent.setup>, chosen = file()) {

@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Skill } from '#api/skills'
-import { account, deferred, offline, status, stubApi, type Reply } from '../test/api'
+import { account, deferred, offline, status, stubApi, writes, type Reply } from '../test/api'
 import { renderApp } from '../test/app'
 import { texts } from '../texts'
 
@@ -40,7 +40,10 @@ const button = (action: string, name: string) =>
   screen.getByRole('button', { name: list.action(action, name) })
 const categoryButton = (action: string, name: string) => button(action, collection.group(name))
 const categories = () =>
-  screen.queryAllByRole('heading', { level: 2 }).map((node) => node.textContent)
+  screen
+    .queryAllByRole('heading', { level: 2 })
+    .map((node) => node.textContent)
+    .filter((title) => title !== texts.preview.heading)
 const namesIn = (category: string) =>
   within(screen.getByRole('list', { name: category }))
     .getAllByRole('listitem')
@@ -55,7 +58,7 @@ const nameField = (scope: Scope) => scope.getByLabelText<HTMLInputElement>(label
 const submit = (scope: Scope, name = collection.save) => scope.getByRole('button', { name })
 const confirm = () =>
   within(screen.getByRole('alertdialog')).getByRole('button', { name: list.remove })
-const writes = (calls: string[]) => calls.filter((call) => !call.startsWith('GET '))
+const highlighted = () => [...document.querySelectorAll('[data-variant="mark"]')]
 const paste = (field: HTMLElement, value: string) => fireEvent.change(field, { target: { value } })
 
 afterEach(() => {
@@ -178,6 +181,25 @@ describe('SkillsPage form', () => {
     expect(bodies).toEqual([{ category: 'Backend' }])
     expect(categories()).toEqual(['Langages', 'Frontend', 'Backend'])
     expect(screen.getByText(collection.saved('PHP'))).toBeInTheDocument()
+  })
+
+  it('shows and announces again a confirmation with the same text', async () => {
+    const { replies, user } = await open()
+    const moveTo = async (name: string) => {
+      replies[patchOf(3)] = json({ ...PHP, category: name })
+      await user.click(button(collection.edit, 'PHP'))
+      await user.clear(category(editForm('PHP')))
+      await user.type(category(editForm('PHP')), name)
+      await user.click(submit(editForm('PHP')))
+      await waitFor(() => expect(button(collection.edit, 'PHP')).toHaveFocus())
+      return screen.getByText(collection.saved('PHP'))
+    }
+    const first = await moveTo('Backend')
+
+    const second = await moveTo('Outils')
+
+    expect(second).not.toBe(first)
+    expect(second.parentElement).toHaveAttribute('role', 'status')
   })
 
   it('drops the draft on cancel', async () => {
@@ -337,7 +359,7 @@ describe('SkillsPage order', () => {
     const pending = deferred()
     const { replies, user } = await open(SKILLS, { [ORDER]: pending.reply })
     await user.click(control())
-    expect(screen.getByText(moved)).toHaveAttribute('role', 'status')
+    expect(screen.getByText(moved).parentElement).toHaveAttribute('role', 'status')
 
     await act(async () => pending.resolve(new Response(null, { status: 500 })))
 
@@ -347,7 +369,7 @@ describe('SkillsPage order', () => {
     replies[ORDER] = json(SKILLS)
     await user.click(control())
 
-    expect(screen.getByText(moved)).toHaveAttribute('role', 'status')
+    expect(screen.getByText(moved).parentElement).toHaveAttribute('role', 'status')
   })
 
   it('sends only the latest order after quick moves', async () => {
@@ -374,5 +396,26 @@ describe('SkillsPage order', () => {
       collection.orderFailed(collection.stale),
     )
     expect(namesIn('Langages')).toEqual(['TypeScript'])
+  })
+})
+
+describe('SkillsPage first skill', () => {
+  it('highlights one action at a time, then leads to the next step', async () => {
+    const created = { id: 4, category: 'Langages', name: 'Go' }
+    const { replies, user } = await open([], { [CREATE]: json(created, 201) })
+    expect(highlighted()).toEqual([addButton()])
+
+    await user.click(addButton())
+    expect(highlighted()).toEqual([submit(newForm(), collection.create)])
+    await user.type(category(newForm()), 'Langages')
+    await user.type(nameField(newForm()), 'Go')
+    replies[READ] = json([created])
+    await user.click(submit(newForm(), collection.create))
+
+    const link = await screen.findByRole('link', {
+      name: texts.nextStep.next(texts.home.stepNames.profile),
+    })
+    expect(link).toHaveAttribute('href', '/profile')
+    expect(highlighted()).toEqual([])
   })
 })

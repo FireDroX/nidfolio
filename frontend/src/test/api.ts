@@ -106,6 +106,9 @@ export function stubApi(overrides: Record<string, Reply>) {
   return { calls, replies, bodies }
 }
 
+export const writes = (calls: string[]) =>
+  calls.filter((call) => !call.startsWith('GET ') && call !== 'POST /api/portfolio/preview')
+
 export function deferred() {
   let resolve!: (response: Response) => void
   const promise = new Promise<Response>((done) => {

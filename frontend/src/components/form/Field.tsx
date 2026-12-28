@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from 'react'
 import { Label } from '#components/ui/label'
 import { lengthError } from '#lib/length-error'
+import { cn } from '#lib/utils'
 import { texts } from '../../texts'
 
 export interface FieldControl {
@@ -15,10 +16,11 @@ interface FieldProps {
   counter?: string
   hint?: ReactNode
   error?: string
+  wanted?: boolean
   children: (control: FieldControl) => ReactNode
 }
 
-export function Field({ label, limit, counter, hint, error, children }: FieldProps) {
+export function Field({ label, limit, counter, hint, error, wanted, children }: FieldProps) {
   const id = useId()
   const message = (limit && lengthError(limit.value, limit.max)) ?? error
   const hintId = hint ? `${id}-hint` : undefined
@@ -26,10 +28,23 @@ export function Field({ label, limit, counter, hint, error, children }: FieldPro
   const counterId = counterText ? `${id}-counter` : undefined
   const errorId = message && `${id}-error`
   const describedBy = [hintId, counterId, errorId].filter(Boolean).join(' ')
+  const highlighted = wanted && !message
 
   return (
-    <div className="flex min-w-0 flex-col gap-1">
-      <Label htmlFor={id}>{label}</Label>
+    <div
+      data-wanted={highlighted || undefined}
+      className={cn(
+        'flex min-w-0 flex-col gap-1',
+        highlighted &&
+          '[&>:is(input,textarea,select)]:border-2 [&>:is(input,textarea,select)]:border-foreground',
+      )}
+    >
+      <Label
+        htmlFor={id}
+        className={cn(highlighted && 'w-fit rounded-sm bg-mark px-1.5 text-mark-foreground')}
+      >
+        {label}
+      </Label>
       {children({
         id,
         'aria-describedby': describedBy || undefined,
