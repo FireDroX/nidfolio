@@ -11,6 +11,7 @@ interface TranslatedFieldProps {
   rows?: number
   defaultLocale: Locale
   requiredLocale?: Locale
+  wantedLocale?: Locale
   hints?: Partial<Record<Locale, string>>
   errors: Partial<Record<Locale, string>>
   onChange: (locale: Locale, value: string) => void
@@ -23,6 +24,7 @@ export function TranslatedField({
   rows,
   defaultLocale,
   requiredLocale,
+  wantedLocale,
   hints,
   errors,
   onChange,
@@ -43,6 +45,7 @@ export function TranslatedField({
             limit={{ value: value[locale], max }}
             hint={hints?.[locale]}
             error={errors[locale]}
+            wanted={locale === wantedLocale}
           >
             {(control) => {
               const props = {

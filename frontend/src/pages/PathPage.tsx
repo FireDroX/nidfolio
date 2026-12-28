@@ -7,13 +7,15 @@ import {
   reorderPathSteps,
   updatePathStep,
 } from '#api/path-steps'
+import { ContentPage } from '#components/ContentPage'
 import { CollectionList } from '#components/form/CollectionList'
+import { NextStep } from '#components/NextStep'
 import { PathStepForm } from '#components/path/PathStepForm'
 import { PathStepSummary } from '#components/path/PathStepSummary'
 import { stepTitle } from '#components/path/step-title'
-import { PublishedNotice } from '#components/PublishedNotice'
 import { useCollection } from '#hooks/useCollection'
 import { usePageTitle } from '#hooks/usePageTitle'
+import { aboutPreviewPage } from '#lib/about-page'
 import { usePortfolio } from '../portfolio/usePortfolio'
 import { texts } from '../texts'
 
@@ -37,10 +39,13 @@ export function PathPage() {
   usePageTitle(labels.title)
 
   return (
-    <div className="flex max-w-3xl flex-col gap-6">
-      <h1>{labels.title}</h1>
-      <p className="text-muted-foreground">{labels.intro}</p>
-      <PublishedNotice id={noticeId} />
+    <ContentPage
+      title={labels.title}
+      intro={labels.intro}
+      noticeId={noticeId}
+      previewPage={aboutPreviewPage(portfolio)}
+      revision={collection.revision}
+    >
       <CollectionList
         collection={collection}
         labels={{
@@ -59,7 +64,8 @@ export function PathPage() {
             saveDescribedBy={saveDescribedBy}
           />
         )}
+        afterFirst={<NextStep />}
       />
-    </div>
+    </ContentPage>
   )
 }

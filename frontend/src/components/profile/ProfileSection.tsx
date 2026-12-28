@@ -2,8 +2,10 @@ import { LOCALES, updateProfile, type Locale, type Profile, type ProfilePatch } 
 import { EditSection } from '#components/form/EditSection'
 import { Field } from '#components/form/Field'
 import { TranslatedField } from '#components/form/TranslatedField'
+import { NextStep } from '#components/NextStep'
 import { Input } from '#components/ui/input'
 import { useEditForm, type FieldErrors } from '#hooks/useEditForm'
+import { hasOwnHeadline } from '#lib/guide-steps'
 import { lengthError } from '#lib/length-error'
 import { usePortfolio } from '../../portfolio/usePortfolio'
 import { texts } from '../../texts'
@@ -111,9 +113,11 @@ function mapServerError(field: string, draft: Draft, saved: Draft): FieldErrors 
 export function ProfileSection({
   profile,
   saveDescribedBy,
+  onSaved,
 }: {
   profile: Profile
   saveDescribedBy?: string
+  onSaved: () => void
 }) {
   const { portfolio, setPortfolio } = usePortfolio()
   const { defaultLocale } = profile
@@ -126,6 +130,7 @@ export function ProfileSection({
     mapServerError,
     save: async (draft, saved) => {
       const updated = await updateProfile(toPatch(draft, saved))
+      onSaved()
       if (portfolio) {
         setPortfolio({
           ...portfolio,
@@ -157,59 +162,74 @@ export function ProfileSection({
       change({ ...draft, [field]: { ...draft[field], [locale]: value } }, `${field}.${locale}`),
   })
 
-  const fallbackHints = defaultLocale === 'fr' ? { en: labels.englishFallback } : undefined
+  const hints = (hint: string) => ({
+    [defaultLocale]: hint,
+    ...(defaultLocale === 'fr' && { en: labels.englishFallback }),
+  })
+  const ownHeadline = !portfolio || hasOwnHeadline(portfolio)
+  const headlineHint = ownHeadline ? labels.headlineHint : labels.headlineWanted
 
   return (
-    <EditSection
-      title={labels.heading}
-      saveLabel={labels.save}
-      saveDescribedBy={saveDescribedBy}
-      form={form}
-    >
-      <Field
-        label={labels.displayName}
-        limit={{ value: draft.displayName, max: PLAIN_MAX.displayName }}
-        hint={labels.required}
-        error={errors.displayName}
+    <div className="flex flex-col gap-4">
+      <EditSection
+        title={labels.heading}
+        saveLabel={labels.save}
+        saveDescribedBy={saveDescribedBy}
+        highlighted={!ownHeadline}
+        form={form}
       >
-        {(control) => (
-          <Input {...control} {...plain('displayName')} aria-required autoComplete="name" />
-        )}
-      </Field>
-      <TranslatedField
-        {...translated('headline')}
-        label={labels.headline}
-        requiredLocale={defaultLocale}
-        hints={
-          defaultLocale === 'fr'
-            ? { fr: labels.required, en: labels.noEnglishHeadline }
-            : { en: labels.required }
-        }
-      />
-      <TranslatedField {...translated('bio')} label={labels.bio} rows={3} hints={fallbackHints} />
-      <TranslatedField
-        {...translated('about')}
-        label={labels.about}
-        rows={8}
-        hints={fallbackHints}
-      />
-      <Field
-        label={labels.location}
-        limit={{ value: draft.location, max: PLAIN_MAX.location }}
-        error={errors.location}
-      >
-        {(control) => <Input {...control} {...plain('location')} />}
-      </Field>
-      <Field
-        label={labels.contactEmail}
-        limit={{ value: draft.contactEmail, max: PLAIN_MAX.contactEmail }}
-        hint={labels.contactEmailHint}
-        error={errors.contactEmail}
-      >
-        {(control) => (
-          <Input {...control} {...plain('contactEmail')} type="email" autoComplete="email" />
-        )}
-      </Field>
-    </EditSection>
+        <Field
+          label={labels.displayName}
+          limit={{ value: draft.displayName, max: PLAIN_MAX.displayName }}
+          hint={labels.required}
+          error={errors.displayName}
+        >
+          {(control) => (
+            <Input {...control} {...plain('displayName')} aria-required autoComplete="name" />
+          )}
+        </Field>
+        <TranslatedField
+          {...translated('headline')}
+          label={labels.headline}
+          requiredLocale={defaultLocale}
+          wantedLocale={ownHeadline ? undefined : defaultLocale}
+          hints={{
+            [defaultLocale]: headlineHint,
+            ...(defaultLocale === 'fr' && { en: labels.noEnglishHeadline }),
+          }}
+        />
+        <TranslatedField
+          {...translated('bio')}
+          label={labels.bio}
+          rows={3}
+          hints={hints(labels.bioHint)}
+        />
+        <TranslatedField
+          {...translated('about')}
+          label={labels.about}
+          rows={8}
+          hints={hints(labels.aboutHint)}
+        />
+        <Field
+          label={labels.location}
+          limit={{ value: draft.location, max: PLAIN_MAX.location }}
+          hint={labels.locationHint}
+          error={errors.location}
+        >
+          {(control) => <Input {...control} {...plain('location')} />}
+        </Field>
+        <Field
+          label={labels.contactEmail}
+          limit={{ value: draft.contactEmail, max: PLAIN_MAX.contactEmail }}
+          hint={labels.contactEmailHint}
+          error={errors.contactEmail}
+        >
+          {(control) => (
+            <Input {...control} {...plain('contactEmail')} type="email" autoComplete="email" />
+          )}
+        </Field>
+      </EditSection>
+      {form.outcome === 'saved' && ownHeadline && <NextStep highlighted />}
+    </div>
   )
 }

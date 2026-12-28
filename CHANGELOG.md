@@ -2,6 +2,13 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
+## 1.1.6 — 2026-12-28
+
+- Profile, path and skills pages: a new look, with the same possibilities as before and help texts that say what to write in each field.
+- These three pages show a preview of your site, beside them on a wide screen and behind a button on a phone. It is refreshed at each save.
+- After you replace the default headline, or add your first path step or your first skill, a button takes you to the next step.
+- Lists, projects included: items are reordered with arrow buttons, and a short message at the bottom of the screen confirms each change.
+
 ## 1.1.5 — 2026-12-28
 
 - Legal notice, privacy and terms pages: the same colours and fonts as the dashboard, in light and dark, with an “On this page” list of their sections beside the text, above it on narrower screens. Their text has not changed.

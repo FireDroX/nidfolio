@@ -47,6 +47,7 @@ export function PathStepForm({
   saveDescribedBy,
   onSaved,
   onCancel,
+  highlighted,
 }: PathStepFormProps) {
   const startDate = useRef<HTMLInputElement>(null)
   const endDate = useRef<HTMLInputElement>(null)
@@ -91,6 +92,7 @@ export function PathStepForm({
       saveDescribedBy={saveDescribedBy}
       form={form}
       onCancel={onCancel}
+      highlighted={highlighted}
     >
       <Field label={labels.kind} error={errors.kind}>
         {(control) => (
@@ -113,12 +115,12 @@ export function PathStepForm({
         {...translated('title', STEP_TITLE_MAX)}
         label={labels.stepTitle}
         requiredLocale={defaultLocale}
-        hints={{ [defaultLocale]: labels.required }}
+        hints={{ [defaultLocale]: labels.titleHint }}
       />
       <Field
         label={labels.place}
         limit={{ value: draft.place, max: STEP_PLACE_MAX }}
-        hint={labels.required}
+        hint={labels.placeHint}
         error={errors.place}
       >
         {(control) => (
@@ -130,7 +132,7 @@ export function PathStepForm({
           />
         )}
       </Field>
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,170px),1fr))] gap-4">
         <Field label={labels.startedOn} error={errors.startedOn}>
           {(control) => (
             <Input
@@ -177,6 +179,7 @@ export function PathStepForm({
         {...translated('description', STEP_DESCRIPTION_MAX)}
         label={labels.description}
         rows={5}
+        hints={{ [defaultLocale]: labels.descriptionHint }}
       />
       <Field label={labels.stack} hint={labels.stackHint} error={errors.stack}>
         {(control) => (

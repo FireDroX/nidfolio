@@ -10,6 +10,7 @@ import {
   PORTFOLIO,
   status,
   stubApi,
+  writes,
   type Reply,
 } from '../test/api'
 import { renderApp } from '../test/app'
@@ -84,7 +85,6 @@ const labelInputs = () => linksForm().getAllByLabelText<HTMLInputElement>(links.
 const addresses = () => linksForm().getAllByLabelText<HTMLInputElement>(links.address)
 const labels = () => labelInputs().map((field) => field.value)
 
-const writes = (calls: string[]) => calls.filter((call) => !call.startsWith('GET '))
 const paste = (field: HTMLElement, value: string) => fireEvent.change(field, { target: { value } })
 const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)))
 
@@ -94,6 +94,7 @@ function beforeUnload() {
   return event.defaultPrevented
 }
 
+const highlighted = () => [...document.querySelectorAll('[data-variant="mark"]')]
 const goHome = () => userEvent.click(screen.getByRole('link', { name: texts.layout.home }))
 const leaveDialog = () => screen.queryByRole('alertdialog', { name: leave.title })
 
@@ -805,5 +806,78 @@ describe('ProfilePage unsaved changes', () => {
     expect(address()).toBe('/login?redirect=%2Fprofile')
     expect(leaveDialog()).not.toBeInTheDocument()
     await waitFor(() => expect(beforeUnload()).toBe(false))
+  })
+})
+
+describe('ProfilePage default headline', () => {
+  const headline = () => french(identity.headline)
+  const wanted = () => headline().closest('[data-wanted]')
+  const nextLink = (name: string) =>
+    screen.findByRole('link', { name: texts.nextStep.next(name) })
+  const homeLink = () => screen.queryByRole('link', { name: texts.nextStep.home })
+  const saved = answer({ headline: { fr: 'Développeuse web', en: null } })
+
+  async function writeHeadline(user: ReturnType<typeof userEvent.setup>) {
+    await user.type(headline(), ' web')
+    await user.click(saveProfile())
+    await profileForm().findByText(formTexts.saved)
+  }
+
+  it('highlights the field until an own headline is saved, then leads on', async () => {
+    const { user } = await open({}, { [PATCH]: saved })
+
+    expect(wanted()).not.toBeNull()
+    expect(headline()).toHaveAccessibleDescription(
+      expect.stringContaining(identity.headlineWanted),
+    )
+    expect(highlighted()).toEqual([saveProfile()])
+    expect(homeLink()).not.toBeInTheDocument()
+
+    await writeHeadline(user)
+
+    const link = await nextLink(texts.home.stepNames.path)
+    expect(link).toHaveAttribute('href', '/path')
+    expect(homeLink()).toHaveAttribute('href', '/')
+    expect(highlighted()).toEqual([link])
+    expect(wanted()).toBeNull()
+    expect(headline()).toHaveAccessibleDescription(
+      expect.stringContaining(identity.headlineHint),
+    )
+  })
+
+  it('leads to the home page when only the publication is left', async () => {
+    const { user } = await open(
+      {},
+      {
+        [PATCH]: saved,
+        'GET /api/portfolio/path-steps': () => Response.json([{}]),
+        'GET /api/portfolio/skills': () => Response.json([{}]),
+        'GET /api/portfolio/projects': () => Response.json([{ published: true }]),
+      },
+    )
+
+    await writeHeadline(user)
+
+    expect(await nextLink(texts.home.stepNames.publication)).toHaveAttribute('href', '/')
+    expect(homeLink()).not.toBeInTheDocument()
+  })
+
+  it('does not highlight an own headline, and hides the next step while editing', async () => {
+    const { user } = await open(
+      {},
+      {
+        [PORTFOLIO_CALL]: () =>
+          Response.json({ ...PORTFOLIO, headline: { fr: 'Développeuse' } }),
+        [PATCH]: saved,
+      },
+    )
+    expect(wanted()).toBeNull()
+    expect(highlighted()).toEqual([])
+
+    await writeHeadline(user)
+    await nextLink(texts.home.stepNames.path)
+    await user.type(headline(), '!')
+
+    expect(homeLink()).not.toBeInTheDocument()
   })
 })

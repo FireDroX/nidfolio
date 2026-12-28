@@ -312,7 +312,9 @@ export const texts = {
       experience: 'Expérience',
       next: 'Objectif',
     },
-    required: 'Obligatoire.',
+    titleHint: 'Obligatoire. Le nom du diplôme, du poste ou de l’objectif.',
+    placeHint: 'Obligatoire. L’école ou l’entreprise, et la ville.',
+    descriptionHint: 'Ce que vous y avez appris ou réalisé.',
     stepTitle: 'Titre',
     titleRequired: 'Le titre est obligatoire dans cette langue.',
     place: 'Lieu',
@@ -359,7 +361,7 @@ export const texts = {
     categoryHint: 'Obligatoire. Reprenez une catégorie existante ou saisissez-en une nouvelle.',
     categoryRequired: 'Saisissez une catégorie.',
     name: 'Nom',
-    required: 'Obligatoire.',
+    nameHint: 'Obligatoire. Une seule compétence, par exemple « TypeScript ».',
     nameRequired: 'Saisissez le nom de la compétence.',
     duplicate: 'Cette compétence existe déjà dans cette catégorie.',
   },
@@ -797,20 +799,29 @@ export const texts = {
       displayName: 'Nom affiché',
       displayNameRequired: 'Saisissez le nom à afficher.',
       headline: 'Accroche',
+      headlineHint: 'Obligatoire. En une phrase, qui vous êtes et ce que vous cherchez.',
+      headlineWanted:
+        'Obligatoire. Remplacez le texte par défaut : en une phrase, qui vous êtes et ce que vous cherchez.',
       headlineRequired: 'L’accroche est obligatoire dans cette langue.',
       noEnglishHeadline:
         'Sans elle, votre site est proposé en français seulement, sans version anglaise.',
       bio: 'Présentation courte',
+      bioHint: 'Quelques phrases pour vous présenter, sur la page d’accueil de votre site.',
       about: 'À propos',
+      aboutHint:
+        'Votre histoire, ce que vous aimez faire, ce que vous voulez apprendre. Si ce texte manque, la page « À propos » reprend la présentation courte.',
       englishFallback:
         'S’il manque, la version anglaise affiche le texte français. Cette version n’existe qu’avec une accroche en anglais.',
       location: 'Lieu',
+      locationHint: 'Par exemple : Lyon.',
       contactEmail: 'Adresse e-mail publique',
       contactEmailHint: 'Elle est visible par les visiteurs de votre portfolio.',
       contactEmailRefused: 'Cette adresse e-mail n’est pas acceptée. Vérifiez son format.',
     },
     availability: {
       heading: 'Disponibilité',
+      intro:
+        'Ce que vous cherchez et à partir de quand. Rien ne s’affiche sur votre site avec « Rien pour le moment ».',
       save: 'Enregistrer la disponibilité',
       lookingFor: 'Je recherche',
       nothing: 'Rien pour le moment',
@@ -830,6 +841,8 @@ export const texts = {
     },
     links: {
       heading: 'Liens',
+      intro:
+        'Vos profils et vos sites : GitHub, LinkedIn, un blog… Ils s’affichent dans cet ordre.',
       save: 'Enregistrer les liens',
       add: 'Ajouter un lien',
       max: (max: number) => `${max} liens maximum.`,
@@ -849,6 +862,10 @@ export const texts = {
       encodedTooLong: (max: number) => `Cette adresse dépasse ${max} caractères une fois encodée.`,
       refused: 'Le serveur refuse un des liens. Vérifiez les textes et les adresses.',
     },
+  },
+  nextStep: {
+    next: (step: string) => `Étape suivante : ${step}`,
+    home: 'Revenir à l’accueil',
   },
   feedback: {
     open: 'Envoyer un retour',

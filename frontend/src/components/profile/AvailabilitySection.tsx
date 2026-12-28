@@ -46,9 +46,11 @@ function isDuration(text: string) {
 export function AvailabilitySection({
   profile,
   saveDescribedBy,
+  onSaved,
 }: {
   profile: Profile
   saveDescribedBy?: string
+  onSaved: () => void
 }) {
   const date = useRef<HTMLInputElement>(null)
   const labels = texts.profile.availability
@@ -73,18 +75,19 @@ export function AvailabilitySection({
     initial: () => toDraft(profile),
     isSame,
     validate,
-    save: async ({ lookingFor, availableFrom, durationMonths }) =>
-      toDraft(
-        await saveAvailability(
-          lookingFor === ''
-            ? null
-            : {
-                lookingFor,
-                availableFrom: availableFrom || null,
-                durationMonths: durationMonths.trim() ? Number(durationMonths) : null,
-              },
-        ),
-      ),
+    save: async ({ lookingFor, availableFrom, durationMonths }) => {
+      const updated = await saveAvailability(
+        lookingFor === ''
+          ? null
+          : {
+              lookingFor,
+              availableFrom: availableFrom || null,
+              durationMonths: durationMonths.trim() ? Number(durationMonths) : null,
+            },
+      )
+      onSaved()
+      return toDraft(updated)
+    },
     mapServerError: (field): FieldErrors | undefined => {
       const messages: FieldErrors = {
         lookingFor: texts.form.refused,
@@ -99,6 +102,7 @@ export function AvailabilitySection({
   return (
     <EditSection
       title={labels.heading}
+      intro={labels.intro}
       saveLabel={labels.save}
       saveDescribedBy={saveDescribedBy}
       form={form}
@@ -122,7 +126,7 @@ export function AvailabilitySection({
         )}
       </Field>
       {draft.lookingFor !== '' && (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,230px),1fr))] gap-4">
           <Field label={labels.availableFrom} hint={labels.dateHint} error={errors.availableFrom}>
             {(control) => (
               <Input
