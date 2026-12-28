@@ -2,6 +2,10 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
+## 1.0.0 — 2026-12-28
+
+- First stable release: GitHub sign-in, the dashboard, two portfolio templates, playable projects, the public site, moderation and feedback, as detailed in the 0.x entries below. The production server is not set up yet.
+
 ## 0.6.10 — 2026-12-27
 
 - Feedback: a “Send feedback” button on every page of the dashboard opens a form to write to the publisher. It shows what goes along with the message (the current page, your username and your e-mail address), and keeps your text if the sending fails.
