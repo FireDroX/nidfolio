@@ -52,7 +52,10 @@ export function HomePage() {
                 {texts.home.futureAddress}{' '}
                 <span className="break-all">{portfolio.url}</span>
               </p>
-              {portfolio.firstPublishedAt !== null && <ViewsSection portfolio={portfolio} />}
+              <ViewsSection
+                portfolio={portfolio}
+                onlyWithTotal={portfolio.firstPublishedAt === null}
+              />
             </>
           )}
           {status === 'published' && <Online portfolio={portfolio} titleRef={title} />}

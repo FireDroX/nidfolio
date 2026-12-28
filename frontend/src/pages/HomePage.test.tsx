@@ -2,6 +2,7 @@ import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Portfolio } from '#api/portfolio'
+import { PREVIEW_DEBOUNCE_MS } from '#hooks/usePreview'
 import { displayAddress } from '#lib/display-address'
 import { DEFAULT_HEADLINE } from '#lib/guide-steps'
 import { account, deferred, offline, PORTFOLIO, status, stubApi, type Reply } from '../test/api'
@@ -74,6 +75,7 @@ const rows = async () =>
     }))
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
@@ -159,9 +161,11 @@ describe('HomePage guide', () => {
     expect(main().getByText(home.required)).toBeInTheDocument()
   })
 
-  it('tells the future address of a draft', async () => {
-    open()
+  it('tells the future address of a draft, without views before the first one', async () => {
+    const { calls } = open({}, { [VIEWS]: views(0) })
     await stepList()
+    await settle()
+    expect(calls).toContain(VIEWS)
 
     expect(screen.getByRole('main')).toHaveTextContent(
       `${home.futureAddress} ${PORTFOLIO.url}`,
@@ -189,9 +193,11 @@ describe('HomePage guide', () => {
     expect(publishNow()).toHaveAttribute('aria-disabled', 'true')
     expect(main().getByText(publication.publishing)).toHaveAttribute('role', 'status')
 
+    vi.useFakeTimers({ shouldAdvanceTime: true })
     await act(async () => pending.resolve(Response.json({ ...BASE, ...PUBLISHED })))
 
     expect(await title(home.online.heading)).toHaveFocus()
+    await act(() => vi.advanceTimersByTimeAsync(PREVIEW_DEBOUNCE_MS))
     expect(screen.queryByRole('list', { name: home.stepsLabel })).not.toBeInTheDocument()
     const note = `${texts.preview.status.published} ${texts.preview.follows.saved}`
     expect(main().getByText(note)).toBeInTheDocument()
@@ -270,6 +276,16 @@ describe('HomePage guide', () => {
 
   it('keeps the past total of a portfolio put back to draft', async () => {
     open({ ...OWN_HEADLINE, firstPublishedAt: PUBLISHED.firstPublishedAt }, { [VIEWS]: views(3) })
+
+    await stepList()
+
+    const found = within(await screen.findByRole('region', { name: labels.heading }))
+    expect(await found.findByText(labels.draft)).toBeInTheDocument()
+    expect(found.getByText('3')).toBeInTheDocument()
+  })
+
+  it('keeps the past total when the first publication was not dated', async () => {
+    open(OWN_HEADLINE, { [VIEWS]: views(3) })
 
     await stepList()
 

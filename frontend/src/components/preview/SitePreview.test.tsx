@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import type { ComponentProps } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Portfolio } from '#api/portfolio'
+import { PREVIEW_DEBOUNCE_MS } from '#hooks/usePreview'
 import { PortfolioContext } from '../../portfolio/portfolio-context'
 import { PORTFOLIO, stubApi } from '../../test/api'
 import { texts } from '../../texts'
@@ -53,6 +54,7 @@ const resizeTo = (width: number) =>
 
 describe('SitePreview', () => {
   afterEach(() => {
+    vi.useRealTimers()
     vi.unstubAllGlobals()
   })
 
@@ -153,12 +155,13 @@ describe('SitePreview', () => {
     const { calls, change } = open()
     const first = await frame()
 
+    vi.useFakeTimers({ shouldAdvanceTime: true })
     change({ revision: 1 })
 
     const second = await frame()
     expect(second).not.toBe(first)
     expect(second).toHaveAttribute('src', FRAME_URL)
-    await settle()
+    await act(() => vi.advanceTimersByTimeAsync(PREVIEW_DEBOUNCE_MS))
     expect(calls).toEqual([PREVIEW])
   })
 

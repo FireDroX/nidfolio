@@ -7,7 +7,12 @@ import { texts } from '../../texts'
 
 const NUMBER_FORMAT = new Intl.NumberFormat('fr-FR')
 
-export function ViewsSection({ portfolio }: { portfolio: Portfolio }) {
+interface ViewsSectionProps {
+  portfolio: Portfolio
+  onlyWithTotal?: boolean
+}
+
+export function ViewsSection({ portfolio, onlyWithTotal = false }: ViewsSectionProps) {
   const { state, retry } = useRecentViews()
   const heading = useRef<HTMLHeadingElement>(null)
   const headingId = useId()
@@ -17,6 +22,10 @@ export function ViewsSection({ portfolio }: { portfolio: Portfolio }) {
   const retryFromButton = () => {
     heading.current?.focus()
     retry()
+  }
+
+  if (onlyWithTotal && !(state.status === 'ready' && state.views.total > 0)) {
+    return null
   }
 
   return (
