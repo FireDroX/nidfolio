@@ -9,6 +9,7 @@ Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 - While something is left to do, a button takes you to the next step: on the profile, after you save your name, headline and texts, once the headline is no longer the default one; on path and skills, after you add your first item.
 - Projects, path and skills: a short message at the bottom of the screen confirms each item added, changed, moved or deleted.
 - Profile links: “Move up” and “Move down” are now arrows, as in the other lists. Screen readers announce each move and removal.
+- Production: the error tracker's container is named `bugsink`.
 
 ## 1.1.7 — 2026-12-28
 

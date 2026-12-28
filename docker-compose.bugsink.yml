@@ -3,6 +3,7 @@ name: nidfolio-bugsink
 services:
   bugsink:
     image: bugsink/bugsink:2.7.3
+    container_name: bugsink
     restart: unless-stopped
     mem_limit: 768m
     environment:
