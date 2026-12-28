@@ -1,6 +1,7 @@
 import type { FormEvent, Ref } from 'react'
 import type { ApiError } from '#api/client'
 import { ApiErrorMessage } from '#components/ApiErrorMessage'
+import { EmptyState } from '#components/EmptyState'
 import { Alert } from '#components/ui/alert'
 import { Button } from '#components/ui/button'
 import type { TemplatesState } from '#hooks/useTemplates'
@@ -55,9 +56,11 @@ export function TemplateStep({
 
   return (
     <form noValidate onSubmit={submit} className="flex flex-col gap-4">
-      <p className="text-sm">
-        {labels.address}{' '}
-        <span className="font-medium break-all">{portfolioAddress(username)}</span>
+      <p>
+        <span className="block text-sm text-muted-foreground">{labels.address}</span>{' '}
+        <span className="block font-display font-semibold wrap-anywhere">
+          {portfolioAddress(username)}
+        </span>
       </p>
       {templates.status === 'loading' && (
         <p role="status" className="text-muted-foreground">
@@ -67,18 +70,20 @@ export function TemplateStep({
       {templates.status === 'error' && (
         <>
           <ApiErrorMessage error={templates.error} />
-          <Button type="button" variant="outline" onClick={onRetry}>
+          <Button type="button" variant="outline" className="self-start" onClick={onRetry}>
             {texts.common.retry}
           </Button>
         </>
       )}
       {templates.status === 'ready' && templates.templates.length === 0 && (
-        <p>{labels.empty}</p>
+        <EmptyState>
+          <p>{labels.empty}</p>
+        </EmptyState>
       )}
       {choosable && (
         <fieldset>
           <legend className="sr-only">{labels.legend}</legend>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-2 gap-3">
             {templates.templates.map((template, index) => (
               <TemplateCard
                 key={template.slug}

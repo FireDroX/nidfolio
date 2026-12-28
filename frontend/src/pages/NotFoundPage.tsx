@@ -10,7 +10,7 @@ export function NotFoundPage() {
     <div className="flex max-w-prose flex-col items-start gap-4">
       <h1>{texts.notFound.title}</h1>
       <p className="text-muted-foreground">{texts.notFound.intro}</p>
-      <Button asChild variant="outline">
+      <Button asChild variant="mark">
         <Link to="/">{texts.notFound.backHome}</Link>
       </Button>
     </div>

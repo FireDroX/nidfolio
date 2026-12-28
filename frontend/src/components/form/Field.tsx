@@ -12,16 +12,18 @@ export interface FieldControl {
 interface FieldProps {
   label: string
   limit?: { value: string; max: number }
+  counter?: string
   hint?: ReactNode
   error?: string
   children: (control: FieldControl) => ReactNode
 }
 
-export function Field({ label, limit, hint, error, children }: FieldProps) {
+export function Field({ label, limit, counter, hint, error, children }: FieldProps) {
   const id = useId()
   const message = (limit && lengthError(limit.value, limit.max)) ?? error
   const hintId = hint ? `${id}-hint` : undefined
-  const counterId = limit && `${id}-counter`
+  const counterText = counter ?? (limit && texts.form.counter([...limit.value].length, limit.max))
+  const counterId = counterText ? `${id}-counter` : undefined
   const errorId = message && `${id}-error`
   const describedBy = [hintId, counterId, errorId].filter(Boolean).join(' ')
 
@@ -33,16 +35,16 @@ export function Field({ label, limit, hint, error, children }: FieldProps) {
         'aria-describedby': describedBy || undefined,
         'aria-invalid': Boolean(message),
       })}
-      {(hint || limit) && (
+      {(hint || counterText) && (
         <div className="flex justify-between gap-3">
           {hint && (
             <p id={hintId} className="min-w-0 text-sm text-muted-foreground">
               {hint}
             </p>
           )}
-          {limit && (
+          {counterText && (
             <p id={counterId} className="ml-auto text-xs whitespace-nowrap text-muted-foreground">
-              {texts.form.counter([...limit.value].length, limit.max)}
+              {counterText}
             </p>
           )}
         </div>

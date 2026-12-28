@@ -101,8 +101,10 @@ export function FeedbackDialog({ account }: { account: Account }) {
         </button>
       </AlertDialogTrigger>
       <AlertDialogContent onOpenAutoFocus={focusMessage}>
-        <AlertDialogTitle>{labels.title}</AlertDialogTitle>
-        <AlertDialogDescription>{labels.description}</AlertDialogDescription>
+        <div className="flex flex-col gap-2">
+          <AlertDialogTitle>{labels.title}</AlertDialogTitle>
+          <AlertDialogDescription>{labels.description}</AlertDialogDescription>
+        </div>
         {sent ? (
           <>
             <p ref={confirmation} tabIndex={-1} className={alertVariants()}>
@@ -115,7 +117,7 @@ export function FeedbackDialog({ account }: { account: Account }) {
             </AlertDialogCancel>
           </>
         ) : (
-          <form noValidate onSubmit={submit} className="flex min-w-0 flex-col gap-3">
+          <form noValidate onSubmit={submit} className="flex min-w-0 flex-col gap-4">
             <Field
               label={labels.message}
               limit={{ value: message, max: FEEDBACK_MESSAGE_MAX }}
@@ -137,17 +139,17 @@ export function FeedbackDialog({ account }: { account: Account }) {
                 />
               )}
             </Field>
-            <div className="flex flex-col gap-1 rounded-md bg-background p-3 text-xs wrap-anywhere">
-              <p className="font-medium">{labels.attached}</p>
-              <dl className="flex flex-col gap-1 text-muted-foreground">
+            <div className="rounded-md bg-background px-3.5 py-3 text-xs wrap-anywhere">
+              <p>{labels.attached}</p>
+              <dl className="mt-1.5">
                 <div>
-                  <dt className="inline">{labels.page}</dt>{' '}
+                  <dt className="inline font-semibold">{labels.page}</dt>{' '}
                   <dd className="inline">
                     <bdi>{page}</bdi>
                   </dd>
                 </div>
                 <div>
-                  <dt className="inline">{labels.account}</dt>{' '}
+                  <dt className="inline font-semibold">{labels.account}</dt>{' '}
                   <dd className="inline">
                     {portfolio && (
                       <>

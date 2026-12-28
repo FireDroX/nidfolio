@@ -145,7 +145,7 @@ export function ReportForm({
       </Field>
       <Field
         label={texts.message.label}
-        hint={texts.message.counter(length, REPORT_MESSAGE_MAX)}
+        counter={texts.message.counter(length, REPORT_MESSAGE_MAX)}
         error={errors.message}
       >
         {(control) => (
@@ -168,14 +168,11 @@ export function ReportForm({
           />
         )}
       </Field>
-      <a
-        href={legalAddress('privacy', language)}
-        target="_blank"
-        rel="noreferrer"
-        className="inline-flex h-10 items-center self-start text-sm underline underline-offset-4"
-      >
-        {texts.newTab(texts.privacy)}
-      </a>
+      <Button asChild variant="link" className="self-start">
+        <a href={legalAddress('privacy', language)} target="_blank" rel="noreferrer">
+          {texts.newTab(texts.privacy)}
+        </a>
+      </Button>
       <ReportCheck challenge={challenge} texts={texts.check} />
       {unfinished && challenge.token === undefined && (
         <Alert variant="destructive">{texts.check.unfinished}</Alert>

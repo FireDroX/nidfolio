@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef } from 'react'
 import { AdminRoleLostError, type Milestones } from '#api/admin'
 import { ApiErrorMessage } from '#components/ApiErrorMessage'
+import { EmptyState } from '#components/EmptyState'
 import { Button } from '#components/ui/button'
 import { useMilestones } from '#hooks/useMilestones'
 import { formatDuration } from '#lib/format-duration'
@@ -31,7 +32,7 @@ export function MilestonesSection() {
   return (
     <section
       aria-labelledby={headingId}
-      className="mt-4 flex max-w-3xl min-w-0 flex-col gap-3 border-t pt-4"
+      className="mt-9 flex max-w-3xl min-w-0 flex-col gap-3 border-t pt-5"
     >
       <h2 ref={heading} id={headingId} tabIndex={-1}>
         {labels.heading}
@@ -56,7 +57,9 @@ export function MilestonesSection() {
       )}
       {state.status === 'ready' &&
         (state.milestones.accounts === 0 ? (
-          <p>{labels.empty}</p>
+          <EmptyState>
+            <p>{labels.empty}</p>
+          </EmptyState>
         ) : (
           <Steps milestones={state.milestones} />
         ))}
@@ -84,12 +87,14 @@ function Steps({ milestones }: { milestones: Milestones }) {
 
   return (
     <>
-      <dl className="flex flex-col gap-3">
+      <dl className="grid gap-4 md:grid-cols-3">
         {steps.map(({ name, total, median, note }) => (
           <div key={name}>
             <dt className="font-medium">{name}</dt>
             <dd>
-              <span className="text-2xl font-semibold">{NUMBER_FORMAT.format(total)}</span>{' '}
+              <span className="font-display text-[1.75rem] font-bold">
+                {NUMBER_FORMAT.format(total)}
+              </span>{' '}
               {labels.counted(total)}
             </dd>
             {median !== undefined && (

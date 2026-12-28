@@ -8,6 +8,7 @@ import { Pagination } from '#components/admin/Pagination'
 import { ReportItem } from '#components/admin/ReportItem'
 import type { ReportActions } from '#components/admin/report-actions'
 import { ApiErrorMessage } from '#components/ApiErrorMessage'
+import { EmptyState } from '#components/EmptyState'
 import { Field } from '#components/form/Field'
 import { alertVariants } from '#components/ui/alert'
 import { Button } from '#components/ui/button'
@@ -139,21 +140,23 @@ function ReportQueue() {
         {labels.title}
       </h1>
       <p className="text-muted-foreground">{labels.intro}</p>
-      <Field label={labels.filter}>
-        {(control) => (
-          <NativeSelect
-            {...control}
-            value={filter}
-            onChange={(event) => show(readFilter(event.target.value), 1)}
-          >
-            {FILTERS.map((value) => (
-              <option key={value} value={value}>
-                {labels.filters[value]}
-              </option>
-            ))}
-          </NativeSelect>
-        )}
-      </Field>
+      <div className="md:max-w-80">
+        <Field label={labels.filter}>
+          {(control) => (
+            <NativeSelect
+              {...control}
+              value={filter}
+              onChange={(event) => show(readFilter(event.target.value), 1)}
+            >
+              {FILTERS.map((value) => (
+                <option key={value} value={value}>
+                  {labels.filters[value]}
+                </option>
+              ))}
+            </NativeSelect>
+          )}
+        </Field>
+      </div>
       <p
         ref={noticeLine}
         role="status"
@@ -184,9 +187,11 @@ function ReportQueue() {
         <>
           <p className="text-sm text-muted-foreground">{labels.total(data.total)}</p>
           {data.items.length === 0 ? (
-            <p>{filter === 'open' ? labels.emptyOpen : labels.empty}</p>
+            <EmptyState>
+              <p>{filter === 'open' ? labels.emptyOpen : labels.empty}</p>
+            </EmptyState>
           ) : (
-            <ul className="flex flex-col gap-3">
+            <ul className="border-t">
               {data.items.map((report) => (
                 <ReportItem key={report.id} report={report} actions={actions} />
               ))}
