@@ -18,4 +18,17 @@ describe('Field', () => {
     )
     expect(control).toHaveAttribute('aria-invalid', 'true')
   })
+
+  it('describes its control with a given counter, without any length error', () => {
+    render(
+      <Field label="Nom" counter="12 / 10 characters">
+        {(control) => <input {...control} />}
+      </Field>,
+    )
+
+    const control = screen.getByRole('textbox', { name: 'Nom' })
+
+    expect(control).toHaveAccessibleDescription('12 / 10 characters')
+    expect(control).toHaveAttribute('aria-invalid', 'false')
+  })
 })

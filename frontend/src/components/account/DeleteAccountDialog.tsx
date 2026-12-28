@@ -16,6 +16,7 @@ import {
 } from '#components/ui/alert-dialog'
 import { Button } from '#components/ui/button'
 import { Input } from '#components/ui/input'
+import { Label } from '#components/ui/label'
 import type { ExportState } from '#hooks/useAccountExport'
 import { useSession } from '#session/useSession'
 import { texts } from '../../texts'
@@ -84,30 +85,36 @@ export function DeleteAccountDialog({
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
-        <AlertDialogTitle>{labels.title}</AlertDialogTitle>
-        <AlertDialogDescription>{labels.warning}</AlertDialogDescription>
-        <ul className="list-disc pl-5 text-sm">
-          {erased.map((item) => (
-            <li key={item}>{item}</li>
-          ))}
-        </ul>
-        <p className="text-sm">{labels.exportFirst}</p>
-        <AccountExport state={exportState} disabled={deleting} onStart={onExport} />
-        <form noValidate onSubmit={submit} className="flex flex-col gap-3">
-          <label htmlFor={inputId} className="text-sm font-medium">
-            {portfolio ? labels.confirmUsername : labels.confirmEmail}{' '}
-            <span className="inline-block max-w-full font-mono wrap-anywhere">{expected}</span>
-          </label>
-          <Input
-            ref={input}
-            id={inputId}
-            value={confirmation}
-            readOnly={deleting}
-            autoComplete="off"
-            autoCapitalize="off"
-            spellCheck={false}
-            onChange={(event) => setConfirmation(event.target.value)}
-          />
+        <div className="flex flex-col gap-2">
+          <AlertDialogTitle>{labels.title}</AlertDialogTitle>
+          <AlertDialogDescription>{labels.warning}</AlertDialogDescription>
+          <ul className="list-disc pl-5">
+            {erased.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        </div>
+        <div className="flex flex-col gap-2.5">
+          <p>{labels.exportFirst}</p>
+          <AccountExport state={exportState} disabled={deleting} onStart={onExport} />
+        </div>
+        <form noValidate onSubmit={submit} className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1">
+            <Label htmlFor={inputId}>
+              {portfolio ? labels.confirmUsername : labels.confirmEmail}{' '}
+              <span className="inline-block max-w-full font-mono wrap-anywhere">{expected}</span>
+            </Label>
+            <Input
+              ref={input}
+              id={inputId}
+              value={confirmation}
+              readOnly={deleting}
+              autoComplete="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              onChange={(event) => setConfirmation(event.target.value)}
+            />
+          </div>
           {error &&
             (error.status === 400 && error.field === 'confirmation' ? (
               <Alert variant="destructive">{labels.mismatch}</Alert>

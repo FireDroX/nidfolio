@@ -13,7 +13,7 @@ export function Pagination({ label, page, pages, onTurn }: PaginationProps) {
     return null
   }
   return (
-    <nav aria-label={label} className="flex flex-wrap items-center gap-3">
+    <nav aria-label={label} className="flex flex-wrap items-center justify-between gap-3">
       <Button
         variant="outline"
         disabled={page === 1}

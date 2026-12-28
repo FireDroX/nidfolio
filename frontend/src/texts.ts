@@ -89,6 +89,10 @@ export const texts = {
   },
   onboarding: {
     step: (step: number) => `Étape ${step} sur 2`,
+    progress: {
+      names: { username: 'Pseudo', template: 'Modèle' },
+      states: { done: 'Fait', current: 'En cours', todo: 'À faire' },
+    },
     username: {
       title: 'Choisir votre pseudo',
       heading: 'Choisissez votre pseudo',

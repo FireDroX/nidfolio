@@ -7,7 +7,7 @@ export function LegalLinks({ compact = false }: { compact?: boolean }) {
     <div
       className={cn(
         'flex flex-wrap text-muted-foreground',
-        compact ? 'gap-x-3 px-2.5 pt-2 text-xs' : 'justify-center gap-x-4 text-sm',
+        compact ? 'gap-x-3 px-2.5 pt-2 text-xs' : 'gap-x-4 text-sm',
       )}
     >
       {LEGAL_PAGES.map((page) => (
@@ -18,8 +18,8 @@ export function LegalLinks({ compact = false }: { compact?: boolean }) {
           rel="noreferrer"
           aria-label={texts.legal.newTab(texts.legal.pages[page])}
           className={cn(
-            'inline-flex items-center underline-offset-4 hover:underline',
-            compact ? 'min-h-6' : 'h-10',
+            'inline-flex items-center underline-offset-4',
+            compact ? 'min-h-6 hover:underline' : 'min-h-10 underline',
           )}
         >
           {texts.legal.pages[page]}

@@ -58,6 +58,8 @@ describe('App', () => {
 
     expect(screen.getByRole('status')).toHaveTextContent(texts.common.loading)
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+    expect(screen.getAllByRole('main')).toHaveLength(1)
+    expect(screen.getByText('Atelier')).toBeInTheDocument()
   })
 
   it('shows the account', async () => {
