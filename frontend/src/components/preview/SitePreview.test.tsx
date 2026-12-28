@@ -1,29 +1,30 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ComponentProps } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Portfolio } from '#api/portfolio'
 import { PREVIEW_DEBOUNCE_MS } from '#hooks/usePreview'
 import { PortfolioContext } from '../../portfolio/portfolio-context'
-import { PORTFOLIO, stubApi } from '../../test/api'
+import { PORTFOLIO, status, stubApi, type Reply } from '../../test/api'
 import { texts } from '../../texts'
 import { SitePreview } from './SitePreview'
 
 const PREVIEW = 'POST /api/portfolio/preview'
 const FRAME_URL = 'https://sites.example.test/_preview/one'
+const NEXT_URL = 'https://sites.example.test/_preview/two'
+const TTL = 900_000
 
 const labels = texts.preview
 
 type Props = ComponentProps<typeof SitePreview>
 
+const previewOf =
+  (url: string): Reply =>
+  () =>
+    Response.json({ url, expiresAt: new Date(Date.now() + TTL).toISOString() }, { status: 201 })
+
 function open(props: Props = {}, changes: Partial<Portfolio> = {}) {
-  const api = stubApi({
-    [PREVIEW]: () =>
-      Response.json(
-        { url: FRAME_URL, expiresAt: new Date(Date.now() + 900_000).toISOString() },
-        { status: 201 },
-      ),
-  })
+  const api = stubApi({ [PREVIEW]: previewOf(FRAME_URL) })
   const portfolio = { ...(PORTFOLIO as Portfolio), ...changes }
   const tree = (current: Props) => (
     <PortfolioContext
@@ -45,6 +46,8 @@ const pressed = () =>
     (name) => device(name).getAttribute('aria-pressed') === 'true',
   )
 const openLink = () => screen.getByRole('link', { name: texts.legal.newTab(labels.open) })
+const currentFrame = () => screen.getByTitle<HTMLIFrameElement>(labels.frame)
+const advance = (ms = 0) => act(() => vi.advanceTimersByTimeAsync(ms))
 const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)))
 const resizeTo = (width: number) =>
   act(() => {
@@ -151,18 +154,99 @@ describe('SitePreview', () => {
     expect(screen.queryByRole('button', { name: labels.show })).not.toBeInTheDocument()
   })
 
-  it('loads the frame again on a new revision, without another preview', async () => {
-    const { calls, change } = open()
-    const first = await frame()
+  async function openWithFakeTimers(props: Props = {}) {
+    vi.useFakeTimers()
+    const page = open(props)
+    await advance()
+    return page
+  }
 
-    vi.useFakeTimers({ shouldAdvanceTime: true })
+  it('asks for a new preview on a new revision, keeping the frame until it arrives', async () => {
+    const { calls, replies, change } = await openWithFakeTimers()
+    const first = currentFrame()
+    replies[PREVIEW] = previewOf(NEXT_URL)
+
     change({ revision: 1 })
+    await advance(PREVIEW_DEBOUNCE_MS - 1)
 
-    const second = await frame()
-    expect(second).not.toBe(first)
-    expect(second).toHaveAttribute('src', FRAME_URL)
-    await act(() => vi.advanceTimersByTimeAsync(PREVIEW_DEBOUNCE_MS))
+    expect(currentFrame()).toBe(first)
+    expect(first).toHaveAttribute('src', FRAME_URL)
+    expect(screen.getByRole('status')).toHaveTextContent(labels.updating)
     expect(calls).toEqual([PREVIEW])
+
+    await advance(1)
+
+    expect(calls).toEqual([PREVIEW, PREVIEW])
+    expect(currentFrame()).not.toBe(first)
+    expect(currentFrame()).toHaveAttribute('src', NEXT_URL)
+    expect(openLink()).toHaveAttribute('href', NEXT_URL)
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+  })
+
+  it('shows a new preview after a save that follows the expiry', async () => {
+    const { replies, change } = await openWithFakeTimers()
+    await advance(TTL)
+    expect(screen.getByText(labels.expired)).toBeInTheDocument()
+    replies[PREVIEW] = previewOf(NEXT_URL)
+
+    change({ revision: 1 })
+    await advance(PREVIEW_DEBOUNCE_MS)
+
+    expect(screen.queryByText(labels.expired)).not.toBeInTheDocument()
+    expect(currentFrame()).toHaveAttribute('src', NEXT_URL)
+  })
+
+  it('asks once for several quick revisions', async () => {
+    const { calls, replies, change } = await openWithFakeTimers()
+    replies[PREVIEW] = previewOf(NEXT_URL)
+
+    for (const revision of [1, 2, 3]) {
+      change({ revision })
+      await advance(PREVIEW_DEBOUNCE_MS - 1)
+    }
+    expect(calls).toEqual([PREVIEW])
+
+    await advance(1)
+
+    expect(calls).toEqual([PREVIEW, PREVIEW])
+    expect(currentFrame()).toHaveAttribute('src', NEXT_URL)
+  })
+
+  it('asks once, when opened again, for revisions made while collapsed', async () => {
+    vi.stubGlobal('innerWidth', 390)
+    vi.useFakeTimers()
+    const { calls, replies, change } = open({ collapsible: true })
+    const toggle = screen.getByRole('button', { name: labels.show })
+    fireEvent.click(toggle)
+    await advance()
+    fireEvent.click(toggle)
+    replies[PREVIEW] = previewOf(NEXT_URL)
+
+    change({ collapsible: true, revision: 1 })
+    change({ collapsible: true, revision: 2 })
+    await advance(TTL)
+
+    expect(calls).toEqual([PREVIEW])
+
+    fireEvent.click(toggle)
+    await advance(PREVIEW_DEBOUNCE_MS)
+
+    expect(calls).toEqual([PREVIEW, PREVIEW])
+    expect(currentFrame()).toHaveAttribute('src', NEXT_URL)
+  })
+
+  it('says why the preview after a save failed, keeping the frame', async () => {
+    const { replies, change } = await openWithFakeTimers()
+    const first = currentFrame()
+    replies[PREVIEW] = status(500)
+
+    change({ revision: 1 })
+    await advance(PREVIEW_DEBOUNCE_MS)
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      `${labels.failed} ${texts.apiErrors.server}`,
+    )
+    expect(currentFrame()).toBe(first)
   })
 
   it('asks for no preview of a suspended portfolio', async () => {

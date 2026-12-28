@@ -69,7 +69,7 @@ export function CollectionList<T extends { id: string | number }, Input, Patch>(
   const [target, setTarget] = useState<T>()
   const [confirming, setConfirming] = useState(false)
   const [deleting, setDeleting] = useState<ReadonlySet<T['id']>>(new Set<T['id']>())
-  const [announcement, setAnnouncement] = useState('')
+  const [announcement, setAnnouncement] = useState({ message: '', count: 0 })
   const [startedList, setStartedList] = useState(false)
   const [root, setRoot] = useState<HTMLDivElement | null>(null)
   const rendered = useRef(items)
@@ -118,12 +118,14 @@ export function CollectionList<T extends { id: string | number }, Input, Patch>(
   const focusFirstField = (container: Element | null | undefined) =>
     container?.querySelector<HTMLElement>('input, select, textarea')?.focus()
 
-  const announce = (message: string) => flushSync(() => setAnnouncement(message))
+  const show = (message: string) =>
+    setAnnouncement(({ count }) => ({ message, count: count + 1 }))
+  const announce = (message: string) => flushSync(() => show(message))
 
   const reorder = (next: Group<T>[]) =>
     collection.reorder(
       next.flatMap((group) => group.items),
-      () => setAnnouncement(''),
+      () => show(''),
     )
 
   const move = (group: Group<T>, index: number, offset: -1 | 1) => {
@@ -164,7 +166,7 @@ export function CollectionList<T extends { id: string | number }, Input, Patch>(
   const saved = (item: T) => {
     flushSync(() => {
       setEditing((previous) => without(previous, item.id))
-      setAnnouncement(texts.collection.saved(itemName(item)))
+      show(texts.collection.saved(itemName(item)))
     })
     focusAction(item.id, 'edit')
   }
@@ -185,7 +187,7 @@ export function CollectionList<T extends { id: string | number }, Input, Patch>(
   const created = (item: T) => {
     flushSync(() => {
       setCreating(false)
-      setAnnouncement(texts.collection.added(itemName(item)))
+      show(texts.collection.added(itemName(item)))
       if (items.length === 0) {
         setStartedList(true)
       }
@@ -390,12 +392,12 @@ export function CollectionList<T extends { id: string | number }, Input, Patch>(
         role="status"
         className="pointer-events-none fixed inset-x-4 bottom-5 z-30 flex justify-center"
       >
-        {announcement && (
+        {announcement.message && (
           <span
-            key={announcement}
+            key={announcement.count}
             className="animate-out rounded-md bg-foreground px-4 py-2.5 text-sm wrap-anywhere text-background delay-4000 fade-out fill-mode-forwards"
           >
-            {announcement}
+            {announcement.message}
           </span>
         )}
       </p>

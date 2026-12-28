@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PathStep } from '#api/path-steps'
 import type { Profile } from '#api/profile'
 import type { Skill } from '#api/skills'
+import { PREVIEW_DEBOUNCE_MS } from '#hooks/usePreview'
 import { account, deferred, PORTFOLIO, status, stubApi, type Reply } from '../test/api'
 import { renderApp } from '../test/app'
 import { texts } from '../texts'
@@ -64,7 +65,14 @@ function open(path: string, replies: Record<string, Reply> = {}) {
 const frame = () => screen.getByTitle<HTMLIFrameElement>(previewTexts.frame)
 const shownFrame = () => screen.findByTitle<HTMLIFrameElement>(previewTexts.frame)
 const button = (name: string) => screen.getByRole('button', { name })
-const reloadedAfter = (before: HTMLElement) => waitFor(() => expect(frame()).not.toBe(before))
+const debounce = async () => {
+  await act(() => vi.advanceTimersByTimeAsync(0))
+  await act(() => vi.advanceTimersByTimeAsync(PREVIEW_DEBOUNCE_MS))
+}
+const reloadedAfter = async (before: HTMLElement) => {
+  await debounce()
+  await waitFor(() => expect(frame()).not.toBe(before))
+}
 const precedes = (first: Node, second: Node) =>
   Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING)
 
@@ -74,6 +82,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 
@@ -129,16 +138,30 @@ describe('preview next to the content pages', () => {
 })
 
 describe('preview after a save', () => {
+  async function openSaving(path: string, replies: Record<string, Reply>) {
+    let previews = 0
+    const page = open(path, {
+      'POST /api/portfolio/preview': () => {
+        previews += 1
+        const expiresAt = new Date(Date.now() + 900_000).toISOString()
+        return json({ url: `https://sites.example.test/_preview/${previews}`, expiresAt }, 201)()
+      },
+      ...replies,
+    })
+    const before = await shownFrame()
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    return { ...page, before }
+  }
+
   const saveProfile = async (user: ReturnType<typeof userEvent.setup>) => {
     await user.type(screen.getByLabelText(texts.profile.identity.location), 'Lyon')
     await user.click(button(texts.profile.identity.save))
   }
 
   it('reloads after the profile is saved', async () => {
-    const { user } = open('/profile', {
+    const { user, before } = await openSaving('/profile', {
       'PATCH /api/portfolio/profile': json({ ...PROFILE, location: 'Lyon' }),
     })
-    const before = await shownFrame()
 
     await saveProfile(user)
 
@@ -146,21 +169,22 @@ describe('preview after a save', () => {
   })
 
   it('does not reload after a refused save', async () => {
-    const { user } = open('/profile', { 'PATCH /api/portfolio/profile': status(500) })
-    const before = await shownFrame()
+    const { user, before } = await openSaving('/profile', {
+      'PATCH /api/portfolio/profile': status(500),
+    })
 
     await saveProfile(user)
 
     await screen.findByRole('alert')
+    await debounce()
     expect(frame()).toBe(before)
   })
 
   it('reloads after the availability and the links are saved', async () => {
-    const { user } = open('/profile', {
+    const { user, before: first } = await openSaving('/profile', {
       'PUT /api/portfolio/availability': json(PROFILE),
       'PUT /api/portfolio/links': json(PROFILE),
     })
-    const first = await shownFrame()
 
     await user.selectOptions(
       screen.getByRole('combobox', { name: texts.profile.availability.lookingFor }),
@@ -178,13 +202,12 @@ describe('preview after a save', () => {
   })
 
   it('reloads after the avatar is saved and removed', async () => {
-    const { user } = open('/profile', {
+    const { user, before: first } = await openSaving('/profile', {
       'GET /api/portfolio/avatar': () =>
         new Response(new Uint8Array([1]), { headers: { 'Content-Type': 'image/webp' } }),
       'PUT /api/portfolio/avatar': status(204),
       'DELETE /api/portfolio/avatar': status(204),
     })
-    const first = await shownFrame()
 
     await user.upload(
       screen.getByLabelText(texts.profile.avatar.label),
@@ -203,10 +226,12 @@ describe('preview after a save', () => {
 
   it('reloads once a new order is confirmed, not before', async () => {
     const pending = deferred()
-    const { user } = open('/path', { 'PUT /api/portfolio/path-steps/order': pending.reply })
-    const before = await shownFrame()
+    const { user, before } = await openSaving('/path', {
+      'PUT /api/portfolio/path-steps/order': pending.reply,
+    })
 
     await user.click(button(list.action(list.down, 'BUT')))
+    await debounce()
     expect(frame()).toBe(before)
 
     await act(async () => pending.resolve(Response.json([STEPS[1], STEPS[0]])))
@@ -215,23 +240,24 @@ describe('preview after a save', () => {
   })
 
   it('does not reload after a refused order', async () => {
-    const { user } = open('/path', { 'PUT /api/portfolio/path-steps/order': status(500) })
-    const before = await shownFrame()
+    const { user, before } = await openSaving('/path', {
+      'PUT /api/portfolio/path-steps/order': status(500),
+    })
 
     await user.click(button(list.action(list.down, 'BUT')))
 
     await screen.findByRole('alert')
+    await debounce()
     expect(frame()).toBe(before)
   })
 
   it('reloads after a skill is added, changed and deleted', async () => {
     const added = { id: 2, category: 'Langages', name: 'PHP' }
-    const { user } = open('/skills', {
+    const { user, before: first } = await openSaving('/skills', {
       'POST /api/portfolio/skills': json(added, 201),
       'PATCH /api/portfolio/skills/2': json({ ...added, name: 'PHP 8' }),
       'DELETE /api/portfolio/skills/2': status(204),
     })
-    const first = await shownFrame()
 
     await user.click(await screen.findByRole('button', { name: texts.skills.add }))
     await user.type(screen.getByLabelText(texts.skills.category), 'Langages')
@@ -254,8 +280,9 @@ describe('preview after a save', () => {
   })
 
   it('does not reload after a skill that could not be added', async () => {
-    const { user } = open('/skills', { 'POST /api/portfolio/skills': status(500) })
-    const before = await shownFrame()
+    const { user, before } = await openSaving('/skills', {
+      'POST /api/portfolio/skills': status(500),
+    })
 
     await user.click(await screen.findByRole('button', { name: texts.skills.add }))
     await user.type(screen.getByLabelText(texts.skills.category), 'Langages')
@@ -263,6 +290,7 @@ describe('preview after a save', () => {
     await user.click(button(collection.create))
 
     await screen.findByRole('alert')
+    await debounce()
     expect(frame()).toBe(before)
   })
 })

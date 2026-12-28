@@ -183,6 +183,25 @@ describe('SkillsPage form', () => {
     expect(screen.getByText(collection.saved('PHP'))).toBeInTheDocument()
   })
 
+  it('shows and announces again a confirmation with the same text', async () => {
+    const { replies, user } = await open()
+    const moveTo = async (name: string) => {
+      replies[patchOf(3)] = json({ ...PHP, category: name })
+      await user.click(button(collection.edit, 'PHP'))
+      await user.clear(category(editForm('PHP')))
+      await user.type(category(editForm('PHP')), name)
+      await user.click(submit(editForm('PHP')))
+      await waitFor(() => expect(button(collection.edit, 'PHP')).toHaveFocus())
+      return screen.getByText(collection.saved('PHP'))
+    }
+    const first = await moveTo('Backend')
+
+    const second = await moveTo('Outils')
+
+    expect(second).not.toBe(first)
+    expect(second.parentElement).toHaveAttribute('role', 'status')
+  })
+
   it('drops the draft on cancel', async () => {
     const { calls, user } = await open()
     await user.click(button(collection.edit, 'PHP'))
