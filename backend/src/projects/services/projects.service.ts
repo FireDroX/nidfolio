@@ -1,19 +1,27 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ProjectNotFoundException } from '../../common/exceptions/projects/project-not-found.exception.js';
+import { isSafeSegment } from '../../common/safe-segment.js';
 import { PUBLIC_ID_PATTERN } from '../../common/variables.global.js';
 import type { Project } from '../entities/project.entity.js';
-import type { ProjectRepository } from '../persistence/project.repository.js';
+import type {
+  ProjectRepository,
+  PublishedPage,
+  PublishedSlug,
+} from '../persistence/project.repository.js';
 
-const UNSAFE_CHARACTERS = /[/\\\p{Cc}]/u;
+function isServablePart(part: string, index: number, all: string[]): boolean {
+  const isTrailingSlash = part === '' && index === all.length - 1;
+  return isTrailingSlash || isSafeSegment(part);
+}
 
-function isSafeSegment(segment: string, index: number, all: string[]): boolean {
-  const isTrailingSlash = segment === '' && index === all.length - 1;
-  return (
-    isTrailingSlash ||
-    (segment !== '' &&
-      !segment.startsWith('.') &&
-      !UNSAFE_CHARACTERS.test(segment))
-  );
+function toFileKey(bundleKey: string | null, segments: string[]): string {
+  if (bundleKey === null || !segments.every(isServablePart)) {
+    throw new ProjectNotFoundException();
+  }
+  const file = segments.join('/');
+  return file === '' || file.endsWith('/')
+    ? `${bundleKey}/${file}index.html`
+    : `${bundleKey}/${file}`;
 }
 
 @Injectable()
@@ -23,8 +31,16 @@ export class ProjectsService {
     private readonly projects: ProjectRepository,
   ) {}
 
+  findAll(portfolioId: number): Promise<Project[]> {
+    return this.projects.findAll(portfolioId);
+  }
+
   findPublished(portfolioId: number): Promise<Project[]> {
     return this.projects.findPublished(portfolioId);
+  }
+
+  findPublishedSlugs(portfolioIds: number[]): Promise<PublishedSlug[]> {
+    return this.projects.findPublishedSlugs(portfolioIds);
   }
 
   async getPublishedByPublicId(publicId: string): Promise<Project> {
@@ -37,17 +53,28 @@ export class ProjectsService {
     return project;
   }
 
+  async getPublishedPage(publicId: string): Promise<PublishedPage> {
+    const page = await this.projects.findPublishedPage(publicId);
+    if (page === null) {
+      throw new ProjectNotFoundException();
+    }
+    return page;
+  }
+
   async getPublishedFileKey(
     publicId: string,
     segments: string[],
   ): Promise<string> {
     const { bundleKey } = await this.getPublishedByPublicId(publicId);
-    if (bundleKey === null || !segments.every(isSafeSegment)) {
-      throw new ProjectNotFoundException();
-    }
-    const file = segments.join('/');
-    return file === '' || file.endsWith('/')
-      ? `${bundleKey}/${file}index.html`
-      : `${bundleKey}/${file}`;
+    return toFileKey(bundleKey, segments);
+  }
+
+  async getPreviewFileKey(
+    portfolioId: number,
+    publicId: string,
+    segments: string[],
+  ): Promise<string> {
+    const project = await this.projects.findOne(portfolioId, publicId);
+    return toFileKey(project?.published ? project.bundleKey : null, segments);
   }
 }

@@ -1,7 +1,12 @@
+import { ConfigService } from '@nestjs/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import path from 'node:path';
 import { configureApp } from '../../src/app.setup.js';
+import {
+  RATE_LIMITS,
+  type RateLimits,
+} from '../../src/common/rate-limits/rate-limits.js';
 import type { Origins } from '../../src/origins/origins.interface.js';
 
 export const FIXTURE_TEMPLATES = path.resolve(
@@ -12,14 +17,31 @@ export const FIXTURE_TEMPLATES = path.resolve(
 interface TestAppOptions {
   templatesRoot?: string;
   origins?: Partial<Origins>;
+  trustProxyHops?: number;
+  rateLimits?: Partial<RateLimits>;
+  examplePortfolio?: string;
+  registration?: string;
+  bugsinkDsn?: string;
+  legal?: Partial<
+    Record<'publisher' | 'contactEmail' | 'host' | 'networkProvider', string>
+  >;
 }
 
 export async function createTestApp({
   templatesRoot,
   origins,
+  trustProxyHops = 0,
+  rateLimits,
+  examplePortfolio = '',
+  registration = '',
+  bugsinkDsn = '',
+  legal = {},
 }: TestAppOptions = {}): Promise<NestExpressApplication> {
   const { AppModule } = await import('../../src/app.module.js');
   const builder = Test.createTestingModule({ imports: [AppModule] });
+  builder
+    .overrideProvider('RateLimits')
+    .useValue({ ...RATE_LIMITS, ...rateLimits });
   if (templatesRoot) {
     builder.overrideProvider('TemplatesRoot').useValue(templatesRoot);
   }
@@ -27,13 +49,27 @@ export async function createTestApp({
     builder.overrideProvider('Origins').useValue({
       appName: 'Example',
       isProduction: false,
-      app: new URL('http://localhost:5173'),
-      site: new URL('http://site.localhost:3000'),
+      app: new URL('http://app.localhost:5173'),
+      site: new URL('http://localhost:3000'),
       projects: new URL('http://projects.localhost:3000'),
       ...origins,
     } satisfies Origins);
   }
   const module = await builder.compile();
+  module.get(ConfigService).set('TRUST_PROXY_HOPS', String(trustProxyHops));
+  module.get(ConfigService).set('EXAMPLE_PORTFOLIO', examplePortfolio);
+  module.get(ConfigService).set('REGISTRATION', registration);
+  module.get(ConfigService).set('BUGSINK_DSN', bugsinkDsn);
+  const {
+    publisher = '',
+    contactEmail = '',
+    host = '',
+    networkProvider = '',
+  } = legal;
+  module.get(ConfigService).set('LEGAL_PUBLISHER', publisher);
+  module.get(ConfigService).set('LEGAL_CONTACT_EMAIL', contactEmail);
+  module.get(ConfigService).set('LEGAL_HOST', host);
+  module.get(ConfigService).set('LEGAL_NETWORK_PROVIDER', networkProvider);
   const app = module.createNestApplication<NestExpressApplication>();
   configureApp(app);
   await app.init();

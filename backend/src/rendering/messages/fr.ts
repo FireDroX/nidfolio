@@ -1,6 +1,8 @@
+import { ACHIEVEMENTS_FR } from './achievements.fr.js';
 import type { Messages } from './messages.interface.js';
 
 export const FR: Messages = {
+  achievements: ACHIEVEMENTS_FR,
   nav_label: 'Navigation principale',
   nav_home: 'Accueil',
   nav_about: 'À propos',
@@ -31,20 +33,34 @@ export const FR: Messages = {
   project_about: 'À propos du projet',
   project_stack: 'Technologies',
   project_contributors: 'Contributeurs',
-  project_open: 'Ouvrir dans un onglet',
   project_demo: 'Voir le projet en ligne',
   project_code: 'Voir le code',
   contact_title: 'Me contacter',
   contact_text: 'Un e-mail suffit.',
   contact_mail: 'Écrire un e-mail',
   contact_links: 'Me retrouver ailleurs',
+  contact_empty: 'Aucun moyen de contact n’a encore été ajouté.',
   footer_contact: 'Contact',
   footer_navigation: 'Navigation',
   made_with: (appName) => `Portfolio créé avec ${appName}`,
+  report_portfolio: 'Signaler ce portfolio',
+  report_project: 'Signaler ce projet',
+  share_alt_portfolio: (name, headline) =>
+    ['Portfolio de ' + name, headline].filter(Boolean).join(' : '),
+  share_alt_project: (project, author) => `Projet ${project}, par ${author}`,
   player_reload: 'Relancer le projet',
   player_fullscreen: 'Plein écran',
   player_phone: 'Largeur d’un téléphone',
   player_title: (name) => `Projet jouable : ${name}`,
+  player_open: 'Ouvrir en pleine page',
+  player_copy: 'Copier le lien',
+  player_copied: 'Lien copié',
+  player_copy_failed: 'Le lien n’a pas pu être copié.',
+  play_portfolio: (name) => `Portfolio de ${name}`,
+  play_report: 'Signaler',
+  play_script_required:
+    'Ce projet a besoin de JavaScript. Activez-le dans votre navigateur pour jouer.',
+  image_alt: (name) => `Image du projet ${name}`,
   terminal_title: 'Terminal des projets',
   terminal_text:
     'Choisissez un projet dans la liste, ou tapez son nom après run.',
@@ -73,9 +89,25 @@ export const FR: Messages = {
   until: (date) => `Jusqu’à ${date}`,
   now: 'Dès maintenant',
   months: (count) => `${count} mois`,
+  achievements_label: 'Achievements',
+  achievements_title: 'Secrets',
+  achievements_text:
+    'Des détails sont cachés un peu partout dans le portfolio. Explore, expérimente et garde l’œil ouvert.',
+  achievements_progress: 'Progression des achievements',
+  achievements_in_progress: 'Collection en cours',
+  achievements_complete: 'Collection terminée',
+  achievements_list_title: 'À toi de les trouver',
+  achievements_list_text:
+    'Les cartes verrouillées révèlent un indice, jamais la solution.',
+  achievement_hint: 'Indice',
+  achievement_locked: 'Verrouillé',
+  achievement_unlocked: 'Débloqué',
+  achievement_found: 'Easter egg trouvé !',
   not_found_title: 'Page introuvable',
   not_found_text:
     'Cette adresse ne mène à aucune page. Vérifiez-la, ou demandez le bon lien à la personne qui vous l’a donnée.',
+  not_found_home: 'Retour à l’accueil',
+  not_found_portfolio: 'Voir ce portfolio',
   failure_title: 'La page n’a pas pu s’afficher',
   failure_text:
     'Le problème vient de notre côté. Réessayez dans quelques minutes.',

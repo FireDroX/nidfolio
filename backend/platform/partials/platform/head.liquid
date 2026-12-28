@@ -1,21 +1,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+{% if page.key == 'achievements' %}<meta name="robots" content="noindex">
+{% endif -%}
 <title>{{ page.title }}</title>
 <meta name="description" content="{{ page.description }}">
 <link rel="canonical" href="{{ page.canonical_url }}">
 {% for option in locales %}{% if locales.size > 1 %}<link rel="alternate" hreflang="{{ option.code }}" href="{{ option.canonical_url }}">
 {% endif %}{% endfor -%}
-<meta property="og:type" content="website">
-<meta property="og:title" content="{{ page.title }}">
-<meta property="og:description" content="{{ page.description }}">
-<meta property="og:url" content="{{ page.canonical_url }}">
-{% if page.image_url %}<meta property="og:image" content="{{ page.image_url }}">
-<meta name="twitter:card" content="summary_large_image">
-{% endif -%}
+{% render 'platform/share-tags', page: page, url: page.canonical_url -%}
 {% for color in platform.theme_colors %}<meta name="theme-color" content="{{ color.value }}"{% if color.media %} media="{{ color.media }}"{% endif %}>
 {% endfor -%}
 <link rel="icon" type="image/svg+xml" href="{{ 'favicon.svg' | platform_url }}">
+{% for font in platform.fonts %}<link rel="preload" href="/assets/platform/{{ font }}" as="font" type="font/woff2" crossorigin>
+{% endfor -%}
 <link rel="stylesheet" href="{{ 'fonts.css' | platform_url }}">
 <link rel="stylesheet" href="{{ 'components.css' | platform_url }}">
+{% if platform.achievements %}<link rel="stylesheet" href="{{ 'achievements.css' | platform_url }}">
+{% endif -%}
 <style nonce="{{ platform.nonce }}">{{ platform.theme_css }}</style>
 <link rel="stylesheet" href="{{ 'style.css' | asset_url }}">
+{% unless platform.preview %}{% render 'platform/achievements' %}<script type="module" src="{{ 'views.js' | platform_url }}"></script>
+{% endunless -%}

@@ -18,4 +18,13 @@ describe('writePagePolicy', () => {
     expect(policy).toContain("frame-src 'none'");
     expect(policy).toContain("style-src 'self';");
   });
+
+  it('opens the portfolios to no challenge provider', () => {
+    const policy = writePagePolicy({
+      appOrigin: 'https://app.example.org',
+      nonce: 'abc',
+      frameOrigin: 'https://id.example.net',
+    });
+    expect(policy).not.toContain('cloudflare');
+  });
 });

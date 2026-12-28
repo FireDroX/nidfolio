@@ -23,4 +23,15 @@ export class User {
 
   @CreateDateColumn({ name: 'created_at', type: 'datetime' })
   createdAt: Date;
+
+  @Column({
+    name: 'session_version',
+    type: 'int',
+    unsigned: true,
+    default: 0,
+  })
+  sessionVersion: number;
+
+  @Column({ name: 'terms_accepted_at', type: 'datetime', nullable: true })
+  termsAcceptedAt: Date | null;
 }

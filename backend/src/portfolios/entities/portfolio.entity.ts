@@ -94,6 +94,27 @@ export class Portfolio {
   @Column({ type: 'json' })
   config: Record<string, unknown>;
 
+  @Column({
+    name: 'suspension_reason',
+    type: 'varchar',
+    length: 500,
+    nullable: true,
+  })
+  suspensionReason: string | null;
+
+  @Column({ name: 'first_published_at', type: 'datetime', nullable: true })
+  firstPublishedAt: Date | null;
+
+  @Column({
+    name: 'first_publication_undated',
+    type: 'boolean',
+    default: false,
+  })
+  firstPublicationUndated: boolean;
+
+  @Column({ name: 'link_copied_at', type: 'datetime', nullable: true })
+  linkCopiedAt: Date | null;
+
   @CreateDateColumn({ name: 'created_at', type: 'datetime' })
   createdAt: Date;
 

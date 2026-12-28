@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="{{ locale }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ page.title }}</title>
+<meta name="description" content="{{ page.description }}">
+<link rel="canonical" href="{{ page.canonical_url }}">
+{% render 'platform/share-tags', page: page, url: share_url -%}
+<link rel="icon" type="image/svg+xml" href="{{ 'favicon.svg' | platform_url }}">
+<link rel="stylesheet" href="{{ 'fonts.css' | platform_url }}">
+<link rel="stylesheet" href="{{ 'pages.css' | platform_url }}">
+<link rel="stylesheet" href="{{ 'components.css' | platform_url }}">
+<link rel="stylesheet" href="{{ 'play.css' | platform_url }}">
+<script type="module" src="{{ 'project-player.js' | platform_url }}"></script>
+{% unless platform.preview %}<script type="module" src="{{ 'views.js' | platform_url }}"></script>
+{% endunless -%}
+</head>
+<body>
+<div class="pl-player pl-play" data-pl-player>
+<header class="pl-play__bar">
+<a class="pl-play__portfolio" href="{{ portfolio.url }}">{% render 'platform/icon', name: 'back' %}<span>{{ portfolio.label }}</span></a>
+<h1 title="{{ project.name }}">{{ project.name }}</h1>
+{% render 'platform/player-actions' %}
+{% if report %}<a class="pl-report" href="{{ report.url }}" rel="nofollow" aria-label="{{ report.name }}">{{ report.label }}</a>
+{% endif -%}
+</header>
+<main>
+<noscript><p>{{ script_required }}</p></noscript>
+{% render 'platform/project-frame', project: project %}
+</main>
+</div>
+</body>
+</html>

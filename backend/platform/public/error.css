@@ -1,19 +1,9 @@
-:root {
-  color-scheme: light dark;
-  --ink: light-dark(#1b1818, #e7e5e5);
-  --muted: light-dark(#555453, #acabaa);
-}
-
 body {
   display: grid;
   grid-template-rows: 1fr auto;
   min-height: 100svh;
-  margin: 0;
   padding: 1.5rem;
   box-sizing: border-box;
-  background: light-dark(#f2f2f2, #0e0e0e);
-  color: var(--ink);
-  font: 1.0625rem/1.6 Urbanist, system-ui, sans-serif;
 }
 
 main {
@@ -25,19 +15,18 @@ main {
 h1 {
   margin: 0.25rem 0 0.75rem;
   font-size: clamp(2rem, 7vw, 3.25rem);
-  font-weight: 500;
-  line-height: 1.05;
-  letter-spacing: -0.03em;
-  text-wrap: balance;
-}
-
-p {
-  margin: 0;
 }
 
 p,
 footer {
   color: var(--muted);
+}
+
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 1.5rem;
+  margin-top: 1rem;
 }
 
 footer {

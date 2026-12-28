@@ -359,8 +359,15 @@ dt,
 }
 
 .picture {
+  display: block;
   width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 10;
+  max-height: 80vh;
+  max-height: 80svh;
   border: 1px solid var(--rule);
+  background: var(--surface);
+  object-fit: scale-down;
 }
 
 .project-head ~ .row {
@@ -393,10 +400,44 @@ dt,
   --pl-radius: 0px;
 }
 
+.pl-achievements-page,
+.pl-toasts {
+  --pl-gutter: 0px;
+  --pl-radius: 0px;
+}
+
+.pl-toast__unlocked {
+  border-color: var(--rule);
+  box-shadow: none;
+}
+
+.pl-toast__label {
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.pl-cards {
+  gap: 0 2rem;
+}
+
+.pl-card {
+  padding: 1.25rem 0;
+  border: 0;
+  border-top: 1px solid var(--rule);
+  border-radius: 0;
+  background: transparent;
+}
+
+.pl-card.is-unlocked {
+  border: 0;
+  border-top: 1px solid var(--accent);
+}
+
 .bottom {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
+  align-items: center;
   gap: 0.25rem 2rem;
   padding: 1.75rem 0 2.5rem;
   border-top: 1px solid var(--rule);

@@ -1,5 +1,5 @@
 const SECRET_GENERATION_HINT =
-  'Create the .env file with generated secrets: pnpm run env:init';
+  'In development, create the .env file with generated secrets: pnpm run env:init';
 
 export class InvalidEnvironmentException extends Error {
   constructor(readonly problems: string[]) {

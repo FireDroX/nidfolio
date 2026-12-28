@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="{{ locale }}">
+<head>
+{% render 'platform/product-head', title: title, description: document.description, canonical_url: canonical_url, alternates: alternates -%}
+<link rel="stylesheet" href="{{ 'legal.css' | platform_url }}">
+</head>
+<body>
+{% render 'platform/product-header', app_name: app_name, home_url: home_url, languages: languages, sign_in_url: sign_in_url, t: t -%}
+<main id="content">
+<h1>{{ document.title }}</h1>
+<p class="updated">{{ t.updated_on }} <time datetime="{{ updated_on }}">{{ updated_on_label }}</time></p>
+{% if t.translation_notice %}<p class="translation">{{ t.translation_notice }}</p>
+{% endif -%}
+{% for section in document.sections %}<section>
+<h2>{{ section.title }}</h2>
+{% for block in section.blocks %}{% case block.kind %}{% when 'text' %}<p>{{ block.text }}</p>
+{% when 'list' %}<ul>
+{% for item in block.items %}<li>{{ item }}</li>
+{% endfor %}</ul>
+{% when 'facts' %}<dl>
+{% for fact in block.facts %}<dt>{{ fact.label }}</dt>
+<dd>{% if fact.url %}<a href="{{ fact.url }}">{{ fact.text }}</a>{% else %}{{ fact.text }}{% endif %}</dd>
+{% endfor %}</dl>
+{% endcase %}{% endfor %}</section>
+{% endfor %}</main>
+{% render 'platform/product-footer', app_name: app_name, legal_links: legal_links, t: t -%}
+</body>
+</html>

@@ -1,11 +1,35 @@
+import { Logger } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import { Portfolio } from '../src/portfolios/entities/portfolio.entity.js';
+import { PortfoliosService } from '../src/portfolios/services/portfolios.service.js';
 import { Project } from '../src/projects/entities/project.entity.js';
 import { createTestApp, FIXTURE_TEMPLATES } from './support/create-test-app.js';
+import { queryFailure } from './support/query-failure.js';
 import { type DemoContent, openDemoContent } from './support/seed-demos.js';
 
 const HOSTILE = `<script>alert(1)</script>"'><img src=x onerror=alert(1)>{{ 7 | times: 7 }}`;
+
+const ACHIEVEMENTS_SCRIPT =
+  /<script type="module" src="\/assets\/platform\/achievements\.js\?v=\w+"><\/script>/;
+const ENTITIES: Record<string, string> = {
+  '&#34;': '"',
+  '&#39;': "'",
+  '&lt;': '<',
+  '&gt;': '>',
+  '&amp;': '&',
+};
+
+function readAchievements(html: string): unknown {
+  const content = /<meta name="pl-achievements" content="([^"]*)">/.exec(
+    html,
+  )?.[1];
+  return content === undefined
+    ? null
+    : JSON.parse(
+        content.replace(/&(#34|#39|lt|gt|amp);/g, (entity) => ENTITIES[entity]),
+      );
+}
 
 describe('portfolio pages', () => {
   let app: NestExpressApplication;
@@ -14,7 +38,7 @@ describe('portfolio pages', () => {
   function visit(url: string, target = app) {
     return request(target.getHttpServer())
       .get(url)
-      .set('Host', 'site.localhost:3000');
+      .set('Host', 'localhost:3000');
   }
 
   async function changeDemo(
@@ -41,7 +65,10 @@ describe('portfolio pages', () => {
     });
   });
 
-  afterEach(() => content.seedAll());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    return content.seedAll();
+  });
 
   afterAll(async () => {
     await app.close();
@@ -85,7 +112,6 @@ describe('portfolio pages', () => {
   });
 
   it.each([
-    '/',
     '/nobody',
     '/admin',
     '/Firedrox',
@@ -98,6 +124,111 @@ describe('portfolio pages', () => {
     const response = await visit(url);
     expect(response.status).toBe(404);
     expect(response.text).toContain('Page introuvable');
+  });
+
+  function linksOf(html: string): [string, string][] {
+    return [
+      ...html.matchAll(/<a class="link" href="([^"]*)">([^<]*)<\/a>/g),
+    ].map(([, url, label]) => [url, label]);
+  }
+
+  const HOME: [string, string] = ['/?lang=fr', 'Retour à l’accueil'];
+
+  it.each([
+    '/nobody',
+    '/admin',
+    '/Firedrox',
+    '/nobody/projects/unknown',
+    '/api/health',
+  ])('only offers the home page on the 404 of %s', async (url) => {
+    const { text } = await visit(url);
+    expect(linksOf(text)).toEqual([HOME]);
+    expect(text).not.toContain(url);
+  });
+
+  it.each([
+    '/demo/unknown',
+    '/demo/projects/unknown',
+    '/demo/projects/paires/extra',
+  ])('offers the portfolio first on the 404 of %s', async (url) => {
+    const { text } = await visit(url);
+    expect(linksOf(text)).toEqual([
+      ['/demo?lang=fr', 'Voir ce portfolio'],
+      HOME,
+    ]);
+    expect(text).not.toContain(url);
+  });
+
+  it.each([
+    ['/demo/unknown?lang=en', 'fr'],
+    ['/demo/unknown', 'en'],
+  ])('keeps the language of %s asked with %s', async (url, language) => {
+    const { headers, text } = await visit(url).set('Accept-Language', language);
+    expect(headers['content-language']).toBe('en');
+    expect(text).toContain('<html lang="en">');
+    expect(text).toContain('Page not found');
+    expect(linksOf(text)).toEqual([
+      ['/demo?lang=en', 'See this portfolio'],
+      ['/?lang=en', 'Back to the home page'],
+    ]);
+  });
+
+  it('answers the same 404 for every address without a portfolio', async () => {
+    const bodies = await Promise.all(
+      ['/nobody', '/admin', '/-x', '/nobody/unknown', '/demo-2/about'].map(
+        async (url) => (await visit(url)).text,
+      ),
+    );
+    expect(new Set(bodies).size).toBe(1);
+  });
+
+  it('offers no link on a failure', async () => {
+    await changeDemo({ config: { version: 1, colors: { dark: '</style>' } } });
+    const response = await visit('/demo');
+    expect(response.status).toBe(500);
+    expect(linksOf(response.text)).toEqual([]);
+    expect(response.text).not.toContain('<nav>');
+  });
+
+  function failNextLookup() {
+    vi.spyOn(app.get(PortfoliosService), 'getPublished').mockRejectedValueOnce(
+      queryFailure(),
+    );
+    return vi.spyOn(Logger.prototype, 'error').mockReturnValue();
+  }
+
+  it('logs only the reason when the query of a page fails', async () => {
+    const log = failNextLookup();
+    const { status, type, headers, text } = await visit('/demo');
+    expect(status).toBe(500);
+    expect(type).toBe('text/html');
+    expect(headers['cache-control']).toBe('no-store');
+    expect(headers['content-language']).toBe('fr');
+    expect(headers['content-security-policy']).toBe(
+      (await visit('/nobody')).headers['content-security-policy'],
+    );
+    expect(text).toContain('La page n’a pas pu s’afficher');
+    expect(linksOf(text)).toEqual([]);
+    expect(log.mock.calls).toEqual([
+      ['A page could not be served: ER_NO_SUCH_TABLE'],
+    ]);
+  });
+
+  it('logs only the reason when the query of a 404 page fails', async () => {
+    const log = failNextLookup();
+    const { status, type, headers, text } = await visit('/demo/unknown');
+    expect(status).toBe(404);
+    expect(type).toBe('text/html');
+    expect(headers['cache-control']).toBe('no-store');
+    expect(headers['content-language']).toBe('fr');
+    expect(headers['content-security-policy']).toBe(
+      (await visit('/nobody')).headers['content-security-policy'],
+    );
+    expect(text).toContain('Page introuvable');
+    expect(linksOf(text)).toEqual([HOME]);
+    expect(log.mock.calls).toEqual([
+      ['The portfolio of a missing page could not be loaded: ER_NO_SUCH_TABLE'],
+    ]);
   });
 
   it.each(['draft', 'suspended'] as const)(
@@ -215,11 +346,12 @@ describe('portfolio pages', () => {
     const origin = `http://${publicId}.projects.localhost:3000`;
     expect(policy).toContain("default-src 'none'; script-src 'self';");
     expect(policy).toContain(`frame-src ${origin};`);
-    expect(policy).toContain('frame-ancestors http://localhost:5173');
+    expect(policy).toContain('frame-ancestors http://app.localhost:5173');
     expect(text.split(`nonce="${nonce}"`)).toHaveLength(2);
-    expect(text).toContain(`<iframe src="${origin}/"`);
+    expect(text).toContain(`<iframe data-src="${origin}/"`);
+    expect(text).toContain(`data-pl-save="${publicId}"`);
     expect(text).toContain(
-      'sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-pointer-lock allow-popups allow-downloads"',
+      'sandbox="allow-scripts allow-forms allow-modals allow-pointer-lock"',
     );
     expect(headers['set-cookie']).toBeUndefined();
 
@@ -260,6 +392,10 @@ describe('portfolio pages', () => {
 
   it.each([
     ['/assets/platform/terminal.js', 200],
+    ['/assets/platform/achievements.js', 200],
+    ['/assets/platform/achievement-toasts.js', 200],
+    ['/assets/platform/achievements-page.js', 200],
+    ['/assets/platform/achievements.css', 200],
     ['/assets/platform/fonts/inter-latin-wght-normal.woff2', 200],
     ['/assets/templates/signature/style.css', 200],
     ['/assets/templates/signature/assets/file.txt', 200],
@@ -273,5 +409,177 @@ describe('portfolio pages', () => {
     ['/assets/platform/fonts', 404],
   ])('answers %s with %i', async (url, status) => {
     expect((await visit(url)).status).toBe(status);
+  });
+
+  describe('achievements', () => {
+    const on = { version: 1, achievements: true };
+
+    it('gives their data and script to a portfolio that turned them on', async () => {
+      const home = await visit('/firedrox');
+      expect(home.text).toMatch(ACHIEVEMENTS_SCRIPT);
+      expect(readAchievements(home.text)).toMatchObject({
+        portfolio: 'firedrox',
+        page: 'home',
+        project: null,
+        pages: ['home', 'about', 'projects', 'contact'],
+        projects: ['nestwiki', 'orbite', 'pokeflip-v2', 'homelab'],
+        first_name: 'adrien',
+      });
+      expect(home.headers['content-security-policy']).toContain(
+        "script-src 'self';",
+      );
+      const project = await visit('/firedrox/projects/orbite?lang=en');
+      expect(readAchievements(project.text)).toMatchObject({
+        page: 'project',
+        project: 'orbite',
+        items: expect.arrayContaining([
+          expect.objectContaining({ key: 'explorer', name: 'Explorer' }),
+        ]) as unknown,
+      });
+    });
+
+    it('have a page of their own, in noindex and out of every menu', async () => {
+      const page = await visit('/firedrox/achievements');
+      expect(page.status).toBe(200);
+      expect(page.text).toContain('<meta name="robots" content="noindex">');
+      expect(page.text).toContain('class="pl-achievements-page"');
+      expect(page.text).toContain('<nav><a href="/firedrox"');
+      expect(page.text).toMatch(ACHIEVEMENTS_SCRIPT);
+      expect(readAchievements(page.text)).toMatchObject({
+        page: 'achievements',
+      });
+      for (const url of [
+        '/firedrox',
+        '/firedrox/about',
+        '/firedrox/projects',
+        '/firedrox/projects/orbite',
+        '/firedrox/contact',
+      ]) {
+        const { text } = await visit(url);
+        expect(text, url).not.toContain('href="/firedrox/achievements');
+        expect(text, url).not.toContain('noindex');
+      }
+    });
+
+    it('keep the requested language on their page', async () => {
+      const { headers, text } = await visit('/firedrox/achievements?lang=en');
+      expect(headers['content-language']).toBe('en');
+      expect(text).toContain('Find them all');
+      expect(text).toContain('Hint: The first cheat code in history.');
+      expect(text).toContain('href="/firedrox/about?lang=en"');
+      expect(text).toContain(
+        'hreflang="fr" href="http://localhost:3000/firedrox/achievements"',
+      );
+      expect(text).toContain(
+        'hreflang="en" href="http://localhost:3000/firedrox/achievements?lang=en"',
+      );
+    });
+
+    it('show hints on the locked cards, never a description', async () => {
+      const { text } = await visit('/firedrox/achievements');
+      const { items } = readAchievements(text) as {
+        items: { key: string; description: string }[];
+      };
+      const body = text.slice(text.indexOf('<body>'));
+      for (const { key, description } of items) {
+        expect(body, key).not.toContain(description);
+        expect(
+          body.includes(`data-pl-achievement="${key}"`),
+          `card of ${key}`,
+        ).toBe(key !== 'cheater');
+      }
+    });
+
+    it('loads nothing when they are off', async () => {
+      for (const url of [
+        '/demo',
+        '/demo/projects/paires',
+        '/demo/unknown',
+        '/demo/achievements',
+      ]) {
+        const { text } = await visit(url);
+        expect(text, url).not.toContain('achievements');
+      }
+      await changeDemo({ config: { version: 1, achievements: false } });
+      expect((await visit('/demo')).text).not.toContain('achievements');
+      const lost = await visit('/demo/unknown');
+      expect(linksOf(lost.text)[0]).toEqual([
+        '/demo?lang=fr',
+        'Voir ce portfolio',
+      ]);
+      expect(lost.text).not.toContain('achievements');
+    });
+
+    it.each([
+      '/demo/unknown',
+      '/demo/about',
+      '/demo/projects/unknown',
+      '/demo/projects/paires/extra',
+    ])('tells the 404 of %s that it is a lost page', async (url) => {
+      await changeDemo({ config: { ...on, pages: { about: false } } });
+      const response = await visit(url);
+      expect(response.status).toBe(404);
+      expect(response.text).toMatch(ACHIEVEMENTS_SCRIPT);
+      expect(linksOf(response.text)).toEqual([
+        ['/demo?lang=fr', 'Voir ce portfolio'],
+        HOME,
+      ]);
+      expect(readAchievements(response.text)).toMatchObject({
+        portfolio: 'demo',
+        page: 'not_found',
+        project: null,
+        pages: ['home', 'projects', 'contact'],
+      });
+      expect(response.headers['content-security-policy']).toBe(
+        (await visit('/nobody')).headers['content-security-policy'],
+      );
+    });
+
+    it.each(['draft', 'suspended'] as const)(
+      'answers the same 404 for a %s portfolio as for an unknown one',
+      async (status) => {
+        const answer = async (url: string) => {
+          const { status: code, headers, text } = await visit(url);
+          return { code, headers: { ...headers, date: undefined }, text };
+        };
+        await changeDemo({ status, config: on });
+        for (const path of [
+          '',
+          '/unknown',
+          '/about',
+          '/achievements',
+          '/projects/unknown',
+        ]) {
+          for (const query of ['', '?lang=en']) {
+            const hidden = await answer(`/demo${path}${query}`);
+            expect(hidden.code).toBe(404);
+            expect(hidden.text).not.toContain('achievements');
+            expect(hidden.text).not.toContain('/demo');
+            expect(hidden).toEqual(await answer(`/nobody${path}${query}`));
+          }
+        }
+      },
+    );
+
+    it('gives no portfolio data to a missing file', async () => {
+      for (const url of [
+        '/assets/platform/unknown.js',
+        '/assets/portfolios/firedrox/avatar',
+        '/assets/templates/signature/theme.json',
+      ]) {
+        const { status, text } = await visit(url);
+        expect(status).toBe(404);
+        expect(text, url).not.toContain('achievements');
+      }
+    });
+
+    it('still answers 404 when the settings cannot be read', async () => {
+      await changeDemo({ config: { version: 1, achievements: 'yes' } });
+      const response = await visit('/demo/unknown');
+      expect(response.status).toBe(404);
+      expect(response.text).toContain('Page introuvable');
+      expect(response.text).not.toContain('achievements');
+      expect(linksOf(response.text)).toEqual([HOME]);
+    });
   });
 });

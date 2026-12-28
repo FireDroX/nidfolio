@@ -4,7 +4,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { PageNotFoundException } from '../../common/exceptions/rendering/page-not-found.exception.js';
 import { PLATFORM_ROOT } from '../../common/paths.js';
-import { TEMPLATE_SLUG_PATTERN } from '../../common/variables.global.js';
+import { SLUG_PATTERN } from '../../common/variables.global.js';
 import type { Origins } from '../../origins/origins.interface.js';
 
 const PLATFORM_PUBLIC_ROOT = path.join(PLATFORM_ROOT, 'public');
@@ -35,7 +35,7 @@ export class SiteAssetsService {
 
   resolveTemplateFile(slug: string, file: string): string {
     const isPublic = file === 'style.css' || file.startsWith('assets/');
-    if (!TEMPLATE_SLUG_PATTERN.test(slug) || !isPublic) {
+    if (!SLUG_PATTERN.test(slug) || !isPublic) {
       throw new PageNotFoundException();
     }
     const root = path.join(this.templatesRoot, slug);

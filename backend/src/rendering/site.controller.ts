@@ -12,7 +12,7 @@ import { PageNotFoundException } from '../common/exceptions/rendering/page-not-f
 import { SITE_ROUTE } from '../common/variables.global.js';
 import type { Origins } from '../origins/origins.interface.js';
 import { SiteExceptionFilter } from './filters/site-exception.filter.js';
-import type { PageKey } from './interfaces/site-context.interface.js';
+import type { SitePageKey } from './interfaces/site-context.interface.js';
 import { PAGE_CACHE_CONTROL } from './rendering.constants.js';
 import { SitePagesService } from './services/site-pages.service.js';
 import { setSiteHeaders } from './site-security.js';
@@ -64,6 +64,16 @@ export class SiteController {
     return this.send(response, query, username, 'project', slug);
   }
 
+  @Get(':username/projects/:slug/play')
+  play(
+    @Param('username') username: string,
+    @Param('slug') slug: string,
+    @Query() query: SiteQuery,
+    @Res() response: Response,
+  ): Promise<void> {
+    return this.send(response, query, username, 'project', slug, true);
+  }
+
   @Get(':username/contact')
   contact(
     @Param('username') username: string,
@@ -73,7 +83,16 @@ export class SiteController {
     return this.send(response, query, username, 'contact');
   }
 
-  @Get(['', '{*path}'])
+  @Get(':username/achievements')
+  achievements(
+    @Param('username') username: string,
+    @Query() query: SiteQuery,
+    @Res() response: Response,
+  ): Promise<void> {
+    return this.send(response, query, username, 'achievements');
+  }
+
+  @Get('{*path}')
   notFound(): never {
     throw new PageNotFoundException();
   }
@@ -82,8 +101,9 @@ export class SiteController {
     response: Response,
     query: SiteQuery,
     username: string,
-    pageKey: PageKey | 'project',
+    pageKey: SitePageKey,
     projectSlug: string | null = null,
+    fullPage = false,
   ): Promise<void> {
     const readText = (value: unknown) =>
       typeof value === 'string' ? value : null;
@@ -91,6 +111,7 @@ export class SiteController {
       username,
       pageKey,
       projectSlug,
+      fullPage,
       locale: readText(query.lang),
       template: readText(query.template),
     });

@@ -20,6 +20,8 @@ CREATE TABLE users (
   plan        VARCHAR(16)  NOT NULL DEFAULT 'free',
   role        ENUM('user', 'admin') NOT NULL DEFAULT 'user',
   created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  session_version  INT UNSIGNED NOT NULL DEFAULT 0,  -- augmente à chaque déconnexion
+  terms_accepted_at  DATETIME  NULL DEFAULT NULL,    -- âge et conditions, à la création du portfolio
   CONSTRAINT fk_users_plan FOREIGN KEY (plan) REFERENCES plans (code)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -75,6 +77,11 @@ CREATE TABLE portfolios (
   -- Voir portfolio-config.schema.json
   config                JSON         NOT NULL DEFAULT '{"version": 1}',
 
+  suspension_reason     VARCHAR(500) NULL,  -- motif donné par un administrateur
+
+  first_published_at    DATETIME     NULL,  -- écrite une seule fois, à la première publication
+  first_publication_undated BOOLEAN NOT NULL DEFAULT FALSE,  -- publié sans date : elle reste vide
+  link_copied_at        DATETIME     NULL,  -- écrite une seule fois, au premier « Copier mon lien »
   created_at            DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at            DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 
@@ -182,21 +189,48 @@ CREATE TABLE daily_views (
 -- Bouton « Signaler » : indispensable, puisque le site héberge du code d'inconnus.
 CREATE TABLE reports (
   id            INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-  portfolio_id  INT UNSIGNED NOT NULL,
+  portfolio_id  INT UNSIGNED NULL,  -- NULL : portfolio supprimé, le signalement reste
   project_id    INT UNSIGNED NULL,
   reason        ENUM('phishing', 'malware', 'impersonation', 'illegal', 'other') NOT NULL,
   message       VARCHAR(1000) NULL,
   status        ENUM('open', 'actioned', 'dismissed') NOT NULL DEFAULT 'open',
   created_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  resolved_at   DATETIME NULL,  -- date de traitement ; effacé 30 jours après
+  -- Facultatif, pour répondre au signaleur ; jamais montré au propriétaire signalé.
+  reporter_email VARCHAR(254) NULL,
+  -- Copies prises au signalement : elles survivent à la suppression de la cible.
+  portfolio_username VARCHAR(30) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  project_slug       VARCHAR(60) CHARACTER SET ascii COLLATE ascii_bin NULL,
+  project_title      VARCHAR(120) NULL,
   KEY ix_reports_status (status, created_at),
-  CONSTRAINT fk_reports_portfolio FOREIGN KEY (portfolio_id) REFERENCES portfolios (id) ON DELETE CASCADE,
+  KEY ix_reports_resolved (resolved_at),
+  CONSTRAINT fk_reports_portfolio FOREIGN KEY (portfolio_id) REFERENCES portfolios (id) ON DELETE SET NULL,
   CONSTRAINT fk_reports_project   FOREIGN KEY (project_id)   REFERENCES projects (id)   ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Messages de retour d'un compte à l'éditeur. L'état se déduit de resolved_at (NULL : à traiter).
+CREATE TABLE feedback_messages (
+  id           INT UNSIGNED  NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  user_id      INT UNSIGNED  NOT NULL,
+  page         VARCHAR(200)  NOT NULL,  -- chemin du dashboard
+  message      VARCHAR(1000) NOT NULL,
+  created_at   DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  resolved_at  DATETIME      NULL DEFAULT NULL,
+  KEY ix_feedback_messages_state (resolved_at, created_at),
+  CONSTRAINT fk_feedback_messages_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Identité de cette base : une seule ligne, tirée au hasard par la migration.
+-- La même valeur, écrite dans le bucket, autorise le nettoyage à y supprimer.
+CREATE TABLE storage_identity (
+  id        TINYINT UNSIGNED NOT NULL PRIMARY KEY,
+  identity  CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- Données de départ. Les tailles sont des propositions à ajuster.
 INSERT INTO plans (code, max_projects, max_bundle_bytes, max_storage_bytes) VALUES
-  ('free', 5,    26214400,  104857600),   --  25 Mo par projet, 100 Mo au total
-  ('pro',  NULL, 104857600, 2147483648);  -- 100 Mo par projet, 2 Go au total
+  ('free', 5,    52428800,  104857600),   --  50 Mio par projet, 100 Mio au total
+  ('pro',  NULL, 262144000, 524288000);   -- 250 Mio par projet, 500 Mio au total
 
 INSERT INTO templates (slug, name) VALUES
   ('signature', 'Signature'),  -- ton portfolio actuel

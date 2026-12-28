@@ -7,12 +7,14 @@
 <a class="skip" href="#content">{{ t.skip_to_content }}</a>
 <header class="top">
   <a class="top-name" href="{{ nav.first.url }}">{{ profile.name }}</a>
+  {% if nav.size > 1 -%}
   <nav aria-label="{{ t.nav_label }}">
     <ul>
       {% for item in nav offset: 1 %}<li><a href="{{ item.url }}"{% if item.current %} aria-current="page"{% endif %}>{{ item.label }}</a></li>
       {% endfor %}
     </ul>
   </nav>
+  {%- endif %}
   {% if locales.size > 1 -%}
   <nav aria-label="{{ t.language_label }}">
     <ul>
@@ -25,8 +27,9 @@
 {% block content %}{% endblock %}
 </main>
 <footer class="bottom">
-  <p>&copy; {{ 'now' | date: '%Y' }} {{ profile.name }}</p>
-  <p>{{ t.made_with }}</p>
+  <p data-pl-copyright>&copy; {{ 'now' | date: '%Y' }} {{ profile.name }}</p>
+  {% render 'platform/product-link', product: product %}
+  {% render 'platform/report-link', report: report %}
 </footer>
 </body>
 </html>

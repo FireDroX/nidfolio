@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="{{ locale }}">
+<head>
+{% render 'platform/product-head', title: t.title, description: t.description, canonical_url: canonical_url, alternates: alternates -%}
+<link rel="stylesheet" href="{{ 'landing.css' | platform_url }}">
+</head>
+<body>
+{% render 'platform/product-header', app_name: app_name, home_url: home_url, languages: languages, sign_in_url: sign_in_url, t: t -%}
+<main id="content">
+<section class="hero">
+<h1>{{ t.heading }}</h1>
+<p class="intro">{{ t.intro }}</p>
+<p><a class="button" href="{{ sign_in_url }}">{{ t.create }}</a></p>
+<p class="note">{{ t.sign_in_note }}</p>
+<p class="address">{{ site_host }}/<strong>{{ t.username_placeholder }}</strong></p>
+</section>
+{% if example %}<section class="example" aria-labelledby="example-title">
+<h2 id="example-title">{{ t.example_title }}</h2>
+<div class="panel">
+<div class="identity">
+{% if example.avatar_url %}<img src="{{ example.avatar_url }}" alt="" width="72" height="72">
+{% endif -%}
+<div{% if example.locale != locale %} lang="{{ example.locale }}"{% endif %}>
+<h3>{{ example.name }}</h3>
+<p>{{ example.headline }}</p>
+</div>
+</div>
+<p class="address">{{ example.address }}</p>
+{% if example.projects.size > 0 %}<ul class="covers">
+{% for project in example.projects %}<li>
+<a href="{{ project.url }}">
+{% if project.image_url %}<img src="{{ project.image_url }}" alt="" width="640" height="400" loading="lazy">
+{% else %}<span class="blank"></span>
+{% endif -%}
+<span class="name"{% if example.locale != locale %} lang="{{ example.locale }}"{% endif %}>{{ project.name }}</span>
+{% if project.type_label %}<span class="type"{% if example.locale != locale %} lang="{{ example.locale }}"{% endif %}>{{ project.type_label }}</span>
+{% endif -%}
+{% if project.playable %}<span class="playable">{{ t.playable }}</span>
+{% endif -%}
+</a>
+</li>
+{% endfor %}</ul>
+{% endif -%}
+<p><a class="link" href="{{ example.url }}">{{ t.example_link }}</a></p>
+</div>
+</section>
+{% endif -%}
+<ul class="features">
+{% for feature in t.features %}<li>
+<h2>{{ feature.title }}</h2>
+<p>{{ feature.text }}</p>
+</li>
+{% endfor %}</ul>
+</main>
+{% render 'platform/product-footer', app_name: app_name, legal_links: legal_links, t: t -%}
+</body>
+</html>

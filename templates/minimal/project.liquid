@@ -8,7 +8,7 @@
     <h1>{{ project.name }}</h1>
   </header>
   {% if project.player_url %}{% render 'platform/project-player', project: project %}
-  {% elsif project.image_url %}<img class="picture" src="{{ project.image_url }}" alt="">{% endif %}
+  {% elsif project.image_url %}<img class="picture" src="{{ project.image_url }}" alt="{{ project.image_alt }}" width="640" height="400" fetchpriority="high">{% endif %}
   <div class="row">
     <dl class="facts facts--side">
       {% if project.type_label %}<div><dt>{{ project.type_label }}</dt><dd><time datetime="{{ project.created_on }}">{{ project.date_label }}</time></dd></div>
@@ -20,14 +20,13 @@
       <h2>{{ t.project_about }}</h2>
       {% for paragraph in story %}<p>{{ paragraph }}</p>
       {% endfor %}
-      {% if project.player_url or project.demo_url or project.repo_url -%}
+      {% if project.demo_url or project.repo_url -%}
       <ul class="actions">
-        {% if project.player_url %}<li><a href="{{ project.player_url }}" target="_blank" rel="noopener noreferrer">{{ t.project_open }}</a></li>{% endif %}
         {% if project.demo_url %}<li><a href="{{ project.demo_url }}" target="_blank" rel="noopener noreferrer">{{ t.project_demo }}</a></li>{% endif %}
         {% if project.repo_url %}<li><a href="{{ project.repo_url }}" target="_blank" rel="noopener noreferrer">{{ t.project_code }}</a></li>{% endif %}
       </ul>
       {%- endif %}
-      {% if project.player_url and project.image_url %}<img class="picture" src="{{ project.image_url }}" alt="" loading="lazy" decoding="async">{% endif %}
+      {% if project.player_url and project.image_url %}<img class="picture" src="{{ project.image_url }}" alt="{{ project.image_alt }}" width="640" height="400" loading="lazy" decoding="async">{% endif %}
     </div>
   </div>
 </article>

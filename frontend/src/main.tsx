@@ -1,10 +1,14 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { HealthPage } from '#pages/HealthPage'
+import { createBrowserRouter } from 'react-router'
+import { App } from './App'
 import './index.css'
+import { routes } from './routes'
+
+const router = createBrowserRouter(routes)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <HealthPage />
+    <App router={router} />
   </StrictMode>,
 )

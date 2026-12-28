@@ -3,25 +3,39 @@ import {
   Catch,
   ExceptionFilter,
   HttpException,
+  Injectable,
   Logger,
 } from '@nestjs/common';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
+import { errorReason } from '../../common/error-reason.js';
 import { ProjectNotFoundException } from '../../common/exceptions/projects/project-not-found.exception.js';
 import { StorageObjectNotFoundException } from '../../common/exceptions/storage/storage-object-not-found.exception.js';
+import { transactionOf } from '../../monitoring/error-event.js';
+import { ErrorTrackerService } from '../../monitoring/services/error-tracker.service.js';
 
 @Catch()
+@Injectable()
 export class ProjectFileExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(ProjectFileExceptionFilter.name);
 
+  constructor(private readonly tracker: ErrorTrackerService) {}
+
   catch(exception: unknown, host: ArgumentsHost): void {
-    const response = host.switchToHttp().getResponse<Response>();
+    const http = host.switchToHttp();
+    const response = http.getResponse<Response>();
     if (response.headersSent) {
       response.destroy();
       return;
     }
     const status = this.statusOf(exception);
     if (status >= 500) {
-      this.logger.error(exception);
+      this.logger.error(
+        `A project file could not be served: ${errorReason(exception)}`,
+      );
+      this.tracker.captureUnexpected(
+        exception,
+        transactionOf(http.getRequest<Request>()),
+      );
     }
     response
       .status(status)
@@ -31,7 +45,14 @@ export class ProjectFileExceptionFilter implements ExceptionFilter {
         'X-Content-Type-Options': 'nosniff',
       })
       .type('text')
-      .send(status >= 500 ? 'Unavailable' : 'Not found');
+      .send(this.textOf(status));
+  }
+
+  private textOf(status: number): string {
+    if (status >= 500) {
+      return 'Unavailable';
+    }
+    return status === 429 ? 'Too many requests' : 'Not found';
   }
 
   private statusOf(exception: unknown): number {

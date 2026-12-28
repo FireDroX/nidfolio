@@ -28,6 +28,7 @@ Point de départ : la v1 (EPIC-1) affiche deux portfolios de démo, avec deux mo
 - Lien discret « créé avec Nidfolio ».
 - Page d'accueil du produit, page 404, mentions légales, confidentialité, conditions d'utilisation.
 - Accessibilité et performances des deux modèles sur mobile.
+- Achievements intégrés, désactivés par défaut : voir [achievements.md](achievements.md).
 
 ## EPIC-6 : Sécurité et modération
 - Bouton « Signaler » sur chaque portfolio et chaque projet, protégé contre l'abus.
@@ -36,12 +37,13 @@ Point de départ : la v1 (EPIC-1) affiche deux portfolios de démo, avec deux mo
 - Tests de sécurité automatisés : isolation des projets, CSP, échappement, ZIP piégés, accès aux données d'un autre compte.
 
 ## EPIC-7 : Mise en ligne et bêta
-- Images Docker sur GHCR, déploiement, trois origines derrière Cloudflare Tunnel, second domaine pour les projets avec sous-domaines génériques.
-- Sauvegarde automatique de la base et du S3 **hors du serveur**, avec un test de restauration.
-- Suivi des erreurs et de la disponibilité.
+- Images Docker sur GHCR, déploiement, trois origines derrière Cloudflare Tunnel, sous-domaines génériques du domaine des portfolios pour les projets, sans second domaine.
+- Sauvegarde de la base et du S3 par le serveur, pas par le projet, avec un test de restauration avant d'inviter les étudiants.
+- Suivi des erreurs du serveur, alertes sur Discord.
 - Inscription sur invitation, bouton de retour, mesure des étapes : inscrit, publié, lien partagé.
 
 ## Hors bêta : aucun ticket
-- V2 : CV en PDF, suivi des ouvertures, score du portfolio.
+- V2 : voir [roadmap-v2.md](roadmap-v2.md). Elle commence quand les tickets actuels sont terminés, pendant la bêta.
 - V3 : modèles de la communauté.
-- Paiement, offre Pro, domaine personnel, MCP.
+- Paiement, domaine personnel, modification du HTML/CSS des modèles, MCP.
+- Achievements personnalisés, pour l'offre Pro : prévus en v2, voir [achievements.md](achievements.md#achievements-personnalisés-offre-pro-v2).

@@ -7,13 +7,21 @@
 <title>{{ title }} · {{ app_name }}</title>
 <link rel="icon" type="image/svg+xml" href="{{ 'favicon.svg' | platform_url }}">
 <link rel="stylesheet" href="{{ 'fonts.css' | platform_url }}">
+<link rel="stylesheet" href="{{ 'pages.css' | platform_url }}">
 <link rel="stylesheet" href="{{ 'error.css' | platform_url }}">
+{% if platform.achievements %}<link rel="stylesheet" href="{{ 'achievements.css' | platform_url }}">
+{% endif -%}
+{% render 'platform/achievements' -%}
 </head>
 <body>
 <main>
 <p>{{ status }}</p>
 <h1>{{ title }}</h1>
 <p>{{ text }}</p>
+{% if links.size > 0 %}<nav>
+{% for link in links %}<a class="link" href="{{ link.url }}">{{ link.label }}</a>
+{% endfor %}</nav>
+{% endif -%}
 </main>
 <footer>{{ app_name }}</footer>
 </body>

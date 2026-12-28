@@ -4,6 +4,10 @@ import path from 'node:path';
 import { PLATFORM_ROOT } from '../../common/paths.js';
 import type { Origins } from '../../origins/origins.interface.js';
 import { LIQUID_LIMITS } from '../rendering.constants.js';
+import type { AchievementsContext } from '../achievements/achievements-context.js';
+import type { LandingContext } from '../interfaces/landing-context.interface.js';
+import type { LegalContext } from '../interfaces/legal.interface.js';
+import type { PlayPageContext } from '../interfaces/play-page.interface.js';
 import type { SiteContext } from '../interfaces/site-context.interface.js';
 import type { ThemeColor } from '../theme/theme.interface.js';
 import { SiteAssetsService } from './site-assets.service.js';
@@ -13,6 +17,14 @@ export interface PlatformContext {
   nonce: string;
   theme_css: string;
   theme_colors: ThemeColor[];
+  fonts: string[];
+  achievements: AchievementsContext | null;
+  preview: boolean;
+}
+
+export interface ErrorPageLink {
+  label: string;
+  url: string;
 }
 
 export interface ErrorPageContext {
@@ -20,6 +32,7 @@ export interface ErrorPageContext {
   locale: string;
   title: string;
   text: string;
+  links: ErrorPageLink[];
   app_name: string;
 }
 
@@ -44,18 +57,54 @@ export class LiquidRendererService {
     return (await this.templateEngine(slug).renderFile(
       context.page.key,
       context,
-      { globals: { t: context.t, locale: context.locale, platform } },
+      {
+        globals: {
+          t: context.t,
+          locale: context.locale,
+          username: context.username,
+          platform,
+        },
+      },
     )) as string;
   }
 
-  async renderError(context: ErrorPageContext): Promise<string> {
-    return (await this.platformEngine.renderFile('error', context)) as string;
+  async renderPlay(
+    context: PlayPageContext,
+    { preview }: Pick<PlatformContext, 'preview'>,
+  ): Promise<string> {
+    return (await this.platformEngine.renderFile('play', context, {
+      globals: {
+        t: context.t,
+        locale: context.locale,
+        platform: { preview },
+      },
+    })) as string;
+  }
+
+  async renderError(
+    context: ErrorPageContext,
+    achievements: AchievementsContext | null = null,
+  ): Promise<string> {
+    return (await this.platformEngine.renderFile('error', context, {
+      globals: { platform: { achievements } },
+    })) as string;
+  }
+
+  async renderLanding(context: LandingContext): Promise<string> {
+    return (await this.platformEngine.renderFile('landing', context)) as string;
+  }
+
+  async renderLegal(context: LegalContext): Promise<string> {
+    return (await this.platformEngine.renderFile('legal', context)) as string;
   }
 
   private templateEngine(slug: string): Liquid {
     let engine = this.engines.get(slug);
     if (engine === undefined) {
-      engine = this.createEngine(path.join(this.templatesRoot, slug));
+      engine = this.createEngine(
+        path.join(this.templatesRoot, slug),
+        path.join(PLATFORM_ROOT, 'pages'),
+      );
       engine.registerFilter('asset_url', (file: string) =>
         this.assets.templateUrl(slug, file),
       );
@@ -64,9 +113,9 @@ export class LiquidRendererService {
     return engine;
   }
 
-  private createEngine(root: string): Liquid {
+  private createEngine(root: string, ...fallbackPages: string[]): Liquid {
     const engine = new Liquid({
-      root,
+      root: [root, ...fallbackPages],
       layouts: root,
       partials: [path.join(PLATFORM_ROOT, 'partials'), root],
       extname: '.liquid',

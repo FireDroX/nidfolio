@@ -1,0 +1,13 @@
+export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+export const MAX_IMAGE_PIXELS = 25_000_000;
+export const MAX_IMAGE_SIDE = 16_384;
+export const MAX_WAITING_IMAGES = 20;
+export const DECODE_TIMEOUT_SECONDS = 10;
+export const WEBP_QUALITY = 82;
+export const SHARE_IMAGE_WIDTH = 1200;
+export const SHARE_IMAGE_HEIGHT = 630;
+export const SHARE_IMAGE_QUALITY = 88;
+export const SHARE_IMAGE_TIMEOUT_SECONDS = 10;
+export const SHARE_TEXT_LENGTH = 300;
+export const SHARE_LAYOUT_VERSION = 1;
+export const MAX_WAITING_SHARE_IMAGES = 20;

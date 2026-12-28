@@ -5,18 +5,29 @@ import {
   ForbiddenException,
   HttpException,
   HttpStatus,
+  Logger,
   UnauthorizedException,
 } from '@nestjs/common';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
+import { transactionOf } from '../../monitoring/error-event.js';
+import type { ErrorTrackerService } from '../../monitoring/services/error-tracker.service.js';
 import { ErrorResponseDto } from '../dto/error-response.dto.js';
 
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
+  private static readonly logger = new Logger(HttpExceptionFilter.name);
+
+  constructor(private readonly tracker: ErrorTrackerService) {}
+
   catch(exception: unknown, host: ArgumentsHost): void {
-    HttpExceptionFilter.respond(
-      exception,
-      host.switchToHttp().getResponse<Response>(),
-    );
+    const http = host.switchToHttp();
+    if (HttpExceptionFilter.statusOf(exception) >= 500) {
+      this.tracker.captureUnexpected(
+        exception,
+        transactionOf(http.getRequest<Request>()),
+      );
+    }
+    HttpExceptionFilter.respond(exception, http.getResponse<Response>());
   }
 
   static respond(exception: unknown, response: Response): void {
@@ -28,10 +39,20 @@ export class HttpExceptionFilter implements ExceptionFilter {
       return;
     }
 
+    const status = HttpExceptionFilter.statusOf(exception);
+    if (status >= 500 && !(exception instanceof HttpException)) {
+      const name =
+        exception instanceof Error ? exception.name : typeof exception;
+      HttpExceptionFilter.logger.error(`Unexpected error: ${name}`);
+    }
     const body: ErrorResponseDto = {
       error: HttpExceptionFilter.extractMessage(exception),
+      field: HttpExceptionFilter.extractText(exception, 'field'),
+      code: HttpExceptionFilter.extractText(exception, 'code'),
+      file: HttpExceptionFilter.extractText(exception, 'file'),
+      missing: HttpExceptionFilter.extractMissing(exception),
     };
-    response.status(HttpExceptionFilter.statusOf(exception)).json(body);
+    response.status(status).json(body);
   }
 
   static statusOf(exception: unknown): number {
@@ -62,6 +83,32 @@ export class HttpExceptionFilter implements ExceptionFilter {
     );
   }
 
+  private static extractText(
+    exception: unknown,
+    key: 'field' | 'code' | 'file',
+  ): string | undefined {
+    const value = HttpExceptionFilter.detailOf(exception, key);
+    return typeof value === 'string' ? value : undefined;
+  }
+
+  private static extractMissing(exception: unknown): string[] | undefined {
+    const missing = HttpExceptionFilter.detailOf(exception, 'missing');
+    return Array.isArray(missing) &&
+      missing.every((item) => typeof item === 'string')
+      ? missing
+      : undefined;
+  }
+
+  private static detailOf(exception: unknown, key: string): unknown {
+    if (!(exception instanceof HttpException)) {
+      return undefined;
+    }
+    const exceptionResponse = exception.getResponse();
+    return typeof exceptionResponse === 'object'
+      ? (exceptionResponse as Record<string, unknown>)[key]
+      : undefined;
+  }
+
   private static extractMessage(exception: unknown): string {
     if (exception instanceof HttpException) {
       const exceptionResponse = exception.getResponse();
@@ -79,7 +126,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
       }
       return exception.message;
     }
-    return exception instanceof Error
+    return HttpExceptionFilter.isExposedClientError(exception)
       ? exception.message
       : 'Internal server error';
   }

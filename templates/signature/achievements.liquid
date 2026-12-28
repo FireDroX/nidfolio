@@ -1,0 +1,22 @@
+{% layout 'layout' %}
+{% block content %}
+<section class="hero achievements-hero" aria-labelledby="achievements-title">
+  <div class="wrap">
+    <div class="hero-text achievements-intro">
+      <p class="achievements-label">{{ t.achievements_label }}</p>
+      <h1 id="achievements-title">{{ t.achievements_title }}</h1>
+      <p class="hero__lead">{{ t.achievements_text }}</p>
+      {% render 'platform/achievements-progress', achievements: achievements %}
+    </div>
+  </div>
+</section>
+<section class="achievements-collection" aria-labelledby="achievements-list-title">
+  <div class="wrap">
+    <div class="section-head">
+      <h2 id="achievements-list-title">{{ t.achievements_list_title }}</h2>
+      <p>{{ t.achievements_list_text }}</p>
+    </div>
+    {% render 'platform/achievements-list', achievements: achievements %}
+  </div>
+</section>
+{% endblock %}

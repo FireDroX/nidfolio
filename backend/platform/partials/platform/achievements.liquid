@@ -1,0 +1,5 @@
+{%- if platform.achievements -%}
+<meta name="pl-achievements" content="{{ platform.achievements | json }}">
+<script type="module" src="{{ 'achievement-toasts.js' | platform_url }}"></script>
+<script type="module" src="{{ 'achievements.js' | platform_url }}"></script>
+{% endif -%}
