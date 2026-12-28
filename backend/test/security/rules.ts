@@ -106,6 +106,8 @@ const adminPage = 'frontend/src/pages/AdminPage.test.tsx';
 const feedbackSection =
   'frontend/src/components/admin/FeedbackSection.test.tsx';
 const homePage = 'frontend/src/pages/HomePage.test.tsx';
+const guideSteps = 'frontend/src/lib/guide-steps.test.ts';
+const sitePreview = 'frontend/src/components/preview/SitePreview.test.tsx';
 const profilePage = 'frontend/src/pages/ProfilePage.test.tsx';
 const avatarSection = 'frontend/src/components/profile/AvatarSection.test.tsx';
 const pathPage = 'frontend/src/pages/PathPage.test.tsx';
@@ -1336,9 +1338,119 @@ base-uri 'none'; object-src 'none'; frame-ancestors 'none'
     ],
   },
   {
-    rule: "Page d'accueil `/` (avec un portfolio) : la partie « Vues » donne le total des [vues](#vues) des 30 derniers jours, et rappelle que les visites de l'étudiant sont comprises et que rien n'est enregistré sur les visiteurs. Sans vue, un portfolio publié invite à partager son adresse, donnée en lien ; un brouillon et un portfolio suspendu disent pourquoi rien n'est compté, sous le total s'il y en a un. Un échec de lecture propose de réessayer sans bloquer le reste de la page.",
+    rule: "Page d'accueil `/` (avec un portfolio) : en brouillon, le guide, à côté de l'aperçu du site (au-dessus de lui sur un écran étroit).",
     tests: [
+      at(
+        homePage,
+        'HomePage guide > lists the six steps of a new portfolio, each leading to its screen',
+      ),
+      at(
+        homePage,
+        'HomePage guide > shows a loading status, keeping the title and the preview',
+      ),
+    ],
+  },
+  {
+    rule: "Étapes : six, chacune menant à son écran et notée « Fait » ou « À faire » : Profil (`/profile`, fait quand l'accroche dans la langue par défaut n'est ni vide ni celle d'un nouveau portfolio, « Bienvenue sur mon portfolio » ; le nom, pseudo compris, n'est pas signalé), Parcours (`/path`, au moins une étape), Compétences (`/skills`, au moins une), Projets (`/projects`, au moins un projet publié), Apparence (`/appearance`, toujours faite : le modèle est choisi à l'inscription) et Publication (`/appearance`).",
+    tests: [
+      at(
+        homePage,
+        'HomePage guide > lists the six steps of a new portfolio, each leading to its screen',
+      ),
+      at(
+        homePage,
+        'HomePage guide > shows the filled steps as done, counting published projects only',
+      ),
+      at(homePage, 'HomePage guide > leads to the screen of a step'),
+      at(guideSteps, 'hasOwnHeadline > reads a headline that is %s'),
+      at(
+        guideSteps,
+        'hasOwnHeadline > knows the headline the server gives to a new portfolio',
+      ),
+    ],
+  },
+  {
+    rule: "Une seule action est mise en avant, celle de la première étape à faire : un lien vers son écran ou, pour la publication, un bouton qui publie depuis l'accueil. Dès que l'accroche est personnelle, « Publier sans attendre » est aussi proposé ; le serveur accepte toujours de publier avec l'accroche par défaut. La page dit que seuls le nom et l'accroche sont obligatoires pour publier, et donne la future adresse. Pendant la publication, un message l'indique ; ce qui manque est listé avec un lien vers `/profile`. Le total des vues d'un portfolio déjà publié une fois reste affiché sous le guide.",
+    tests: [
+      at(homePage, 'HomePage guide > puts one action forward with %s'),
+      at(
+        homePage,
+        'HomePage guide > offers to publish from here once everything is filled',
+      ),
+      at(
+        homePage,
+        'HomePage guide > offers to publish without waiting only with an own headline',
+      ),
+      at(
+        homePage,
+        'HomePage guide > says that only the name and the headline are mandatory',
+      ),
+      at(homePage, 'HomePage guide > tells the future address of a draft'),
+      at(
+        homePage,
+        'HomePage guide > publishes, shows the online view and focuses its title',
+      ),
+      at(homePage, 'HomePage guide > lists what the server finds missing'),
+      at(
+        homePage,
+        'HomePage guide > keeps the past total of a portfolio put back to draft',
+      ),
+    ],
+  },
+  {
+    rule: "Publié : le guide laisse la place à l'adresse, à « Copier mon lien » (le clic [note la première copie](#apparence-et-publication), sans l'attendre), à « Voir mon portfolio » dans un nouvel onglet et aux vues, à côté de l'aperçu.",
+    tests: [
+      at(
+        homePage,
+        'HomePage online > shows the address, one action and no step',
+      ),
+      at(homePage, 'HomePage online > copies the link and records every click'),
+      at(
+        homePage,
+        'HomePage online > copies the link when recording the copy %s',
+      ),
+      at(
+        homePage,
+        'HomePage online > says when the link cannot be copied, and still records the click',
+      ),
+    ],
+  },
+  {
+    rule: "Suspendu : l'état, le motif quand l'API le donne et les vues, sans aperçu ni action.",
+    tests: [
+      at(
+        homePage,
+        'HomePage suspended > gives the reason, without preview or main action',
+      ),
+      at(
+        homePage,
+        'HomePage suspended > is learned from the preview, and focused',
+      ),
+    ],
+  },
+  {
+    rule: "Vues : le total des [vues](#vues) des 30 derniers jours, en rappelant que les visites de l'étudiant sont comprises et que rien n'est enregistré sur les visiteurs. Sans vue, un portfolio publié invite à partager son adresse ; un brouillon et un portfolio suspendu disent pourquoi rien n'est compté, sous le total s'il y en a un.",
+    tests: [
+      at(homePage, 'HomePage views > shows a total of %i'),
+      at(
+        homePage,
+        'HomePage views > invites to share the address of a published portfolio without views',
+      ),
       at(homePage, 'HomePage views > explains why a %s portfolio has no view'),
+      at(homePage, 'HomePage views > keeps the total of a %s portfolio'),
+    ],
+  },
+  {
+    rule: 'La lecture des étapes et celle des vues ont chacune leur chargement et, après un échec, un nouvel essai sans bloquer le reste de la page.',
+    tests: [
+      at(
+        homePage,
+        'HomePage guide > reports a failure of %s, keeps the preview, then retries',
+      ),
+      at(
+        homePage,
+        'HomePage views > reports %s without blocking the page, then retries',
+      ),
     ],
   },
   {
@@ -1412,11 +1524,27 @@ base-uri 'none'; object-src 'none'; frame-ancestors 'none'
     ],
   },
   {
-    rule: 'Aperçu : le [vrai rendu](#aperçu-privé) des réglages non enregistrés, en largeur ordinateur (1280 × 800) ou mobile (390 × 844), réduit à la place disponible. Il est recréé 600 ms après le dernier changement, pas après un simple enregistrement, et suspendu tant qu\'un code couleur est invalide. Expiré ou en échec, il se recharge sans perdre les réglages. L\'iframe est sur l\'origine des portfolios, donc sans accès au dashboard, avec `referrerpolicy="no-referrer"`, `allow="fullscreen; gamepad; autoplay"` et `sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-pointer-lock allow-popups allow-popups-to-escape-sandbox allow-downloads"` : le lecteur des projets jouables ne peut pas avoir plus de droits que la page qui le contient. Jamais `allow-top-navigation`.',
+    rule: 'Aperçu : le [vrai rendu](#aperçu-privé) des réglages non enregistrés, en largeur ordinateur (1280 × 800) ou téléphone (390 × 844, choisie par défaut sous 760 px de large), réduit à la place disponible, sous une barre qui donne l\'adresse du portfolio. Ce composant est le même sur la page d\'accueil, où il montre les réglages enregistrés. Il dit si le portfolio est en ligne, se recharge avec « Recharger l’aperçu » et s\'ouvre dans un nouvel onglet avec « Ouvrir en grand ». Il est recréé 600 ms après le dernier changement, pas après un simple enregistrement, et suspendu tant qu\'un code couleur est invalide. Expiré ou en échec, il se recharge sans perdre les réglages. L\'iframe est sur l\'origine des portfolios, donc sans accès au dashboard, avec `referrerpolicy="no-referrer"`, `allow="fullscreen; gamepad; autoplay"` et `sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-pointer-lock allow-popups allow-popups-to-escape-sandbox allow-downloads"` : le lecteur des projets jouables ne peut pas avoir plus de droits que la page qui le contient. Jamais `allow-top-navigation`.',
     tests: [
       at(
         appearancePage,
         'AppearancePage preview > shows the unsaved settings in an isolated frame',
+      ),
+      at(
+        appearancePage,
+        'AppearancePage preview > offers to reload a preview that failed, keeping the settings',
+      ),
+      at(
+        sitePreview,
+        'SitePreview > starts on a phone on a narrow screen, until the user chooses',
+      ),
+      at(
+        sitePreview,
+        'SitePreview > opens the page asked for, in the frame, in a new tab and in the address bar',
+      ),
+      at(
+        sitePreview,
+        'SitePreview > tells that a %s portfolio follows %s changes',
       ),
     ],
   },
