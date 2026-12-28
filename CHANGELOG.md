@@ -2,12 +2,18 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
-## 1.1.6 — 2026-12-28
+## 1.1.8 — 2026-12-28
 
 - Profile, path and skills pages: a new look, with the same possibilities as before and help texts that say what to write in each field.
 - These three pages show a preview of your site, beside them on a wide screen and behind a button on a phone. It is refreshed at each save.
 - After you replace the default headline, or add your first path step or your first skill, a button takes you to the next step.
 - Lists, projects included: items are reordered with arrow buttons, and a short message at the bottom of the screen confirms each change.
+
+## 1.1.6 — 2026-12-28
+
+- Appearance and publication: the page takes the new look, with the same settings as before, and the button to use next is the only one highlighted: save, publish or copy your link.
+- Appearance and publication: on phones, the preview is at the top of the page, behind a button that shows it.
+- Appearance and publication: a draft whose headline is still the default one now says so, with a link to your profile. You can publish anyway.
 
 ## 1.1.5 — 2026-12-28
 

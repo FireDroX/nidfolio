@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useId, useState, type ComponentProps, type ReactNode } from 'react'
 import { ApiErrorMessage } from '#components/ApiErrorMessage'
 import { Alert } from '#components/ui/alert'
 import { Button } from '#components/ui/button'
@@ -10,6 +10,7 @@ interface EditSectionProps {
   title: string
   saveLabel: string
   saveDescribedBy?: string
+  saveVariant?: ComponentProps<typeof Button>['variant']
   form: EditFormStatus
   heading?: 'h2' | 'h3'
   onCancel?: () => void
@@ -22,6 +23,7 @@ export function EditSection({
   title,
   saveLabel,
   saveDescribedBy,
+  saveVariant,
   form,
   heading: Heading = 'h2',
   onCancel,
@@ -67,7 +69,7 @@ export function EditSection({
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Button
             type="submit"
-            variant={highlighted ? 'mark' : 'outline'}
+            variant={saveVariant ?? (highlighted ? 'mark' : 'outline')}
             aria-disabled={saving}
             aria-describedby={saveDescribedBy}
           >
