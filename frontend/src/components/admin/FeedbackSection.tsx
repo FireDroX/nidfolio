@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { ApiErrorMessage } from '#components/ApiErrorMessage'
+import { EmptyState } from '#components/EmptyState'
 import { Field } from '#components/form/Field'
 import { alertVariants } from '#components/ui/alert'
 import { Button } from '#components/ui/button'
@@ -77,26 +78,28 @@ export function FeedbackSection() {
   return (
     <section
       aria-labelledby={headingId}
-      className="mt-4 flex max-w-3xl min-w-0 flex-col gap-3 border-t pt-4"
+      className="mt-9 flex max-w-3xl min-w-0 flex-col gap-3 border-t pt-5"
     >
       <h2 ref={heading} id={headingId} tabIndex={-1}>
         {labels.heading}
       </h2>
-      <Field label={labels.filter}>
-        {(control) => (
-          <NativeSelect
-            {...control}
-            value={filter}
-            onChange={(event) => show(event.target.value as Filter, 1)}
-          >
-            {FILTERS.map((value) => (
-              <option key={value} value={value}>
-                {labels.filters[value]}
-              </option>
-            ))}
-          </NativeSelect>
-        )}
-      </Field>
+      <div className="md:max-w-80">
+        <Field label={labels.filter}>
+          {(control) => (
+            <NativeSelect
+              {...control}
+              value={filter}
+              onChange={(event) => show(event.target.value as Filter, 1)}
+            >
+              {FILTERS.map((value) => (
+                <option key={value} value={value}>
+                  {labels.filters[value]}
+                </option>
+              ))}
+            </NativeSelect>
+          )}
+        </Field>
+      </div>
       <p
         ref={noticeLine}
         role="status"
@@ -128,9 +131,11 @@ export function FeedbackSection() {
         <>
           <p className="text-sm text-muted-foreground">{labels.total(data.total)}</p>
           {data.items.length === 0 ? (
-            <p>{filter === 'open' ? labels.emptyOpen : labels.empty}</p>
+            <EmptyState>
+              <p>{filter === 'open' ? labels.emptyOpen : labels.empty}</p>
+            </EmptyState>
           ) : (
-            <ul className="flex flex-col gap-3">
+            <ul className="border-t">
               {data.items.map((feedback) => (
                 <FeedbackItem key={feedback.id} feedback={feedback} actions={actions} />
               ))}

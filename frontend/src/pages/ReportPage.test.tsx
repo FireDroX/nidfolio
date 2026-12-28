@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { TurnstileOptions } from '#lib/turnstile'
@@ -81,6 +81,30 @@ describe('ReportPage', () => {
     scripts().forEach((script) => script.remove())
     vi.restoreAllMocks()
     vi.unstubAllGlobals()
+  })
+
+  it('marks the current language', () => {
+    api()
+    renderApp('/report?portfolio=ada&lang=en')
+
+    expect(screen.getByRole('link', { name: 'English' })).toHaveAttribute('aria-current', 'true')
+    expect(screen.getByRole('link', { name: 'Français' })).not.toHaveAttribute('aria-current')
+  })
+
+  it('counts the message beside it, and keeps the robot check in the page while it loads', async () => {
+    api({ [CHALLENGE]: deferred().reply })
+    renderApp('/report?portfolio=ada&lang=en')
+    const check = screen.getByRole('group', { name: en.check.label })
+
+    expect(message()).toHaveAccessibleDescription(en.message.counter(0, 1000))
+    expect(check.querySelector('div > div:empty')).toBeInTheDocument()
+    expect(within(check).getByRole('status')).toHaveTextContent(en.check.loading)
+
+    fireEvent.change(message(), { target: { value: 'a'.repeat(1001) } })
+
+    expect(message()).toHaveAccessibleDescription(
+      `${en.message.counter(1001, 1000)} ${en.message.tooLong(1)}`,
+    )
   })
 
   it.each([

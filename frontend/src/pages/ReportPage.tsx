@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { ReportForm } from '#components/report/ReportForm'
 import { ReportSent } from '#components/report/ReportSent'
+import { StandalonePage } from '#components/StandalonePage'
+import { alertVariants } from '#components/ui/alert'
 import { usePageTitle } from '#hooks/usePageTitle'
-import { APP_NAME } from '../config'
 import { readReportTarget } from '../report/target'
 import { reportLanguage, reportTexts, type ReportLanguage } from '../report/texts'
 
@@ -32,10 +33,9 @@ export function ReportPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-svh w-full max-w-md flex-col justify-center gap-4 p-6">
-      <div className="flex flex-wrap items-center justify-between gap-x-4">
-        <p className="min-w-0 font-semibold wrap-anywhere">{APP_NAME}</p>
-        <nav aria-label={texts.language} className="flex text-sm">
+    <StandalonePage
+      aside={
+        <nav aria-label={texts.language} className="flex rounded-md border border-input text-sm">
           {(['fr', 'en'] as const).map((code) => (
             <Link
               key={code}
@@ -43,21 +43,22 @@ export function ReportPage() {
               replace
               lang={code}
               aria-current={code === language ? 'true' : undefined}
-              className="inline-flex h-10 items-center px-2 underline-offset-4 hover:underline aria-current:font-semibold aria-current:underline"
+              className="inline-flex min-h-10 items-center px-3.5 first:rounded-l-[5px] last:rounded-r-[5px] aria-current:bg-foreground aria-current:text-background"
             >
               {LANGUAGE_NAMES[code]}
             </Link>
           ))}
         </nav>
-      </div>
-      <h1 className="break-words">{texts.title}</h1>
+      }
+    >
+      <h1 className="wrap-anywhere">{texts.title}</h1>
       {target ? (
         <>
           <dl className="flex min-w-0 flex-col gap-1">
             <dt className="text-sm text-muted-foreground">
               {target.project === null ? texts.portfolioTarget : texts.projectTarget}
             </dt>
-            <dd className="font-medium wrap-anywhere">{target.address}</dd>
+            <dd className="font-display text-xl font-semibold wrap-anywhere">{target.address}</dd>
           </dl>
           {sentAddress === target.address ? (
             <ReportSent target={target} texts={texts} />
@@ -74,8 +75,8 @@ export function ReportPage() {
           )}
         </>
       ) : (
-        <p>{texts.missingTarget}</p>
+        <p className={alertVariants()}>{texts.missingTarget}</p>
       )}
-    </main>
+    </StandalonePage>
   )
 }

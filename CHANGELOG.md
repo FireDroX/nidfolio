@@ -2,9 +2,15 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
-## 1.1.4 — 2026-12-28
+## 1.1.5 — 2026-12-28
 
 - Legal notice, privacy and terms pages: the same colours and fonts as the dashboard, in light and dark, with an “On this page” list of their sections beside the text, above it on narrower screens. Their text has not changed.
+
+## 1.1.4 — 2026-12-28
+
+- Dashboard: the sign-in, portfolio creation, account, administration, “page not found” and error screens, the report page and the feedback window take the new look, with the same possibilities as before.
+- Portfolio creation: a list at the top shows both steps and where you are.
+- Report page: the form no longer moves down when the robot check appears.
 
 ## 1.1.3 — 2026-12-28
 

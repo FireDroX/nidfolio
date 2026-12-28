@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { ApiError } from '#api/client'
 import { SessionError } from '#components/SessionError'
+import { StandalonePage } from '#components/StandalonePage'
 import { texts } from '../texts'
 
 export function FullScreenState({
@@ -13,7 +14,7 @@ export function FullScreenState({
   children?: ReactNode
 }) {
   return (
-    <main className="mx-auto flex min-h-svh max-w-sm flex-col justify-center gap-4 p-6">
+    <StandalonePage>
       {error ? (
         <>
           <SessionError error={error} onRetry={onRetry} />
@@ -24,6 +25,6 @@ export function FullScreenState({
           {texts.common.loading}
         </p>
       )}
-    </main>
+    </StandalonePage>
   )
 }

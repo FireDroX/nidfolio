@@ -54,7 +54,7 @@ export function FeedbackItem({
   return (
     <li
       aria-labelledby={headingId}
-      className="flex min-w-0 flex-col gap-2 rounded-lg border p-3 wrap-anywhere"
+      className="flex min-w-0 flex-col gap-2 border-b py-4 wrap-anywhere"
     >
       <h3 id={headingId}>
         <bdi>{author.username === null ? author.email : `@${author.username}`}</bdi>
