@@ -12,6 +12,7 @@ import {
 } from '../test/api'
 import { renderApp } from '../test/app'
 import { json, project, quotaOf } from '../test/projects'
+import { PREVIEW_DEBOUNCE_MS } from '#hooks/usePreview'
 import { texts } from '../texts'
 
 const ME = 'GET /api/auth/me'
@@ -84,6 +85,7 @@ function stubTab() {
 }
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
@@ -856,25 +858,37 @@ describe('ProjectsPage preview', () => {
 
   it('reloads after a saved change, not on a move the server has not answered', async () => {
     const pending = deferred()
-    const { user } = await open(PROJECTS, {
+    let previews = 0
+    await open(PROJECTS, {
       [ORDER]: pending.reply,
       [patchOf(ORBITE.publicId)]: json({ ...ORBITE, published: false }),
+      [PREVIEW]: () => {
+        previews += 1
+        const expiresAt = new Date(Date.now() + 900_000).toISOString()
+        return json({ url: `${SITE}-${previews}`, expiresAt }, 201)()
+      },
     })
     const first = await frame()
+    expect(first).toHaveAttribute('src', `${SITE}-1/projects`)
+    vi.useFakeTimers()
+    const debounce = () => act(() => vi.advanceTimersByTimeAsync(PREVIEW_DEBOUNCE_MS))
 
-    await user.click(button(list.down, 'Orbite'))
+    fireEvent.click(button(list.down, 'Orbite'))
+    await debounce()
 
     expect(titles()).toEqual(['Atlas', 'Orbite', 'Comete'])
     expect(currentFrame()).toBe(first)
+    expect(previews).toBe(1)
 
     await act(async () => pending.resolve(Response.json([ATLAS, ORBITE, COMETE])))
+    await debounce()
 
-    await waitFor(() => expect(currentFrame()).not.toBe(first))
-    const moved = currentFrame()
+    expect(currentFrame()).toHaveAttribute('src', `${SITE}-2/projects`)
 
-    await user.click(published('Orbite'))
+    fireEvent.click(published('Orbite'))
+    await debounce()
 
-    await waitFor(() => expect(currentFrame()).not.toBe(moved))
+    expect(currentFrame()).toHaveAttribute('src', `${SITE}-3/projects`)
   })
 
   it('waits behind a button above the list on a narrow screen', async () => {
