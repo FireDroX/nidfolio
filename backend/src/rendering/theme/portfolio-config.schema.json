@@ -71,7 +71,9 @@
       "enum": [
         "urbanist",
         "inter",
-        "dm-mono"
+        "dm-mono",
+        "figtree",
+        "familjen-grotesk"
       ]
     },
     "palette": {

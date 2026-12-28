@@ -1,0 +1,72 @@
+{% layout 'layout' %}
+{% block content %}
+{%- assign projects_page = nav | where: 'key', 'projects' | first -%}
+{%- assign about_page = nav | where: 'key', 'about' | first -%}
+{%- assign contact_page = nav | where: 'key', 'contact' | first -%}
+{%- assign featured = projects | where: 'featured', true -%}
+{%- if featured.size == 0 %}{% assign featured = projects %}{% endif -%}
+{%- assign words = profile.name | split: ' ' -%}
+{%- assign longest = 0 -%}
+{%- for word in words %}{% if word.size > longest %}{% assign longest = word.size %}{% endif %}{% endfor -%}
+{%- if longest <= 6 %}{% assign fit = 'short' %}{% elsif longest <= 9 %}{% assign fit = 'mid' %}{% elsif longest <= 12 %}{% assign fit = 'long' %}{% else %}{% assign fit = 'huge' %}{% endif -%}
+<section class="opening wrap">
+  <h1 class="name--{{ fit }}">{{ profile.name }}</h1>
+  <p class="headline">{{ profile.headline }}</p>
+  {% if profile.bio %}<p class="lead">{{ profile.bio }}</p>{% endif %}
+  {% if projects_page or contact_page %}<ul class="actions actions--centre">
+    {% if projects_page %}<li><a class="btn btn--main" href="{{ projects_page.url }}">{{ t.view_projects }}</a></li>{% endif %}
+    {% if contact_page %}<li><a class="btn" href="{{ contact_page.url }}">{{ t.contact_title }}</a></li>{% endif %}
+  </ul>{% endif %}
+</section>
+{% if availability or profile.location or projects.size > 0 %}<div class="topology wrap">
+  {% if availability or profile.location %}<p class="hub"><span>{{ availability.label }}{% if availability and profile.location %} · {% endif %}{{ profile.location }}</span></p>{% endif %}
+  {% if projects.size > 0 %}{% assign nodes = featured | slice: 0, 4 %}
+  <ul class="nodes nodes--{{ nodes.size }}">
+    {% for project in nodes %}<li><a href="{{ project.url }}">
+      {% if project.image_url and forloop.first %}<img src="{{ project.image_url }}" alt="" width="640" height="400" fetchpriority="high">
+      {% elsif project.image_url %}<img src="{{ project.image_url }}" alt="" width="640" height="400" loading="lazy">{% endif %}
+      <strong>{{ project.name }}</strong>
+      {% if project.type_label %}<small>{{ project.type_label }}</small>{% endif %}
+    </a></li>
+    {% endfor %}
+  </ul>{% endif %}
+</div>{% endif %}
+{% if projects.size > 0 -%}
+<section class="block wrap">
+  <h2>{{ t.selected_projects }}</h2>
+  <p class="sub">{{ t.projects_text }}</p>
+  {% assign shown = featured | slice: 0, 3 %}{% render 'partials/services', projects: shown %}
+  {% if projects_page %}<p><a class="btn" href="{{ projects_page.url }}">{{ t.all_projects }}</a></p>{% endif %}
+</section>
+{%- endif %}
+{% if skills.size > 0 -%}
+<section class="block wrap">
+  <h2 class="spaced">{{ t.skills_title }}</h2>
+  {% render 'partials/stack', skills: skills %}
+</section>
+{%- endif %}
+{% if path_steps.size > 0 -%}
+<section class="block wrap">
+  <h2 class="spaced">{{ t.path_title }}</h2>
+  {% render 'partials/pipeline', path_steps: path_steps %}
+</section>
+{%- endif %}
+{% if profile.about and about_page -%}
+<section class="block wrap about">
+  <h2>{{ t.about_title }}</h2>
+  <div>
+    {% assign story = profile.about | paragraphs %}<p class="quote">{{ story.first }}</p>
+    <p><a class="btn" href="{{ about_page.url }}">{{ t.about_link }}</a></p>
+  </div>
+</section>
+{%- endif %}
+{% if contact_page -%}
+{% if profile.email or links.size > 0 %}<section class="horizon">
+  <div class="wrap">
+    <h2>{{ t.contact_title }}</h2>
+    {% if profile.email %}<p class="address"><a href="mailto:{{ profile.email }}">{{ profile.email }}</a></p>{% endif %}
+    {% if links.size > 0 %}{% render 'partials/links', links: links %}{% endif %}
+  </div>
+</section>{% endif %}
+{%- endif %}
+{% endblock %}

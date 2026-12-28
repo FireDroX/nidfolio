@@ -1,0 +1,11 @@
+{% layout 'layout' %}
+{% block content %}
+<section class="win">
+  <div class="bar"><h1>{{ t.projects_title }}</h1></div>
+  <div class="body">
+    {% if projects.size > 0 %}<p class="lead intro">{{ t.projects_text }}</p>
+    {% render 'partials/apps', projects: projects, level: 2 %}
+    {% else %}<p class="lead">{{ t.projects_empty }}</p>{% endif %}
+  </div>
+</section>
+{% endblock %}

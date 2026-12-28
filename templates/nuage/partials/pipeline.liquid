@@ -1,0 +1,11 @@
+<ol class="pipeline{% if path_steps.size <= 3 %} pipeline--line{% endif %}">
+  {% for step in path_steps -%}
+  <li{% if step.kind == 'next' %} class="next"{% endif %}>
+    <p class="when">{{ step.period | default: step.kind_label }}</p>
+    <h3>{{ step.title }}</h3>
+    <p class="quiet">{{ step.kind_label }} · {{ step.place }}</p>
+    {% if step.description %}<p>{{ step.description }}</p>{% endif %}
+    {% if step.stack.size > 0 %}<p class="quiet">{{ step.stack | join: ', ' }}</p>{% endif %}
+  </li>
+  {% endfor %}
+</ol>

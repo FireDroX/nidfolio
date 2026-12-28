@@ -585,7 +585,13 @@ export const texts = {
     fonts: {
       labels: { display: 'Police des titres', text: 'Police du texte' },
       fromTemplate: (value: string) => `Celle du modèle (${value})`,
-      options: { urbanist: 'Urbanist', inter: 'Inter', 'dm-mono': 'DM Mono' },
+      options: {
+        urbanist: 'Urbanist',
+        inter: 'Inter',
+        'dm-mono': 'DM Mono',
+        figtree: 'Figtree',
+        'familjen-grotesk': 'Familjen Grotesk',
+      },
     },
     colors: {
       legends: { light: 'Couleurs claires', dark: 'Couleurs sombres' },

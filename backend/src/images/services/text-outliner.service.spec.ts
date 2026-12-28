@@ -2,7 +2,13 @@ import type { ThemeFont } from '../../rendering/theme/theme.interface.js';
 import type { Typeface } from '../typeface.js';
 import { TextOutlinerService } from './text-outliner.service.js';
 
-const FAMILIES: ThemeFont[] = ['urbanist', 'inter', 'dm-mono'];
+const FAMILIES: ThemeFont[] = [
+  'urbanist',
+  'inter',
+  'dm-mono',
+  'figtree',
+  'familjen-grotesk',
+];
 const LONG_WORD = 'Anticonstitutionnellement'.repeat(5).slice(0, 120);
 const SENTENCE =
   'Développeuse web à la recherche d’une alternance en région parisienne dès septembre, curieuse et rigoureuse';

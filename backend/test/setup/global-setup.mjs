@@ -27,4 +27,14 @@ export default async function setup() {
       shell: process.platform === 'win32',
     });
   }
+
+  const migrated = await mysql.createConnection({
+    host: process.env.DB_HOST,
+    port: Number(process.env.DB_PORT),
+    user: process.env.DB_USERNAME,
+    password: process.env.DB_PASSWORD,
+    database,
+  });
+  await migrated.query("UPDATE templates SET min_plan = 'free'");
+  await migrated.end();
 }

@@ -1,0 +1,15 @@
+{% layout 'layout' %}
+{% block content %}
+<section class="intro wrap centre">
+  <h1>{{ t.contact_title }}</h1>
+  {% if profile.email %}<p class="quiet">{{ t.contact_text }}</p>
+  <p class="address"><a href="mailto:{{ profile.email }}">{{ profile.email }}</a></p>{% elsif links.size == 0 %}<p class="quiet">{{ t.contact_empty }}</p>{% endif %}
+  {% if availability or profile.location %}<p class="quiet">{{ availability.label }}{% if availability and profile.location %} · {% endif %}{{ profile.location }}</p>{% endif %}
+</section>
+{% if links.size > 0 -%}
+<section class="block wrap centre">
+  <h2 class="spaced">{{ t.contact_links }}</h2>
+  {% render 'partials/links', links: links %}
+</section>
+{%- endif %}
+{% endblock %}

@@ -1,0 +1,4 @@
+<dl class="json">
+  {% for group in skills %}<div><dt>"{{ group.category }}":</dt><dd>[{% for name in group.items %}<span>"{{ name }}"</span>{% unless forloop.last %}, {% endunless %}{% endfor %}]{% unless forloop.last %},{% endunless %}</dd></div>
+  {% endfor %}
+</dl>

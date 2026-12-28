@@ -1,0 +1,24 @@
+{% layout 'layout' %}
+{% block content %}
+{%- assign story = profile.about | default: profile.bio | paragraphs -%}
+<section class="intro wrap">
+  <h1>{{ t.about_title }}</h1>
+  <div class="card prose">
+    {% if profile.avatar_url %}<img class="portrait" src="{{ profile.avatar_url }}" alt="{{ profile.name }}" width="512" height="512" fetchpriority="high">{% endif %}
+    {% for paragraph in story %}<p>{{ paragraph }}</p>
+    {% else %}<p>{{ profile.headline }}</p>{% endfor %}
+  </div>
+</section>
+{% if path_steps.size > 0 -%}
+<section class="block wrap">
+  <h2 class="spaced">{{ t.path_title }}</h2>
+  {% render 'partials/pipeline', path_steps: path_steps %}
+</section>
+{%- endif %}
+{% if skills.size > 0 -%}
+<section class="block wrap">
+  <h2 class="spaced">{{ t.skills_title }}</h2>
+  {% render 'partials/stack', skills: skills %}
+</section>
+{%- endif %}
+{% endblock %}

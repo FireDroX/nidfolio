@@ -1,0 +1,16 @@
+<ul class="services">
+  {% for project in projects -%}
+  <li class="service{% unless project.image_url %} service--text{% endunless %}">
+    {% if project.image_url %}<div class="shot"><img src="{{ project.image_url }}" alt="" width="640" height="400" loading="lazy" decoding="async"></div>{% endif %}
+    <div class="service-body">
+      {% if level == 2 %}<h2 class="service-name"><a href="{{ project.url }}">{{ project.name }}</a></h2>{% else %}<h3 class="service-name"><a href="{{ project.url }}">{{ project.name }}</a></h3>{% endif %}
+      {% assign lead = project.description | paragraphs | first %}{% if lead %}<p class="service-text">{{ lead }}</p>{% endif %}
+      <dl>
+        {% if project.type_label %}<dt>{{ project.type_label }}</dt>{% endif %}<dd><time datetime="{{ project.created_on }}">{{ project.date_label }}</time></dd>
+        {% if project.stack.size > 0 %}<dt>{{ t.project_stack }}</dt><dd>{{ project.stack | join: ', ' }}</dd>{% endif %}
+      </dl>
+      {% if project.playable %}<p><a class="btn btn--main" href="{{ project.url }}" aria-label="{{ t.playable }} : {{ project.name }}">{{ t.playable }}</a></p>{% endif %}
+    </div>
+  </li>
+  {% endfor %}
+</ul>

@@ -1,5 +1,6 @@
 export type ThemeMode = 'auto' | 'dark' | 'light';
-export type ThemeFont = 'urbanist' | 'inter' | 'dm-mono';
+export type ThemeFont =
+  'urbanist' | 'inter' | 'dm-mono' | 'figtree' | 'familjen-grotesk';
 
 export interface Palette {
   bg: string;

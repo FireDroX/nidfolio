@@ -1,0 +1,24 @@
+{
+  "name": "Nuage",
+  "mode": "light",
+  "colors": {
+    "dark": {
+      "bg": "#0d1626",
+      "surface": "#16233a",
+      "ink": "#e8f0fb",
+      "muted": "#9db0cc",
+      "accent": "#8ab4ff"
+    },
+    "light": {
+      "bg": "#eaf2fc",
+      "surface": "#ffffff",
+      "ink": "#0e2341",
+      "muted": "#4a5f80",
+      "accent": "#1f4ccc"
+    }
+  },
+  "fonts": {
+    "display": "figtree",
+    "text": "figtree"
+  }
+}
