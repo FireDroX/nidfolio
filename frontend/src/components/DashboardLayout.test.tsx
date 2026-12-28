@@ -55,6 +55,17 @@ describe('DashboardLayout', () => {
     expect(menuButton()).toHaveFocus()
   })
 
+  it('closes on Escape when the focus has left the layout', async () => {
+    await openMenu()
+    menuButton().blur()
+    expect(document.body).toHaveFocus()
+
+    await userEvent.keyboard('{Escape}')
+
+    expectMenu(false)
+    expect(menuButton()).toHaveFocus()
+  })
+
   it('closes when a link is followed and focuses the content', async () => {
     const { address } = await openMenu()
 

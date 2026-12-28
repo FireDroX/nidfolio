@@ -10,14 +10,7 @@ import {
   UserRound,
   Wrench,
 } from 'lucide-react'
-import {
-  useEffect,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type MouseEvent,
-  type ReactNode,
-} from 'react'
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { NavLink, useLocation } from 'react-router'
 import type { Account } from '#api/auth'
@@ -90,13 +83,24 @@ export function DashboardLayout({ account, children }: { account: Account; child
     if (!menu.open) {
       return
     }
+    const close = () => setMenu((current) => ({ ...current, open: false }))
     const closeWhenWide = () => {
       if (menuButton.current?.offsetParent === null) {
-        setMenu((current) => ({ ...current, open: false }))
+        close()
+      }
+    }
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented) {
+        close()
+        menuButton.current?.focus()
       }
     }
     window.addEventListener('resize', closeWhenWide)
-    return () => window.removeEventListener('resize', closeWhenWide)
+    document.addEventListener('keydown', closeOnEscape)
+    return () => {
+      window.removeEventListener('resize', closeWhenWide)
+      document.removeEventListener('keydown', closeOnEscape)
+    }
   }, [menu.open])
 
   const signOutUnlessKept = async () => {
@@ -110,12 +114,6 @@ export function DashboardLayout({ account, children }: { account: Account; child
   const closeMenuToButton = () => {
     closeMenu()
     menuButton.current?.focus()
-  }
-
-  const closeOnEscape = (event: KeyboardEvent) => {
-    if (menu.open && event.key === 'Escape' && !event.defaultPrevented) {
-      closeMenuToButton()
-    }
   }
 
   const skipToContent = (event: MouseEvent) => {
@@ -142,11 +140,7 @@ export function DashboardLayout({ account, children }: { account: Account; child
   )
 
   return (
-    <div
-      data-menu-open={menu.open || undefined}
-      onKeyDown={closeOnEscape}
-      className="min-h-svh md:flex"
-    >
+    <div data-menu-open={menu.open || undefined} className="min-h-svh md:flex">
       <a
         href="#content"
         onClick={skipToContent}
