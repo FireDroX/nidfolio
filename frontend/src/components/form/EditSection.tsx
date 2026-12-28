@@ -66,7 +66,7 @@ export function EditSection({
         ) : (
           failure && <ApiErrorMessage error={failure} prefix={texts.form.notSaved} />
         )}
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Button
             type="submit"
             variant={saveVariant ?? ((highlighted ?? onCancel !== undefined) ? 'mark' : 'outline')}
