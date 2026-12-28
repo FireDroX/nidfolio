@@ -102,6 +102,7 @@ export interface ProductMessages {
 
 export interface LegalMessages {
   updated_on: string;
+  contents_label: string;
   translation_notice: string | null;
   not_configured: (key: string) => string;
   documents: Record<LegalPage, (details: LegalDetails) => LegalDocument>;

@@ -2,6 +2,10 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
+## 1.1.3 — 2026-12-28
+
+- Legal notice, privacy and terms pages: the same colours and fonts as the dashboard, in light and dark, with an “On this page” list of their sections beside the text, above it on narrower screens. Their text has not changed.
+
 ## 1.1.2 — 2026-12-28
 
 - Dashboard: a new look in light and dark, with new colours, buttons, fields, notices, dialogs and switches.

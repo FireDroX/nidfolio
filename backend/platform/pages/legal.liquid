@@ -6,12 +6,19 @@
 </head>
 <body>
 {% render 'platform/product-header', app_name: app_name, home_url: home_url, languages: languages, sign_in_url: sign_in_url, t: t -%}
-<main id="content">
+<div class="legal">
+<nav class="contents" aria-labelledby="contents-title">
+<p id="contents-title">{{ t.contents_label }}</p>
+<ol>
+{% for section in document.sections %}<li><a href="#section-{{ forloop.index }}">{{ section.title }}</a></li>
+{% endfor %}</ol>
+</nav>
+<main id="content" tabindex="-1">
 <h1>{{ document.title }}</h1>
 <p class="updated">{{ t.updated_on }} <time datetime="{{ updated_on }}">{{ updated_on_label }}</time></p>
 {% if t.translation_notice %}<p class="translation">{{ t.translation_notice }}</p>
 {% endif -%}
-{% for section in document.sections %}<section>
+{% for section in document.sections %}<section id="section-{{ forloop.index }}">
 <h2>{{ section.title }}</h2>
 {% for block in section.blocks %}{% case block.kind %}{% when 'text' %}<p>{{ block.text }}</p>
 {% when 'list' %}<ul>
@@ -23,6 +30,7 @@
 {% endfor %}</dl>
 {% endcase %}{% endfor %}</section>
 {% endfor %}</main>
+</div>
 {% render 'platform/product-footer', app_name: app_name, legal_links: legal_links, t: t -%}
 </body>
 </html>
