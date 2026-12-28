@@ -10,6 +10,7 @@ import { texts } from '../texts'
 const ID = 'aaaaaaaaaaaaaaaa'
 const LIST = 'GET /api/portfolio/projects'
 const READ = `GET /api/portfolio/projects/${ID}/image`
+const PREVIEW = 'POST /api/portfolio/preview'
 const PUT = `PUT /api/portfolio/projects/${ID}/image`
 const DELETE = `DELETE /api/portfolio/projects/${ID}/image`
 const PATCH = `PATCH /api/portfolio/projects/${ID}`
@@ -71,7 +72,8 @@ const removeButton = () => screen.queryByRole('button', { name: labels.remove })
 const dialog = () => screen.getByRole('alertdialog', { name: labels.removeTitle })
 const confirmRemoval = () =>
   within(dialog()).getByRole('button', { name: labels.removeConfirm })
-const writes = (calls: string[]) => calls.filter((call) => !call.startsWith('GET '))
+const writes = (calls: string[]) =>
+  calls.filter((call) => !call.startsWith('GET ') && call !== PREVIEW)
 const reads = (calls: string[]) => calls.filter((call) => call === READ)
 
 describe('project thumbnail in the list', () => {
@@ -90,14 +92,15 @@ describe('project thumbnail in the list', () => {
     const { calls } = await open()
 
     expect(screen.queryByRole('img')).not.toBeInTheDocument()
+    expect(screen.getByText(labels.none)).toBeInTheDocument()
     expect(calls).not.toContain(READ)
   })
 
-  it('shows nothing for a missing file', async () => {
+  it('says there is no thumbnail when the file is missing', async () => {
     const { calls } = await open(ILLUSTRATED, { [READ]: status(404) })
 
-    await waitFor(() => expect(calls).toContain(READ))
-    await act(async () => undefined)
+    expect(await screen.findByText(labels.none)).toBeInTheDocument()
+    expect(calls).toContain(READ)
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(screen.queryByRole('img')).not.toBeInTheDocument()
   })

@@ -2,6 +2,13 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
+## 1.1.7 — 2026-12-28
+
+- Projects and GitHub import: both screens take the new look, with the same possibilities as before.
+- Projects: a preview of your site sits beside the list, shows your Projects page and is updated at each save. On phones it opens from a button above the list.
+- Projects: the list says whether each project is playable or only a link, and when it has no thumbnail. The form that sends or replaces its files has a “Cancel” button.
+- Projects, path and skills: “Move up” and “Move down” are now arrows, and the forms of these lists open in a framed card.
+
 ## 1.1.6 — 2026-12-28
 
 - Appearance and publication: the page takes the new look, with the same settings as before, and the button to use next is the only one highlighted: save, publish or copy your link.

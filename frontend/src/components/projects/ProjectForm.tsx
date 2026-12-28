@@ -256,7 +256,11 @@ export function ProjectForm({
             />
           )}
         </Field>
-        <p id={oldLinkId} role="status" className="text-sm font-medium empty:sr-only">
+        <p
+          id={oldLinkId}
+          role="status"
+          className="border-l-4 border-destructive px-3 py-2.5 text-sm empty:sr-only"
+        >
           {movesPublishedPage && labels.oldLink}
         </p>
       </div>
@@ -292,8 +296,10 @@ export function ProjectForm({
           )
         }
       />
-      {listField('stack', labels.stack, labels.stackHint)}
-      {listField('contributors', labels.contributors, labels.contributorsHint)}
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,170px),1fr))] items-start gap-4">
+        {listField('stack', labels.stack, labels.stackHint)}
+        {listField('contributors', labels.contributors, labels.contributorsHint)}
+      </div>
       {!item && maxBytes !== undefined && (
         <>
           <SourceChoice

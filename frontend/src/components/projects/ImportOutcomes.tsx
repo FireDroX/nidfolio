@@ -6,10 +6,10 @@ export function ImportOutcomes({ outcomes }: { outcomes: ImportOutcome[] }) {
   const labels = texts.githubImport
 
   return (
-    <ul className="flex flex-col gap-1">
+    <ul className="flex list-disc flex-col gap-1 pl-5">
       {outcomes.map(({ id, name, status, reason }) => (
         <li key={id} className="min-w-0 wrap-anywhere">
-          <span className="font-medium">{name}</span> : {labels.statuses[status]}
+          <span className="font-semibold">{name}</span> : {labels.statuses[status]}
           {status === 'refused' && `. ${githubReasonText(reason) ?? labels.refused}`}
         </li>
       ))}

@@ -32,41 +32,45 @@ export function UploadProgress({ state, onCancel, onCancelGone }: UploadProgress
   )
 
   return (
-    <div className="flex flex-col gap-2">
-      <p role="status" className="text-sm font-medium empty:sr-only">
-        {state.phase !== 'idle' && labels[state.phase]}
-      </p>
-      {state.phase !== 'idle' && (
-        <>
-          <div
-            role="progressbar"
-            aria-label={labels.progress}
-            aria-valuemin={sending ? 0 : undefined}
-            aria-valuemax={sending ? 100 : undefined}
-            aria-valuenow={sending ? percent : undefined}
-            className="h-2 w-full overflow-hidden rounded-full bg-border"
-          >
+    <div className="flex flex-col gap-1">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <p role="status" className="text-sm font-medium empty:sr-only">
+          {state.phase !== 'idle' && labels[state.phase]}
+        </p>
+        {state.phase !== 'idle' && (
+          <>
             <div
-              className={cn('h-full bg-primary', !sending && 'animate-pulse motion-reduce:animate-none')}
-              style={sending ? { width: `${percent}%` } : undefined}
-            />
-          </div>
-          {state.phase === 'sending' && state.total > 0 && (
-            <p className="text-sm text-muted-foreground">
-              {labels.amount(formatBytes(state.sent, 1024), formatBytes(state.total, 1024))}
-            </p>
-          )}
-          <Button
-            ref={keepFocus}
-            type="button"
-            variant="outline"
-            className="self-start"
-            aria-disabled={state.phase === 'cancelling'}
-            onClick={onCancel}
-          >
-            {labels.cancel}
-          </Button>
-        </>
+              role="progressbar"
+              aria-label={labels.progress}
+              aria-valuemin={sending ? 0 : undefined}
+              aria-valuemax={sending ? 100 : undefined}
+              aria-valuenow={sending ? percent : undefined}
+              className="h-2 min-w-35 flex-1 overflow-hidden rounded-xs bg-border"
+            >
+              <div
+                className={cn(
+                  'h-full bg-foreground',
+                  !sending && 'animate-pulse motion-reduce:animate-none',
+                )}
+                style={sending ? { width: `${percent}%` } : undefined}
+              />
+            </div>
+            <Button
+              ref={keepFocus}
+              type="button"
+              variant="link"
+              aria-disabled={state.phase === 'cancelling'}
+              onClick={onCancel}
+            >
+              {labels.cancel}
+            </Button>
+          </>
+        )}
+      </div>
+      {state.phase === 'sending' && state.total > 0 && (
+        <p className="text-sm text-muted-foreground">
+          {labels.amount(formatBytes(state.sent, 1024), formatBytes(state.total, 1024))}
+        </p>
       )}
     </div>
   )

@@ -61,7 +61,7 @@ function Preview({
   page = '',
   follows = 'saved',
   collapsible = false,
-  revision = 0,
+  revision,
 }: PreviewProps) {
   const headingId = useId()
   const contentId = useId()
@@ -76,6 +76,7 @@ function Preview({
   const { status, url, error, reload } = usePreview(settings, {
     enabled: shown && !suspended,
     valid,
+    revision,
     onNotFound,
   })
   const { ref, width } = useElementWidth(shown && !suspended)
@@ -152,7 +153,7 @@ function Preview({
                     >
                       {url && (
                         <iframe
-                          key={`${revision}:${url}`}
+                          key={url}
                           src={`${url}${page}`}
                           title={labels.frame}
                           sandbox={SANDBOX}

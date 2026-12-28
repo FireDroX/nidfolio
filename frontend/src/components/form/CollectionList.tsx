@@ -1,7 +1,10 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
+import { Plus } from 'lucide-react'
 import { ApiErrorMessage } from '#components/ApiErrorMessage'
+import { EmptyState } from '#components/EmptyState'
 import { focusMoveButton, listAction, swap } from '#components/form/list-moves'
+import { MoveButton } from '#components/form/MoveButton'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -239,37 +242,41 @@ export function CollectionList<T extends { id: string | number }, Input, Patch>(
   }
 
   const renderList = (group: Group<T>, labelledBy?: string) => (
-    <ol aria-labelledby={labelledBy} className="flex flex-col gap-3">
+    <ol aria-labelledby={labelledBy} className="flex flex-col border-t">
       {group.items.map((item, index) => {
         const name = itemName(item)
         return (
           <li
             key={item.id}
             data-item={item.id}
-            className="flex min-w-0 flex-col gap-3 rounded-lg border p-3"
+            className="flex min-w-0 flex-col gap-1.5 border-b pt-4 pb-3"
           >
             <div className="min-w-0 wrap-anywhere">{renderSummary(item)}</div>
-            <div data-actions className="flex flex-wrap gap-2">
+            <div data-actions className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <Button
                 {...listAction(texts.collection.edit, name)}
+                variant="link"
+                className="min-w-11"
                 data-action="edit"
                 aria-expanded={editing.has(item.id)}
                 onClick={() => edit(item)}
               />
-              <Button
-                {...listAction(texts.list.up, name)}
-                data-action="up"
+              <MoveButton
+                direction="up"
+                name={name}
                 aria-disabled={index === 0}
                 onClick={() => move(group, index, -1)}
               />
-              <Button
-                {...listAction(texts.list.down, name)}
-                data-action="down"
+              <MoveButton
+                direction="down"
+                name={name}
                 aria-disabled={index === group.items.length - 1}
                 onClick={() => move(group, index, 1)}
               />
               <Button
                 {...listAction(texts.list.remove, name)}
+                variant="link"
+                className="ml-auto min-w-11 text-destructive"
                 data-action="remove"
                 onClick={() => askDeletion(item)}
               />
@@ -299,10 +306,10 @@ export function CollectionList<T extends { id: string | number }, Input, Patch>(
         {notice?.role === 'status' && notice.message}
       </p>
       {items.length === 0 && (
-        <div className="flex flex-col gap-1 text-sm">
+        <EmptyState>
           <p>{labels.empty}</p>
-          <p className="text-muted-foreground">{labels.example}</p>
-        </div>
+          <p className="mt-1.5 text-sm text-muted-foreground">{labels.example}</p>
+        </EmptyState>
       )}
       {items.length > 0 &&
         (groupOf
@@ -316,15 +323,15 @@ export function CollectionList<T extends { id: string | number }, Input, Patch>(
                       {group.name}
                     </h2>
                     <div data-actions className="flex flex-wrap gap-2">
-                      <Button
-                        {...listAction(texts.list.up, name)}
-                        data-action="up"
+                      <MoveButton
+                        direction="up"
+                        name={name}
                         aria-disabled={index === 0}
                         onClick={() => moveGroup(index, -1)}
                       />
-                      <Button
-                        {...listAction(texts.list.down, name)}
-                        data-action="down"
+                      <MoveButton
+                        direction="down"
+                        name={name}
                         aria-disabled={index === groups.length - 1}
                         onClick={() => moveGroup(index, 1)}
                       />
@@ -336,20 +343,22 @@ export function CollectionList<T extends { id: string | number }, Input, Patch>(
             })
           : renderList(groups[0]))}
       {creating && <div data-new>{renderForm({ onSaved: created, onCancel: cancelCreation })}</div>}
-      <Button
-        data-add
-        type="button"
-        variant="outline"
-        className="self-start"
-        aria-disabled={full && !creating}
-        aria-describedby={`${id}-max`}
-        onClick={add}
-      >
-        {labels.add}
-      </Button>
-      <p id={`${id}-max`} className="text-sm text-muted-foreground">
-        {labels.max}
-      </p>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Button
+          data-add
+          type="button"
+          variant={items.length === 0 && !creating ? 'mark' : 'outline'}
+          aria-disabled={full && !creating}
+          aria-describedby={`${id}-max`}
+          onClick={add}
+        >
+          <Plus aria-hidden />
+          {labels.add}
+        </Button>
+        <p id={`${id}-max`} className="text-sm text-muted-foreground">
+          {labels.max}
+        </p>
+      </div>
       <p role="status" className="sr-only">
         {announcement}
       </p>

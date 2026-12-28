@@ -416,12 +416,15 @@ export const texts = {
     published: 'Publié',
     hidden: 'Masqué',
     featured: 'Mis en avant',
+    playable: 'Jouable',
+    linkOnly: 'Lien seul',
     feature: 'Mettre en avant',
     featureHint: 'La page d’accueil montre les trois premiers projets mis en avant.',
     storage: (used: string, max: string) => `Espace utilisé : ${used} sur ${max}.`,
     storageStale: 'L’espace utilisé n’a pas pu être mis à jour.',
     image: {
       label: 'Vignette',
+      none: 'Sans vignette',
       hint: 'JPEG, PNG, WebP ou GIF, 10 Mo au plus. L’image est gardée en entier, mais rognée dans les listes : le format paysage (16:10) convient le mieux.',
       creationHint: 'Une fois le projet créé, ajoutez sa vignette avec « Modifier ».',
       currentAlt: (name: string) => `Vignette du projet ${name}`,
@@ -520,7 +523,7 @@ export const texts = {
       connectionLostNoPage:
         'La connexion a été coupée à la fin de l’envoi, mais les fichiers sont en place. Renvoyez les fichiers pour voir les ressources externes qu’il utilise.',
       done: 'Les fichiers sont en place.',
-      doneTryIt: 'Les fichiers sont en place. Vous pouvez essayer le projet juste en dessous.',
+      doneTryIt: 'Les fichiers sont en place. Vous pouvez maintenant essayer le projet.',
       warnings: {
         title: 'L’envoi a réussi, mais ces ressources externes seront bloquées :',
         item: (file: string, url: string) => `${file} : ${url}`,
