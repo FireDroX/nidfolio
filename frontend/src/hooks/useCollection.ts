@@ -55,6 +55,7 @@ export function useCollection<T extends { id: Id }, Input, Patch>(
   const [overrides, setOverrides] = useState<ReadonlyMap<T['id'], Partial<T>>>(new Map())
   const [notice, setNotice] = useState<CollectionNotice>()
   const [attempt, setAttempt] = useState(0)
+  const [revision, setRevision] = useState(0)
   const latest = useRef<T[]>([])
   const confirmed = useRef<T['id'][]>([])
   const pending = useRef(overrides)
@@ -87,10 +88,15 @@ export function useCollection<T extends { id: Id }, Input, Patch>(
     setAttempt((previous) => previous + 1)
   }, [])
 
-  const commit = (next: T[]) => {
+  const commit = (next: T[], saved = true) => {
     const focused = document.activeElement
     latest.current = next
-    flushSync(() => setItems(next))
+    flushSync(() => {
+      setItems(next)
+      if (saved) {
+        setRevision((previous) => previous + 1)
+      }
+    })
     if (document.activeElement === document.body && focused instanceof HTMLElement) {
       if (focused.isConnected) {
         focused.focus()
@@ -170,7 +176,7 @@ export function useCollection<T extends { id: Id }, Input, Patch>(
 
   const reorder = (next: T[], onRollback: () => void) => {
     setNotice(undefined)
-    commit(sortLike(latest.current, idsOf(next)))
+    commit(sortLike(latest.current, idsOf(next)), false)
     if (!orderQueued.current) {
       orderQueued.current = true
       void enqueue(() => sendOrder(onRollback))
@@ -296,6 +302,7 @@ export function useCollection<T extends { id: Id }, Input, Patch>(
     items: shown,
     notice,
     max,
+    revision,
     create,
     update,
     toggle,

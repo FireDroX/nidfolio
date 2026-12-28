@@ -114,6 +114,10 @@ describe('choosing a ZIP', () => {
     await user.keyboard('{Enter}')
     expect(openButton()).toHaveAttribute('aria-expanded', 'true')
     await user.tab()
+    expect(
+      screen.getByRole('button', toggleName(labels.link.preview, 'Orbite')),
+    ).toHaveFocus()
+    await user.tab()
     expect(panel().getByRole('radio', { name: bundle.source.zip })).toHaveFocus()
     await user.tab()
     expect(fileInput(panel())).toHaveFocus()
@@ -170,7 +174,7 @@ describe('choosing a ZIP', () => {
     expect(fileInput(panel())).toHaveAccessibleDescription(expect.stringContaining(message))
     expect(sendButton(panel())).toHaveAttribute('aria-disabled', 'true')
     await user.click(sendButton(panel()))
-    expect(calls.filter((call) => !call.startsWith('GET '))).toEqual([])
+    expect(calls.filter((call) => !call.startsWith('GET ') && call !== PREVIEW)).toEqual([])
   })
 
   it.each([
@@ -337,7 +341,9 @@ describe('replacing the files of a project', () => {
     await page.uploads[1].respond(200, uploaded(ATLAS))
 
     expect(await card('Atlas').findByText(bundle.doneTryIt)).toBeInTheDocument()
-    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(2)
+    expect(
+      within(screen.getByRole('list')).getAllByRole('heading', { level: 2 }),
+    ).toHaveLength(2)
   })
 
   it('asks to pick a changed file again, without sending it', async () => {
@@ -397,6 +403,45 @@ describe('replacing the files of a project', () => {
         'https://sites.example.test/_preview/token/projects/orbite',
       ),
     )
+  })
+
+  it('closes the files form on Annuler and gives the focus back to its button', async () => {
+    const page = await open()
+    await page.user.click(openButton())
+    await choose(page.user, fileInput(panel()))
+
+    await page.user.click(panel().getByRole('button', { name: collection.cancel }))
+
+    expect(screen.queryByRole('form')).not.toBeInTheDocument()
+    expect(openButton()).toHaveFocus()
+    expect(openButton()).toHaveAttribute('aria-expanded', 'false')
+    await page.user.click(openButton())
+    expect(panel().queryByText(bundle.chosen('game.zip', '8 o'))).not.toBeInTheDocument()
+  })
+
+  it('keeps the files form open on Annuler while sending', async () => {
+    const page = await open()
+    await sendOn(page)
+    const close = panel().getByRole('button', { name: collection.cancel })
+    expect(close).toHaveAttribute('aria-disabled', 'true')
+
+    await page.user.click(close)
+
+    expect(cancelButton(panel())).toBeInTheDocument()
+    expect(page.uploads[0].aborted).toBe(false)
+  })
+
+  it('leaves the focus on the page link when the upload ends', async () => {
+    const page = await open()
+    await sendOn(page)
+    const link = screen.getByRole('button', toggleName(labels.link.preview, 'Orbite'))
+    link.focus()
+
+    await page.uploads[0].respond(200, uploaded(ORBITE))
+
+    await card('Orbite').findByText(bundle.doneTryIt)
+    expect(screen.queryByRole('form')).not.toBeInTheDocument()
+    expect(link).toHaveFocus()
   })
 
   it('leaves the switches usable during an upload', async () => {

@@ -3,6 +3,7 @@ import { ApiErrorMessage } from '#components/ApiErrorMessage'
 import { Alert } from '#components/ui/alert'
 import { Button } from '#components/ui/button'
 import type { EditFormStatus } from '#hooks/useEditForm'
+import { cn } from '#lib/utils'
 import { texts } from '../../texts'
 
 interface EditSectionProps {
@@ -33,7 +34,12 @@ export function EditSection({
       : outcome && texts.form[outcome]
 
   return (
-    <section className="flex flex-col gap-4 border-t pt-4">
+    <section
+      className={cn(
+        'flex flex-col gap-4',
+        onCancel ? 'rounded-lg border bg-card p-3.5 md:p-5' : 'border-t pt-4',
+      )}
+    >
       <Heading id={headingId} className="wrap-anywhere">
         {title}
       </Heading>
@@ -53,6 +59,7 @@ export function EditSection({
         <div className="flex flex-wrap gap-2">
           <Button
             type="submit"
+            variant={onCancel ? 'mark' : 'outline'}
             aria-disabled={saving}
             aria-describedby={saveDescribedBy}
           >

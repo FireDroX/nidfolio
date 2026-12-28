@@ -6,8 +6,10 @@ export function BundleHelp({ maxBytes }: { maxBytes: number }) {
 
   return (
     <details className="text-sm">
-      <summary className="cursor-pointer font-medium">{labels.summary}</summary>
-      <div className="flex flex-col gap-2 pt-2 text-muted-foreground">
+      <summary className="cursor-pointer py-2 text-sm text-muted-foreground">
+        {labels.summary}
+      </summary>
+      <div className="flex flex-col gap-2 text-muted-foreground">
         <ol className="list-decimal pl-5">
           {labels.steps.map((step) => (
             <li key={step}>{step}</li>

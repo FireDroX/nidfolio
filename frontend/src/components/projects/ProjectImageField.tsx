@@ -90,7 +90,7 @@ export function ProjectImageField({
         <img
           ref={showChosen}
           alt={labels.previewAlt}
-          className="max-h-48 max-w-full self-start rounded-lg border object-contain"
+          className="max-h-48 max-w-full self-start rounded-md border object-contain"
           onError={() => reject(labels.undisplayable)}
         />
       )}

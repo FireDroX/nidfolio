@@ -4,7 +4,7 @@ import type { Portfolio } from '#api/portfolio'
 import { Alert } from '#components/ui/alert'
 import { Button } from '#components/ui/button'
 import { usePreview } from '#hooks/usePreview'
-import { useViewport } from '#hooks/useViewport'
+import { NARROW_BELOW, useViewport } from '#hooks/useViewport'
 import { apiErrorText } from '#lib/api-error-text'
 import { findInvalidColors } from '#lib/appearance-config'
 import { displayAddress } from '#lib/display-address'
@@ -21,7 +21,6 @@ type Device = keyof typeof DEVICES
 const SANDBOX =
   'allow-scripts allow-same-origin allow-forms allow-modals allow-pointer-lock allow-popups allow-popups-to-escape-sandbox allow-downloads'
 
-const NARROW_BELOW = 760
 const NOTE_ACTION = 'inline-flex min-h-6 cursor-pointer items-center underline underline-offset-3'
 
 function useElementWidth(mounted: boolean) {
