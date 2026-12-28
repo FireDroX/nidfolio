@@ -42,7 +42,7 @@ export class LegalPagesService {
       locale,
       requested,
     );
-    const { updated_on, translation_notice, documents } =
+    const { updated_on, contents_label, translation_notice, documents } =
       LEGAL_MESSAGES[locale];
     const document = documents[page](this.readDetails(locale));
     const updatedOn = LEGAL_UPDATED_ON[page];
@@ -52,7 +52,7 @@ export class LegalPagesService {
       updated_on: updatedOn,
       updated_on_label: formatDay(updatedOn, locale),
       document,
-      t: { ...shared.t, updated_on, translation_notice },
+      t: { ...shared.t, updated_on, contents_label, translation_notice },
     };
   }
 

@@ -41,6 +41,7 @@ export interface LegalDocument {
 
 export interface LegalTexts extends ProductPageTexts {
   updated_on: string;
+  contents_label: string;
   translation_notice: string | null;
 }
 
