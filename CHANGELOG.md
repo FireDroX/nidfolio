@@ -2,6 +2,12 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
+## 1.1.6 — 2026-12-28
+
+- Appearance and publication: the page takes the new look, with the same settings as before, and the button to use next is the only one highlighted: save, publish or copy your link.
+- Appearance and publication: on phones, the preview is at the top of the page, behind a button that shows it.
+- Appearance and publication: a draft whose headline is still the default one now says so, with a link to your profile. You can publish anyway.
+
 ## 1.1.5 — 2026-12-28
 
 - Legal notice, privacy and terms pages: the same colours and fonts as the dashboard, in light and dark, with an “On this page” list of their sections beside the text, above it on narrower screens. Their text has not changed.
