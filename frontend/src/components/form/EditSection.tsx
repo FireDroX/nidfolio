@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react'
+import { useId, useState, type ComponentProps, type ReactNode } from 'react'
 import { ApiErrorMessage } from '#components/ApiErrorMessage'
 import { Alert } from '#components/ui/alert'
 import { Button } from '#components/ui/button'
@@ -10,6 +10,7 @@ interface EditSectionProps {
   title: string
   saveLabel: string
   saveDescribedBy?: string
+  saveVariant?: ComponentProps<typeof Button>['variant']
   form: EditFormStatus
   heading?: 'h2' | 'h3'
   onCancel?: () => void
@@ -20,12 +21,14 @@ export function EditSection({
   title,
   saveLabel,
   saveDescribedBy,
+  saveVariant,
   form,
   heading: Heading = 'h2',
   onCancel,
   children,
 }: EditSectionProps) {
   const headingId = useId()
+  const [inline] = useState(() => onCancel !== undefined)
   const { formRef, submit, saving, dirty, outcome, failure, failureMessage } = form
   const status = saving
     ? texts.form.saving
@@ -37,7 +40,7 @@ export function EditSection({
     <section
       className={cn(
         'flex flex-col gap-4',
-        onCancel ? 'rounded-lg border bg-card p-3.5 md:p-5' : 'border-t pt-4',
+        inline ? 'rounded-lg border bg-card p-3.5 md:p-5' : 'border-t pt-4',
       )}
     >
       <Heading id={headingId} className="wrap-anywhere">
@@ -59,7 +62,7 @@ export function EditSection({
         <div className="flex flex-wrap gap-2">
           <Button
             type="submit"
-            variant={onCancel ? 'mark' : 'outline'}
+            variant={saveVariant ?? (onCancel ? 'mark' : 'outline')}
             aria-disabled={saving}
             aria-describedby={saveDescribedBy}
           >

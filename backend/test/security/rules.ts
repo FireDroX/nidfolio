@@ -1524,11 +1524,15 @@ base-uri 'none'; object-src 'none'; frame-ancestors 'none'
     ],
   },
   {
-    rule: 'Aperçu : le [vrai rendu](#aperçu-privé) des réglages non enregistrés, en largeur ordinateur (1280 × 800) ou téléphone (390 × 844, choisie par défaut sous 760 px de large), réduit à la place disponible, sous une barre qui donne l\'adresse du portfolio. Ce composant est le même sur la page d\'accueil, où il montre les réglages enregistrés. Il dit si le portfolio est en ligne, se recharge avec « Recharger l’aperçu » et s\'ouvre dans un nouvel onglet avec « Ouvrir en grand ». Il est recréé 600 ms après le dernier changement, pas après un simple enregistrement, et suspendu tant qu\'un code couleur est invalide. Expiré ou en échec, il se recharge sans perdre les réglages. L\'iframe est sur l\'origine des portfolios, donc sans accès au dashboard, avec `referrerpolicy="no-referrer"`, `allow="fullscreen; gamepad; autoplay"` et `sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-pointer-lock allow-popups allow-popups-to-escape-sandbox allow-downloads"` : le lecteur des projets jouables ne peut pas avoir plus de droits que la page qui le contient. Jamais `allow-top-navigation`.',
+    rule: 'Aperçu : le [vrai rendu](#aperçu-privé) des réglages non enregistrés, en largeur ordinateur (1280 × 800) ou téléphone (390 × 844, choisie par défaut sous 760 px de large), réduit à la place disponible, sous une barre qui donne l\'adresse du portfolio. Ce composant est le même sur la page d\'accueil, où il montre les réglages enregistrés. Sur cette page, sous 760 px, il est replié en haut, derrière « Voir l’aperçu de mon portfolio ». Il dit si le portfolio est en ligne, se recharge avec « Recharger l’aperçu » et s\'ouvre dans un nouvel onglet avec « Ouvrir en grand ». Il est recréé 600 ms après le dernier changement, pas après un simple enregistrement, et suspendu tant qu\'un code couleur est invalide. Expiré ou en échec, il se recharge sans perdre les réglages. L\'iframe est sur l\'origine des portfolios, donc sans accès au dashboard, avec `referrerpolicy="no-referrer"`, `allow="fullscreen; gamepad; autoplay"` et `sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-pointer-lock allow-popups allow-popups-to-escape-sandbox allow-downloads"` : le lecteur des projets jouables ne peut pas avoir plus de droits que la page qui le contient. Jamais `allow-top-navigation`.',
     tests: [
       at(
         appearancePage,
         'AppearancePage preview > shows the unsaved settings in an isolated frame',
+      ),
+      at(
+        appearancePage,
+        'AppearancePage preview > waits behind its button at the top of a narrow screen',
       ),
       at(
         appearancePage,
@@ -1549,8 +1553,16 @@ base-uri 'none'; object-src 'none'; frame-ancestors 'none'
     ],
   },
   {
-    rule: "Publication : en brouillon, la future adresse et « Publier », indisponible tant que des réglages ne sont pas enregistrés ; ce qui manque est listé avec un lien vers `/profile`. Publié, l'adresse, « Copier mon lien » et « Dépublier » après confirmation. Le clic sur « Copier mon lien » [note la première copie](#apparence-et-publication), sans l'attendre : son échec ne change ni la copie ni son message. Suspendu : l'état est affiché, avec le motif quand l'API le donne, sans publication, dépublication ni aperçu ; les réglages restent modifiables.",
+    rule: "Publication : en brouillon, la future adresse et « Publier », indisponible tant que des réglages ne sont pas enregistrés ; ce qui manque est listé avec un lien vers `/profile`. Un brouillon dont l'accroche dans la langue par défaut est encore celle par défaut le dit, avec un lien vers `/profile`, sans empêcher de publier. Publié, l'adresse, « Copier mon lien » et « Dépublier » après confirmation. Le clic sur « Copier mon lien » [note la première copie](#apparence-et-publication), sans l'attendre : son échec ne change ni la copie ni son message. Suspendu : l'état est affiché, avec le motif quand l'API le donne, sans publication, dépublication ni aperçu ; les réglages restent modifiables.",
     tests: [
+      at(
+        appearancePage,
+        'AppearancePage publication > points out a headline left by default without preventing to publish',
+      ),
+      at(
+        appearancePage,
+        'AppearancePage publication > says nothing about the headline of a portfolio with %s',
+      ),
       at(
         appearancePage,
         'AppearancePage publication > unpublishes only after a confirmation',

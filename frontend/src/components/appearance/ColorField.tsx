@@ -27,7 +27,7 @@ export function ColorField({ label, value, fallback, error, onChange }: ColorFie
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <Label htmlFor={id}>{label}</Label>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <input
           type="color"
           aria-label={labels.picker(label)}
@@ -51,6 +51,7 @@ export function ColorField({ label, value, fallback, error, onChange }: ColorFie
           <Button
             type="button"
             variant="link"
+            className="text-sm"
             aria-label={labels.reset(label)}
             onClick={reset}
           >
@@ -59,7 +60,7 @@ export function ColorField({ label, value, fallback, error, onChange }: ColorFie
         )}
       </div>
       {error && (
-        <p id={errorId} className="text-sm text-destructive">
+        <p id={errorId} className="text-sm font-semibold text-destructive">
           {error}
         </p>
       )}

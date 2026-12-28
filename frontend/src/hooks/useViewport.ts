@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-export const NARROW_BELOW = 760
+const NARROW_BELOW = 760
 
 function subscribe(onChange: () => void) {
   window.addEventListener('resize', onChange)
@@ -9,4 +9,8 @@ function subscribe(onChange: () => void) {
 
 export function useViewport<T extends number | boolean>(read: () => T): T {
   return useSyncExternalStore(subscribe, read)
+}
+
+export function useNarrow() {
+  return useViewport(() => window.innerWidth < NARROW_BELOW)
 }

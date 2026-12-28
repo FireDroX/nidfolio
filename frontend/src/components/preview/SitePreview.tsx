@@ -4,7 +4,7 @@ import type { Portfolio } from '#api/portfolio'
 import { Alert } from '#components/ui/alert'
 import { Button } from '#components/ui/button'
 import { usePreview } from '#hooks/usePreview'
-import { NARROW_BELOW, useViewport } from '#hooks/useViewport'
+import { useNarrow, useViewport } from '#hooks/useViewport'
 import { apiErrorText } from '#lib/api-error-text'
 import { findInvalidColors } from '#lib/appearance-config'
 import { displayAddress } from '#lib/display-address'
@@ -65,7 +65,7 @@ function Preview({
 }: PreviewProps) {
   const headingId = useId()
   const contentId = useId()
-  const narrow = useViewport(() => window.innerWidth < NARROW_BELOW)
+  const narrow = useNarrow()
   const maxHeight = useViewport(() => Math.max(420, window.innerHeight - 190))
   const [chosen, setChosen] = useState<Device>()
   const [open, setOpen] = useState(false)

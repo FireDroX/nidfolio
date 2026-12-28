@@ -701,6 +701,8 @@ export const texts = {
       heading: 'Publication',
       draft: 'Votre portfolio est un brouillon : personne ne peut encore le voir.',
       futureAddress: 'Sa future adresse :',
+      defaultHeadline: 'Votre accroche est encore celle par défaut.',
+      writeHeadline: 'Écrire la mienne',
       publish: 'Publier',
       publishing: 'Publication…',
       saveFirst:

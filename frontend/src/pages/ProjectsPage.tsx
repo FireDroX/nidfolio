@@ -12,7 +12,7 @@ import { Button } from '#components/ui/button'
 import type { ImportOutcome } from '#hooks/useGithubImport'
 import { usePageTitle } from '#hooks/usePageTitle'
 import { useProjectBundles } from '#hooks/useProjectBundles'
-import { NARROW_BELOW, useViewport } from '#hooks/useViewport'
+import { useNarrow } from '#hooks/useViewport'
 import { formatBytes } from '#lib/format-bytes'
 import { usePortfolio } from '../portfolio/usePortfolio'
 import { texts } from '../texts'
@@ -37,7 +37,7 @@ export function ProjectsPage() {
   const imported = (location.state as { imported?: ImportOutcome[] } | null)?.imported
   const defaultLocale = portfolio?.defaultLocale === 'en' ? 'en' : 'fr'
   const saveDescribedBy = portfolio?.status === 'published' ? noticeId : undefined
-  const narrow = useViewport(() => window.innerWidth < NARROW_BELOW)
+  const narrow = useNarrow()
   const labels = texts.projects
   usePageTitle(labels.title)
 

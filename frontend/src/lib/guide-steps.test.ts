@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { Portfolio } from '#api/portfolio'
 import { PORTFOLIO } from '../test/api'
-import { DEFAULT_HEADLINE, guideSteps, hasOwnHeadline, type ContentCounts } from './guide-steps'
+import {
+  DEFAULT_HEADLINE,
+  guideSteps,
+  hasDefaultHeadline,
+  hasOwnHeadline,
+  type ContentCounts,
+} from './guide-steps'
 
 const service = Object.values(
   import.meta.glob<string>('../../../backend/src/portfolios/services/portfolios.service.ts', {
@@ -74,5 +80,18 @@ describe('hasOwnHeadline', () => {
   it('knows the headline the server gives to a new portfolio', () => {
     expect(service).toHaveLength(1)
     expect(service[0]).toContain(`'${DEFAULT_HEADLINE}'`)
+  })
+})
+
+describe('hasDefaultHeadline', () => {
+  it.each([
+    ['the default', { fr: DEFAULT_HEADLINE }, 'fr', true],
+    ['the default with spaces', { fr: ` ${DEFAULT_HEADLINE} ` }, 'fr', true],
+    ['blank', { fr: '  ' }, 'fr', false],
+    ['absent in the default language', { fr: DEFAULT_HEADLINE }, 'en', false],
+    ['written', { fr: 'Bonjour' }, 'fr', false],
+    ['written in English', { fr: DEFAULT_HEADLINE, en: 'Hello' }, 'en', false],
+  ])('reads a headline that is %s', (_, headline, defaultLocale, expected) => {
+    expect(hasDefaultHeadline(portfolio({ headline, defaultLocale }))).toBe(expected)
   })
 })
