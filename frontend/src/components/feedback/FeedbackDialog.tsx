@@ -6,6 +6,7 @@ import { asApiError, type ApiError } from '#api/client'
 import { FEEDBACK_MESSAGE_MAX, sendFeedback } from '#api/feedback'
 import { ApiErrorMessage } from '#components/ApiErrorMessage'
 import { Field } from '#components/form/Field'
+import { MENU_ENTRY } from '#components/menu-entry'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -14,6 +15,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '#components/ui/alert-dialog'
+import { alertVariants } from '#components/ui/alert'
 import { Button } from '#components/ui/button'
 import { Textarea } from '#components/ui/textarea'
 import { feedbackPage } from '#lib/feedback-page'
@@ -93,31 +95,29 @@ export function FeedbackDialog({ account }: { account: Account }) {
   return (
     <AlertDialog open={open} onOpenChange={openOrClose}>
       <AlertDialogTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          className="h-10 justify-start gap-2 px-3 text-muted-foreground"
-        >
+        <button type="button" className={MENU_ENTRY}>
           <MessageSquare aria-hidden="true" />
           {labels.open}
-        </Button>
+        </button>
       </AlertDialogTrigger>
       <AlertDialogContent onOpenAutoFocus={focusMessage}>
-        <AlertDialogTitle>{labels.title}</AlertDialogTitle>
-        <AlertDialogDescription>{labels.description}</AlertDialogDescription>
+        <div className="flex flex-col gap-2">
+          <AlertDialogTitle>{labels.title}</AlertDialogTitle>
+          <AlertDialogDescription>{labels.description}</AlertDialogDescription>
+        </div>
         {sent ? (
           <>
-            <p ref={confirmation} tabIndex={-1} className="rounded-lg border bg-muted p-3 text-sm">
+            <p ref={confirmation} tabIndex={-1} className={alertVariants()}>
               {labels.sent}
             </p>
             <AlertDialogCancel asChild>
-              <Button type="button" variant="outline" className="h-10 self-end">
+              <Button type="button" variant="outline" className="self-end">
                 {labels.close}
               </Button>
             </AlertDialogCancel>
           </>
         ) : (
-          <form noValidate onSubmit={submit} className="flex min-w-0 flex-col gap-3">
+          <form noValidate onSubmit={submit} className="flex min-w-0 flex-col gap-4">
             <Field
               label={labels.message}
               limit={{ value: message, max: FEEDBACK_MESSAGE_MAX }}
@@ -139,17 +139,17 @@ export function FeedbackDialog({ account }: { account: Account }) {
                 />
               )}
             </Field>
-            <div className="flex flex-col gap-1 text-sm wrap-anywhere">
-              <p className="font-medium">{labels.attached}</p>
-              <dl className="flex flex-col gap-1 text-muted-foreground">
+            <div className="rounded-md bg-background px-3.5 py-3 text-xs wrap-anywhere">
+              <p>{labels.attached}</p>
+              <dl className="mt-1.5">
                 <div>
-                  <dt className="inline">{labels.page}</dt>{' '}
+                  <dt className="inline font-semibold">{labels.page}</dt>{' '}
                   <dd className="inline">
                     <bdi>{page}</bdi>
                   </dd>
                 </div>
                 <div>
-                  <dt className="inline">{labels.account}</dt>{' '}
+                  <dt className="inline font-semibold">{labels.account}</dt>{' '}
                   <dd className="inline">
                     {portfolio && (
                       <>
@@ -167,13 +167,13 @@ export function FeedbackDialog({ account }: { account: Account }) {
             </p>
             <div className="flex flex-wrap justify-between gap-3">
               <AlertDialogCancel asChild>
-                <Button type="button" variant="outline" className="h-10" disabled={sending}>
+                <Button type="button" variant="outline" disabled={sending}>
                   {labels.cancel}
                 </Button>
               </AlertDialogCancel>
               <Button
                 type="submit"
-                className="h-10 aria-disabled:opacity-50"
+                variant="mark"
                 aria-disabled={sending}
               >
                 {labels.submit}

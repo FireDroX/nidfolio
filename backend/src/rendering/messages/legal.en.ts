@@ -3,6 +3,7 @@ import type { LegalMessages } from './messages.interface.js';
 
 export const LEGAL_EN: LegalMessages = {
   updated_on: 'Last updated:',
+  contents_label: 'On this page',
   translation_notice:
     'This is a translation. If it differs from the French version, the French version prevails.',
   not_configured: (key) => `not configured (${key})`,

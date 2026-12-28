@@ -1,17 +1,21 @@
-import { useId, type ReactNode } from 'react'
+import { useId, useState, type ComponentProps, type ReactNode } from 'react'
 import { ApiErrorMessage } from '#components/ApiErrorMessage'
 import { Alert } from '#components/ui/alert'
 import { Button } from '#components/ui/button'
 import type { EditFormStatus } from '#hooks/useEditForm'
+import { cn } from '#lib/utils'
 import { texts } from '../../texts'
 
 interface EditSectionProps {
   title: string
   saveLabel: string
   saveDescribedBy?: string
+  saveVariant?: ComponentProps<typeof Button>['variant']
   form: EditFormStatus
   heading?: 'h2' | 'h3'
   onCancel?: () => void
+  intro?: string
+  highlighted?: boolean
   children: ReactNode
 }
 
@@ -19,12 +23,16 @@ export function EditSection({
   title,
   saveLabel,
   saveDescribedBy,
+  saveVariant,
   form,
   heading: Heading = 'h2',
   onCancel,
+  intro,
+  highlighted,
   children,
 }: EditSectionProps) {
   const headingId = useId()
+  const [inline] = useState(() => onCancel !== undefined)
   const { formRef, submit, saving, dirty, outcome, failure, failureMessage } = form
   const status = saving
     ? texts.form.saving
@@ -33,10 +41,18 @@ export function EditSection({
       : outcome && texts.form[outcome]
 
   return (
-    <section className="flex flex-col gap-4 border-t pt-4">
-      <Heading id={headingId} className="text-lg font-semibold wrap-anywhere">
-        {title}
-      </Heading>
+    <section
+      className={cn(
+        'flex flex-col gap-4',
+        inline ? 'rounded-lg border bg-card p-3.5 md:p-5' : 'border-t pt-5',
+      )}
+    >
+      <div className="flex flex-col gap-1.5">
+        <Heading id={headingId} className="wrap-anywhere">
+          {title}
+        </Heading>
+        {intro && <p className="text-sm text-muted-foreground">{intro}</p>}
+      </div>
       <form
         ref={formRef}
         noValidate
@@ -50,10 +66,10 @@ export function EditSection({
         ) : (
           failure && <ApiErrorMessage error={failure} prefix={texts.form.notSaved} />
         )}
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Button
             type="submit"
-            className="h-10 aria-disabled:opacity-50"
+            variant={saveVariant ?? ((highlighted ?? onCancel !== undefined) ? 'mark' : 'outline')}
             aria-disabled={saving}
             aria-describedby={saveDescribedBy}
           >
@@ -63,17 +79,16 @@ export function EditSection({
             <Button
               type="button"
               variant="outline"
-              className="h-10 aria-disabled:opacity-50"
               aria-disabled={saving}
               onClick={() => !saving && onCancel()}
             >
               {texts.collection.cancel}
             </Button>
           )}
+          <p role="status" className="text-sm text-muted-foreground">
+            {status}
+          </p>
         </div>
-        <p role="status" className="min-h-5 text-sm text-muted-foreground">
-          {status}
-        </p>
       </form>
     </section>
   )

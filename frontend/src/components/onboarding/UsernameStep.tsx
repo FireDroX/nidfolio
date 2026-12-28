@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'rea
 import { ApiErrorMessage } from '#components/ApiErrorMessage'
 import { Button } from '#components/ui/button'
 import { Input } from '#components/ui/input'
+import { Label } from '#components/ui/label'
 import type { UsernameAvailability } from '#hooks/useUsernameAvailability'
 import { cn } from '#lib/utils'
 import { legalAddress, portfolioAddress } from '../../config'
@@ -73,34 +74,34 @@ export function UsernameStep({
       : status !== 'error' && labels.status[status]
 
   return (
-    <form noValidate onSubmit={submit} className="flex flex-col gap-3">
-      <label htmlFor="username" className="font-medium">
-        {labels.label}
-      </label>
-      <Input
-        ref={inputRef}
-        id="username"
-        name="username"
-        value={username}
-        onChange={(event) => {
-          continueRequested.current = false
-          setRequired(false)
-          onChange(event.target.value)
-        }}
-        autoCapitalize="none"
-        autoCorrect="off"
-        autoComplete="off"
-        spellCheck={false}
-        maxLength={64}
-        aria-invalid={refused || required}
-        aria-describedby="username-rules username-status"
-      />
-      <p id="username-rules" className="text-sm text-muted-foreground">
-        {labels.rules}
-      </p>
-      <p className="text-sm">
-        {labels.address}{' '}
-        <span className="font-medium break-all">
+    <form noValidate onSubmit={submit} className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <Label htmlFor="username">{labels.label}</Label>
+        <Input
+          ref={inputRef}
+          id="username"
+          name="username"
+          value={username}
+          onChange={(event) => {
+            continueRequested.current = false
+            setRequired(false)
+            onChange(event.target.value)
+          }}
+          autoCapitalize="none"
+          autoCorrect="off"
+          autoComplete="off"
+          spellCheck={false}
+          maxLength={64}
+          aria-invalid={refused || required}
+          aria-describedby="username-rules username-status"
+        />
+        <p id="username-rules" className="text-sm text-muted-foreground">
+          {labels.rules}
+        </p>
+      </div>
+      <p>
+        <span className="block text-sm text-muted-foreground">{labels.address}</span>{' '}
+        <span className="block font-display text-xl font-semibold wrap-anywhere">
           {portfolioAddress(username || labels.placeholder)}
         </span>
       </p>
@@ -109,7 +110,7 @@ export function UsernameStep({
         role="status"
         className={cn(
           'flex min-h-5 items-start gap-2 text-sm',
-          (refused || required) && 'text-destructive',
+          refused || required ? 'font-semibold text-destructive' : 'text-muted-foreground',
         )}
       >
         {status === 'available' && (
@@ -123,13 +124,13 @@ export function UsernameStep({
       {availability.status === 'error' && (
         <>
           <ApiErrorMessage error={availability.error} />
-          <Button type="button" variant="outline" className="h-10" onClick={onRetry}>
+          <Button type="button" variant="outline" className="self-start" onClick={onRetry}>
             {texts.common.retry}
           </Button>
         </>
       )}
       <div className="flex flex-col items-start gap-1">
-        <label className="flex min-h-10 items-center gap-2 text-sm font-medium">
+        <label className="flex min-h-11 items-center gap-2.5 text-sm font-medium">
           <input
             ref={terms}
             type="checkbox"
@@ -151,14 +152,14 @@ export function UsernameStep({
           target="_blank"
           rel="noreferrer"
           aria-label={texts.legal.newTab(labels.readTerms)}
-          className="text-sm underline underline-offset-4"
+          className="text-sm underline underline-offset-3"
         >
           {labels.readTerms}
         </a>
         <p
           id="terms-status"
           role="status"
-          className="flex items-start gap-2 text-sm text-destructive"
+          className="flex items-start gap-2 text-sm font-semibold text-destructive"
         >
           {termsMissing && (
             <>
@@ -168,7 +169,7 @@ export function UsernameStep({
           )}
         </p>
       </div>
-      <Button type="submit" className="h-10">
+      <Button type="submit" variant="mark" className="md:self-start">
         {labels.continue}
       </Button>
     </form>

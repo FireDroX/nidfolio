@@ -21,13 +21,13 @@ export function SourceChoice<T extends FileSource>({
 
   return (
     <fieldset className="flex min-w-0 flex-col gap-1">
-      <legend className="pb-1 text-sm font-medium">{labels.legend}</legend>
+      <legend className="pb-1">{labels.legend}</legend>
       {options.map((option) => (
-        <label key={option} className="flex min-h-8 items-center gap-2 text-sm">
+        <label key={option} className="flex min-h-10 items-center gap-2.5 text-sm">
           <input
             type="radio"
             name={name}
-            className="size-4 shrink-0 accent-primary"
+            className="size-5 shrink-0 accent-primary"
             checked={option === value}
             aria-disabled={frozen || undefined}
             onChange={() => !frozen && onChange(option)}

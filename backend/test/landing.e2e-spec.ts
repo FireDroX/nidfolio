@@ -111,7 +111,7 @@ describe('product home page', () => {
       const { status, headers, text } = await visit(url);
       expect(status).toBe(200);
       expect(headers['content-language']).toBe('fr');
-      expect(text).not.toContain('de">');
+      expect(text).not.toMatch(/lang="?de\b/);
     },
   );
 

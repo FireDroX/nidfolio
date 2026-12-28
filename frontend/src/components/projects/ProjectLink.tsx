@@ -65,22 +65,22 @@ export function ProjectLink({ project }: { project: Project }) {
     }
     if (portfolio?.status === 'published') {
       return (
-        <a
-          href={project.url}
-          target="_blank"
-          rel="noreferrer"
-          aria-label={texts.list.action(labels.newTab(labels.open), project.name)}
-          className="inline-flex h-10 items-center text-sm font-medium underline"
-        >
-          {labels.open}
-        </a>
+        <Button asChild variant="link">
+          <a
+            href={project.url}
+            target="_blank"
+            rel="noreferrer"
+            aria-label={texts.list.action(labels.newTab(labels.open), project.name)}
+          >
+            {labels.open}
+          </a>
+        </Button>
       )
     }
     return (
       <Button
         type="button"
-        variant="outline"
-        className="h-10 aria-disabled:opacity-50"
+        variant="link"
         aria-label={texts.list.action(labels.preview, project.name)}
         aria-disabled={opening}
         onClick={openPreview}
@@ -91,9 +91,9 @@ export function ProjectLink({ project }: { project: Project }) {
   }
 
   return (
-    <div className="flex flex-col items-start gap-2">
+    <>
       {page()}
       {failure && <Alert variant="destructive">{failure}</Alert>}
-    </div>
+    </>
   )
 }

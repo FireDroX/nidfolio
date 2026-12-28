@@ -55,9 +55,9 @@ export function ReportItem({ report, actions }: { report: Report; actions: Repor
   return (
     <li
       aria-labelledby={headingId}
-      className="flex min-w-0 flex-col gap-2 rounded-lg border p-3 wrap-anywhere"
+      className="flex min-w-0 flex-col gap-2 border-b py-4 wrap-anywhere"
     >
-      <h2 id={headingId} className="font-semibold">
+      <h2 id={headingId} className="text-lg">
         {labels.reasons[report.reason]} · <bdi>@{portfolio.username}</bdi>
       </h2>
       {project && (
@@ -65,16 +65,16 @@ export function ReportItem({ report, actions }: { report: Report; actions: Repor
           {labels.project} <bdi>{project.title}</bdi>
         </p>
       )}
-      <p className="text-sm text-muted-foreground">
+      <p className="flex flex-wrap gap-x-4 text-sm text-muted-foreground">
         <Moment date={report.createdAt} />
-      </p>
-      <p className="text-sm">
-        {targetReports === null
-          ? labels.unknownTargetReports
-          : labels.targetReports(targetReports)}
+        <span>
+          {targetReports === null
+            ? labels.unknownTargetReports
+            : labels.targetReports(targetReports)}
+        </span>
       </p>
       <p className="flex flex-wrap gap-2">
-        {!open && <Badge variant="secondary">{labels.statuses[status]}</Badge>}
+        {!open && <Badge variant="outline">{labels.statuses[status]}</Badge>}
         {portfolio.deleted || portfolio.status === null ? (
           <Badge variant="outline">{labels.portfolioDeleted}</Badge>
         ) : (
@@ -87,7 +87,7 @@ export function ReportItem({ report, actions }: { report: Report; actions: Repor
       <Button
         type="button"
         variant="outline"
-        className="h-10 self-start"
+        className="self-start"
         aria-expanded={expanded}
         aria-controls={detailId}
         aria-describedby={headingId}
@@ -95,7 +95,11 @@ export function ReportItem({ report, actions }: { report: Report; actions: Repor
       >
         {expanded ? labels.hide : labels.show}
       </Button>
-      <div id={detailId} hidden={!expanded} className="flex min-w-0 flex-col gap-3 border-t pt-3">
+      <div
+        id={detailId}
+        hidden={!expanded}
+        className="flex min-w-0 flex-col gap-3 rounded-lg border bg-card p-3.5 md:p-5"
+      >
         <div className="flex flex-col gap-1">
           <h3 className="text-sm font-medium">{labels.message}</h3>
           {report.message ? (
@@ -128,7 +132,6 @@ export function ReportItem({ report, actions }: { report: Report; actions: Repor
               <Button
                 type="button"
                 variant="outline"
-                className="h-10 aria-disabled:opacity-50"
                 aria-disabled={sending}
                 onClick={() => classify('dismissed')}
               >
@@ -136,7 +139,6 @@ export function ReportItem({ report, actions }: { report: Report; actions: Repor
               </Button>
               <Button
                 type="button"
-                className="h-10 aria-disabled:opacity-50"
                 aria-disabled={sending}
                 onClick={() => classify('actioned')}
               >
@@ -144,22 +146,24 @@ export function ReportItem({ report, actions }: { report: Report; actions: Repor
               </Button>
             </>
           )}
-          {!portfolio.deleted &&
-            portfolio.id !== null &&
-            (portfolio.status === 'suspended' ? (
-              <LiftDialog
-                portfolioId={portfolio.id}
-                username={portfolio.username}
-                actions={actions}
-              />
-            ) : (
-              <SuspendDialog
-                portfolioId={portfolio.id}
-                username={portfolio.username}
-                reportOpen={open}
-                actions={actions}
-              />
-            ))}
+          {!portfolio.deleted && portfolio.id !== null && (
+            <div className="md:ml-auto">
+              {portfolio.status === 'suspended' ? (
+                <LiftDialog
+                  portfolioId={portfolio.id}
+                  username={portfolio.username}
+                  actions={actions}
+                />
+              ) : (
+                <SuspendDialog
+                  portfolioId={portfolio.id}
+                  username={portfolio.username}
+                  reportOpen={open}
+                  actions={actions}
+                />
+              )}
+            </div>
+          )}
         </div>
         <p role="status" className="text-sm text-muted-foreground empty:sr-only">
           {sending && labels.sending}

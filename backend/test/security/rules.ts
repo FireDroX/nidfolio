@@ -106,6 +106,8 @@ const adminPage = 'frontend/src/pages/AdminPage.test.tsx';
 const feedbackSection =
   'frontend/src/components/admin/FeedbackSection.test.tsx';
 const homePage = 'frontend/src/pages/HomePage.test.tsx';
+const guideSteps = 'frontend/src/lib/guide-steps.test.ts';
+const sitePreview = 'frontend/src/components/preview/SitePreview.test.tsx';
 const profilePage = 'frontend/src/pages/ProfilePage.test.tsx';
 const avatarSection = 'frontend/src/components/profile/AvatarSection.test.tsx';
 const pathPage = 'frontend/src/pages/PathPage.test.tsx';
@@ -1336,9 +1338,119 @@ base-uri 'none'; object-src 'none'; frame-ancestors 'none'
     ],
   },
   {
-    rule: "Page d'accueil `/` (avec un portfolio) : la partie « Vues » donne le total des [vues](#vues) des 30 derniers jours, et rappelle que les visites de l'étudiant sont comprises et que rien n'est enregistré sur les visiteurs. Sans vue, un portfolio publié invite à partager son adresse, donnée en lien ; un brouillon et un portfolio suspendu disent pourquoi rien n'est compté, sous le total s'il y en a un. Un échec de lecture propose de réessayer sans bloquer le reste de la page.",
+    rule: "Page d'accueil `/` (avec un portfolio) : en brouillon, le guide, à côté de l'aperçu du site (au-dessus de lui sur un écran étroit).",
     tests: [
+      at(
+        homePage,
+        'HomePage guide > lists the six steps of a new portfolio, each leading to its screen',
+      ),
+      at(
+        homePage,
+        'HomePage guide > shows a loading status, keeping the title and the preview',
+      ),
+    ],
+  },
+  {
+    rule: "Étapes : six, chacune menant à son écran et notée « Fait » ou « À faire » : Profil (`/profile`, fait quand l'accroche dans la langue par défaut n'est ni vide ni celle d'un nouveau portfolio, « Bienvenue sur mon portfolio » ; le nom, pseudo compris, n'est pas signalé), Parcours (`/path`, au moins une étape), Compétences (`/skills`, au moins une), Projets (`/projects`, au moins un projet publié), Apparence (`/appearance`, toujours faite : le modèle est choisi à l'inscription) et Publication (`/appearance`).",
+    tests: [
+      at(
+        homePage,
+        'HomePage guide > lists the six steps of a new portfolio, each leading to its screen',
+      ),
+      at(
+        homePage,
+        'HomePage guide > shows the filled steps as done, counting published projects only',
+      ),
+      at(homePage, 'HomePage guide > leads to the screen of a step'),
+      at(guideSteps, 'hasOwnHeadline > reads a headline that is %s'),
+      at(
+        guideSteps,
+        'hasOwnHeadline > knows the headline the server gives to a new portfolio',
+      ),
+    ],
+  },
+  {
+    rule: "Une seule action est mise en avant, celle de la première étape à faire : un lien vers son écran ou, pour la publication, un bouton qui publie depuis l'accueil. Dès que l'accroche est personnelle, « Publier sans attendre » est aussi proposé ; le serveur accepte toujours de publier avec l'accroche par défaut. La page dit que seuls le nom et l'accroche sont obligatoires pour publier, et donne la future adresse. Pendant la publication, un message l'indique ; ce qui manque est listé avec un lien vers `/profile`. Le total des vues d'un portfolio déjà publié une fois reste affiché sous le guide.",
+    tests: [
+      at(homePage, 'HomePage guide > puts one action forward with %s'),
+      at(
+        homePage,
+        'HomePage guide > offers to publish from here once everything is filled',
+      ),
+      at(
+        homePage,
+        'HomePage guide > offers to publish without waiting only with an own headline',
+      ),
+      at(
+        homePage,
+        'HomePage guide > says that only the name and the headline are mandatory',
+      ),
+      at(homePage, 'HomePage guide > tells the future address of a draft'),
+      at(
+        homePage,
+        'HomePage guide > publishes, shows the online view and focuses its title',
+      ),
+      at(homePage, 'HomePage guide > lists what the server finds missing'),
+      at(
+        homePage,
+        'HomePage guide > keeps the past total of a portfolio put back to draft',
+      ),
+    ],
+  },
+  {
+    rule: "Publié : le guide laisse la place à l'adresse, à « Copier mon lien » (le clic [note la première copie](#apparence-et-publication), sans l'attendre), à « Voir mon portfolio » dans un nouvel onglet et aux vues, à côté de l'aperçu.",
+    tests: [
+      at(
+        homePage,
+        'HomePage online > shows the address, one action and no step',
+      ),
+      at(homePage, 'HomePage online > copies the link and records every click'),
+      at(
+        homePage,
+        'HomePage online > copies the link when recording the copy %s',
+      ),
+      at(
+        homePage,
+        'HomePage online > says when the link cannot be copied, and still records the click',
+      ),
+    ],
+  },
+  {
+    rule: "Suspendu : l'état, le motif quand l'API le donne et les vues, sans aperçu ni action.",
+    tests: [
+      at(
+        homePage,
+        'HomePage suspended > gives the reason, without preview or main action',
+      ),
+      at(
+        homePage,
+        'HomePage suspended > is learned from the preview, and focused',
+      ),
+    ],
+  },
+  {
+    rule: "Vues : le total des [vues](#vues) des 30 derniers jours, en rappelant que les visites de l'étudiant sont comprises et que rien n'est enregistré sur les visiteurs. Sans vue, un portfolio publié invite à partager son adresse ; un brouillon et un portfolio suspendu disent pourquoi rien n'est compté, sous le total s'il y en a un.",
+    tests: [
+      at(homePage, 'HomePage views > shows a total of %i'),
+      at(
+        homePage,
+        'HomePage views > invites to share the address of a published portfolio without views',
+      ),
       at(homePage, 'HomePage views > explains why a %s portfolio has no view'),
+      at(homePage, 'HomePage views > keeps the total of a %s portfolio'),
+    ],
+  },
+  {
+    rule: 'La lecture des étapes et celle des vues ont chacune leur chargement et, après un échec, un nouvel essai sans bloquer le reste de la page.',
+    tests: [
+      at(
+        homePage,
+        'HomePage guide > reports a failure of %s, keeps the preview, then retries',
+      ),
+      at(
+        homePage,
+        'HomePage views > reports %s without blocking the page, then retries',
+      ),
     ],
   },
   {
@@ -1365,7 +1477,7 @@ base-uri 'none'; object-src 'none'; frame-ancestors 'none'
     ],
   },
   {
-    rule: "Page des projets `/projects` (avec un portfolio) : les projets s'ajoutent (un projet déjà en ligne, avec son nom et l'adresse de sa démo, ou un projet à rendre jouable ici, avec son nom et son ZIP ou un dossier d'un dépôt GitHub), se modifient dans la liste et se suppriment après une confirmation qui les nomme. La limite de l'offre est affichée (« 3 projets sur 5 ») ; une fois atteinte, l'ajout est désactivé avec une explication, et un refus du serveur laisse la saisie en place. La description se saisit en français et en anglais, les technologies et les contributeurs un par ligne. La [vignette](#vignette) s'ajoute depuis le formulaire de modification, une fois le projet créé : l'image choisie est prévisualisée, puis envoyée avec « Enregistrer », avant les autres changements, ou abandonnée avec « Annuler » ; un fichier vide, de plus de 10 Mio ou que le navigateur ne sait pas afficher n'est pas envoyé, et une image refusée n'enregistre rien. La liste montre la vignette entière, et son retrait demande confirmation. L'adresse de la page peut rester vide à la création ; la changer sur un projet publié prévient que l'ancien lien ne marchera plus. Les refus du serveur apparaissent sur leur champ, et une adresse sans `https` est expliquée. L'ordre se change comme sur la page du parcours ; la publication et la mise en avant s'enregistrent tout de suite depuis la liste, et l'état précédent revient avec un message en cas d'échec. Chaque projet publié mène à sa page publique, ou à son aperçu dans un nouvel onglet tant que le portfolio est un brouillon ; un projet masqué, une page Projets masquée ou un portfolio suspendu sont signalés à la place du lien. À la création d'un projet, les fichiers sont facultatifs : « Aucun fichier, seulement un lien » (par défaut, l'adresse de la démo est alors obligatoire), « Un dossier d'un dépôt GitHub » ou « Un fichier ZIP ». Un projet de la liste se rend jouable, ou remplace ses fichiers, avec l'un des deux derniers ; le dossier est proposé d'abord si son adresse de dépôt est sur GitHub, et son dépôt est alors déjà choisi. Le premier dossier proposé est présélectionné. Sans dossier possible, c'est expliqué et le ZIP reste proposé, comme après un échec de GitHub, qu'on peut réessayer. Une adresse de dépôt vide est remplie avec celle du dépôt choisi, et les fichiers ignorés sont listés avec le résultat. Un ZIP s'envoie avec le sélecteur de fichier ou en le déposant sur sa zone ; un fichier qui n'est pas un ZIP, vide ou trop lourd pour l'offre n'est pas envoyé. Un fichier modifié, déplacé ou devenu illisible depuis qu'il a été choisi n'est pas envoyé non plus : la page demande de le choisir à nouveau, et dit la même chose si l'envoi échoue pour cette raison avant que tout soit parti. La progression puis la vérification des fichiers sont affichées, l'envoi s'annule, et la version actuelle reste en ligne tant que la nouvelle n'est pas prête. Un refus dit quoi corriger et le fichier reste choisi ; les ressources externes qui seront bloquées sont listées, et une aide explique comment préparer le ZIP d'un projet compilé. Après une annulation ou une coupure une fois le fichier entièrement parti, la page relit les projets. À la création, le projet enregistré malgré une coupure est repris sans second envoi, et celui enregistré malgré une annulation est supprimé. Sur un projet de la liste, elle n'affirme que la nouvelle version est enregistrée que si le projet est devenu jouable ; sinon elle dit que la version est peut-être déjà en ligne, à vérifier, et qu'un nouvel envoi est sans risque, et le redit si un envoi suivant vers un projet toujours pas jouable est annulé. Sur un projet sans page (masqué, page Projets masquée, portfolio suspendu), ces messages ne parlent ni de page à essayer ni de mise en ligne. L'espace utilisé et la limite de l'offre sont affichés.",
+    rule: "Page des projets `/projects` (avec un portfolio) : à côté de la liste, l'aperçu du site montre la page Projets (l'accueil du portfolio si elle est masquée), en largeur téléphone, mis à jour à chaque enregistrement ; sous 760 px de large, il est derrière un bouton, au-dessus de la liste. La liste dit pour chaque projet s'il est jouable ou n'est qu'un lien. Les projets s'ajoutent (un projet déjà en ligne, avec son nom et l'adresse de sa démo, ou un projet à rendre jouable ici, avec son nom et son ZIP ou un dossier d'un dépôt GitHub), se modifient dans la liste et se suppriment après une confirmation qui les nomme. La limite de l'offre est affichée (« 3 projets sur 5 ») ; une fois atteinte, l'ajout est désactivé avec une explication, et un refus du serveur laisse la saisie en place. La description se saisit en français et en anglais, les technologies et les contributeurs un par ligne. La [vignette](#vignette) s'ajoute depuis le formulaire de modification, une fois le projet créé : l'image choisie est prévisualisée, puis envoyée avec « Enregistrer », avant les autres changements, ou abandonnée avec « Annuler » ; un fichier vide, de plus de 10 Mio ou que le navigateur ne sait pas afficher n'est pas envoyé, et une image refusée n'enregistre rien. La liste montre la vignette entière, et son retrait demande confirmation. L'adresse de la page peut rester vide à la création ; la changer sur un projet publié prévient que l'ancien lien ne marchera plus. Les refus du serveur apparaissent sur leur champ, et une adresse sans `https` est expliquée. L'ordre se change comme sur la page du parcours, avec des flèches « Monter » et « Descendre » nommées d'après le projet ; la publication et la mise en avant s'enregistrent tout de suite depuis la liste, et l'état précédent revient avec un message en cas d'échec. Chaque projet publié mène à sa page publique, ou à son aperçu dans un nouvel onglet tant que le portfolio est un brouillon ; un projet masqué, une page Projets masquée ou un portfolio suspendu sont signalés à la place du lien. À la création d'un projet, les fichiers sont facultatifs : « Aucun fichier, seulement un lien » (par défaut, l'adresse de la démo est alors obligatoire), « Un dossier d'un dépôt GitHub » ou « Un fichier ZIP ». Un projet de la liste se rend jouable, ou remplace ses fichiers, avec l'un des deux derniers ; le dossier est proposé d'abord si son adresse de dépôt est sur GitHub, et son dépôt est alors déjà choisi. Le premier dossier proposé est présélectionné. Sans dossier possible, c'est expliqué et le ZIP reste proposé, comme après un échec de GitHub, qu'on peut réessayer. Une adresse de dépôt vide est remplie avec celle du dépôt choisi, et les fichiers ignorés sont listés avec le résultat. Un ZIP s'envoie avec le sélecteur de fichier ou en le déposant sur sa zone ; un fichier qui n'est pas un ZIP, vide ou trop lourd pour l'offre n'est pas envoyé. Un fichier modifié, déplacé ou devenu illisible depuis qu'il a été choisi n'est pas envoyé non plus : la page demande de le choisir à nouveau, et dit la même chose si l'envoi échoue pour cette raison avant que tout soit parti. La progression puis la vérification des fichiers sont affichées, l'envoi s'annule, et la version actuelle reste en ligne tant que la nouvelle n'est pas prête. Un refus dit quoi corriger et le fichier reste choisi ; les ressources externes qui seront bloquées sont listées, et une aide explique comment préparer le ZIP d'un projet compilé. Après une annulation ou une coupure une fois le fichier entièrement parti, la page relit les projets. À la création, le projet enregistré malgré une coupure est repris sans second envoi, et celui enregistré malgré une annulation est supprimé. Sur un projet de la liste, elle n'affirme que la nouvelle version est enregistrée que si le projet est devenu jouable ; sinon elle dit que la version est peut-être déjà en ligne, à vérifier, et qu'un nouvel envoi est sans risque, et le redit si un envoi suivant vers un projet toujours pas jouable est annulé. Sur un projet sans page (masqué, page Projets masquée, portfolio suspendu), ces messages ne parlent ni de page à essayer ni de mise en ligne. L'espace utilisé et la limite de l'offre sont affichés.",
     tests: [
       at(
         projectsPage,
@@ -1412,17 +1524,45 @@ base-uri 'none'; object-src 'none'; frame-ancestors 'none'
     ],
   },
   {
-    rule: 'Aperçu : le [vrai rendu](#aperçu-privé) des réglages non enregistrés, en largeur ordinateur (1280 × 800) ou mobile (390 × 844), réduit à la place disponible. Il est recréé 600 ms après le dernier changement, pas après un simple enregistrement, et suspendu tant qu\'un code couleur est invalide. Expiré ou en échec, il se recharge sans perdre les réglages. L\'iframe est sur l\'origine des portfolios, donc sans accès au dashboard, avec `referrerpolicy="no-referrer"`, `allow="fullscreen; gamepad; autoplay"` et `sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-pointer-lock allow-popups allow-popups-to-escape-sandbox allow-downloads"` : le lecteur des projets jouables ne peut pas avoir plus de droits que la page qui le contient. Jamais `allow-top-navigation`.',
+    rule: 'Aperçu : le [vrai rendu](#aperçu-privé) des réglages non enregistrés, en largeur ordinateur (1280 × 800) ou téléphone (390 × 844, choisie par défaut sous 760 px de large), réduit à la place disponible, sous une barre qui donne l\'adresse du portfolio. Ce composant est le même sur la page d\'accueil, où il montre les réglages enregistrés. Sur cette page, sous 760 px, il est replié en haut, derrière « Voir l’aperçu de mon portfolio ». Il dit si le portfolio est en ligne, se recharge avec « Recharger l’aperçu » et s\'ouvre dans un nouvel onglet avec « Ouvrir en grand ». Il est recréé 600 ms après le dernier changement, pas après un simple enregistrement, et suspendu tant qu\'un code couleur est invalide. Expiré ou en échec, il se recharge sans perdre les réglages. L\'iframe est sur l\'origine des portfolios, donc sans accès au dashboard, avec `referrerpolicy="no-referrer"`, `allow="fullscreen; gamepad; autoplay"` et `sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-pointer-lock allow-popups allow-popups-to-escape-sandbox allow-downloads"` : le lecteur des projets jouables ne peut pas avoir plus de droits que la page qui le contient. Jamais `allow-top-navigation`.',
     tests: [
       at(
         appearancePage,
         'AppearancePage preview > shows the unsaved settings in an isolated frame',
       ),
+      at(
+        appearancePage,
+        'AppearancePage preview > waits behind its button at the top of a narrow screen',
+      ),
+      at(
+        appearancePage,
+        'AppearancePage preview > offers to reload a preview that failed, keeping the settings',
+      ),
+      at(
+        sitePreview,
+        'SitePreview > starts on a phone on a narrow screen, until the user chooses',
+      ),
+      at(
+        sitePreview,
+        'SitePreview > opens the page asked for, in the frame, in a new tab and in the address bar',
+      ),
+      at(
+        sitePreview,
+        'SitePreview > tells that a %s portfolio follows %s changes',
+      ),
     ],
   },
   {
-    rule: "Publication : en brouillon, la future adresse et « Publier », indisponible tant que des réglages ne sont pas enregistrés ; ce qui manque est listé avec un lien vers `/profile`. Publié, l'adresse, « Copier mon lien » et « Dépublier » après confirmation. Le clic sur « Copier mon lien » [note la première copie](#apparence-et-publication), sans l'attendre : son échec ne change ni la copie ni son message. Suspendu : l'état est affiché, avec le motif quand l'API le donne, sans publication, dépublication ni aperçu ; les réglages restent modifiables.",
+    rule: "Publication : en brouillon, la future adresse et « Publier », indisponible tant que des réglages ne sont pas enregistrés ; ce qui manque est listé avec un lien vers `/profile`. Un brouillon dont l'accroche dans la langue par défaut est encore celle par défaut le dit, avec un lien vers `/profile`, sans empêcher de publier. Publié, l'adresse, « Copier mon lien » et « Dépublier » après confirmation. Le clic sur « Copier mon lien » [note la première copie](#apparence-et-publication), sans l'attendre : son échec ne change ni la copie ni son message. Suspendu : l'état est affiché, avec le motif quand l'API le donne, sans publication, dépublication ni aperçu ; les réglages restent modifiables.",
     tests: [
+      at(
+        appearancePage,
+        'AppearancePage publication > points out a headline left by default without preventing to publish',
+      ),
+      at(
+        appearancePage,
+        'AppearancePage publication > says nothing about the headline of a portfolio with %s',
+      ),
       at(
         appearancePage,
         'AppearancePage publication > unpublishes only after a confirmation',

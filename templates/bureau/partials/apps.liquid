@@ -1,0 +1,13 @@
+<ul class="apps">
+  {% for project in projects -%}
+  <li class="app">
+    {% if project.image_url %}<img src="{{ project.image_url }}" alt="" width="640" height="400" loading="lazy" decoding="async">{% endif %}
+    <div>
+      {% if level == 2 %}<h2 class="app-name"><a href="{{ project.url }}">{{ project.name }}</a></h2>{% else %}<h3 class="app-name"><a href="{{ project.url }}">{{ project.name }}</a></h3>{% endif %}
+      {% assign lead = project.description | paragraphs | first %}{% if lead %}<p class="app-text">{{ lead }}</p>{% endif %}
+      {% if project.stack.size > 0 %}<p>{{ project.stack | join: ', ' }}</p>{% endif %}
+      <p class="quiet"><time datetime="{{ project.created_on }}">{{ project.short_date_label }}</time>{% if project.type_label %} · {{ project.type_label }}{% endif %}{% if project.playable %} · <strong>{{ t.playable }}</strong>{% endif %}</p>
+    </div>
+  </li>
+  {% endfor %}
+</ul>

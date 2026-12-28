@@ -54,9 +54,11 @@ function validate(rows: Row[]) {
 export function LinksSection({
   profile,
   saveDescribedBy,
+  onSaved,
 }: {
   profile: Profile
   saveDescribedBy?: string
+  onSaved: () => void
 }) {
   const labels = texts.profile.links
 
@@ -66,6 +68,7 @@ export function LinksSection({
     validate,
     save: async (rows) => {
       const { links } = await saveLinks(rows.map(({ kind, label, url }) => ({ kind, label, url })))
+      onSaved()
       return links.map((link, index) => ({ ...link, id: rows[index]?.id ?? newId() }))
     },
     mapServerError: (field) => (field === 'links' ? { links: labels.refused } : undefined),
@@ -82,6 +85,7 @@ export function LinksSection({
   return (
     <EditSection
       title={labels.heading}
+      intro={labels.intro}
       saveLabel={labels.save}
       saveDescribedBy={saveDescribedBy}
       form={form}
@@ -103,7 +107,7 @@ export function LinksSection({
         renderItem={(row, position) => (
           <fieldset className="flex min-w-0 flex-col gap-3">
             <legend className="sr-only">{labels.legend(position)}</legend>
-            <div className="grid gap-3 md:grid-cols-2">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,170px),1fr))] gap-3">
               <Field label={labels.kind}>
                 {(control) => (
                   <NativeSelect

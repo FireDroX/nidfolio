@@ -10,6 +10,7 @@ export type PreviewStatus = 'loading' | 'ready' | 'expired' | 'error'
 interface Settled {
   key: string
   attempt: number
+  revision: number
   error?: ApiError
 }
 
@@ -21,12 +22,13 @@ interface Frame {
 interface PreviewOptions {
   enabled: boolean
   valid: boolean
+  revision?: number
   onNotFound: () => Promise<unknown>
 }
 
 export function usePreview(
   { template, config }: AppearanceSettings,
-  { enabled, valid, onNotFound }: PreviewOptions,
+  { enabled, valid, revision = 0, onNotFound }: PreviewOptions,
 ) {
   const key = JSON.stringify({ template, config: normalizeConfig(config) })
   const [attempt, setAttempt] = useState(0)
@@ -34,7 +36,7 @@ export function usePreview(
   const [frame, setFrame] = useState<Frame>()
   const [expiredUrl, setExpiredUrl] = useState<string>()
   const sentAttempt = useRef<number>(undefined)
-  const stale = settled?.key !== key || settled.attempt !== attempt
+  const stale = settled?.key !== key || settled.attempt !== attempt || settled.revision !== revision
 
   useEffect(() => {
     if (!enabled || !valid || !stale) {
@@ -48,12 +50,12 @@ export function usePreview(
         if (!controller.signal.aborted) {
           const deadline = Date.parse(expiresAt)
           setFrame({ url, deadline: deadline > Date.now() ? deadline : undefined })
-          setSettled({ key, attempt })
+          setSettled({ key, attempt, revision })
         }
       } catch (failure) {
         if (!controller.signal.aborted) {
           const error = asApiError(failure)
-          setSettled({ key, attempt, error })
+          setSettled({ key, attempt, revision, error })
           if (error.kind === 'notFound') {
             onNotFound().catch(() => undefined)
           }
@@ -65,7 +67,7 @@ export function usePreview(
       clearTimeout(timer)
       controller.abort()
     }
-  }, [enabled, valid, stale, key, attempt, onNotFound])
+  }, [enabled, valid, stale, key, attempt, revision, onNotFound])
 
   useEffect(() => {
     if (frame?.deadline === undefined) {

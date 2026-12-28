@@ -7,7 +7,7 @@ export function SessionError({ error, onRetry }: { error: ApiError; onRetry: () 
   return (
     <>
       <ApiErrorMessage error={error} />
-      <Button variant="outline" className="h-10" onClick={onRetry}>
+      <Button variant="outline" onClick={onRetry}>
         {texts.common.retry}
       </Button>
     </>

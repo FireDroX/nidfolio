@@ -1,3 +1,3 @@
-- `fonts/`: Urbanist, Inter and DM Mono, SIL Open Font License 1.1 (see each licence file).
+- `fonts/`: Urbanist, Inter, DM Mono, Figtree, Familjen Grotesk and Instrument Sans, SIL Open Font License 1.1 (see each licence file).
 - `icons.svg`: Simple Icons (CC0 1.0), Font Awesome Free brands (CC BY 4.0), VS Code Codicons (CC BY 4.0) and Feather (MIT), exported with react-icons. Names and logos are trademarks of their owners.
 - `effects/`: effect kit of the dynamic-portfolio project, without its film grain (an inline `data:` image, refused by the content security policy).

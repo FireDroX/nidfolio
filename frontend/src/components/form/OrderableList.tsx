@@ -1,6 +1,8 @@
+import { Plus } from 'lucide-react'
 import { useId, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
-import { focusMoveButton, listAction, swap } from '#components/form/list-moves'
+import { ActionButton, MoveButton } from '#components/form/ListButtons'
+import { focusMoveButton, swap } from '#components/form/list-moves'
 import { Button } from '#components/ui/button'
 import { texts } from '../../texts'
 
@@ -64,50 +66,49 @@ export function OrderableList<T extends { id: string }>({
     find(item, '[data-content]')?.querySelector<HTMLElement>('input, select, textarea')?.focus()
   }
 
-  const action = (label: string, item: T, index: number) => listAction(label, nameOf(item, index))
-
   return (
     <div className="flex flex-col gap-3">
-      <ol ref={list} className="flex flex-col gap-3">
+      <ol ref={list} className="border-t empty:hidden">
         {items.map((item, index) => (
-          <li key={item.id} data-item={item.id} className="flex flex-col gap-3 rounded-lg border p-3">
+          <li key={item.id} data-item={item.id} className="flex flex-col gap-3 border-b pt-4 pb-3">
             <div data-content>{renderItem(item, index + 1)}</div>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                {...action(texts.list.up, item, index)}
-                data-action="up"
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <MoveButton
+                direction="up"
+                name={nameOf(item, index)}
                 disabled={index === 0}
                 onClick={() => move(index, -1)}
               />
-              <Button
-                {...action(texts.list.down, item, index)}
-                data-action="down"
+              <MoveButton
+                direction="down"
+                name={nameOf(item, index)}
                 disabled={index === items.length - 1}
                 onClick={() => move(index, 1)}
               />
-              <Button
-                {...action(texts.list.remove, item, index)}
-                data-action="remove"
+              <ActionButton
+                action="remove"
+                name={nameOf(item, index)}
                 onClick={() => remove(index)}
               />
             </div>
           </li>
         ))}
       </ol>
-      <Button
-        ref={addButton}
-        type="button"
-        variant="outline"
-        className="h-10 self-start"
-        disabled={items.length >= max}
-        aria-describedby={noticeId}
-        onClick={add}
-      >
-        {addLabel}
-      </Button>
-      <p id={noticeId} className="text-sm text-muted-foreground">
-        {maxNotice}
-      </p>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Button
+          ref={addButton}
+          type="button"
+          disabled={items.length >= max}
+          aria-describedby={noticeId}
+          onClick={add}
+        >
+          <Plus aria-hidden="true" />
+          {addLabel}
+        </Button>
+        <p id={noticeId} className="text-sm text-muted-foreground">
+          {maxNotice}
+        </p>
+      </div>
       <p role="status" className="sr-only">
         {announcement}
       </p>

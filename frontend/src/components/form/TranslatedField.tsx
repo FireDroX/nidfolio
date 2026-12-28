@@ -11,6 +11,7 @@ interface TranslatedFieldProps {
   rows?: number
   defaultLocale: Locale
   requiredLocale?: Locale
+  wantedLocale?: Locale
   hints?: Partial<Record<Locale, string>>
   errors: Partial<Record<Locale, string>>
   onChange: (locale: Locale, value: string) => void
@@ -23,6 +24,7 @@ export function TranslatedField({
   rows,
   defaultLocale,
   requiredLocale,
+  wantedLocale,
   hints,
   errors,
   onChange,
@@ -34,8 +36,8 @@ export function TranslatedField({
 
   return (
     <fieldset className="min-w-0">
-      <legend className="mb-2 font-medium">{label}</legend>
-      <div className="grid gap-4 md:grid-cols-2">
+      <legend className="mb-2">{label}</legend>
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,230px),1fr))] gap-x-4 gap-y-2">
         {LOCALES.map((locale) => (
           <Field
             key={locale}
@@ -43,6 +45,7 @@ export function TranslatedField({
             limit={{ value: value[locale], max }}
             hint={hints?.[locale]}
             error={errors[locale]}
+            wanted={locale === wantedLocale}
           >
             {(control) => {
               const props = {

@@ -1,0 +1,72 @@
+{% layout 'layout' %}
+{% block content %}
+{%- assign projects_page = nav | where: 'key', 'projects' | first -%}
+{%- assign about_page = nav | where: 'key', 'about' | first -%}
+{%- assign contact_page = nav | where: 'key', 'contact' | first -%}
+{%- assign featured = projects | where: 'featured', true -%}
+{%- if featured.size == 0 %}{% assign featured = projects %}{% endif -%}
+{%- assign star = featured | where: 'playable', true | first -%}
+{%- unless star %}{% assign star = featured | first %}{% endunless -%}
+{%- assign words = profile.name | split: ' ' -%}
+{%- assign longest = 0 -%}
+{%- for word in words %}{% if word.size > longest %}{% assign longest = word.size %}{% endif %}{% endfor -%}
+{%- if longest <= 6 %}{% assign fit = 'short' %}{% elsif longest <= 9 %}{% assign fit = 'mid' %}{% elsif longest <= 12 %}{% assign fit = 'long' %}{% else %}{% assign fit = 'huge' %}{% endif -%}
+<section class="open">
+  <div class="open-text">
+    <h1 class="name--{{ fit }}"><span aria-hidden="true">#</span> {{ profile.name }}</h1>
+    <p class="headline">{{ profile.headline }}</p>
+    {% if profile.bio %}<p class="lead">{{ profile.bio }}</p>{% endif %}
+    {% if availability or profile.location %}<p class="code">
+      <span><b>const</b> availability = {</span>
+      {% if availability %}<span class="in">type: <em>"{{ availability.type_label }}"</em>,</span>
+      <span class="in">start: <em>"{{ availability.from_label }}"</em>,</span>{% endif %}
+      {% if availability.duration_label %}<span class="in">duration: <em>"{{ availability.duration_label }}"</em>,</span>{% endif %}
+      {% if profile.location %}<span class="in">location: <em>"{{ profile.location }}"</em>,</span>{% endif %}
+      <span>};</span>
+    </p>{% endif %}
+    {% if projects_page or contact_page %}<ul class="actions">
+      {% if projects_page %}<li><a class="btn btn--main" href="{{ projects_page.url }}">{{ t.view_projects }}</a></li>{% endif %}
+      {% if contact_page %}<li><a class="btn" href="{{ contact_page.url }}">{{ t.contact_title }}</a></li>{% endif %}
+    </ul>{% endif %}
+  </div>
+  {% if star and star.image_url %}<div class="preview">
+    <p class="preview-bar"><span>{{ star.slug }}</span><a href="{{ star.url }}">{% if star.playable %}{{ t.playable }}{% else %}{{ t.project_about }}{% endif %}</a></p>
+    <img src="{{ star.image_url }}" alt="{{ star.image_alt }}" width="640" height="400" fetchpriority="high">
+  </div>{% endif %}
+</section>
+{% if projects.size > 0 -%}
+<section>
+  <h2 class="title"><span aria-hidden="true">##</span> {{ t.selected_projects }}</h2>
+  {% assign shown = featured | slice: 0, 4 %}{% render 'partials/files', projects: shown %}
+  {% if projects_page %}<p class="more"><a href="{{ projects_page.url }}">{{ t.all_projects }}</a></p>{% endif %}
+</section>
+{%- endif %}
+{% if path_steps.size > 0 -%}
+<section>
+  <h2 class="title"><span aria-hidden="true">$</span> {{ t.path_title }}</h2>
+  {% render 'partials/log', path_steps: path_steps %}
+</section>
+{%- endif %}
+{% if skills.size > 0 -%}
+<section>
+  <h2 class="title"><span aria-hidden="true">{ }</span> {{ t.skills_title }}</h2>
+  {% render 'partials/skills', skills: skills %}
+</section>
+{%- endif %}
+{% if profile.about and about_page -%}
+<section>
+  <h2 class="title"><span aria-hidden="true">/*</span> {{ t.about_title }}</h2>
+  {% assign story = profile.about | paragraphs %}<p class="comment">{{ story.first }}</p>
+  <p class="more"><a href="{{ about_page.url }}">{{ t.about_link }}</a></p>
+</section>
+{%- endif %}
+{% if contact_page -%}
+{% if profile.email or links.size > 0 %}<section>
+  <h2 class="title"><span aria-hidden="true">&gt;_</span> {{ t.contact_title }}</h2>
+  <div class="term">
+    {% if profile.email %}<p class="address"><a href="mailto:{{ profile.email }}">{{ profile.email }}</a></p>{% endif %}
+    {% if links.size > 0 %}{% render 'partials/links', links: links %}{% endif %}
+  </div>
+</section>{% endif %}
+{%- endif %}
+{% endblock %}

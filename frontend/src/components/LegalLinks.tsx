@@ -1,9 +1,15 @@
+import { cn } from '#lib/utils'
 import { LEGAL_PAGES, legalAddress } from '../config'
 import { texts } from '../texts'
 
-export function LegalLinks() {
+export function LegalLinks({ compact = false }: { compact?: boolean }) {
   return (
-    <div className="flex flex-wrap justify-center gap-x-4 text-sm text-muted-foreground">
+    <div
+      className={cn(
+        'flex flex-wrap text-muted-foreground',
+        compact ? 'gap-x-3 px-2.5 pt-2 text-xs' : 'gap-x-4 text-sm',
+      )}
+    >
       {LEGAL_PAGES.map((page) => (
         <a
           key={page}
@@ -11,7 +17,10 @@ export function LegalLinks() {
           target="_blank"
           rel="noreferrer"
           aria-label={texts.legal.newTab(texts.legal.pages[page])}
-          className="inline-flex h-10 items-center underline-offset-4 hover:underline"
+          className={cn(
+            'inline-flex items-center underline-offset-4',
+            compact ? 'min-h-6 hover:underline' : 'min-h-10 underline',
+          )}
         >
           {texts.legal.pages[page]}
         </a>

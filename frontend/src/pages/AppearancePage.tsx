@@ -3,12 +3,13 @@ import { asApiError, type ApiError } from '#api/client'
 import type { Portfolio } from '#api/portfolio'
 import { ApiErrorMessage } from '#components/ApiErrorMessage'
 import { AppearanceSection } from '#components/appearance/AppearanceSection'
-import { PreviewSection } from '#components/appearance/PreviewSection'
 import { PublicationSection } from '#components/appearance/PublicationSection'
+import { SitePreview } from '#components/preview/SitePreview'
 import { PublishedNotice } from '#components/PublishedNotice'
 import { Button } from '#components/ui/button'
 import { useAppearanceForm } from '#hooks/useAppearanceForm'
 import { usePageTitle } from '#hooks/usePageTitle'
+import { useNarrow } from '#hooks/useViewport'
 import { usePortfolio } from '../portfolio/usePortfolio'
 import { texts } from '../texts'
 
@@ -18,12 +19,15 @@ function Workspace({ portfolio }: { portfolio: Portfolio }) {
   const appearance = useAppearanceForm(portfolio)
   const noticeId = useId()
   const saveDescribedBy = portfolio.status === 'published' ? noticeId : undefined
+  const narrow = useNarrow()
+  const preview = <SitePreview collapsible settings={appearance.form.draft} follows="unsaved" />
 
   return (
     <>
       <PublishedNotice id={noticeId} />
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2 xl:items-start">
-        <div className="flex min-w-0 flex-col gap-6">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-start lg:gap-10">
+        {narrow && preview}
+        <div className="flex min-w-0 flex-col gap-9">
           <PublicationSection unsaved={appearance.form.dirty} />
           <AppearanceSection
             {...appearance}
@@ -31,12 +35,11 @@ function Workspace({ portfolio }: { portfolio: Portfolio }) {
             saveDescribedBy={saveDescribedBy}
           />
         </div>
-        <div className="min-w-0 xl:sticky xl:top-4 xl:max-h-[calc(100svh-2rem)] xl:overflow-y-auto">
-          <PreviewSection
-            settings={appearance.form.draft}
-            suspended={portfolio.status === 'suspended'}
-          />
-        </div>
+        {!narrow && (
+          <div className="min-w-0 lg:sticky lg:top-4 lg:-mx-4 lg:max-h-[calc(100svh-2rem)] lg:overflow-y-auto lg:px-4">
+            {preview}
+          </div>
+        )}
       </div>
     </>
   )
@@ -66,7 +69,7 @@ export function AppearancePage() {
 
   return (
     <div className="flex max-w-7xl flex-col gap-6">
-      <h1 className="text-2xl font-semibold">{texts.appearance.title}</h1>
+      <h1>{texts.appearance.title}</h1>
       {state.status === 'loading' && (
         <p role="status" className="text-muted-foreground">
           {texts.common.loading}
@@ -75,7 +78,7 @@ export function AppearancePage() {
       {state.status === 'error' && (
         <>
           <ApiErrorMessage error={state.error} />
-          <Button variant="outline" className="h-10 self-start" onClick={retry}>
+          <Button variant="outline" className="self-start" onClick={retry}>
             {texts.common.retry}
           </Button>
         </>

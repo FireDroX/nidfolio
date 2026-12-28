@@ -36,9 +36,9 @@ const {
   contrast,
   pages,
   achievements,
-  preview,
   publication,
 } = texts.appearance
+const { preview } = texts
 
 const SIGNATURE: Template = {
   slug: 'signature',
@@ -101,6 +101,8 @@ const code = (palette: ReturnType<typeof light>, name: string) =>
 const frame = () => screen.queryByTitle<HTMLIFrameElement>(preview.frame)
 const form = () => within(screen.getByRole('form', { name: settings.heading }))
 const save = () => button(settings.save)
+const marked = () =>
+  [...document.querySelectorAll('[data-variant="mark"]')].map((element) => element.textContent)
 
 async function type(user: ReturnType<typeof userEvent.setup>, field: HTMLElement, value: string) {
   await user.clear(field)
@@ -244,6 +246,17 @@ describe('AppearancePage', () => {
     expect(select(mode.label)).toHaveValue('')
     expect(save()).toHaveFocus()
     expect(screen.queryByText(texts.form.dirty)).not.toBeInTheDocument()
+  })
+
+  it('does not frame the settings as a card when they have unsaved changes', async () => {
+    const { user } = await open()
+
+    await user.selectOptions(select(mode.label), 'dark')
+
+    expect(button(texts.collection.cancel)).toBeInTheDocument()
+    expect(screen.getByRole('form', { name: settings.heading }).closest('section')).not.toHaveClass(
+      'bg-card',
+    )
   })
 
   it('warns about an insufficient contrast without preventing to save', async () => {
@@ -394,6 +407,23 @@ describe('AppearancePage', () => {
     expect(screen.getByText(texts.profile.published, { exact: false })).toBeInTheDocument()
     expect(save()).toHaveAccessibleDescription(new RegExp(PORTFOLIO.url))
   })
+
+  it.each([
+    ['a draft', 'draft', publication.publish],
+    ['a published portfolio', 'published', publication.copy],
+  ] as const)('marks a single action on %s, saving first', async (_, state, action) => {
+    const { user } = await open({ status: state })
+    expect(marked()).toEqual([action])
+
+    await user.selectOptions(select(mode.label), 'dark')
+
+    expect(marked()).toEqual([settings.save])
+    expect(button(action)).toHaveAttribute('data-variant', 'outline')
+
+    await user.click(button(texts.collection.cancel))
+
+    expect(marked()).toEqual([action])
+  })
 })
 
 describe('AppearancePage preview', () => {
@@ -425,6 +455,35 @@ describe('AppearancePage preview', () => {
     expect(sent(PATCH)).toEqual([])
   })
 
+  it('waits behind its button at the top of a narrow screen', async () => {
+    vi.stubGlobal('innerWidth', 390)
+    const { user, sent } = await open()
+    const show = button(preview.show)
+    const section = screen.getByRole('region', { name: publication.heading })
+
+    expect(show).toHaveAttribute('aria-expanded', 'false')
+    expect(show.compareDocumentPosition(section)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(frame()).not.toBeInTheDocument()
+
+    await user.selectOptions(select(mode.label), 'dark')
+    await user.click(show)
+
+    await waitFor(() => expect(frame()).toBeInTheDocument())
+    expect(sent(PREVIEW)).toEqual([{ template: 'minimal', config: { version: 1, mode: 'dark' } }])
+
+    await user.selectOptions(select(mode.label), 'light')
+
+    await waitFor(
+      () => expect(frame()).toHaveAttribute('src', 'https://sites.example.test/_preview/2'),
+      { timeout: 3000 },
+    )
+    expect(sent(PREVIEW).at(-1)).toEqual({
+      template: 'minimal',
+      config: { version: 1, mode: 'light' },
+    })
+    expect(sent(PATCH)).toEqual([])
+  })
+
   it('switches width without loading the frame again, scaled to the space', async () => {
     vi.stubGlobal(
       'ResizeObserver',
@@ -435,7 +494,7 @@ describe('AppearancePage preview', () => {
         }
         observe() {
           this.report(
-            [{ contentRect: { width: 640 } } as ResizeObserverEntry],
+            [{ contentRect: { width: 642 } } as ResizeObserverEntry],
             this as unknown as ResizeObserver,
           )
         }
@@ -443,6 +502,7 @@ describe('AppearancePage preview', () => {
         disconnect() {}
       },
     )
+    vi.stubGlobal('innerHeight', 1200)
     const { user, sent } = await open()
     await waitFor(() => expect(frame()).toBeInTheDocument())
     const first = frame()
@@ -493,6 +553,37 @@ describe('AppearancePage publication', () => {
     expect(link).toHaveAttribute('target', '_blank')
     expect(heading()).toHaveFocus()
     expect(sent(PUBLISH)).toEqual([undefined])
+  })
+
+  it('points out a headline left by default without preventing to publish', async () => {
+    const { user, sent } = await open({}, { [PUBLISH]: answer({ status: 'published' }) })
+
+    expect(screen.getByText(publication.defaultHeadline)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: publication.writeHeadline })).toHaveAttribute(
+      'href',
+      '/profile',
+    )
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+
+    await user.click(button(publication.publish))
+
+    await screen.findByRole('link', { name: PORTFOLIO.url })
+    expect(sent(PUBLISH)).toHaveLength(1)
+    expect(screen.queryByText(publication.defaultHeadline)).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['its own headline', { headline: { fr: 'Je cherche un stage' } }],
+    ['no headline', { headline: {} }],
+    ['the default one, once published', { status: 'published' as const }],
+    ['the default one, when suspended', { status: 'suspended' as const }],
+  ])('says nothing about the headline of a portfolio with %s', async (_, changes) => {
+    await open(changes)
+
+    expect(screen.queryByText(publication.defaultHeadline)).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: publication.writeHeadline }),
+    ).not.toBeInTheDocument()
   })
 
   it('sends one publication at a time', async () => {

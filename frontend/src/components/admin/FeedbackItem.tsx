@@ -54,9 +54,9 @@ export function FeedbackItem({
   return (
     <li
       aria-labelledby={headingId}
-      className="flex min-w-0 flex-col gap-2 rounded-lg border p-3 wrap-anywhere"
+      className="flex min-w-0 flex-col gap-2 border-b py-4 wrap-anywhere"
     >
-      <h3 id={headingId} className="font-semibold">
+      <h3 id={headingId}>
         <bdi>{author.username === null ? author.email : `@${author.username}`}</bdi>
       </h3>
       {author.username !== null && (
@@ -73,7 +73,7 @@ export function FeedbackItem({
       <p dir="auto" className="whitespace-pre-wrap">
         {feedback.message}
       </p>
-      {status === 'resolved' && <Badge variant="secondary">{labels.resolved}</Badge>}
+      {status === 'resolved' && <Badge variant="outline">{labels.resolved}</Badge>}
       {resolvedAt && (
         <p className="text-sm">
           {texts.admin.resolvedOn} <Moment date={resolvedAt} />
@@ -82,7 +82,7 @@ export function FeedbackItem({
       {status === 'open' && (
         <Button
           type="button"
-          className="h-10 self-start aria-disabled:opacity-50"
+          className="self-start"
           aria-disabled={sending}
           aria-describedby={headingId}
           onClick={resolve}

@@ -28,7 +28,7 @@
   },
   "$defs": {
     "color": { "type": "string", "pattern": "^#[0-9a-f]{6}$" },
-    "font": { "enum": ["urbanist", "inter", "dm-mono"] },
+    "font": { "enum": ["urbanist", "inter", "dm-mono", "figtree", "familjen-grotesk"] },
     "palette": {
       "type": "object",
       "additionalProperties": false,

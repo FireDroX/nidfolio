@@ -6,7 +6,6 @@ import {
   ACCOUNT,
   deferred,
   offline,
-  PORTFOLIO,
   status,
   stubApi,
 } from './test/api'
@@ -18,6 +17,10 @@ const REFRESH = 'POST /api/auth/refresh'
 const LOGOUT = 'POST /api/auth/logout'
 
 const heading = (name: string) => screen.findByRole('heading', { name })
+const settledHome = async () => {
+  await heading(texts.home.heading)
+  await screen.findByTitle(texts.preview.frame)
+}
 const signOutButton = () => screen.getByRole('button', { name: texts.layout.signOut })
 const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)))
 const restoreFromCache = () =>
@@ -58,6 +61,8 @@ describe('App', () => {
 
     expect(screen.getByRole('status')).toHaveTextContent(texts.common.loading)
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+    expect(screen.getAllByRole('main')).toHaveLength(1)
+    expect(screen.getByText('Atelier')).toBeInTheDocument()
   })
 
   it('shows the account', async () => {
@@ -134,7 +139,7 @@ describe('App', () => {
   it('returns to sign-in with a message when the menu finds the session expired', async () => {
     const { calls, replies } = stubApi({ [ME]: account })
     const { address } = renderApp('/')
-    await heading(texts.home.heading)
+    await settledHome()
 
     replies[ME] = status(401)
     replies[REFRESH] = status(401)
@@ -169,7 +174,7 @@ describe('App', () => {
   it('does not check anything while the tab is hidden', async () => {
     const { calls } = stubApi({ [ME]: account })
     renderApp('/')
-    await heading(texts.home.heading)
+    await settledHome()
     calls.length = 0
 
     await showTab('hidden')
@@ -186,7 +191,7 @@ describe('App', () => {
   ])('keeps the page when the background check meets %s', async (_, outage) => {
     const { calls, replies } = stubApi({ [ME]: account })
     const { address } = renderApp('/')
-    await heading(texts.home.heading)
+    await settledHome()
 
     Object.assign(replies, outage)
     calls.length = 0
@@ -253,7 +258,7 @@ describe('App', () => {
     const logout = deferred()
     const { calls, replies } = stubApi({ [ME]: account, [LOGOUT]: logout.reply })
     const { address } = renderApp('/')
-    await heading(texts.home.heading)
+    await settledHome()
 
     await userEvent.click(signOutButton())
     replies[ME] = status(401)
@@ -357,7 +362,7 @@ describe('App', () => {
   it('does not reload on an ordinary page show', async () => {
     const { calls } = stubApi({ [ME]: account })
     renderApp('/')
-    await heading(texts.home.heading)
+    await settledHome()
     calls.length = 0
 
     act(() => {
@@ -365,27 +370,6 @@ describe('App', () => {
     })
 
     expect(calls).toEqual([])
-  })
-
-  it('tells that a draft portfolio is visible to nobody, with its future address', async () => {
-    stubApi({ [ME]: account })
-    renderApp('/')
-
-    await heading(texts.home.heading)
-
-    expect(screen.getByRole('main')).toHaveTextContent(`${texts.home.draft} ${PORTFOLIO.url}`)
-  })
-
-  it('says nothing about a draft once the portfolio is published', async () => {
-    stubApi({
-      [ME]: account,
-      'GET /api/portfolio': () => Response.json({ ...PORTFOLIO, status: 'published' }),
-    })
-    renderApp('/')
-
-    await heading(texts.home.heading)
-
-    expect(screen.getByRole('main')).not.toHaveTextContent(texts.home.draft)
   })
 
   it('can be used with the keyboard', async () => {
@@ -400,31 +384,46 @@ describe('App', () => {
     await user.keyboard('{Enter}')
     expect(screen.getByRole('main')).toHaveFocus()
 
-    await user.tab({ shift: true })
-    const feedbackButton = screen.getByRole('button', { name: texts.feedback.open })
-    expect(feedbackButton).toHaveFocus()
-    await user.tab({ shift: true })
-    const accountLink = screen.getByRole('link', { name: texts.layout.account })
-    expect(accountLink).toHaveFocus()
+    const link = (name: string) => () => screen.getByRole('link', { name })
+    const button = (name: string) => () => screen.getByRole('button', { name })
+    const tabBackThrough = async (...elements: (() => HTMLElement)[]) => {
+      for (const element of elements) {
+        await user.tab({ shift: true })
+        expect(element()).toHaveFocus()
+      }
+    }
+    const legal = (page: 'legal' | 'privacy' | 'terms') =>
+      link(texts.legal.newTab(texts.legal.pages[page]))
+    const accountLink = link(texts.layout.account)
+
+    await tabBackThrough(
+      legal('terms'),
+      legal('privacy'),
+      legal('legal'),
+      signOutButton,
+      accountLink,
+    )
     await user.keyboard('{Enter}')
 
     await heading(texts.account.title)
     expect(screen.getByRole('main')).toHaveFocus()
-    expect(accountLink).toHaveAttribute('aria-current', 'page')
+    expect(accountLink()).toHaveAttribute('aria-current', 'page')
 
-    await user.tab({ shift: true })
-    await user.tab({ shift: true })
-    await user.tab({ shift: true })
-    expect(screen.getByRole('link', { name: texts.layout.appearance })).toHaveFocus()
-    await user.tab({ shift: true })
-    expect(screen.getByRole('link', { name: texts.layout.projects })).toHaveFocus()
-    await user.tab({ shift: true })
-    expect(screen.getByRole('link', { name: texts.layout.skills })).toHaveFocus()
-    await user.tab({ shift: true })
-    await user.tab({ shift: true })
-    expect(screen.getByRole('link', { name: texts.layout.profile })).toHaveFocus()
-    await user.tab({ shift: true })
-    await user.tab({ shift: true })
-    expect(signOutButton()).toHaveFocus()
+    await tabBackThrough(
+      legal('terms'),
+      legal('privacy'),
+      legal('legal'),
+      signOutButton,
+      accountLink,
+      button(texts.feedback.open),
+      link(texts.layout.appearance),
+      link(texts.layout.projects),
+      link(texts.layout.skills),
+      link(texts.layout.path),
+      link(texts.layout.profile),
+      link(texts.layout.home),
+      button(texts.layout.menu),
+      link(texts.layout.skipToContent),
+    )
   })
 })

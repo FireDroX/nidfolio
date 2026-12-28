@@ -1,5 +1,6 @@
 import type { DataSource } from 'typeorm';
 import { ChangePlanLimits1798116300000 } from '../src/database/migrations/1798116300000-ChangePlanLimits.js';
+import { ReserveSignatureToPro1798400000000 } from '../src/database/migrations/1798400000000-ReserveSignatureToPro.js';
 import { Plan } from '../src/plans/entities/plan.entity.js';
 import { openTestDatabase } from './support/test-database.js';
 
@@ -145,12 +146,39 @@ describe('database schema', () => {
     expect(Number(total)).toBe(0);
   });
 
-  it('seeds the plans and the two templates', async () => {
+  it('seeds the plans and the templates', async () => {
     const templates: unknown = await database.query(
       'SELECT slug FROM templates ORDER BY slug',
     );
     await expect(readPlans()).resolves.toEqual(PLANS);
-    expect(templates).toEqual([{ slug: 'minimal' }, { slug: 'signature' }]);
+    expect(templates).toEqual(
+      ['bureau', 'commit', 'minimal', 'neon', 'nuage', 'signature'].map(
+        (slug) => ({ slug }),
+      ),
+    );
+  });
+
+  it('reserves the signature template to the pro plan', async () => {
+    const migration = new ReserveSignatureToPro1798400000000();
+    const runner = database.createQueryRunner();
+    const readMinPlans = () =>
+      database.query(
+        "SELECT slug, min_plan FROM templates WHERE slug IN ('minimal', 'signature') ORDER BY slug",
+      );
+    try {
+      await migration.up(runner);
+      await expect(readMinPlans()).resolves.toEqual([
+        { slug: 'minimal', min_plan: 'free' },
+        { slug: 'signature', min_plan: 'pro' },
+      ]);
+      await migration.down(runner);
+      await expect(readMinPlans()).resolves.toEqual([
+        { slug: 'minimal', min_plan: 'free' },
+        { slug: 'signature', min_plan: 'free' },
+      ]);
+    } finally {
+      await runner.release();
+    }
   });
 
   it('restores the old plan limits when the change is reverted', async () => {

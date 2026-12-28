@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="{{ locale }}">
+<head>
+{% render 'platform/head', page: page, locales: locales %}
+</head>
+<body>
+<a class="skip" href="#content">{{ t.skip_to_content }}</a>
+<div class="ide">
+  <header class="tabs">
+    <a class="user" href="{{ nav.first.url }}">{{ username }}</a>
+    {% if nav.size > 1 -%}
+    <nav aria-label="{{ t.nav_label }}">
+      <ul>
+        {% for item in nav %}<li><a href="{{ item.url }}"{% if item.current %} aria-current="page"{% endif %}>{{ item.label }}</a></li>
+        {% endfor %}
+      </ul>
+    </nav>
+    {%- endif %}
+    {% if locales.size > 1 -%}
+    <nav aria-label="{{ t.language_label }}">
+      <ul>
+        {% for option in locales %}{% unless option.current %}<li><a href="{{ option.url }}" lang="{{ option.code }}" hreflang="{{ option.code }}">{{ option.label }}</a></li>{% endunless %}{% endfor %}
+      </ul>
+    </nav>
+    {%- endif %}
+  </header>
+  {%- assign open_slug = '' %}{% if page.key == 'project' %}{% assign open_slug = project.slug %}{% endif -%}
+  {% if projects.size > 0 -%}
+  <nav class="tree" aria-label="{{ t.projects_title }}">
+    <p aria-hidden="true">projects/</p>
+    <ul>
+      {% for entry in projects %}<li><a href="{{ entry.url }}"{% if entry.slug == open_slug %} aria-current="page"{% endif %}>{{ entry.slug }}</a></li>
+      {% endfor %}
+    </ul>
+  </nav>
+  {%- endif %}
+  <div class="editor">
+    <main id="content">
+    {% block content %}{% endblock %}
+    </main>
+    <footer class="foot">
+      <p data-pl-copyright>&copy; {{ 'now' | date: '%Y' }} {{ profile.name }}</p>
+      {% render 'platform/product-link', product: product %}
+      {% render 'platform/report-link', report: report %}
+    </footer>
+  </div>
+</div>
+</body>
+</html>

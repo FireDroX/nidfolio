@@ -1,0 +1,24 @@
+{
+  "name": "Néon",
+  "mode": "dark",
+  "colors": {
+    "dark": {
+      "bg": "#0c0a12",
+      "surface": "#17131f",
+      "ink": "#f3efe6",
+      "muted": "#aaa3ba",
+      "accent": "#fcee0a"
+    },
+    "light": {
+      "bg": "#f4f0e6",
+      "surface": "#ffffff",
+      "ink": "#14101c",
+      "muted": "#574f66",
+      "accent": "#a80a3c"
+    }
+  },
+  "fonts": {
+    "display": "inter",
+    "text": "inter"
+  }
+}

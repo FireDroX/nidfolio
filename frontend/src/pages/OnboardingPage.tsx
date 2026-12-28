@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, asApiError } from '#api/client'
 import { createPortfolio } from '#api/portfolio'
+import { OnboardingProgress } from '#components/onboarding/OnboardingProgress'
 import { TemplateStep, type CreationFailure } from '#components/onboarding/TemplateStep'
 import { UsernameStep } from '#components/onboarding/UsernameStep'
 import { usePageTitle } from '#hooks/usePageTitle'
@@ -96,6 +97,7 @@ export function OnboardingPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-4">
+      <OnboardingProgress step={step} />
       <p id="onboarding-step" className="text-sm text-muted-foreground">
         {texts.onboarding.step(step)}
       </p>
@@ -103,7 +105,6 @@ export function OnboardingPage() {
         ref={heading}
         tabIndex={-1}
         aria-describedby="onboarding-step"
-        className="text-2xl font-semibold"
       >
         {labels.heading}
       </h1>

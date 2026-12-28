@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react'
+import { act, fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -92,6 +92,32 @@ describe('OnboardingPage', () => {
     vi.useRealTimers()
     vi.restoreAllMocks()
     vi.unstubAllGlobals()
+  })
+
+  describe('progress', () => {
+    const { names, states } = texts.onboarding.progress
+    const steps = () => within(screen.getByRole('main')).getAllByRole('listitem')
+
+    it('marks the first step as current, the second as to do', async () => {
+      await open()
+
+      const [first, second] = steps()
+      expect(first).toHaveTextContent(`${names.username}${states.current}`)
+      expect(first).toHaveAttribute('aria-current', 'step')
+      expect(second).toHaveTextContent(`${names.template}${states.todo}`)
+      expect(second).not.toHaveAttribute('aria-current')
+    })
+
+    it('marks the first step as done once the second one is reached', async () => {
+      await reachTemplates()
+
+      const [first, second] = steps()
+      expect(first).toHaveTextContent(`${names.username}${states.done}`)
+      expect(first).not.toHaveAttribute('aria-current')
+      expect(first.querySelector('svg')!.closest('[aria-hidden="true"]')).not.toBeNull()
+      expect(second).toHaveTextContent(`${names.template}${states.current}`)
+      expect(second).toHaveAttribute('aria-current', 'step')
+    })
   })
 
   describe('username', () => {
@@ -449,7 +475,11 @@ describe('OnboardingPage', () => {
       await user.tab()
       await user.tab()
       await user.tab()
-      expect(screen.getByRole('button', { name: texts.feedback.open })).toHaveFocus()
+      await user.tab()
+      expect(screen.getByRole('button', { name: texts.layout.signOut })).toHaveFocus()
+      await user.tab()
+      await user.tab()
+      await user.tab()
       await user.tab()
       expect(input()).toHaveFocus()
       await user.keyboard('ada')

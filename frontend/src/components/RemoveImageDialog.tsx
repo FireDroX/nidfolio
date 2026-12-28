@@ -81,7 +81,7 @@ export function RemoveImageDialog({
           <Button
             type="button"
             variant="destructive"
-            className="h-10 self-start"
+            className="self-start"
             disabled={disabled}
           >
             {labels.remove}
@@ -114,7 +114,6 @@ export function RemoveImageDialog({
             <Button
               type="button"
               variant="outline"
-              className="h-10 aria-disabled:opacity-50"
               aria-disabled={removing}
             >
               {labels.cancel}
@@ -123,7 +122,6 @@ export function RemoveImageDialog({
           <Button
             type="button"
             variant="destructive"
-            className="h-10 aria-disabled:opacity-50"
             aria-disabled={removing}
             onClick={confirm}
           >

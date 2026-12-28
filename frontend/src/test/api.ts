@@ -58,11 +58,24 @@ export function status(code: number, headers?: Record<string, string>): Reply {
 
 export const offline: Reply = () => Promise.reject(new TypeError('Failed to fetch'))
 
+const homePreview: Reply = () =>
+  Response.json(
+    {
+      url: 'https://sites.example.test/_preview/draft',
+      expiresAt: new Date(Date.now() + 900_000).toISOString(),
+    },
+    { status: 201 },
+  )
+
 export function stubApi(overrides: Record<string, Reply>) {
   const replies: Record<string, Reply> = {
     'GET /api/portfolio': portfolio,
     'GET /api/portfolio/views': () => Response.json({ days: 30, total: 0 }),
     'PUT /api/portfolio/link-copy': status(204),
+    'GET /api/portfolio/path-steps': () => Response.json([]),
+    'GET /api/portfolio/skills': () => Response.json([]),
+    'GET /api/portfolio/projects': () => Response.json([]),
+    'POST /api/portfolio/preview': homePreview,
     'GET /api/admin/milestones': () =>
       Response.json({
         accounts: 1,
@@ -81,10 +94,10 @@ export function stubApi(overrides: Record<string, Reply>) {
   vi.stubGlobal('fetch', async (path: string, init?: RequestInit) => {
     const call = `${init?.method ?? 'GET'} ${path}`
     calls.push(call)
-    if (init?.body) {
+    const reply = replies[call]
+    if (init?.body && reply !== homePreview) {
       bodies.push(typeof init.body === 'string' ? JSON.parse(init.body) : init.body)
     }
-    const reply = replies[call]
     if (!reply) {
       throw new Error(`No reply for ${call}`)
     }
@@ -92,6 +105,9 @@ export function stubApi(overrides: Record<string, Reply>) {
   })
   return { calls, replies, bodies }
 }
+
+export const writes = (calls: string[]) =>
+  calls.filter((call) => !call.startsWith('GET ') && call !== 'POST /api/portfolio/preview')
 
 export function deferred() {
   let resolve!: (response: Response) => void

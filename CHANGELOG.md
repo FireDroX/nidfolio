@@ -2,6 +2,56 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
+## 1.1.8 — 2026-12-28
+
+- Profile, path and skills pages: a new look, with the same possibilities as before and help texts that say what to write in each field.
+- These three pages show a preview of your site, beside them on a wide screen and behind a button on a phone. It is refreshed at each save.
+- While something is left to do, a button takes you to the next step: on the profile, after you save your name, headline and texts, once the headline is no longer the default one; on path and skills, after you add your first item.
+- Projects, path and skills: a short message at the bottom of the screen confirms each item added, changed, moved or deleted.
+- Profile links: “Move up” and “Move down” are now arrows, as in the other lists. Screen readers announce each move and removal.
+- Production: the error tracker's container is named `bugsink`.
+
+## 1.1.7 — 2026-12-28
+
+- Projects and GitHub import: both screens take the new look, with the same possibilities as before.
+- Projects: a preview of your site sits beside the list, shows your Projects page and is updated at each save. On phones it opens from a button above the list.
+- Projects: the list says whether each project is playable or only a link, and when it has no thumbnail. The form that sends or replaces its files has a “Cancel” button.
+- Projects, path and skills: “Move up” and “Move down” are now arrows, and the forms of these lists open in a framed card.
+
+## 1.1.6 — 2026-12-28
+
+- Appearance and publication: the page takes the new look, with the same settings as before, and the button to use next is the only one highlighted: save, publish or copy your link.
+- Appearance and publication: on phones, the preview is at the top of the page, behind a button that shows it.
+- Appearance and publication: a draft whose headline is still the default one now says so, with a link to your profile. You can publish anyway.
+
+## 1.1.5 — 2026-12-28
+
+- Legal notice, privacy and terms pages: the same colours and fonts as the dashboard, in light and dark, with an “On this page” list of their sections beside the text, above it on narrower screens. Their text has not changed.
+
+## 1.1.4 — 2026-12-28
+
+- Dashboard: the sign-in, portfolio creation, account, administration, “page not found” and error screens, the report page and the feedback window take the new look, with the same possibilities as before.
+- Portfolio creation: a list at the top shows both steps and where you are.
+- Report page: the form no longer moves down when the robot check appears.
+
+## 1.1.3 — 2026-12-28
+
+- Home: while your portfolio is not online, the home page now guides you step by step (profile, path, skills, projects, appearance, publication), shows what is done and puts forward the next thing to do. Only your name and your headline are needed to publish, and you can publish from there.
+- Home: once your portfolio is online, the home page shows its address, a “Copy my link” button, a link to visit it and the views of the last 30 days.
+- Preview: the home page shows a preview of your site. There and on the Appearance page, it starts in phone width on a narrow screen and can be opened in a new tab.
+
+## 1.1.2 — 2026-12-28
+
+- Dashboard: a new look in light and dark, with new colours, buttons, fields, notices, dialogs and switches.
+- Dashboard: the navigation is now a side panel. On phones it opens from a “Menu” button in the top bar, and sign-out and the legal links are in it.
+- Dashboard: new fonts, Familjen Grotesk and Instrument Sans, served by the dashboard itself.
+
+## 1.1.1 — 2026-12-28
+
+- Templates: four new free templates, Néon, Commit, Nuage and Bureau, each with its own pages, achievements page and unlock notification. ⚠️ Run the database migrations when updating (the server image does it when it starts).
+- Templates: the Signature template is now reserved to Pro accounts. A portfolio that already uses it keeps it.
+- Appearance: Figtree and Familjen Grotesk join the fonts you can choose.
+
 ## 1.0.0 — 2026-12-28
 
 - First stable release: GitHub sign-in, the dashboard, two portfolio templates, playable projects, the public site, moderation and feedback, as detailed in the 0.x entries below. The production server is not set up yet.

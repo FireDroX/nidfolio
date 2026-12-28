@@ -8,12 +8,15 @@ import { Pagination } from '#components/admin/Pagination'
 import { ReportItem } from '#components/admin/ReportItem'
 import type { ReportActions } from '#components/admin/report-actions'
 import { ApiErrorMessage } from '#components/ApiErrorMessage'
+import { EmptyState } from '#components/EmptyState'
 import { Field } from '#components/form/Field'
+import { alertVariants } from '#components/ui/alert'
 import { Button } from '#components/ui/button'
 import { NativeSelect } from '#components/ui/native-select'
 import { usePageTitle } from '#hooks/usePageTitle'
 import { useReports } from '#hooks/useReports'
 import { apiErrorText } from '#lib/api-error-text'
+import { cn } from '#lib/utils'
 import { useSession } from '#session/useSession'
 import { NotFoundPage } from '#pages/NotFoundPage'
 import { texts } from '../texts'
@@ -133,30 +136,32 @@ function ReportQueue() {
 
   return (
     <div className="flex max-w-3xl min-w-0 flex-col gap-4">
-      <h1 ref={heading} tabIndex={-1} className="text-2xl font-semibold">
+      <h1 ref={heading} tabIndex={-1}>
         {labels.title}
       </h1>
       <p className="text-muted-foreground">{labels.intro}</p>
-      <Field label={labels.filter}>
-        {(control) => (
-          <NativeSelect
-            {...control}
-            value={filter}
-            onChange={(event) => show(readFilter(event.target.value), 1)}
-          >
-            {FILTERS.map((value) => (
-              <option key={value} value={value}>
-                {labels.filters[value]}
-              </option>
-            ))}
-          </NativeSelect>
-        )}
-      </Field>
+      <div className="md:max-w-80">
+        <Field label={labels.filter}>
+          {(control) => (
+            <NativeSelect
+              {...control}
+              value={filter}
+              onChange={(event) => show(readFilter(event.target.value), 1)}
+            >
+              {FILTERS.map((value) => (
+                <option key={value} value={value}>
+                  {labels.filters[value]}
+                </option>
+              ))}
+            </NativeSelect>
+          )}
+        </Field>
+      </div>
       <p
         ref={noticeLine}
         role="status"
         tabIndex={-1}
-        className="rounded-lg border bg-muted p-3 text-sm wrap-anywhere empty:sr-only"
+        className={cn(alertVariants(), 'empty:sr-only')}
       >
         {notice?.message}
       </p>
@@ -165,7 +170,7 @@ function ReportQueue() {
           <ApiErrorMessage error={error} />
           <Button
             variant="outline"
-            className="h-10 self-start"
+            className="self-start"
             onClick={() => {
               heading.current?.focus()
               retry()
@@ -182,9 +187,11 @@ function ReportQueue() {
         <>
           <p className="text-sm text-muted-foreground">{labels.total(data.total)}</p>
           {data.items.length === 0 ? (
-            <p>{filter === 'open' ? labels.emptyOpen : labels.empty}</p>
+            <EmptyState>
+              <p>{filter === 'open' ? labels.emptyOpen : labels.empty}</p>
+            </EmptyState>
           ) : (
-            <ul className="flex flex-col gap-3">
+            <ul className="border-t">
               {data.items.map((report) => (
                 <ReportItem key={report.id} report={report} actions={actions} />
               ))}

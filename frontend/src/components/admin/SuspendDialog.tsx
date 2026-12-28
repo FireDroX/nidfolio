@@ -64,7 +64,7 @@ export function SuspendDialog({ portfolioId, username, reportOpen, actions }: Su
   return (
     <AlertDialog open={open} onOpenChange={openOrClose}>
       <AlertDialogTrigger asChild>
-        <Button type="button" variant="destructive" className="h-10">
+        <Button type="button" variant="destructive">
           {labels.open}
         </Button>
       </AlertDialogTrigger>
@@ -101,14 +101,13 @@ export function SuspendDialog({ portfolioId, username, reportOpen, actions }: Su
           </p>
           <div className="flex flex-wrap justify-between gap-3">
             <AlertDialogCancel asChild>
-              <Button type="button" variant="outline" className="h-10" disabled={sending}>
+              <Button type="button" variant="outline" disabled={sending}>
                 {texts.admin.cancel}
               </Button>
             </AlertDialogCancel>
             <Button
               type="submit"
               variant="destructive"
-              className="h-10 aria-disabled:opacity-50"
               aria-disabled={sending}
             >
               {labels.confirm}

@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { Alert } from '#components/ui/alert'
 import { Input } from '#components/ui/input'
+import { Label } from '#components/ui/label'
 import { bundleFileError } from '#lib/bundle-file'
 import { formatBytes } from '#lib/format-bytes'
 import { cn } from '#lib/utils'
@@ -52,7 +53,7 @@ export function BundlePicker({ label, file, maxBytes, error, frozen, onChange }:
     <div
       data-testid="bundle-drop"
       className={cn(
-        'flex min-w-0 flex-col gap-1.5 rounded-lg border border-dashed p-3',
+        'flex min-w-0 flex-col gap-1.5 rounded-md border border-dashed border-input p-3.5',
         over && 'border-ring bg-muted',
       )}
       onDragOver={(event) => {
@@ -70,15 +71,12 @@ export function BundlePicker({ label, file, maxBytes, error, frozen, onChange }:
         void choose([...event.dataTransfer.files])
       }}
     >
-      <label htmlFor={inputId} className="text-sm font-medium">
-        {label}
-      </label>
+      <Label htmlFor={inputId}>{label}</Label>
       <Input
         ref={input}
         id={inputId}
         type="file"
         accept=".zip"
-        className="h-auto py-2"
         aria-describedby={message ? `${hintId} ${errorId}` : hintId}
         aria-invalid={Boolean(message)}
         aria-disabled={frozen || undefined}
@@ -98,7 +96,7 @@ export function BundlePicker({ label, file, maxBytes, error, frozen, onChange }:
         {file && labels.chosen(file.name, formatBytes(file.size, 1024))}
       </p>
       {message && (
-        <Alert id={errorId} variant="destructive" className="wrap-anywhere">
+        <Alert id={errorId} variant="destructive">
           {message}
         </Alert>
       )}

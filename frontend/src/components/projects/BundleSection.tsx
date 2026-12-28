@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { asApiError, type ApiError } from '#api/client'
 import type { Project } from '#api/projects'
@@ -23,9 +23,10 @@ interface BundleSectionProps {
   project: Project
   bundles: ProjectBundles
   maxBytes: number
+  children: ReactNode
 }
 
-export function BundleSection({ project, bundles, maxBytes }: BundleSectionProps) {
+export function BundleSection({ project, bundles, maxBytes, children }: BundleSectionProps) {
   const labels = texts.projects.bundle
   const { id, name, playable, repoUrl } = project
   const initialFiles = repoUrl?.startsWith('https://github.com/') ? 'repository' : 'zip'
@@ -36,7 +37,8 @@ export function BundleSection({ project, bundles, maxBytes }: BundleSectionProps
   const [repository, setRepository] = useState<RepositoryChoice | null>(null)
   const [failure, setFailure] = useState<ApiError>()
   const upload = useUpload()
-  const section = useRef<HTMLDivElement>(null)
+  const form = useRef<HTMLFormElement>(null)
+  const headingId = useId()
   const toggle = useRef<HTMLButtonElement>(null)
   const submit = useRef<HTMLButtonElement>(null)
   const outcome = bundles.outcomes.get(id)
@@ -56,6 +58,14 @@ export function BundleSection({ project, bundles, maxBytes }: BundleSectionProps
     setFailure(undefined)
   }
 
+  const close = () => {
+    if (!upload.busy) {
+      reset()
+      setOpen(false)
+      toggle.current?.focus()
+    }
+  }
+
   const send = async (event: FormEvent) => {
     event.preventDefault()
     if (!source || upload.busy) {
@@ -70,7 +80,7 @@ export function BundleSection({ project, bundles, maxBytes }: BundleSectionProps
       if (!sent) {
         return
       }
-      const focused = section.current?.contains(document.activeElement)
+      const focused = form.current?.contains(document.activeElement)
       flushSync(() => {
         setOpen(false)
         reset()
@@ -84,31 +94,37 @@ export function BundleSection({ project, bundles, maxBytes }: BundleSectionProps
   }
 
   return (
-    <div ref={section} className="flex flex-col items-start gap-2">
-      <Button
-        ref={toggle}
-        type="button"
-        variant="outline"
-        className="h-10 aria-disabled:opacity-50"
-        aria-label={texts.list.action(action, name)}
-        aria-expanded={open}
-        aria-disabled={upload.busy}
-        onClick={() => {
-          if (!upload.busy) {
-            reset()
-            setOpen(!open)
-          }
-        }}
-      >
-        {action}
-      </Button>
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+        <Button
+          ref={toggle}
+          type="button"
+          variant="link"
+          aria-label={texts.list.action(action, name)}
+          aria-expanded={open}
+          aria-disabled={upload.busy}
+          onClick={() => {
+            if (!upload.busy) {
+              reset()
+              setOpen(!open)
+            }
+          }}
+        >
+          {action}
+        </Button>
+        {children}
+      </div>
       {open && (
         <form
+          ref={form}
           noValidate
           onSubmit={send}
-          aria-label={texts.list.action(action, name)}
-          className="flex w-full flex-col gap-3"
+          aria-labelledby={headingId}
+          className="flex w-full flex-col gap-4 rounded-lg border bg-card p-3.5 md:p-5"
         >
+          <h3 id={headingId} className="wrap-anywhere">
+            {texts.list.action(action, name)}
+          </h3>
           {playable && <p className="text-sm">{labels.currentStays}</p>}
           <SourceChoice
             options={['repository', 'zip']}
@@ -153,7 +169,7 @@ export function BundleSection({ project, bundles, maxBytes }: BundleSectionProps
             {cancelled && (playable ? labels.cancelledReplace : labels.cancelled)}
           </p>
           {refused && (
-            <Alert variant="destructive" className="wrap-anywhere">
+            <Alert variant="destructive">
               {unconfirmed
                 ? noPage
                   ? labels.unconfirmedNoPage
@@ -165,14 +181,19 @@ export function BundleSection({ project, bundles, maxBytes }: BundleSectionProps
                 ` ${labels.stillOnline}`}
             </Alert>
           )}
-          <Button
-            ref={submit}
-            type="submit"
-            className="h-10 self-start aria-disabled:opacity-50"
-            aria-disabled={!source || upload.busy}
-          >
-            {refused ? texts.common.retry : fromRepository ? labels.folder.send : labels.send}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              ref={submit}
+              type="submit"
+              variant="mark"
+              aria-disabled={!source || upload.busy}
+            >
+              {refused ? texts.common.retry : fromRepository ? labels.folder.send : labels.send}
+            </Button>
+            <Button type="button" variant="outline" aria-disabled={upload.busy} onClick={close}>
+              {texts.collection.cancel}
+            </Button>
+          </div>
         </form>
       )}
       <p role="status" className="text-sm empty:sr-only">
@@ -190,7 +211,7 @@ export function BundleSection({ project, bundles, maxBytes }: BundleSectionProps
                   : labels.doneTryIt)}
       </p>
       {outcome && outcome.warnings.length > 0 && (
-        <Alert className="wrap-anywhere">
+        <Alert>
           <p className="font-medium">{labels.warnings.title}</p>
           <ul className="list-disc pl-5">
             {outcome.warnings.map((warning, index) => (
@@ -201,7 +222,7 @@ export function BundleSection({ project, bundles, maxBytes }: BundleSectionProps
         </Alert>
       )}
       {outcome?.ignored !== undefined && outcome.ignored.length > 0 && (
-        <Alert className="wrap-anywhere">
+        <Alert>
           <p className="font-medium">{labels.ignored}</p>
           <ul className="list-disc pl-5">
             {outcome.ignored.map((ignored) => (

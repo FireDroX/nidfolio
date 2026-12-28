@@ -1,0 +1,24 @@
+{
+  "name": "Commit",
+  "mode": "dark",
+  "colors": {
+    "dark": {
+      "bg": "#10151b",
+      "surface": "#171e27",
+      "ink": "#e3e9f0",
+      "muted": "#93a1b2",
+      "accent": "#62d69d"
+    },
+    "light": {
+      "bg": "#ffffff",
+      "surface": "#f3f5f8",
+      "ink": "#1b2430",
+      "muted": "#545f6e",
+      "accent": "#0f6e46"
+    }
+  },
+  "fonts": {
+    "display": "dm-mono",
+    "text": "inter"
+  }
+}

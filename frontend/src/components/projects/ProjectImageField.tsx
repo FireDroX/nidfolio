@@ -80,7 +80,6 @@ export function ProjectImageField({
         aria-describedby={message ? `${hintId} ${errorId}` : hintId}
         aria-invalid={Boolean(message)}
         aria-disabled={frozen || undefined}
-        className="h-auto py-2"
         onClick={(event) => frozen && event.preventDefault()}
         onChange={choose}
       />
@@ -91,7 +90,7 @@ export function ProjectImageField({
         <img
           ref={showChosen}
           alt={labels.previewAlt}
-          className="max-h-48 max-w-full self-start rounded-lg border object-contain"
+          className="max-h-48 max-w-full self-start rounded-md border object-contain"
           onError={() => reject(labels.undisplayable)}
         />
       )}

@@ -117,58 +117,60 @@ export function FolderPicker({ value, preferredUrl, error, frozen, onChange }: F
           (!list.data ? labels.loading : id !== undefined && !current.data && labels.searching)}
       </p>
       {list.data?.length === 0 && <p className="text-sm">{labels.empty}</p>}
-      {list.data !== undefined && list.data.length > 0 && (
-        <Field label={labels.repository} error={error}>
-          {(control) => (
-            <NativeSelect
-              {...control}
-              aria-disabled={frozen || undefined}
-              value={id ?? ''}
-              onChange={(event) => !frozen && choose(Number(event.target.value))}
-            >
-              <option value="">{labels.choose}</option>
-              {list.data!.map((repository) => (
-                <option key={repository.id} value={repository.id}>
-                  {repository.name}
-                </option>
-              ))}
-            </NativeSelect>
-          )}
-        </Field>
-      )}
       {error && !list.data?.length && (
         <p data-invalid tabIndex={-1} className="text-sm text-destructive">
           {error}
         </p>
       )}
-      {value && folders !== undefined && folders.length > 0 && (
-        <Field
-          label={labels.folder}
-          hint={current.data!.truncated ? `${labels.hint} ${labels.truncated}` : labels.hint}
-        >
-          {(control) => (
-            <NativeSelect
-              {...control}
-              aria-disabled={frozen || undefined}
-              value={value.folder ?? ''}
-              onChange={(event) => !frozen && onChange({ ...value, folder: event.target.value })}
-            >
-              {folders.map((folder) => (
-                <option key={folder} value={folder}>
-                  {folder || labels.root}
-                </option>
-              ))}
-            </NativeSelect>
-          )}
-        </Field>
-      )}
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,170px),1fr))] items-start gap-4 empty:hidden">
+        {list.data !== undefined && list.data.length > 0 && (
+          <Field label={labels.repository} error={error}>
+            {(control) => (
+              <NativeSelect
+                {...control}
+                aria-disabled={frozen || undefined}
+                value={id ?? ''}
+                onChange={(event) => !frozen && choose(Number(event.target.value))}
+              >
+                <option value="">{labels.choose}</option>
+                {list.data!.map((repository) => (
+                  <option key={repository.id} value={repository.id}>
+                    {repository.name}
+                  </option>
+                ))}
+              </NativeSelect>
+            )}
+          </Field>
+        )}
+        {value && folders !== undefined && folders.length > 0 && (
+          <Field
+            label={labels.folder}
+            hint={current.data!.truncated ? `${labels.hint} ${labels.truncated}` : labels.hint}
+          >
+            {(control) => (
+              <NativeSelect
+                {...control}
+                aria-disabled={frozen || undefined}
+                value={value.folder ?? ''}
+                onChange={(event) => !frozen && onChange({ ...value, folder: event.target.value })}
+              >
+                {folders.map((folder) => (
+                  <option key={folder} value={folder}>
+                    {folder || labels.root}
+                  </option>
+                ))}
+              </NativeSelect>
+            )}
+          </Field>
+        )}
+      </div>
       {folders?.length === 0 && <Alert>{labels.none}</Alert>}
       {failure && (
         <>
           <Alert variant="destructive">
             {githubReasonText(failure.reason) ?? apiErrorText(failure)} {labels.orZip}
           </Alert>
-          <Button type="button" variant="outline" className="h-10 self-start" onClick={retry}>
+          <Button type="button" variant="outline" className="self-start" onClick={retry}>
             {texts.common.retry}
           </Button>
         </>

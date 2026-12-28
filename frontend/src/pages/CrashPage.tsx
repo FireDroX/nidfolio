@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router'
+import { StandalonePage } from '#components/StandalonePage'
 import { Alert } from '#components/ui/alert'
 import { Button } from '#components/ui/button'
 import { usePageTitle } from '#hooks/usePageTitle'
@@ -9,12 +10,12 @@ export function CrashPage() {
   usePageTitle(texts.crash.title)
 
   return (
-    <main className="mx-auto flex min-h-svh max-w-sm flex-col justify-center gap-4 p-6">
-      <h1 className="text-2xl font-semibold">{texts.crash.title}</h1>
+    <StandalonePage>
+      <h1>{texts.crash.title}</h1>
       <Alert variant="destructive">{texts.crash.message}</Alert>
-      <Button className="h-10" onClick={() => navigate(0)}>
+      <Button variant="mark" onClick={() => navigate(0)}>
         {texts.crash.reload}
       </Button>
-    </main>
+    </StandalonePage>
   )
 }

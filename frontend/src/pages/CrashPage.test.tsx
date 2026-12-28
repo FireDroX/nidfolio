@@ -28,6 +28,8 @@ describe('CrashPage', () => {
 
     expect(await screen.findByRole('heading', { name: texts.crash.title })).toBeInTheDocument()
     expect(screen.getByRole('alert')).toHaveTextContent(texts.crash.message)
+    expect(screen.getAllByRole('main')).toHaveLength(1)
+    expect(screen.getByText('Atelier')).toBeInTheDocument()
     expect(document.body).not.toHaveTextContent(/internal detail|Error|CrashPage\.test/)
 
     const navigate = vi.spyOn(router, 'navigate')

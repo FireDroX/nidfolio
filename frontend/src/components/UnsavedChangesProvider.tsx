@@ -94,14 +94,13 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
           <AlertDialogDescription>{texts.leave.description}</AlertDialogDescription>
           <div className="flex flex-wrap justify-between gap-3">
             <AlertDialogCancel asChild>
-              <Button type="button" variant="outline" className="h-10">
+              <Button type="button" variant="outline">
                 {texts.leave.stay}
               </Button>
             </AlertDialogCancel>
             <Button
               type="button"
               variant="destructive"
-              className="h-10"
               onClick={() => answer(true)}
             >
               {texts.leave.confirm}

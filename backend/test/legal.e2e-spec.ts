@@ -85,7 +85,7 @@ describe('legal pages', () => {
       expect(text).toContain(`<html lang="${locale}">`);
       expect(text).toContain(`<title>${title} · Atelier</title>`);
       expect(text).toContain(`<h1>${title}</h1>`);
-      expect(text).toContain('<main id="content">');
+      expect(text).toContain('<main id="content" tabindex="-1">');
       expect(text).toContain('<a class="skip" href="#content">');
       const updatedOn = LEGAL_UPDATED_ON[page];
       expect(text).toContain(
@@ -100,6 +100,24 @@ describe('legal pages', () => {
       expect(text.match(/aria-current="page"/g)).toHaveLength(1);
       expect(text).toContain('href="http://dashboard.atelier.test:8443/login"');
       expect(text).toContain(`href="/?lang=${locale}">Atelier</a>`);
+    },
+  );
+
+  it.each(CASES)(
+    'lists every section of /$page in its contents in $locale',
+    async ({ page, locale }) => {
+      const { text } = await visit(`/${page}?lang=${locale}`);
+      const label = locale === 'fr' ? 'Dans cette page' : 'On this page';
+      expect(text).toContain(`<p id="contents-title">${label}</p>`);
+      const sections = [
+        ...text.matchAll(/<section id="([^"]+)">\s*<h2>([^<]+)<\/h2>/g),
+      ].map(([, id, title]) => [id, title]);
+      const links = [
+        ...text.matchAll(/<li><a href="#([^"]+)">([^<]+)<\/a>/g),
+      ].map(([, id, title]) => [id, title]);
+      expect(sections.length).toBeGreaterThan(5);
+      expect(links).toEqual(sections);
+      expect(new Set(sections.map(([id]) => id)).size).toBe(sections.length);
     },
   );
 

@@ -24,8 +24,7 @@ export function SwitchField({
 
   return (
     <div className="flex flex-col gap-1">
-      <div className="flex min-h-10 items-center justify-between gap-3">
-        <Label htmlFor={id}>{label}</Label>
+      <div className="flex min-h-11 items-center gap-2.5">
         <Switch
           id={id}
           className="aria-disabled:opacity-50"
@@ -35,6 +34,7 @@ export function SwitchField({
           checked={checked}
           onCheckedChange={onChange}
         />
+        <Label htmlFor={id}>{label}</Label>
       </div>
       {hint && (
         <p id={hintId} className="text-sm text-muted-foreground">

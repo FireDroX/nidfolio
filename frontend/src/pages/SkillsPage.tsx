@@ -7,11 +7,13 @@ import {
   SKILLS_MAX,
   updateSkill,
 } from '#api/skills'
+import { ContentPage } from '#components/ContentPage'
 import { CollectionList } from '#components/form/CollectionList'
-import { PublishedNotice } from '#components/PublishedNotice'
+import { NextStep } from '#components/NextStep'
 import { SkillForm } from '#components/skills/SkillForm'
 import { useCollection } from '#hooks/useCollection'
 import { usePageTitle } from '#hooks/usePageTitle'
+import { aboutPreviewPage } from '#lib/about-page'
 import { usePortfolio } from '../portfolio/usePortfolio'
 import { texts } from '../texts'
 
@@ -34,10 +36,13 @@ export function SkillsPage() {
   usePageTitle(labels.title)
 
   return (
-    <div className="flex max-w-3xl flex-col gap-6">
-      <h1 className="text-2xl font-semibold">{labels.title}</h1>
-      <p className="text-muted-foreground">{labels.intro}</p>
-      <PublishedNotice id={noticeId} />
+    <ContentPage
+      title={labels.title}
+      intro={labels.intro}
+      noticeId={noticeId}
+      previewPage={aboutPreviewPage(portfolio)}
+      revision={collection.revision}
+    >
       <CollectionList
         collection={collection}
         labels={{
@@ -48,11 +53,12 @@ export function SkillsPage() {
         }}
         itemName={(skill) => skill.name}
         groupOf={(skill) => skill.category}
-        renderSummary={(skill) => <p className="font-medium">{skill.name}</p>}
+        renderSummary={(skill) => <p className="font-semibold">{skill.name}</p>}
         renderForm={(props) => (
           <SkillForm {...props} collection={collection} saveDescribedBy={saveDescribedBy} />
         )}
+        afterFirst={<NextStep />}
       />
-    </div>
+    </ContentPage>
   )
 }

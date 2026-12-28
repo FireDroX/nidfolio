@@ -27,6 +27,7 @@ export const texts = {
   layout: {
     skipToContent: 'Aller au contenu',
     navigation: 'Navigation principale',
+    menu: 'Menu',
     home: 'Accueil',
     profile: 'Profil',
     path: 'Parcours',
@@ -70,10 +71,76 @@ export const texts = {
   },
   home: {
     title: 'Accueil',
-    heading: 'Bienvenue',
-    intro: 'Vous êtes connecté. Les informations de votre compte se trouvent dans « Mon compte ».',
-    draft:
-      'Votre portfolio est un brouillon : personne ne peut encore le voir. Sa future adresse est',
+    heading: 'Votre portfolio',
+    stepsLabel: 'Étapes de votre portfolio',
+    stepNames: {
+      profile: 'Profil',
+      path: 'Parcours',
+      skills: 'Compétences',
+      projects: 'Projets',
+      appearance: 'Apparence',
+      publication: 'Publication',
+    },
+    done: 'Fait',
+    toDo: 'À faire',
+    details: {
+      profile: (done: boolean) =>
+        done ? 'Nom et accroche remplis' : 'Accroche par défaut à remplacer',
+      path: (count: number) =>
+        count === 0 ? 'Aucune étape' : `${count} ${count > 1 ? 'étapes' : 'étape'}`,
+      skills: (count: number) =>
+        count === 0 ? 'Aucune compétence' : `${count} ${count > 1 ? 'compétences' : 'compétence'}`,
+      projects: (count: number) =>
+        count === 0
+          ? 'Aucun projet publié'
+          : `${count} ${count > 1 ? 'projets publiés' : 'projet publié'}`,
+      appearance: (template: string) => `Modèle ${template}`,
+      publication: (state: 'online' | 'ready' | 'waiting') =>
+        ({ online: 'En ligne', ready: 'Vous pouvez publier', waiting: 'Après votre accroche' })[
+          state
+        ],
+    },
+    next: {
+      profile: {
+        heading: 'Remplacez l’accroche par défaut.',
+        why: (headline: string) =>
+          `Votre site affiche « ${headline} ». Dites plutôt, en une phrase, qui vous êtes et ce que vous cherchez.`,
+        action: 'Écrire mon accroche',
+      },
+      path: {
+        heading: 'Prochaine étape\u00a0: votre parcours.',
+        why: () => 'Une formation ou une expérience, avec son lieu et ses dates.',
+        action: 'Ajouter une étape',
+      },
+      skills: {
+        heading: 'Prochaine étape\u00a0: vos compétences.',
+        why: () => 'Rangez-les par catégorie : langages, outils, langues.',
+        action: 'Ajouter mes compétences',
+      },
+      projects: {
+        heading: 'Prochaine étape\u00a0: un projet.',
+        why: () => 'Un lien suffit. Un dossier GitHub ou un ZIP le rend jouable dans la page.',
+        action: 'Ajouter un projet',
+      },
+      publication: {
+        heading: 'Tout est prêt. Publiez votre portfolio.',
+        why: () => 'Il devient visible à son adresse. Vous pourrez le dépublier à tout moment.',
+        action: 'Publier mon portfolio',
+      },
+    },
+    publishNow: 'Publier sans attendre',
+    required:
+      'Pour publier, seuls votre nom et votre accroche sont obligatoires. Le reste peut attendre.',
+    futureAddress: 'Votre future adresse :',
+    online: {
+      heading: 'Votre portfolio est en ligne.',
+      view: 'Voir mon portfolio',
+    },
+    suspended: {
+      heading: 'Votre portfolio est suspendu.',
+      explanation:
+        'Personne ne peut le voir et il ne peut pas être publié. Vous pouvez toujours modifier votre contenu.',
+    },
     views: {
       heading: 'Vues',
       loading: 'Chargement des vues…',
@@ -88,6 +155,10 @@ export const texts = {
   },
   onboarding: {
     step: (step: number) => `Étape ${step} sur 2`,
+    progress: {
+      names: { username: 'Pseudo', template: 'Modèle' },
+      states: { done: 'Fait', current: 'En cours', todo: 'À faire' },
+    },
     username: {
       title: 'Choisir votre pseudo',
       heading: 'Choisissez votre pseudo',
@@ -241,7 +312,9 @@ export const texts = {
       experience: 'Expérience',
       next: 'Objectif',
     },
-    required: 'Obligatoire.',
+    titleHint: 'Obligatoire. Le nom du diplôme, du poste ou de l’objectif.',
+    placeHint: 'Obligatoire. L’école ou l’entreprise, et la ville.',
+    descriptionHint: 'Ce que vous y avez appris ou réalisé.',
     stepTitle: 'Titre',
     titleRequired: 'Le titre est obligatoire dans cette langue.',
     place: 'Lieu',
@@ -288,7 +361,7 @@ export const texts = {
     categoryHint: 'Obligatoire. Reprenez une catégorie existante ou saisissez-en une nouvelle.',
     categoryRequired: 'Saisissez une catégorie.',
     name: 'Nom',
-    required: 'Obligatoire.',
+    nameHint: 'Obligatoire. Une seule compétence, par exemple « TypeScript ».',
     nameRequired: 'Saisissez le nom de la compétence.',
     duplicate: 'Cette compétence existe déjà dans cette catégorie.',
   },
@@ -345,12 +418,15 @@ export const texts = {
     published: 'Publié',
     hidden: 'Masqué',
     featured: 'Mis en avant',
+    playable: 'Jouable',
+    linkOnly: 'Lien seul',
     feature: 'Mettre en avant',
     featureHint: 'La page d’accueil montre les trois premiers projets mis en avant.',
     storage: (used: string, max: string) => `Espace utilisé : ${used} sur ${max}.`,
     storageStale: 'L’espace utilisé n’a pas pu être mis à jour.',
     image: {
       label: 'Vignette',
+      none: 'Sans vignette',
       hint: 'JPEG, PNG, WebP ou GIF, 10 Mo au plus. L’image est gardée en entier, mais rognée dans les listes : le format paysage (16:10) convient le mieux.',
       creationHint: 'Une fois le projet créé, ajoutez sa vignette avec « Modifier ».',
       currentAlt: (name: string) => `Vignette du projet ${name}`,
@@ -449,7 +525,7 @@ export const texts = {
       connectionLostNoPage:
         'La connexion a été coupée à la fin de l’envoi, mais les fichiers sont en place. Renvoyez les fichiers pour voir les ressources externes qu’il utilise.',
       done: 'Les fichiers sont en place.',
-      doneTryIt: 'Les fichiers sont en place. Vous pouvez essayer le projet juste en dessous.',
+      doneTryIt: 'Les fichiers sont en place. Vous pouvez maintenant essayer le projet.',
       warnings: {
         title: 'L’envoi a réussi, mais ces ressources externes seront bloquées :',
         item: (file: string, url: string) => `${file} : ${url}`,
@@ -585,7 +661,13 @@ export const texts = {
     fonts: {
       labels: { display: 'Police des titres', text: 'Police du texte' },
       fromTemplate: (value: string) => `Celle du modèle (${value})`,
-      options: { urbanist: 'Urbanist', inter: 'Inter', 'dm-mono': 'DM Mono' },
+      options: {
+        urbanist: 'Urbanist',
+        inter: 'Inter',
+        'dm-mono': 'DM Mono',
+        figtree: 'Figtree',
+        'familjen-grotesk': 'Familjen Grotesk',
+      },
     },
     colors: {
       legends: { light: 'Couleurs claires', dark: 'Couleurs sombres' },
@@ -617,22 +699,12 @@ export const texts = {
       label: 'Achievements',
       hint: 'Un recruteur verra une notification à chaque achievement qu’il débloque en explorant votre portfolio, et une page cachée qui les liste. L’aperçu ne les joue pas.',
     },
-    preview: {
-      heading: 'Aperçu',
-      widths: 'Largeur de l’aperçu',
-      devices: { desktop: 'Ordinateur', mobile: 'Mobile' },
-      frame: 'Aperçu de votre portfolio',
-      reload: 'Recharger l’aperçu',
-      updating: 'Mise à jour…',
-      paused: 'Aperçu en pause : un code couleur est incomplet ou invalide.',
-      expired: 'Cet aperçu a expiré. Rechargez-le pour continuer.',
-      failed: 'L’aperçu n’a pas pu être mis à jour.',
-      suspended: 'Aucun aperçu n’est disponible tant que votre portfolio est suspendu.',
-    },
     publication: {
       heading: 'Publication',
       draft: 'Votre portfolio est un brouillon : personne ne peut encore le voir.',
       futureAddress: 'Sa future adresse :',
+      defaultHeadline: 'Votre accroche est encore celle par défaut.',
+      writeHeadline: 'Écrire la mienne',
       publish: 'Publier',
       publishing: 'Publication…',
       saveFirst:
@@ -657,6 +729,29 @@ export const texts = {
         'Votre portfolio est suspendu : personne ne peut le voir et il ne peut pas être publié.',
       suspensionReason: 'Motif :',
     },
+  },
+  preview: {
+    heading: 'Aperçu de votre site',
+    widths: 'Largeur de l’aperçu',
+    devices: { desktop: 'Ordinateur', mobile: 'Téléphone' },
+    frame: 'Aperçu de votre portfolio',
+    reload: 'Recharger l’aperçu',
+    open: 'Ouvrir en grand',
+    show: 'Voir l’aperçu de mon portfolio',
+    hide: 'Masquer l’aperçu',
+    status: {
+      draft: 'Pas encore en ligne : vous seul le voyez.',
+      published: 'En ligne.',
+    },
+    follows: {
+      saved: 'Aperçu mis à jour à chaque enregistrement.',
+      unsaved: 'L’aperçu suit aussi vos réglages non enregistrés.',
+    },
+    updating: 'Mise à jour…',
+    paused: 'Aperçu en pause : un code couleur est incomplet ou invalide.',
+    expired: 'Cet aperçu a expiré. Rechargez-le pour continuer.',
+    failed: 'L’aperçu n’a pas pu être mis à jour.',
+    suspended: 'Aucun aperçu n’est disponible tant que votre portfolio est suspendu.',
   },
   leave: {
     title: 'Quitter sans enregistrer ?',
@@ -709,20 +804,29 @@ export const texts = {
       displayName: 'Nom affiché',
       displayNameRequired: 'Saisissez le nom à afficher.',
       headline: 'Accroche',
+      headlineHint: 'Obligatoire. En une phrase, qui vous êtes et ce que vous cherchez.',
+      headlineWanted:
+        'Obligatoire. Remplacez le texte par défaut : en une phrase, qui vous êtes et ce que vous cherchez.',
       headlineRequired: 'L’accroche est obligatoire dans cette langue.',
       noEnglishHeadline:
         'Sans elle, votre site est proposé en français seulement, sans version anglaise.',
       bio: 'Présentation courte',
+      bioHint: 'Quelques phrases pour vous présenter, sur la page d’accueil de votre site.',
       about: 'À propos',
+      aboutHint:
+        'Votre histoire, ce que vous aimez faire, ce que vous voulez apprendre. Si ce texte manque, la page « À propos » reprend la présentation courte.',
       englishFallback:
         'S’il manque, la version anglaise affiche le texte français. Cette version n’existe qu’avec une accroche en anglais.',
       location: 'Lieu',
+      locationHint: 'Par exemple : Lyon.',
       contactEmail: 'Adresse e-mail publique',
       contactEmailHint: 'Elle est visible par les visiteurs de votre portfolio.',
       contactEmailRefused: 'Cette adresse e-mail n’est pas acceptée. Vérifiez son format.',
     },
     availability: {
       heading: 'Disponibilité',
+      intro:
+        'Ce que vous cherchez et à partir de quand. Rien ne s’affiche sur votre site avec « Rien pour le moment ».',
       save: 'Enregistrer la disponibilité',
       lookingFor: 'Je recherche',
       nothing: 'Rien pour le moment',
@@ -742,6 +846,8 @@ export const texts = {
     },
     links: {
       heading: 'Liens',
+      intro:
+        'Vos profils et vos sites : GitHub, LinkedIn, un blog… Ils s’affichent dans cet ordre.',
       save: 'Enregistrer les liens',
       add: 'Ajouter un lien',
       max: (max: number) => `${max} liens maximum.`,
@@ -761,6 +867,10 @@ export const texts = {
       encodedTooLong: (max: number) => `Cette adresse dépasse ${max} caractères une fois encodée.`,
       refused: 'Le serveur refuse un des liens. Vérifiez les textes et les adresses.',
     },
+  },
+  nextStep: {
+    next: (step: string) => `Étape suivante : ${step}`,
+    home: 'Revenir à l’accueil',
   },
   feedback: {
     open: 'Envoyer un retour',

@@ -17,11 +17,10 @@ export function AccountExport({ state, disabled = false, onStart }: AccountExpor
   const running = state.status === 'running'
 
   return (
-    <div className="flex flex-col items-start gap-3">
+    <div className="flex flex-col items-start gap-2.5">
       <Button
         type="button"
         variant="outline"
-        className="h-10 aria-disabled:opacity-50"
         aria-disabled={running || disabled}
         onClick={() => {
           if (!disabled) {
@@ -41,7 +40,7 @@ export function AccountExport({ state, disabled = false, onStart }: AccountExpor
           <div
             role="progressbar"
             aria-label={labels.progress}
-            className="h-2 w-full overflow-hidden rounded-full bg-muted"
+            className="h-2 w-full max-w-80 overflow-hidden rounded-sm bg-border"
           >
             <div className="h-full animate-pulse bg-primary motion-reduce:animate-none" />
           </div>
