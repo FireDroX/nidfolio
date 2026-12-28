@@ -28,7 +28,7 @@ export function EditSection({
   heading: Heading = 'h2',
   onCancel,
   intro,
-  highlighted = false,
+  highlighted,
   children,
 }: EditSectionProps) {
   const headingId = useId()
@@ -48,7 +48,7 @@ export function EditSection({
       )}
     >
       <div className="flex flex-col gap-1.5">
-        <Heading id={headingId} className={cn('wrap-anywhere', inline && 'text-lg')}>
+        <Heading id={headingId} className="wrap-anywhere">
           {title}
         </Heading>
         {intro && <p className="text-sm text-muted-foreground">{intro}</p>}
@@ -66,10 +66,10 @@ export function EditSection({
         ) : (
           failure && <ApiErrorMessage error={failure} prefix={texts.form.notSaved} />
         )}
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="flex flex-wrap gap-2">
           <Button
             type="submit"
-            variant={saveVariant ?? (highlighted ? 'mark' : 'outline')}
+            variant={saveVariant ?? ((highlighted ?? onCancel !== undefined) ? 'mark' : 'outline')}
             aria-disabled={saving}
             aria-describedby={saveDescribedBy}
           >

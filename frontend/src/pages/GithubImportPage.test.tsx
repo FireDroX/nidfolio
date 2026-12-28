@@ -83,7 +83,7 @@ describe('GithubImportPage', () => {
     const { user, calls } = await open()
 
     expect(box('orbite')).toHaveAccessibleDescription(
-      `Un jeu de gravité TypeScript${labels.updated('14 mars 2026')}`,
+      `TypeScript ${labels.updated('14 mars 2026')} Un jeu de gravité`,
     )
     expect(box('Comète')).toHaveAccessibleDescription('')
     expect(screen.queryByText(labels.truncated)).not.toBeInTheDocument()

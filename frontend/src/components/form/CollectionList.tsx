@@ -297,7 +297,7 @@ export function CollectionList<T extends { id: string | number }, Input, Patch>(
               <ActionButton action="remove" name={name} onClick={() => askDeletion(item)} />
             </div>
             {editing.has(item.id) && (
-              <div data-editor className={groupOf ? 'w-full' : 'mt-4'}>
+              <div data-editor className={groupOf ? 'w-full' : 'mt-1.5'}>
                 {renderForm({
                   item,
                   onSaved: saved,

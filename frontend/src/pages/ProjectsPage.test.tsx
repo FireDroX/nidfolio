@@ -12,6 +12,7 @@ import {
 } from '../test/api'
 import { renderApp } from '../test/app'
 import { json, project, quotaOf } from '../test/projects'
+import { PREVIEW_DEBOUNCE_MS } from '#hooks/usePreview'
 import { texts } from '../texts'
 
 const ME = 'GET /api/auth/me'
@@ -73,7 +74,8 @@ const frenchField = (scope: Scope) => input(scope, formTexts.french(labels.descr
 const englishField = (scope: Scope) => input(scope, formTexts.optionalEnglish(labels.description))
 const submit = (scope: Scope, name = collection.save) => scope.getByRole('button', { name })
 
-const writes = (calls: string[]) => calls.filter((call) => !call.startsWith('GET '))
+const writes = (calls: string[]) =>
+  calls.filter((call) => !call.startsWith('GET ') && call !== PREVIEW)
 const paste = (field: HTMLElement, value: string) => fireEvent.change(field, { target: { value } })
 
 function stubTab() {
@@ -83,6 +85,7 @@ function stubTab() {
 }
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
@@ -111,6 +114,31 @@ describe('ProjectsPage list', () => {
     expect(published('Atlas')).not.toBeChecked()
     expect(card('Atlas').getByText(labels.hidden)).toBeInTheDocument()
     expect(featured('Atlas')).not.toBeChecked()
+  })
+
+  it('says whether a project is playable or a link only', async () => {
+    await open([ORBITE, { ...ATLAS, playable: true }])
+
+    expect(card('Orbite').getByText(labels.linkOnly)).toBeInTheDocument()
+    expect(card('Orbite').queryByText(labels.playable)).not.toBeInTheDocument()
+    expect(card('Atlas').getByText(labels.playable)).toBeInTheDocument()
+    expect(card('Atlas').queryByText(labels.linkOnly)).not.toBeInTheDocument()
+  })
+
+  it('highlights the addition only while there is nothing to show', async () => {
+    const { user } = await open([])
+    expect(addButton()).toHaveAttribute('data-variant', 'mark')
+
+    await user.click(addButton())
+
+    expect(addButton()).toHaveAttribute('data-variant', 'outline')
+    expect(submit(newForm(), collection.create)).toHaveAttribute('data-variant', 'mark')
+  })
+
+  it('does not highlight the addition once there is a project', async () => {
+    await open()
+
+    expect(addButton()).toHaveAttribute('data-variant', 'outline')
   })
 
   it('offers the way to add a project to an empty list', async () => {
@@ -726,6 +754,12 @@ describe('ProjectsPage link to the page', () => {
   })
 
   const previewButton = () => button(labels.link.preview, 'Orbite')
+  async function openPastPanel() {
+    const page = await open()
+    await screen.findByTitle(texts.preview.frame)
+    const before = page.calls.length
+    return { ...page, later: () => page.calls.slice(before) }
+  }
   const preview = json(
     { url: 'https://sites.example.test/_preview/token', expiresAt: '2027-01-01T00:00:00Z' },
     201,
@@ -733,7 +767,8 @@ describe('ProjectsPage link to the page', () => {
 
   it('opens the preview of a draft portfolio in a new tab, once', async () => {
     const pending = deferred()
-    const { calls, bodies, user } = await open(PROJECTS, { [PREVIEW]: pending.reply })
+    const { replies, later, bodies, user } = await openPastPanel()
+    replies[PREVIEW] = pending.reply
     const { tab, openWindow } = stubTab()
 
     await user.click(previewButton())
@@ -749,23 +784,24 @@ describe('ProjectsPage link to the page', () => {
         'https://sites.example.test/_preview/token/projects/orbite',
       ),
     )
-    expect(writes(calls)).toEqual([PREVIEW])
+    expect(later()).toEqual([PREVIEW])
     expect(bodies).toEqual([])
     expect(tab.close).not.toHaveBeenCalled()
   })
 
   it('says that the new tab was blocked, without creating a preview', async () => {
-    const { calls, user } = await open()
+    const { later, user } = await openPastPanel()
     vi.spyOn(window, 'open').mockReturnValue(null)
 
     await user.click(previewButton())
 
     expect(screen.getByRole('alert')).toHaveTextContent(labels.link.blocked)
-    expect(writes(calls)).toEqual([])
+    expect(later()).toEqual([])
   })
 
   it('closes the tab and says why when the preview fails', async () => {
-    const { replies, user } = await open(PROJECTS, { [PREVIEW]: status(500) })
+    const { replies, user } = await openPastPanel()
+    replies[PREVIEW] = status(500)
     const { tab } = stubTab()
 
     await user.click(previewButton())
@@ -784,7 +820,8 @@ describe('ProjectsPage link to the page', () => {
   })
 
   it('reads the portfolio again when the preview is not found', async () => {
-    const { replies, user } = await open(PROJECTS, { [PREVIEW]: status(404) })
+    const { replies, user } = await openPastPanel()
+    replies[PREVIEW] = status(404)
     stubTab()
 
     replies[PORTFOLIO_CALL] = portfolioWith({ status: 'suspended' })
@@ -794,5 +831,80 @@ describe('ProjectsPage link to the page', () => {
     expect(card('Orbite').getByRole('alert')).toHaveTextContent(
       labels.link.failed(texts.apiErrors.notFound),
     )
+  })
+})
+
+describe('ProjectsPage preview', () => {
+  const SITE = 'https://sites.example.test/_preview/draft'
+  const frame = () => screen.findByTitle<HTMLIFrameElement>(texts.preview.frame)
+  const currentFrame = () => screen.getByTitle(texts.preview.frame)
+
+  it('shows the Projects page in phone width', async () => {
+    await open()
+
+    expect(await frame()).toHaveAttribute('src', `${SITE}/projects`)
+    expect(
+      screen.getByRole('button', { name: texts.preview.devices.mobile }),
+    ).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('shows the site root when the Projects page is hidden', async () => {
+    await open(PROJECTS, {
+      [PORTFOLIO_CALL]: portfolioWith({ config: { version: 1, pages: { projects: false } } }),
+    })
+
+    expect(await frame()).toHaveAttribute('src', SITE)
+  })
+
+  it('reloads after a saved change, not on a move the server has not answered', async () => {
+    const pending = deferred()
+    let previews = 0
+    await open(PROJECTS, {
+      [ORDER]: pending.reply,
+      [patchOf(ORBITE.publicId)]: json({ ...ORBITE, published: false }),
+      [PREVIEW]: () => {
+        previews += 1
+        const expiresAt = new Date(Date.now() + 900_000).toISOString()
+        return json({ url: `${SITE}-${previews}`, expiresAt }, 201)()
+      },
+    })
+    const first = await frame()
+    expect(first).toHaveAttribute('src', `${SITE}-1/projects`)
+    vi.useFakeTimers()
+    const debounce = () => act(() => vi.advanceTimersByTimeAsync(PREVIEW_DEBOUNCE_MS))
+
+    fireEvent.click(button(list.down, 'Orbite'))
+    await debounce()
+
+    expect(titles()).toEqual(['Atlas', 'Orbite', 'Comete'])
+    expect(currentFrame()).toBe(first)
+    expect(previews).toBe(1)
+
+    await act(async () => pending.resolve(Response.json([ATLAS, ORBITE, COMETE])))
+    await debounce()
+
+    expect(currentFrame()).toHaveAttribute('src', `${SITE}-2/projects`)
+
+    fireEvent.click(published('Orbite'))
+    await debounce()
+
+    expect(currentFrame()).toHaveAttribute('src', `${SITE}-3/projects`)
+  })
+
+  it('waits behind a button above the list on a narrow screen', async () => {
+    vi.stubGlobal('innerWidth', 390)
+    const { calls, user } = await open()
+    const show = screen.getByRole('button', { name: texts.preview.show })
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)))
+
+    expect(show.compareDocumentPosition(screen.getByRole('list'))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+    expect(calls).not.toContain(PREVIEW)
+
+    await user.click(show)
+
+    expect(await frame()).toHaveAttribute('src', `${SITE}/projects`)
+    expect(calls).toContain(PREVIEW)
   })
 })

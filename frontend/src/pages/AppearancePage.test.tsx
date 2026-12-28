@@ -248,6 +248,17 @@ describe('AppearancePage', () => {
     expect(screen.queryByText(texts.form.dirty)).not.toBeInTheDocument()
   })
 
+  it('does not frame the settings as a card when they have unsaved changes', async () => {
+    const { user } = await open()
+
+    await user.selectOptions(select(mode.label), 'dark')
+
+    expect(button(texts.collection.cancel)).toBeInTheDocument()
+    expect(screen.getByRole('form', { name: settings.heading }).closest('section')).not.toHaveClass(
+      'bg-card',
+    )
+  })
+
   it('warns about an insufficient contrast without preventing to save', async () => {
     const { user, sent } = await open(
       {},

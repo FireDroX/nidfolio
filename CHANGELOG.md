@@ -6,8 +6,16 @@ Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
 - Profile, path and skills pages: a new look, with the same possibilities as before and help texts that say what to write in each field.
 - These three pages show a preview of your site, beside them on a wide screen and behind a button on a phone. It is refreshed at each save.
-- After you replace the default headline, or add your first path step or your first skill, a button takes you to the next step.
-- Lists, projects included: items are reordered with arrow buttons, and a short message at the bottom of the screen confirms each change.
+- While something is left to do, a button takes you to the next step: on the profile, after you save your name, headline and texts, once the headline is no longer the default one; on path and skills, after you add your first item.
+- Projects, path and skills: a short message at the bottom of the screen confirms each item added, changed, moved or deleted.
+- Profile links: “Move up” and “Move down” are now arrows, as in the other lists. Screen readers announce each move and removal.
+
+## 1.1.7 — 2026-12-28
+
+- Projects and GitHub import: both screens take the new look, with the same possibilities as before.
+- Projects: a preview of your site sits beside the list, shows your Projects page and is updated at each save. On phones it opens from a button above the list.
+- Projects: the list says whether each project is playable or only a link, and when it has no thumbnail. The form that sends or replaces its files has a “Cancel” button.
+- Projects, path and skills: “Move up” and “Move down” are now arrows, and the forms of these lists open in a framed card.
 
 ## 1.1.6 — 2026-12-28
 
