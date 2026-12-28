@@ -2,6 +2,12 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
+## 1.1.1 — 2026-12-28
+
+- Templates: four new free templates, Néon, Commit, Nuage and Bureau, each with its own pages, achievements page and unlock notification. ⚠️ Run the database migrations when updating (the server image does it when it starts).
+- Templates: the Signature template is now reserved to Pro accounts. A portfolio that already uses it keeps it.
+- Appearance: Figtree and Familjen Grotesk join the fonts you can choose.
+
 ## 1.0.0 — 2026-12-28
 
 - First stable release: GitHub sign-in, the dashboard, two portfolio templates, playable projects, the public site, moderation and feedback, as detailed in the 0.x entries below. The production server is not set up yet.
