@@ -1,4 +1,6 @@
+import { Copy } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
+import { Link } from 'react-router'
 import { PublicationErrors } from '#components/publication/PublicationErrors'
 import { SuspensionReason } from '#components/publication/SuspensionReason'
 import {
@@ -9,9 +11,11 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '#components/ui/alert-dialog'
+import { alertVariants } from '#components/ui/alert'
 import { Button } from '#components/ui/button'
 import { useLinkCopy } from '#hooks/useLinkCopy'
 import { usePublication } from '#hooks/usePublication'
+import { hasDefaultHeadline } from '#lib/guide-steps'
 import { usePortfolio } from '../../portfolio/usePortfolio'
 import { texts } from '../../texts'
 
@@ -58,42 +62,55 @@ export function PublicationSection({ unsaved }: { unsaved: boolean }) {
       {status === 'draft' && (
         <>
           <p>{labels.draft}</p>
-          <p>
-            {labels.futureAddress} <span className="break-all">{url}</span>
+          <p className="text-sm text-muted-foreground">
+            {labels.futureAddress}{' '}
+            <span className="font-semibold break-all text-foreground">{url}</span>
           </p>
           <PublicationErrors missing={missing} />
-          <Button
-            type="button"
-            variant="mark"
-            className="self-start"
-            aria-disabled={unsaved || action !== undefined}
-            aria-describedby={unsaved ? reasonId : undefined}
-            onClick={() => !unsaved && change(publish)}
-          >
-            {labels.publish}
-          </Button>
-          {unsaved && (
-            <p id={reasonId} className="text-sm text-muted-foreground">
-              {labels.saveFirst}
+          {hasDefaultHeadline(portfolio) && (
+            <p className={alertVariants()}>
+              {labels.defaultHeadline}{' '}
+              <Link to="/profile" className="underline underline-offset-4">
+                {labels.writeHeadline}
+              </Link>
             </p>
           )}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <Button
+              type="button"
+              variant={unsaved ? 'outline' : 'mark'}
+              aria-disabled={unsaved || action !== undefined}
+              aria-describedby={unsaved ? reasonId : undefined}
+              onClick={() => !unsaved && change(publish)}
+            >
+              {labels.publish}
+            </Button>
+            {unsaved && (
+              <p id={reasonId} className="min-w-0 flex-1 basis-56 text-sm text-muted-foreground">
+                {labels.saveFirst}
+              </p>
+            )}
+          </div>
         </>
       )}
       {status === 'published' && (
         <>
-          <p>
-            {labels.published}{' '}
-            <a
-              href={url}
-              target="_blank"
-              rel="noreferrer"
-              className="break-all text-primary underline underline-offset-4"
-            >
-              {url}
-            </a>
-          </p>
+          <p>{labels.published}</p>
+          <a
+            href={url}
+            target="_blank"
+            rel="noreferrer"
+            className="self-start font-display text-xl font-semibold wrap-anywhere text-primary underline underline-offset-4"
+          >
+            {url}
+          </a>
           <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="mark" onClick={() => linkCopy.copy(url)}>
+            <Button
+              type="button"
+              variant={unsaved ? 'outline' : 'mark'}
+              onClick={() => linkCopy.copy(url)}
+            >
+              <Copy aria-hidden="true" />
               {labels.copy}
             </Button>
             <AlertDialog

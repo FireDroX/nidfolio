@@ -16,8 +16,8 @@ export function ContrastWarnings({ theme, defaults }: ContrastWarningsProps) {
   return (
     <div aria-live="polite" className="text-sm empty:sr-only">
       {warnings.length > 0 && (
-        <div className="flex flex-col gap-1 rounded-lg border border-destructive p-3">
-          <p className="font-medium">{contrast.heading}</p>
+        <div className="flex flex-col gap-1 rounded-md border border-destructive px-3.5 py-3">
+          <p className="font-semibold">{contrast.heading}</p>
           <ul className="list-disc pl-5">
             {warnings.map(({ scheme, text, background, ratio }) => (
               <li key={`${scheme}.${text}.${background}`}>

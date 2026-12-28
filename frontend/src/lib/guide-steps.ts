@@ -25,6 +25,10 @@ export function hasOwnHeadline({ headline, defaultLocale }: Portfolio) {
   return Boolean(text) && text !== DEFAULT_HEADLINE
 }
 
+export function hasDefaultHeadline({ headline, defaultLocale }: Portfolio) {
+  return headline[defaultLocale]?.trim() === DEFAULT_HEADLINE
+}
+
 export function guideSteps(
   portfolio: Portfolio,
   { pathSteps, skills, publishedProjects }: ContentCounts,
