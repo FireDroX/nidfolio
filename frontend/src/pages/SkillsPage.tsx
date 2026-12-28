@@ -35,7 +35,7 @@ export function SkillsPage() {
 
   return (
     <div className="flex max-w-3xl flex-col gap-6">
-      <h1 className="text-2xl font-semibold">{labels.title}</h1>
+      <h1>{labels.title}</h1>
       <p className="text-muted-foreground">{labels.intro}</p>
       <PublishedNotice id={noticeId} />
       <CollectionList

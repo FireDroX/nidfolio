@@ -119,7 +119,7 @@ export function AvatarSection({ profile, saveDescribedBy }: AvatarSectionProps) 
 
   return (
     <section ref={section} className="flex flex-col gap-4 border-t pt-4">
-      <h2 id={headingId} className="text-lg font-semibold">
+      <h2 id={headingId}>
         {labels.heading}
       </h2>
       {current.state.status === 'none' && <p className="text-muted-foreground">{labels.none}</p>}
@@ -133,7 +133,7 @@ export function AvatarSection({ profile, saveDescribedBy }: AvatarSectionProps) 
           </Alert>
           <Button
             variant="outline"
-            className="h-10 self-start"
+            className="self-start"
             onClick={() => {
               current.reload()
               focusInput()
@@ -160,7 +160,6 @@ export function AvatarSection({ profile, saveDescribedBy }: AvatarSectionProps) 
             type="file"
             accept={IMAGE_TYPES.join(',')}
             aria-describedby={error ? `${hintId} ${errorId}` : hintId}
-            className="h-auto py-2"
             onClick={(event) => saving && event.preventDefault()}
             onChange={choose}
           />
@@ -186,7 +185,6 @@ export function AvatarSection({ profile, saveDescribedBy }: AvatarSectionProps) 
           <div className="flex flex-wrap gap-2">
             <Button
               type="submit"
-              className="h-10 aria-disabled:opacity-50"
               aria-disabled={saving || !displayable}
               aria-describedby={saveDescribedBy}
             >
@@ -195,7 +193,6 @@ export function AvatarSection({ profile, saveDescribedBy }: AvatarSectionProps) 
             <Button
               type="button"
               variant="outline"
-              className="h-10 aria-disabled:opacity-50"
               aria-disabled={saving}
               onClick={cancel}
             >

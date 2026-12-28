@@ -9,7 +9,7 @@ export function HomePage() {
 
   return (
     <div className="flex max-w-prose flex-col gap-2">
-      <h1 className="text-2xl font-semibold">{texts.home.heading}</h1>
+      <h1>{texts.home.heading}</h1>
       <p className="text-muted-foreground">{texts.home.intro}</p>
       {portfolio?.status === 'draft' && (
         <p className="break-words">

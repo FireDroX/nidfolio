@@ -33,7 +33,7 @@ export function ColorField({ label, value, fallback, error, onChange }: ColorFie
           aria-label={labels.picker(label)}
           value={value !== undefined && isHexColor(value) ? value : fallback}
           onChange={(event) => onChange(event.target.value)}
-          className="size-10 shrink-0 cursor-pointer rounded-lg border border-input bg-background p-1"
+          className="h-11 w-13 shrink-0 cursor-pointer rounded-md border border-input bg-card p-1"
         />
         <Input
           ref={input}
@@ -44,14 +44,13 @@ export function ColorField({ label, value, fallback, error, onChange }: ColorFie
           autoComplete="off"
           autoCapitalize="off"
           spellCheck={false}
-          className="h-10 w-28 font-mono"
+          className="w-28 font-mono"
           onChange={(event) => onChange(event.target.value.trim().toLowerCase())}
         />
         {value !== undefined && (
           <Button
             type="button"
-            variant="ghost"
-            className="h-10"
+            variant="link"
             aria-label={labels.reset(label)}
             onClick={reset}
           >

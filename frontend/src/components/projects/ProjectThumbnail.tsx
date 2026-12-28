@@ -61,7 +61,7 @@ export function ProjectThumbnail({ id, name, version }: ProjectThumbnailProps) {
           </Alert>
           <Button
             variant="outline"
-            className="h-10 self-start"
+            className="self-start"
             onClick={() => {
               frame.current?.focus()
               setAttempt((previous) => previous + 1)

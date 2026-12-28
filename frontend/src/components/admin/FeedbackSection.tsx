@@ -1,10 +1,12 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { ApiErrorMessage } from '#components/ApiErrorMessage'
 import { Field } from '#components/form/Field'
+import { alertVariants } from '#components/ui/alert'
 import { Button } from '#components/ui/button'
 import { NativeSelect } from '#components/ui/native-select'
 import { useFeedback } from '#hooks/useFeedback'
 import { apiErrorText } from '#lib/api-error-text'
+import { cn } from '#lib/utils'
 import { useSession } from '#session/useSession'
 import { texts } from '../../texts'
 import { FeedbackItem, type FeedbackActions } from './FeedbackItem'
@@ -77,7 +79,7 @@ export function FeedbackSection() {
       aria-labelledby={headingId}
       className="mt-4 flex max-w-3xl min-w-0 flex-col gap-3 border-t pt-4"
     >
-      <h2 ref={heading} id={headingId} tabIndex={-1} className="text-lg font-semibold">
+      <h2 ref={heading} id={headingId} tabIndex={-1}>
         {labels.heading}
       </h2>
       <Field label={labels.filter}>
@@ -99,7 +101,7 @@ export function FeedbackSection() {
         ref={noticeLine}
         role="status"
         tabIndex={-1}
-        className="rounded-lg border bg-muted p-3 text-sm wrap-anywhere empty:sr-only"
+        className={cn(alertVariants(), 'empty:sr-only')}
       >
         {notice?.message}
       </p>
@@ -109,7 +111,7 @@ export function FeedbackSection() {
           <Button
             type="button"
             variant="outline"
-            className="h-10 self-start"
+            className="self-start"
             onClick={() => {
               heading.current?.focus()
               retry()

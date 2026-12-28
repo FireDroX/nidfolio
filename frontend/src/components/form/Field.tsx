@@ -33,18 +33,22 @@ export function Field({ label, limit, hint, error, children }: FieldProps) {
         'aria-describedby': describedBy || undefined,
         'aria-invalid': Boolean(message),
       })}
-      {hint && (
-        <p id={hintId} className="text-sm text-muted-foreground">
-          {hint}
-        </p>
-      )}
-      {limit && (
-        <p id={counterId} className="text-xs text-muted-foreground">
-          {texts.form.counter([...limit.value].length, limit.max)}
-        </p>
+      {(hint || limit) && (
+        <div className="flex justify-between gap-3">
+          {hint && (
+            <p id={hintId} className="min-w-0 text-sm text-muted-foreground">
+              {hint}
+            </p>
+          )}
+          {limit && (
+            <p id={counterId} className="ml-auto text-xs whitespace-nowrap text-muted-foreground">
+              {texts.form.counter([...limit.value].length, limit.max)}
+            </p>
+          )}
+        </div>
       )}
       {message && (
-        <p id={errorId} className="text-sm text-destructive">
+        <p id={errorId} className="text-sm font-semibold text-destructive">
           {message}
         </p>
       )}

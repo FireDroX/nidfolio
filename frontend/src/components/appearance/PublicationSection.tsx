@@ -96,7 +96,7 @@ export function PublicationSection({ unsaved }: { unsaved: boolean }) {
 
   return (
     <section aria-labelledby={headingId} className="flex min-w-0 flex-col gap-3 border-t pt-4">
-      <h2 ref={heading} id={headingId} tabIndex={-1} className="text-lg font-semibold">
+      <h2 ref={heading} id={headingId} tabIndex={-1}>
         {labels.heading}
       </h2>
       {status === 'suspended' && (
@@ -132,7 +132,8 @@ export function PublicationSection({ unsaved }: { unsaved: boolean }) {
           )}
           <Button
             type="button"
-            className="h-10 self-start aria-disabled:opacity-50"
+            variant="mark"
+            className="self-start"
             aria-disabled={unsaved || action !== undefined}
             aria-describedby={unsaved ? reasonId : undefined}
             onClick={() => !unsaved && run('publishing', publish)}
@@ -160,7 +161,7 @@ export function PublicationSection({ unsaved }: { unsaved: boolean }) {
             </a>
           </p>
           <div className="flex flex-wrap gap-2">
-            <Button type="button" className="h-10" onClick={copyLink}>
+            <Button type="button" variant="mark" onClick={copyLink}>
               {labels.copy}
             </Button>
             <AlertDialog
@@ -176,7 +177,6 @@ export function PublicationSection({ unsaved }: { unsaved: boolean }) {
                 <Button
                   type="button"
                   variant="outline"
-                  className="h-10 aria-disabled:opacity-50"
                   aria-disabled={action !== undefined}
                 >
                   {labels.unpublish}
@@ -194,14 +194,13 @@ export function PublicationSection({ unsaved }: { unsaved: boolean }) {
                 <AlertDialogDescription>{labels.unpublishWarning}</AlertDialogDescription>
                 <div className="flex flex-wrap justify-between gap-3">
                   <AlertDialogCancel asChild>
-                    <Button type="button" variant="outline" className="h-10">
+                    <Button type="button" variant="outline">
                       {labels.cancel}
                     </Button>
                   </AlertDialogCancel>
                   <Button
                     type="button"
                     variant="destructive"
-                    className="h-10"
                     onClick={confirmUnpublish}
                   >
                     {labels.confirmUnpublish}

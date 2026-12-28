@@ -181,7 +181,7 @@ export function ReportForm({
         <Alert variant="destructive">{texts.check.unfinished}</Alert>
       )}
       {failure && <Alert variant="destructive">{failureText(failure, texts)}</Alert>}
-      <Button type="submit" className="h-10 aria-disabled:opacity-50" aria-disabled={sending}>
+      <Button type="submit" variant="mark" aria-disabled={sending}>
         {sending ? texts.sending : texts.submit}
       </Button>
     </form>

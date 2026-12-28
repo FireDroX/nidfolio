@@ -2,6 +2,12 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
+## 1.1.2 — 2026-12-28
+
+- Dashboard: a new look in light and dark, with new colours, buttons, fields, notices, dialogs and switches.
+- Dashboard: the navigation is now a side panel. On phones it opens from a “Menu” button in the top bar, and sign-out and the legal links are in it.
+- Dashboard: new fonts, Familjen Grotesk and Instrument Sans, served by the dashboard itself.
+
 ## 1.1.1 — 2026-12-28
 
 - Templates: four new free templates, Néon, Commit, Nuage and Bureau, each with its own pages, achievements page and unlock notification. ⚠️ Run the database migrations when updating (the server image does it when it starts).

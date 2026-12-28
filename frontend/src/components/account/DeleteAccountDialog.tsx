@@ -79,7 +79,7 @@ export function DeleteAccountDialog({
   return (
     <AlertDialog open={open} onOpenChange={changeOpen}>
       <AlertDialogTrigger asChild>
-        <Button variant="destructive" className="h-10 self-start">
+        <Button variant="destructive" className="self-start">
           {labels.open}
         </Button>
       </AlertDialogTrigger>
@@ -119,11 +119,11 @@ export function DeleteAccountDialog({
           </p>
           <div className="flex flex-wrap justify-between gap-3">
             <AlertDialogCancel asChild>
-              <Button type="button" variant="outline" className="h-10" disabled={deleting}>
+              <Button type="button" variant="outline" disabled={deleting}>
                 {labels.cancel}
               </Button>
             </AlertDialogCancel>
-            <Button type="submit" variant="destructive" className="h-10" disabled={blocked}>
+            <Button type="submit" variant="destructive" disabled={blocked}>
               {labels.submit}
             </Button>
           </div>

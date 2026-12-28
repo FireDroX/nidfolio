@@ -44,7 +44,7 @@ export function UploadProgress({ state, onCancel, onCancelGone }: UploadProgress
             aria-valuemin={sending ? 0 : undefined}
             aria-valuemax={sending ? 100 : undefined}
             aria-valuenow={sending ? percent : undefined}
-            className="h-2 w-full overflow-hidden rounded-full bg-muted"
+            className="h-2 w-full overflow-hidden rounded-full bg-border"
           >
             <div
               className={cn('h-full bg-primary', !sending && 'animate-pulse motion-reduce:animate-none')}
@@ -60,7 +60,7 @@ export function UploadProgress({ state, onCancel, onCancelGone }: UploadProgress
             ref={keepFocus}
             type="button"
             variant="outline"
-            className="h-10 self-start aria-disabled:opacity-50"
+            className="self-start"
             aria-disabled={state.phase === 'cancelling'}
             onClick={onCancel}
           >

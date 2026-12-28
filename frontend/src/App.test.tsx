@@ -400,31 +400,46 @@ describe('App', () => {
     await user.keyboard('{Enter}')
     expect(screen.getByRole('main')).toHaveFocus()
 
-    await user.tab({ shift: true })
-    const feedbackButton = screen.getByRole('button', { name: texts.feedback.open })
-    expect(feedbackButton).toHaveFocus()
-    await user.tab({ shift: true })
-    const accountLink = screen.getByRole('link', { name: texts.layout.account })
-    expect(accountLink).toHaveFocus()
+    const link = (name: string) => () => screen.getByRole('link', { name })
+    const button = (name: string) => () => screen.getByRole('button', { name })
+    const tabBackThrough = async (...elements: (() => HTMLElement)[]) => {
+      for (const element of elements) {
+        await user.tab({ shift: true })
+        expect(element()).toHaveFocus()
+      }
+    }
+    const legal = (page: 'legal' | 'privacy' | 'terms') =>
+      link(texts.legal.newTab(texts.legal.pages[page]))
+    const accountLink = link(texts.layout.account)
+
+    await tabBackThrough(
+      legal('terms'),
+      legal('privacy'),
+      legal('legal'),
+      signOutButton,
+      accountLink,
+    )
     await user.keyboard('{Enter}')
 
     await heading(texts.account.title)
     expect(screen.getByRole('main')).toHaveFocus()
-    expect(accountLink).toHaveAttribute('aria-current', 'page')
+    expect(accountLink()).toHaveAttribute('aria-current', 'page')
 
-    await user.tab({ shift: true })
-    await user.tab({ shift: true })
-    await user.tab({ shift: true })
-    expect(screen.getByRole('link', { name: texts.layout.appearance })).toHaveFocus()
-    await user.tab({ shift: true })
-    expect(screen.getByRole('link', { name: texts.layout.projects })).toHaveFocus()
-    await user.tab({ shift: true })
-    expect(screen.getByRole('link', { name: texts.layout.skills })).toHaveFocus()
-    await user.tab({ shift: true })
-    await user.tab({ shift: true })
-    expect(screen.getByRole('link', { name: texts.layout.profile })).toHaveFocus()
-    await user.tab({ shift: true })
-    await user.tab({ shift: true })
-    expect(signOutButton()).toHaveFocus()
+    await tabBackThrough(
+      legal('terms'),
+      legal('privacy'),
+      legal('legal'),
+      signOutButton,
+      accountLink,
+      button(texts.feedback.open),
+      link(texts.layout.appearance),
+      link(texts.layout.projects),
+      link(texts.layout.skills),
+      link(texts.layout.path),
+      link(texts.layout.profile),
+      link(texts.layout.home),
+      button(texts.layout.menu),
+      link(texts.layout.skipToContent),
+    )
   })
 })

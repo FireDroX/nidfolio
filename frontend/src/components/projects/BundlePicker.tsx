@@ -78,7 +78,6 @@ export function BundlePicker({ label, file, maxBytes, error, frozen, onChange }:
         id={inputId}
         type="file"
         accept=".zip"
-        className="h-auto py-2"
         aria-describedby={message ? `${hintId} ${errorId}` : hintId}
         aria-invalid={Boolean(message)}
         aria-disabled={frozen || undefined}
@@ -98,7 +97,7 @@ export function BundlePicker({ label, file, maxBytes, error, frozen, onChange }:
         {file && labels.chosen(file.name, formatBytes(file.size, 1024))}
       </p>
       {message && (
-        <Alert id={errorId} variant="destructive" className="wrap-anywhere">
+        <Alert id={errorId} variant="destructive">
           {message}
         </Alert>
       )}

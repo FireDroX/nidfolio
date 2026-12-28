@@ -9,9 +9,10 @@ import {
   AlertDialogDescription,
   AlertDialogTitle,
 } from '#components/ui/alert-dialog'
-import { Alert } from '#components/ui/alert'
+import { Alert, alertVariants } from '#components/ui/alert'
 import { Button } from '#components/ui/button'
 import type { Collection } from '#hooks/useCollection'
+import { cn } from '#lib/utils'
 import { texts } from '../../texts'
 
 export interface ItemFormProps<T> {
@@ -94,7 +95,7 @@ export function CollectionList<T extends { id: string | number }, Input, Patch>(
     return (
       <>
         <ApiErrorMessage error={state.error} />
-        <Button variant="outline" className="h-10 self-start" onClick={retry}>
+        <Button variant="outline" className="self-start" onClick={retry}>
           {texts.common.retry}
         </Button>
       </>
@@ -287,13 +288,13 @@ export function CollectionList<T extends { id: string | number }, Input, Patch>(
   return (
     <div ref={setRoot} className="flex flex-col gap-4">
       {notice?.role === 'alert' && (
-        <Alert variant="destructive" className="sticky top-2 z-10 wrap-anywhere">
+        <Alert variant="destructive" className="sticky top-18 z-10 md:top-2">
           {notice.message}
         </Alert>
       )}
       <p
         role="status"
-        className="sticky top-2 z-10 rounded-lg border bg-muted p-3 text-sm empty:sr-only"
+        className={cn(alertVariants(), 'sticky top-18 z-10 empty:sr-only md:top-2')}
       >
         {notice?.role === 'status' && notice.message}
       </p>
@@ -311,7 +312,7 @@ export function CollectionList<T extends { id: string | number }, Input, Patch>(
               return (
                 <section key={group.name} data-group={index} className="flex flex-col gap-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h2 id={headingId} className="min-w-0 text-lg font-semibold wrap-anywhere">
+                    <h2 id={headingId} className="min-w-0 wrap-anywhere">
                       {group.name}
                     </h2>
                     <div data-actions className="flex flex-wrap gap-2">
@@ -339,7 +340,7 @@ export function CollectionList<T extends { id: string | number }, Input, Patch>(
         data-add
         type="button"
         variant="outline"
-        className="h-10 self-start aria-disabled:opacity-50"
+        className="self-start"
         aria-disabled={full && !creating}
         aria-describedby={`${id}-max`}
         onClick={add}
@@ -370,14 +371,13 @@ export function CollectionList<T extends { id: string | number }, Input, Patch>(
               </p>
               <div className="flex flex-wrap justify-between gap-3">
                 <AlertDialogCancel asChild>
-                  <Button type="button" variant="outline" className="h-10">
+                  <Button type="button" variant="outline">
                     {texts.collection.cancel}
                   </Button>
                 </AlertDialogCancel>
                 <Button
                   type="button"
                   variant="destructive"
-                  className="h-10 aria-disabled:opacity-50"
                   aria-disabled={deleting.has(target.id)}
                   onClick={() => remove(target)}
                 >

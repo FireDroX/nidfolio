@@ -80,7 +80,6 @@ export function ProjectImageField({
         aria-describedby={message ? `${hintId} ${errorId}` : hintId}
         aria-invalid={Boolean(message)}
         aria-disabled={frozen || undefined}
-        className="h-auto py-2"
         onClick={(event) => frozen && event.preventDefault()}
         onChange={choose}
       />

@@ -67,7 +67,7 @@ export function TemplateStep({
       {templates.status === 'error' && (
         <>
           <ApiErrorMessage error={templates.error} />
-          <Button type="button" variant="outline" className="h-10" onClick={onRetry}>
+          <Button type="button" variant="outline" onClick={onRetry}>
             {texts.common.retry}
           </Button>
         </>
@@ -99,14 +99,13 @@ export function TemplateStep({
         <Button
           type="button"
           variant="outline"
-          className="h-10 aria-disabled:opacity-50"
           aria-disabled={busy}
           onClick={onBack}
         >
           {labels.back}
         </Button>
         {choosable && (
-          <Button type="submit" className="h-10 aria-disabled:opacity-50" aria-disabled={busy}>
+          <Button type="submit" variant="mark" aria-disabled={busy}>
             {labels.submit}
           </Button>
         )}

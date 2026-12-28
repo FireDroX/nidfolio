@@ -27,6 +27,7 @@ export const texts = {
   layout: {
     skipToContent: 'Aller au contenu',
     navigation: 'Navigation principale',
+    menu: 'Menu',
     home: 'Accueil',
     profile: 'Profil',
     path: 'Parcours',

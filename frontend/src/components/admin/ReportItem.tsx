@@ -57,7 +57,7 @@ export function ReportItem({ report, actions }: { report: Report; actions: Repor
       aria-labelledby={headingId}
       className="flex min-w-0 flex-col gap-2 rounded-lg border p-3 wrap-anywhere"
     >
-      <h2 id={headingId} className="font-semibold">
+      <h2 id={headingId} className="text-lg">
         {labels.reasons[report.reason]} · <bdi>@{portfolio.username}</bdi>
       </h2>
       {project && (
@@ -74,7 +74,7 @@ export function ReportItem({ report, actions }: { report: Report; actions: Repor
           : labels.targetReports(targetReports)}
       </p>
       <p className="flex flex-wrap gap-2">
-        {!open && <Badge variant="secondary">{labels.statuses[status]}</Badge>}
+        {!open && <Badge variant="outline">{labels.statuses[status]}</Badge>}
         {portfolio.deleted || portfolio.status === null ? (
           <Badge variant="outline">{labels.portfolioDeleted}</Badge>
         ) : (
@@ -87,7 +87,7 @@ export function ReportItem({ report, actions }: { report: Report; actions: Repor
       <Button
         type="button"
         variant="outline"
-        className="h-10 self-start"
+        className="self-start"
         aria-expanded={expanded}
         aria-controls={detailId}
         aria-describedby={headingId}
@@ -128,7 +128,6 @@ export function ReportItem({ report, actions }: { report: Report; actions: Repor
               <Button
                 type="button"
                 variant="outline"
-                className="h-10 aria-disabled:opacity-50"
                 aria-disabled={sending}
                 onClick={() => classify('dismissed')}
               >
@@ -136,7 +135,6 @@ export function ReportItem({ report, actions }: { report: Report; actions: Repor
               </Button>
               <Button
                 type="button"
-                className="h-10 aria-disabled:opacity-50"
                 aria-disabled={sending}
                 onClick={() => classify('actioned')}
               >

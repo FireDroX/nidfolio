@@ -9,11 +9,13 @@ import { ReportItem } from '#components/admin/ReportItem'
 import type { ReportActions } from '#components/admin/report-actions'
 import { ApiErrorMessage } from '#components/ApiErrorMessage'
 import { Field } from '#components/form/Field'
+import { alertVariants } from '#components/ui/alert'
 import { Button } from '#components/ui/button'
 import { NativeSelect } from '#components/ui/native-select'
 import { usePageTitle } from '#hooks/usePageTitle'
 import { useReports } from '#hooks/useReports'
 import { apiErrorText } from '#lib/api-error-text'
+import { cn } from '#lib/utils'
 import { useSession } from '#session/useSession'
 import { NotFoundPage } from '#pages/NotFoundPage'
 import { texts } from '../texts'
@@ -133,7 +135,7 @@ function ReportQueue() {
 
   return (
     <div className="flex max-w-3xl min-w-0 flex-col gap-4">
-      <h1 ref={heading} tabIndex={-1} className="text-2xl font-semibold">
+      <h1 ref={heading} tabIndex={-1}>
         {labels.title}
       </h1>
       <p className="text-muted-foreground">{labels.intro}</p>
@@ -156,7 +158,7 @@ function ReportQueue() {
         ref={noticeLine}
         role="status"
         tabIndex={-1}
-        className="rounded-lg border bg-muted p-3 text-sm wrap-anywhere empty:sr-only"
+        className={cn(alertVariants(), 'empty:sr-only')}
       >
         {notice?.message}
       </p>
@@ -165,7 +167,7 @@ function ReportQueue() {
           <ApiErrorMessage error={error} />
           <Button
             variant="outline"
-            className="h-10 self-start"
+            className="self-start"
             onClick={() => {
               heading.current?.focus()
               retry()

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { alertVariants } from '#components/ui/alert'
 import type { ReportTarget } from '../../report/target'
 import type { ReportTexts } from '../../report/texts'
 
@@ -9,7 +10,7 @@ export function ReportSent({ target, texts }: { target: ReportTarget; texts: Rep
 
   return (
     <>
-      <p ref={message} tabIndex={-1} className="rounded-lg border bg-card p-3">
+      <p ref={message} tabIndex={-1} className={alertVariants()}>
         {texts.sent}
       </p>
       <a

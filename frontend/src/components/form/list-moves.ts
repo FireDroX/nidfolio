@@ -11,7 +11,6 @@ export function listAction(label: string, name: string) {
   return {
     type: 'button' as const,
     variant: 'outline' as const,
-    className: 'h-10 aria-disabled:opacity-50',
     'aria-label': texts.list.action(label, name),
     children: label,
   }

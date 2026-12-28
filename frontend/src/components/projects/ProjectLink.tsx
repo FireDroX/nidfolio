@@ -80,7 +80,6 @@ export function ProjectLink({ project }: { project: Project }) {
       <Button
         type="button"
         variant="outline"
-        className="h-10 aria-disabled:opacity-50"
         aria-label={texts.list.action(labels.preview, project.name)}
         aria-disabled={opening}
         onClick={openPreview}

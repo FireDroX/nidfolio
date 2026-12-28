@@ -50,7 +50,7 @@ export function ReportPage() {
           ))}
         </nav>
       </div>
-      <h1 className="text-2xl font-semibold break-words">{texts.title}</h1>
+      <h1 className="break-words">{texts.title}</h1>
       {target ? (
         <>
           <dl className="flex min-w-0 flex-col gap-1">

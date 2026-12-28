@@ -83,7 +83,7 @@ function RepositoryRow({ repository, checked, disabled, onToggle }: RepositoryRo
               !disabled && 'group-hover:text-foreground group-has-checked:text-foreground',
             )}
           >
-            {imported && <Badge variant="secondary">{labels.imported}</Badge>}
+            {imported && <Badge variant="outline">{labels.imported}</Badge>}
             {description && <span className="wrap-anywhere">{description}</span>}{' '}
             <span className="flex flex-wrap gap-x-3">
               {language && <span>{language}</span>}
@@ -130,8 +130,8 @@ export function GithubImportPage() {
       : []
 
   return (
-    <div className="flex max-w-3xl min-w-0 flex-col gap-6">
-      <h1 ref={heading} tabIndex={-1} className="text-2xl font-semibold">
+    <div className="flex max-w-176 min-w-0 flex-col gap-6">
+      <h1 ref={heading} tabIndex={-1}>
         {labels.title}
       </h1>
       <p className="text-muted-foreground">{labels.intro}</p>
@@ -149,7 +149,7 @@ export function GithubImportPage() {
       {state.status === 'error' && (
         <>
           <Alert variant="destructive">{errorText(state.error)}</Alert>
-          <Button type="button" className="h-10 self-start" onClick={retryLoad}>
+          <Button type="button" className="self-start" onClick={retryLoad}>
             {texts.common.retry}
           </Button>
         </>
@@ -157,7 +157,7 @@ export function GithubImportPage() {
       {state.status === 'ready' && state.repositories.length === 0 && (
         <>
           <p>{labels.empty}</p>
-          <Button asChild variant="outline" className="h-10 self-start">
+          <Button asChild variant="outline" className="self-start">
             <Link to="/projects">{labels.addByHand}</Link>
           </Button>
         </>
@@ -180,7 +180,7 @@ export function GithubImportPage() {
                 <Button
                   type="button"
                   variant="outline"
-                  className="h-10 self-start aria-disabled:opacity-50"
+                  className="self-start"
                   aria-disabled={importing}
                   onClick={() => void submit()}
                 >
@@ -224,7 +224,7 @@ export function GithubImportPage() {
               </p>
               <Button
                 type="submit"
-                className="h-10 aria-disabled:opacity-50"
+                variant="mark"
                 aria-disabled={importing || selected.size === 0}
               >
                 {labels.submit}

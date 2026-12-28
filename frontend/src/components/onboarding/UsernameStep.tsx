@@ -123,7 +123,7 @@ export function UsernameStep({
       {availability.status === 'error' && (
         <>
           <ApiErrorMessage error={availability.error} />
-          <Button type="button" variant="outline" className="h-10" onClick={onRetry}>
+          <Button type="button" variant="outline" onClick={onRetry}>
             {texts.common.retry}
           </Button>
         </>
@@ -168,7 +168,7 @@ export function UsernameStep({
           )}
         </p>
       </div>
-      <Button type="submit" className="h-10">
+      <Button type="submit" variant="mark">
         {labels.continue}
       </Button>
     </form>

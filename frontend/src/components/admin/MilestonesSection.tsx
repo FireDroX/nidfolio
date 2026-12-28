@@ -33,7 +33,7 @@ export function MilestonesSection() {
       aria-labelledby={headingId}
       className="mt-4 flex max-w-3xl min-w-0 flex-col gap-3 border-t pt-4"
     >
-      <h2 ref={heading} id={headingId} tabIndex={-1} className="text-lg font-semibold">
+      <h2 ref={heading} id={headingId} tabIndex={-1}>
         {labels.heading}
       </h2>
       {state.status === 'loading' && (
@@ -47,7 +47,7 @@ export function MilestonesSection() {
           <Button
             type="button"
             variant="outline"
-            className="h-10 self-start"
+            className="self-start"
             onClick={retryFromButton}
           >
             {texts.common.retry}
