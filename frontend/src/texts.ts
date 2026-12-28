@@ -71,10 +71,76 @@ export const texts = {
   },
   home: {
     title: 'Accueil',
-    heading: 'Bienvenue',
-    intro: 'Vous êtes connecté. Les informations de votre compte se trouvent dans « Mon compte ».',
-    draft:
-      'Votre portfolio est un brouillon : personne ne peut encore le voir. Sa future adresse est',
+    heading: 'Votre portfolio',
+    stepsLabel: 'Étapes de votre portfolio',
+    stepNames: {
+      profile: 'Profil',
+      path: 'Parcours',
+      skills: 'Compétences',
+      projects: 'Projets',
+      appearance: 'Apparence',
+      publication: 'Publication',
+    },
+    done: 'Fait',
+    toDo: 'À faire',
+    details: {
+      profile: (done: boolean) =>
+        done ? 'Nom et accroche remplis' : 'Accroche par défaut à remplacer',
+      path: (count: number) =>
+        count === 0 ? 'Aucune étape' : `${count} ${count > 1 ? 'étapes' : 'étape'}`,
+      skills: (count: number) =>
+        count === 0 ? 'Aucune compétence' : `${count} ${count > 1 ? 'compétences' : 'compétence'}`,
+      projects: (count: number) =>
+        count === 0
+          ? 'Aucun projet publié'
+          : `${count} ${count > 1 ? 'projets publiés' : 'projet publié'}`,
+      appearance: (template: string) => `Modèle ${template}`,
+      publication: (state: 'online' | 'ready' | 'waiting') =>
+        ({ online: 'En ligne', ready: 'Vous pouvez publier', waiting: 'Après votre accroche' })[
+          state
+        ],
+    },
+    next: {
+      profile: {
+        heading: 'Remplacez l’accroche par défaut.',
+        why: (headline: string) =>
+          `Votre site affiche « ${headline} ». Dites plutôt, en une phrase, qui vous êtes et ce que vous cherchez.`,
+        action: 'Écrire mon accroche',
+      },
+      path: {
+        heading: 'Prochaine étape\u00a0: votre parcours.',
+        why: () => 'Une formation ou une expérience, avec son lieu et ses dates.',
+        action: 'Ajouter une étape',
+      },
+      skills: {
+        heading: 'Prochaine étape\u00a0: vos compétences.',
+        why: () => 'Rangez-les par catégorie : langages, outils, langues.',
+        action: 'Ajouter mes compétences',
+      },
+      projects: {
+        heading: 'Prochaine étape\u00a0: un projet.',
+        why: () => 'Un lien suffit. Un dossier GitHub ou un ZIP le rend jouable dans la page.',
+        action: 'Ajouter un projet',
+      },
+      publication: {
+        heading: 'Tout est prêt. Publiez votre portfolio.',
+        why: () => 'Il devient visible à son adresse. Vous pourrez le dépublier à tout moment.',
+        action: 'Publier mon portfolio',
+      },
+    },
+    publishNow: 'Publier sans attendre',
+    required:
+      'Pour publier, seuls votre nom et votre accroche sont obligatoires. Le reste peut attendre.',
+    futureAddress: 'Votre future adresse :',
+    online: {
+      heading: 'Votre portfolio est en ligne.',
+      view: 'Voir mon portfolio',
+    },
+    suspended: {
+      heading: 'Votre portfolio est suspendu.',
+      explanation:
+        'Personne ne peut le voir et il ne peut pas être publié. Vous pouvez toujours modifier votre contenu.',
+    },
     views: {
       heading: 'Vues',
       loading: 'Chargement des vues…',
@@ -628,18 +694,6 @@ export const texts = {
       label: 'Achievements',
       hint: 'Un recruteur verra une notification à chaque achievement qu’il débloque en explorant votre portfolio, et une page cachée qui les liste. L’aperçu ne les joue pas.',
     },
-    preview: {
-      heading: 'Aperçu',
-      widths: 'Largeur de l’aperçu',
-      devices: { desktop: 'Ordinateur', mobile: 'Mobile' },
-      frame: 'Aperçu de votre portfolio',
-      reload: 'Recharger l’aperçu',
-      updating: 'Mise à jour…',
-      paused: 'Aperçu en pause : un code couleur est incomplet ou invalide.',
-      expired: 'Cet aperçu a expiré. Rechargez-le pour continuer.',
-      failed: 'L’aperçu n’a pas pu être mis à jour.',
-      suspended: 'Aucun aperçu n’est disponible tant que votre portfolio est suspendu.',
-    },
     publication: {
       heading: 'Publication',
       draft: 'Votre portfolio est un brouillon : personne ne peut encore le voir.',
@@ -668,6 +722,29 @@ export const texts = {
         'Votre portfolio est suspendu : personne ne peut le voir et il ne peut pas être publié.',
       suspensionReason: 'Motif :',
     },
+  },
+  preview: {
+    heading: 'Aperçu de votre site',
+    widths: 'Largeur de l’aperçu',
+    devices: { desktop: 'Ordinateur', mobile: 'Téléphone' },
+    frame: 'Aperçu de votre portfolio',
+    reload: 'Recharger l’aperçu',
+    open: 'Ouvrir en grand',
+    show: 'Voir l’aperçu de mon portfolio',
+    hide: 'Masquer l’aperçu',
+    status: {
+      draft: 'Pas encore en ligne : vous seul le voyez.',
+      published: 'En ligne.',
+    },
+    follows: {
+      saved: 'Aperçu mis à jour à chaque enregistrement.',
+      unsaved: 'L’aperçu suit aussi vos réglages non enregistrés.',
+    },
+    updating: 'Mise à jour…',
+    paused: 'Aperçu en pause : un code couleur est incomplet ou invalide.',
+    expired: 'Cet aperçu a expiré. Rechargez-le pour continuer.',
+    failed: 'L’aperçu n’a pas pu être mis à jour.',
+    suspended: 'Aucun aperçu n’est disponible tant que votre portfolio est suspendu.',
   },
   leave: {
     title: 'Quitter sans enregistrer ?',

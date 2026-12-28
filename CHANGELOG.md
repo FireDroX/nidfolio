@@ -2,11 +2,17 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
-## 1.1.3 — 2026-12-28
+## 1.1.4 — 2026-12-28
 
 - Dashboard: the sign-in, portfolio creation, account, administration, “page not found” and error screens, the report page and the feedback window take the new look, with the same possibilities as before.
 - Portfolio creation: a list at the top shows both steps and where you are.
 - Report page: the form no longer moves down when the robot check appears.
+
+## 1.1.3 — 2026-12-28
+
+- Home: while your portfolio is not online, the home page now guides you step by step (profile, path, skills, projects, appearance, publication), shows what is done and puts forward the next thing to do. Only your name and your headline are needed to publish, and you can publish from there.
+- Home: once your portfolio is online, the home page shows its address, a “Copy my link” button, a link to visit it and the views of the last 30 days.
+- Preview: the home page shows a preview of your site. There and on the Appearance page, it starts in phone width on a narrow screen and can be opened in a new tab.
 
 ## 1.1.2 — 2026-12-28
 

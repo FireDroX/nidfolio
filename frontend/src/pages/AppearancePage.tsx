@@ -3,8 +3,8 @@ import { asApiError, type ApiError } from '#api/client'
 import type { Portfolio } from '#api/portfolio'
 import { ApiErrorMessage } from '#components/ApiErrorMessage'
 import { AppearanceSection } from '#components/appearance/AppearanceSection'
-import { PreviewSection } from '#components/appearance/PreviewSection'
 import { PublicationSection } from '#components/appearance/PublicationSection'
+import { SitePreview } from '#components/preview/SitePreview'
 import { PublishedNotice } from '#components/PublishedNotice'
 import { Button } from '#components/ui/button'
 import { useAppearanceForm } from '#hooks/useAppearanceForm'
@@ -31,11 +31,8 @@ function Workspace({ portfolio }: { portfolio: Portfolio }) {
             saveDescribedBy={saveDescribedBy}
           />
         </div>
-        <div className="min-w-0 lg:sticky lg:top-4 lg:max-h-[calc(100svh-2rem)] lg:overflow-y-auto">
-          <PreviewSection
-            settings={appearance.form.draft}
-            suspended={portfolio.status === 'suspended'}
-          />
+        <div className="min-w-0 lg:sticky lg:top-4 lg:-mx-4 lg:max-h-[calc(100svh-2rem)] lg:overflow-y-auto lg:px-4">
+          <SitePreview settings={appearance.form.draft} follows="unsaved" />
         </div>
       </div>
     </>
