@@ -161,7 +161,7 @@ describe('HomePage guide', () => {
     expect(main().getByText(home.required)).toBeInTheDocument()
   })
 
-  it('tells the future address of a draft, without views before the first one', async () => {
+  it('tells the future address of a draft', async () => {
     const { calls } = open({}, { [VIEWS]: views(0) })
     await stepList()
     await settle()
