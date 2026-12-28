@@ -16,7 +16,6 @@ export function Pagination({ label, page, pages, onTurn }: PaginationProps) {
     <nav aria-label={label} className="flex flex-wrap items-center gap-3">
       <Button
         variant="outline"
-        className="h-10"
         disabled={page === 1}
         onClick={() => onTurn(page - 1)}
       >
@@ -25,7 +24,6 @@ export function Pagination({ label, page, pages, onTurn }: PaginationProps) {
       <span className="text-sm">{texts.admin.page(page, pages)}</span>
       <Button
         variant="outline"
-        className="h-10"
         disabled={page === pages}
         onClick={() => onTurn(page + 1)}
       >

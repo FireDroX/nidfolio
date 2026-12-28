@@ -103,7 +103,6 @@ export function OnboardingPage() {
         ref={heading}
         tabIndex={-1}
         aria-describedby="onboarding-step"
-        className="text-2xl font-semibold"
       >
         {labels.heading}
       </h1>

@@ -80,7 +80,7 @@ export function AppearanceSection({
         aria-describedby={errors.template ? templateErrorId : undefined}
         className="flex min-w-0 flex-col gap-2"
       >
-        <legend className="mb-2 font-medium">{labels.template.legend}</legend>
+        <legend className="mb-2">{labels.template.legend}</legend>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {options.map((template) => (
             <TemplateCard
@@ -106,7 +106,7 @@ export function AppearanceSection({
           <Button
             type="button"
             variant="outline"
-            className="h-10 self-start"
+            className="self-start"
             onClick={templates.retry}
           >
             {texts.common.retry}
@@ -166,7 +166,7 @@ export function AppearanceSection({
 
       {SCHEMES.map((scheme) => (
         <fieldset key={scheme} className="flex min-w-0 flex-col gap-3">
-          <legend className="mb-2 font-medium">{labels.colors.legends[scheme]}</legend>
+          <legend className="mb-2">{labels.colors.legends[scheme]}</legend>
           {theme.mode !== 'auto' && theme.mode !== scheme && (
             <p className="text-sm text-muted-foreground">{labels.colors.unused}</p>
           )}
@@ -185,7 +185,7 @@ export function AppearanceSection({
       <ContrastWarnings theme={theme} defaults={defaults} />
 
       <fieldset className="flex min-w-0 flex-col gap-1">
-        <legend className="mb-1 font-medium">{labels.pages.legend}</legend>
+        <legend className="mb-1">{labels.pages.legend}</legend>
         <p className="text-sm text-muted-foreground">{labels.pages.home}</p>
         {OPTIONAL_PAGES.map((page) => (
           <SwitchField
@@ -208,7 +208,7 @@ export function AppearanceSection({
       <Button
         type="button"
         variant="outline"
-        className="h-10 self-start"
+        className="self-start"
         onClick={() => configure(resetToTemplate(config), ...Object.keys(errors))}
       >
         {labels.settings.reset}

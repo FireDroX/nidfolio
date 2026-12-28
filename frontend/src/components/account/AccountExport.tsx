@@ -21,7 +21,6 @@ export function AccountExport({ state, disabled = false, onStart }: AccountExpor
       <Button
         type="button"
         variant="outline"
-        className="h-10 aria-disabled:opacity-50"
         aria-disabled={running || disabled}
         onClick={() => {
           if (!disabled) {
@@ -41,7 +40,7 @@ export function AccountExport({ state, disabled = false, onStart }: AccountExpor
           <div
             role="progressbar"
             aria-label={labels.progress}
-            className="h-2 w-full overflow-hidden rounded-full bg-muted"
+            className="h-2 w-full overflow-hidden rounded-full bg-border"
           >
             <div className="h-full animate-pulse bg-primary motion-reduce:animate-none" />
           </div>

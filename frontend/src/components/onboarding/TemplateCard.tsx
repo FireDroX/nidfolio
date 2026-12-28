@@ -14,7 +14,7 @@ export function TemplateCard({ template, checked, onSelect, ref }: TemplateCardP
   const preview = templatePreview(template.slug)
 
   return (
-    <label className="flex cursor-pointer flex-col gap-2 rounded-lg border p-2 has-checked:border-primary has-checked:ring-2 has-checked:ring-primary has-focus-visible:outline-2 has-focus-visible:outline-offset-4 has-focus-visible:outline-primary">
+    <label className="flex cursor-pointer flex-col gap-2 rounded-lg border p-2 has-checked:border-primary has-checked:ring-2 has-checked:ring-primary">
       {preview ? (
         <img
           src={preview}
@@ -39,7 +39,7 @@ export function TemplateCard({ template, checked, onSelect, ref }: TemplateCardP
           value={template.slug}
           checked={checked}
           onChange={onSelect}
-          className="size-4 accent-primary"
+          className="size-5 accent-primary"
         />
         {template.name}
       </span>

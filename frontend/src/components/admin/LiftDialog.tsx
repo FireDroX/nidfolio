@@ -38,7 +38,7 @@ export function LiftDialog({ portfolioId, username, actions }: LiftDialogProps) 
   return (
     <AlertDialog open={open} onOpenChange={changeOpen}>
       <AlertDialogTrigger asChild>
-        <Button type="button" variant="outline" className="h-10">
+        <Button type="button" variant="outline">
           {labels.open}
         </Button>
       </AlertDialogTrigger>
@@ -53,13 +53,12 @@ export function LiftDialog({ portfolioId, username, actions }: LiftDialogProps) 
         </p>
         <div className="flex flex-wrap justify-between gap-3">
           <AlertDialogCancel asChild>
-            <Button type="button" variant="outline" className="h-10" disabled={sending}>
+            <Button type="button" variant="outline" disabled={sending}>
               {texts.admin.cancel}
             </Button>
           </AlertDialogCancel>
           <Button
             type="button"
-            className="h-10 aria-disabled:opacity-50"
             aria-disabled={sending}
             onClick={confirm}
           >

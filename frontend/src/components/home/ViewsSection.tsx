@@ -21,7 +21,7 @@ export function ViewsSection({ portfolio }: { portfolio: Portfolio }) {
 
   return (
     <section aria-labelledby={headingId} className="mt-4 flex min-w-0 flex-col gap-3 border-t pt-4">
-      <h2 ref={heading} id={headingId} tabIndex={-1} className="text-lg font-semibold">
+      <h2 ref={heading} id={headingId} tabIndex={-1}>
         {labels.heading}
       </h2>
       {state.status === 'loading' && (
@@ -32,7 +32,7 @@ export function ViewsSection({ portfolio }: { portfolio: Portfolio }) {
       {state.status === 'error' && (
         <>
           <ApiErrorMessage error={state.error} />
-          <Button type="button" className="h-10 self-start" onClick={retryFromButton}>
+          <Button type="button" className="self-start" onClick={retryFromButton}>
             {texts.common.retry}
           </Button>
         </>

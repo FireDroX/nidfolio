@@ -19,11 +19,11 @@ export function ProjectSummary({ project, bundles }: ProjectSummaryProps) {
 
   return (
     <div className="flex flex-col gap-2">
-      <h2 className="font-semibold">{name}</h2>
+      <h2 className="text-lg">{name}</h2>
       {type && <p className="text-sm text-muted-foreground">{labels.types[type]}</p>}
       {imageVersion && <ProjectThumbnail id={id} name={name} version={imageVersion} />}
       <p className="flex flex-wrap gap-2">
-        <Badge variant={published ? 'default' : 'secondary'}>
+        <Badge variant={published ? 'default' : 'outline'}>
           {published ? labels.published : labels.hidden}
         </Badge>
         {featured && <Badge variant="outline">{labels.featured}</Badge>}

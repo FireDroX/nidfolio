@@ -39,10 +39,10 @@ export function ProjectsPage() {
 
   return (
     <div className="flex max-w-3xl flex-col gap-6">
-      <h1 className="text-2xl font-semibold">{labels.title}</h1>
+      <h1>{labels.title}</h1>
       <p className="text-muted-foreground">{labels.intro}</p>
       <PublishedNotice id={noticeId} />
-      <Button asChild variant="outline" className="h-10 self-start">
+      <Button asChild variant="outline" className="self-start">
         <Link to="/projects/import">{texts.githubImport.title}</Link>
       </Button>
       {quota && collection.state.status === 'ready' && (
@@ -58,7 +58,6 @@ export function ProjectsPage() {
               <Alert variant="destructive">{labels.storageStale}</Alert>
               <Button
                 variant="outline"
-                className="h-10"
                 onClick={() => {
                   storageLine.current?.focus()
                   bundles.refreshQuota()
@@ -75,7 +74,7 @@ export function ProjectsPage() {
           aria-labelledby={importHeadingId}
           className="flex flex-col gap-2 rounded-lg border p-3 text-sm"
         >
-          <h2 id={importHeadingId} className="text-lg font-semibold">
+          <h2 id={importHeadingId}>
             {texts.githubImport.result}
           </h2>
           <ImportOutcomes outcomes={imported} />

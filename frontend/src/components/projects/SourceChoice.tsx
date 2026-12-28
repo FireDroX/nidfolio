@@ -27,7 +27,7 @@ export function SourceChoice<T extends FileSource>({
           <input
             type="radio"
             name={name}
-            className="size-4 shrink-0 accent-primary"
+            className="size-5 shrink-0 accent-primary"
             checked={option === value}
             aria-disabled={frozen || undefined}
             onChange={() => !frozen && onChange(option)}

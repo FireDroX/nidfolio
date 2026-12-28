@@ -89,7 +89,6 @@ export function BundleSection({ project, bundles, maxBytes }: BundleSectionProps
         ref={toggle}
         type="button"
         variant="outline"
-        className="h-10 aria-disabled:opacity-50"
         aria-label={texts.list.action(action, name)}
         aria-expanded={open}
         aria-disabled={upload.busy}
@@ -153,7 +152,7 @@ export function BundleSection({ project, bundles, maxBytes }: BundleSectionProps
             {cancelled && (playable ? labels.cancelledReplace : labels.cancelled)}
           </p>
           {refused && (
-            <Alert variant="destructive" className="wrap-anywhere">
+            <Alert variant="destructive">
               {unconfirmed
                 ? noPage
                   ? labels.unconfirmedNoPage
@@ -168,7 +167,7 @@ export function BundleSection({ project, bundles, maxBytes }: BundleSectionProps
           <Button
             ref={submit}
             type="submit"
-            className="h-10 self-start aria-disabled:opacity-50"
+            className="self-start"
             aria-disabled={!source || upload.busy}
           >
             {refused ? texts.common.retry : fromRepository ? labels.folder.send : labels.send}
@@ -190,7 +189,7 @@ export function BundleSection({ project, bundles, maxBytes }: BundleSectionProps
                   : labels.doneTryIt)}
       </p>
       {outcome && outcome.warnings.length > 0 && (
-        <Alert className="wrap-anywhere">
+        <Alert>
           <p className="font-medium">{labels.warnings.title}</p>
           <ul className="list-disc pl-5">
             {outcome.warnings.map((warning, index) => (
@@ -201,7 +200,7 @@ export function BundleSection({ project, bundles, maxBytes }: BundleSectionProps
         </Alert>
       )}
       {outcome?.ignored !== undefined && outcome.ignored.length > 0 && (
-        <Alert className="wrap-anywhere">
+        <Alert>
           <p className="font-medium">{labels.ignored}</p>
           <ul className="list-disc pl-5">
             {outcome.ignored.map((ignored) => (

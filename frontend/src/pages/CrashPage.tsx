@@ -10,9 +10,9 @@ export function CrashPage() {
 
   return (
     <main className="mx-auto flex min-h-svh max-w-sm flex-col justify-center gap-4 p-6">
-      <h1 className="text-2xl font-semibold">{texts.crash.title}</h1>
+      <h1>{texts.crash.title}</h1>
       <Alert variant="destructive">{texts.crash.message}</Alert>
-      <Button className="h-10" onClick={() => navigate(0)}>
+      <Button variant="mark" onClick={() => navigate(0)}>
         {texts.crash.reload}
       </Button>
     </main>

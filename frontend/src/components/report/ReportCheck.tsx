@@ -21,7 +21,7 @@ export function ReportCheck({
       {failed && (
         <>
           <Alert variant="destructive">{texts.failed}</Alert>
-          <Button type="button" variant="outline" className="h-10" onClick={retry}>
+          <Button type="button" variant="outline" onClick={retry}>
             {texts.retry}
           </Button>
         </>

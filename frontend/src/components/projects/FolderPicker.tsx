@@ -168,7 +168,7 @@ export function FolderPicker({ value, preferredUrl, error, frozen, onChange }: F
           <Alert variant="destructive">
             {githubReasonText(failure.reason) ?? apiErrorText(failure)} {labels.orZip}
           </Alert>
-          <Button type="button" variant="outline" className="h-10 self-start" onClick={retry}>
+          <Button type="button" variant="outline" className="self-start" onClick={retry}>
             {texts.common.retry}
           </Button>
         </>

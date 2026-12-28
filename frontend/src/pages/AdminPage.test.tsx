@@ -195,7 +195,7 @@ describe('AdminPage', () => {
         within(navigation())
           .getAllByRole('link')
           .map((link) => link.textContent),
-      ).toEqual([texts.layout.onboarding, texts.layout.account, labels.title])
+      ).toEqual([texts.layout.onboarding, labels.title, texts.layout.account])
     })
 
     it('goes back to the dashboard when the role is withdrawn before the list answers', async () => {

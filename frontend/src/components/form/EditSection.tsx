@@ -34,7 +34,7 @@ export function EditSection({
 
   return (
     <section className="flex flex-col gap-4 border-t pt-4">
-      <Heading id={headingId} className="text-lg font-semibold wrap-anywhere">
+      <Heading id={headingId} className="wrap-anywhere">
         {title}
       </Heading>
       <form
@@ -53,7 +53,6 @@ export function EditSection({
         <div className="flex flex-wrap gap-2">
           <Button
             type="submit"
-            className="h-10 aria-disabled:opacity-50"
             aria-disabled={saving}
             aria-describedby={saveDescribedBy}
           >
@@ -63,7 +62,6 @@ export function EditSection({
             <Button
               type="button"
               variant="outline"
-              className="h-10 aria-disabled:opacity-50"
               aria-disabled={saving}
               onClick={() => !saving && onCancel()}
             >

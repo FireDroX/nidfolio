@@ -21,7 +21,7 @@ function SignOutAction() {
   const { signingOut, signOutError, handleSignOut } = useSignOut()
   return (
     <>
-      <Button variant="ghost" className="h-10" onClick={handleSignOut} disabled={signingOut}>
+      <Button variant="link" onClick={handleSignOut} disabled={signingOut}>
         {texts.layout.signOut}
       </Button>
       {signOutError && (

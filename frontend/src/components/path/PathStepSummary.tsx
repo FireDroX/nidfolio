@@ -31,7 +31,7 @@ export function PathStepSummary({ step, locale }: { step: PathStep; locale: Loca
   return (
     <>
       <p className="text-sm text-muted-foreground">{texts.path.kinds[step.kind]}</p>
-      <h2 className="font-semibold">{stepTitle(step, locale)}</h2>
+      <h2 className="text-lg">{stepTitle(step, locale)}</h2>
       <p className="text-sm">{step.place}</p>
       {period && <p className="text-sm text-muted-foreground">{period}</p>}
     </>

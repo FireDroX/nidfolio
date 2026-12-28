@@ -98,7 +98,7 @@ export function OrderableList<T extends { id: string }>({
         ref={addButton}
         type="button"
         variant="outline"
-        className="h-10 self-start"
+        className="self-start"
         disabled={items.length >= max}
         aria-describedby={noticeId}
         onClick={add}

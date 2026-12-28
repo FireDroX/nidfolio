@@ -56,7 +56,7 @@ export function PreviewSection({ settings, suspended }: PreviewSectionProps) {
 
   return (
     <section aria-labelledby={headingId} className="flex min-w-0 flex-col gap-3 border-t pt-4">
-      <h2 id={headingId} className="text-lg font-semibold">
+      <h2 id={headingId}>
         {labels.heading}
       </h2>
       {suspended ? (
@@ -69,16 +69,14 @@ export function PreviewSection({ settings, suspended }: PreviewSectionProps) {
                 <Button
                   key={name}
                   type="button"
-                  variant={device === name ? 'default' : 'outline'}
                   aria-pressed={device === name}
-                  className="h-10"
                   onClick={() => setDevice(name)}
                 >
                   {labels.devices[name]}
                 </Button>
               ))}
             </div>
-            <Button type="button" variant="outline" className="h-10" onClick={reload}>
+            <Button type="button" variant="outline" onClick={reload}>
               {labels.reload}
             </Button>
           </div>

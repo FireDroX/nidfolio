@@ -20,7 +20,7 @@ export function ProfilePage() {
 
   return (
     <div className="flex max-w-3xl flex-col gap-6">
-      <h1 className="text-2xl font-semibold">{texts.profile.title}</h1>
+      <h1>{texts.profile.title}</h1>
       <p className="text-muted-foreground">{texts.profile.intro}</p>
       <PublishedNotice id={noticeId} />
       {state.status === 'loading' && (
@@ -31,7 +31,7 @@ export function ProfilePage() {
       {state.status === 'error' && (
         <>
           <ApiErrorMessage error={state.error} />
-          <Button variant="outline" className="h-10 self-start" onClick={retry}>
+          <Button variant="outline" className="self-start" onClick={retry}>
             {texts.common.retry}
           </Button>
         </>
