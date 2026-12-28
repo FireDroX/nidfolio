@@ -1,10 +1,6 @@
 import { useId, useRef, useState } from 'react'
-import { Link } from 'react-router'
-import { publish, recordLinkCopy, unpublish } from '#api/appearance'
-import { asApiError, type ApiError } from '#api/client'
-import type { Portfolio } from '#api/portfolio'
-import { ApiErrorMessage } from '#components/ApiErrorMessage'
-import { Alert } from '#components/ui/alert'
+import { PublicationErrors } from '#components/publication/PublicationErrors'
+import { SuspensionReason } from '#components/publication/SuspensionReason'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -14,24 +10,17 @@ import {
   AlertDialogTrigger,
 } from '#components/ui/alert-dialog'
 import { Button } from '#components/ui/button'
+import { useLinkCopy } from '#hooks/useLinkCopy'
+import { usePublication } from '#hooks/usePublication'
 import { usePortfolio } from '../../portfolio/usePortfolio'
 import { texts } from '../../texts'
 
-type Action = 'publishing' | 'unpublishing'
-type MissingField = keyof typeof texts.appearance.publication.missingFields
-
-const isMissingField = (field: string): field is MissingField =>
-  Object.hasOwn(texts.appearance.publication.missingFields, field)
-
 export function PublicationSection({ unsaved }: { unsaved: boolean }) {
-  const { portfolio, setPortfolio, reload } = usePortfolio()
-  const [action, setAction] = useState<Action>()
-  const [failure, setFailure] = useState<ApiError>()
-  const [missing, setMissing] = useState<MissingField[]>([])
-  const [copy, setCopy] = useState<'copied' | 'copyFailed'>()
+  const { portfolio } = usePortfolio()
+  const { action, failure, missing, publish, unpublish } = usePublication()
+  const linkCopy = useLinkCopy()
   const [confirming, setConfirming] = useState(false)
   const confirmed = useRef(false)
-  const sending = useRef(false)
   const heading = useRef<HTMLHeadingElement>(null)
   const headingId = useId()
   const reasonId = useId()
@@ -41,57 +30,18 @@ export function PublicationSection({ unsaved }: { unsaved: boolean }) {
     return null
   }
   const { status, url } = portfolio
-  const suspensionReason = portfolio.suspensionReason?.trim()
 
-  const run = async (next: Action, request: () => Promise<Portfolio>) => {
-    if (sending.current) {
-      return
-    }
-    sending.current = true
-    setAction(next)
-    setFailure(undefined)
-    setMissing([])
-    setCopy(undefined)
-    try {
-      setPortfolio(await request())
+  const change = async (request: () => Promise<boolean>) => {
+    linkCopy.reset()
+    if (await request()) {
       heading.current?.focus()
-    } catch (error) {
-      const apiError = asApiError(error)
-      if (apiError.kind === 'forbidden') {
-        const current = await reload().catch(() => null)
-        if (current?.status === 'suspended') {
-          heading.current?.focus()
-          return
-        }
-      }
-      const fields = apiError.missing?.filter(isMissingField) ?? []
-      if (apiError.status === 409 && fields.length > 0) {
-        setMissing(fields)
-      } else {
-        setFailure(apiError)
-      }
-    } finally {
-      sending.current = false
-      setAction(undefined)
-    }
-  }
-
-  const copyLink = async () => {
-    setCopy(undefined)
-    const writing = (async () => navigator.clipboard.writeText(url))()
-    recordLinkCopy().catch(() => undefined)
-    try {
-      await writing
-      setCopy('copied')
-    } catch {
-      setCopy('copyFailed')
     }
   }
 
   const confirmUnpublish = () => {
     confirmed.current = true
     setConfirming(false)
-    run('unpublishing', unpublish)
+    change(unpublish)
   }
 
   return (
@@ -102,12 +52,7 @@ export function PublicationSection({ unsaved }: { unsaved: boolean }) {
       {status === 'suspended' && (
         <>
           <p>{labels.suspended}</p>
-          {suspensionReason && (
-            <p>
-              {labels.suspensionReason}{' '}
-              <span className="whitespace-pre-wrap wrap-anywhere">{suspensionReason}</span>
-            </p>
-          )}
+          <SuspensionReason reason={portfolio.suspensionReason} />
         </>
       )}
       {status === 'draft' && (
@@ -116,27 +61,14 @@ export function PublicationSection({ unsaved }: { unsaved: boolean }) {
           <p>
             {labels.futureAddress} <span className="break-all">{url}</span>
           </p>
-          {missing.length > 0 && (
-            <Alert variant="destructive">
-              <p>{labels.missing}</p>
-              <ul className="list-disc pl-5">
-                {missing.map((field) => (
-                  <li key={field}>
-                    <Link to="/profile" className="underline underline-offset-4">
-                      {labels.missingFields[field]}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </Alert>
-          )}
+          <PublicationErrors missing={missing} />
           <Button
             type="button"
             variant="mark"
             className="self-start"
             aria-disabled={unsaved || action !== undefined}
             aria-describedby={unsaved ? reasonId : undefined}
-            onClick={() => !unsaved && run('publishing', publish)}
+            onClick={() => !unsaved && change(publish)}
           >
             {labels.publish}
           </Button>
@@ -161,13 +93,13 @@ export function PublicationSection({ unsaved }: { unsaved: boolean }) {
             </a>
           </p>
           <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="mark" onClick={copyLink}>
+            <Button type="button" variant="mark" onClick={() => linkCopy.copy(url)}>
               {labels.copy}
             </Button>
             <AlertDialog
               open={confirming}
               onOpenChange={(open) => {
-                if (!sending.current) {
+                if (action === undefined) {
                   confirmed.current = false
                   setConfirming(open)
                 }
@@ -210,14 +142,14 @@ export function PublicationSection({ unsaved }: { unsaved: boolean }) {
             </AlertDialog>
           </div>
           <p role="status" className="min-h-5 text-sm text-muted-foreground">
-            {copy && labels[copy]}
+            {linkCopy.result && labels[linkCopy.result]}
           </p>
         </>
       )}
       <p role="status" className="text-sm text-muted-foreground empty:sr-only">
         {action && labels[action]}
       </p>
-      {failure && <ApiErrorMessage error={failure} />}
+      <PublicationErrors failure={failure} />
     </section>
   )
 }

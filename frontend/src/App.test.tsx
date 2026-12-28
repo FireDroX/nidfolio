@@ -6,7 +6,6 @@ import {
   ACCOUNT,
   deferred,
   offline,
-  PORTFOLIO,
   status,
   stubApi,
 } from './test/api'
@@ -18,6 +17,10 @@ const REFRESH = 'POST /api/auth/refresh'
 const LOGOUT = 'POST /api/auth/logout'
 
 const heading = (name: string) => screen.findByRole('heading', { name })
+const settledHome = async () => {
+  await heading(texts.home.heading)
+  await screen.findByTitle(texts.preview.frame)
+}
 const signOutButton = () => screen.getByRole('button', { name: texts.layout.signOut })
 const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)))
 const restoreFromCache = () =>
@@ -134,7 +137,7 @@ describe('App', () => {
   it('returns to sign-in with a message when the menu finds the session expired', async () => {
     const { calls, replies } = stubApi({ [ME]: account })
     const { address } = renderApp('/')
-    await heading(texts.home.heading)
+    await settledHome()
 
     replies[ME] = status(401)
     replies[REFRESH] = status(401)
@@ -169,7 +172,7 @@ describe('App', () => {
   it('does not check anything while the tab is hidden', async () => {
     const { calls } = stubApi({ [ME]: account })
     renderApp('/')
-    await heading(texts.home.heading)
+    await settledHome()
     calls.length = 0
 
     await showTab('hidden')
@@ -186,7 +189,7 @@ describe('App', () => {
   ])('keeps the page when the background check meets %s', async (_, outage) => {
     const { calls, replies } = stubApi({ [ME]: account })
     const { address } = renderApp('/')
-    await heading(texts.home.heading)
+    await settledHome()
 
     Object.assign(replies, outage)
     calls.length = 0
@@ -253,7 +256,7 @@ describe('App', () => {
     const logout = deferred()
     const { calls, replies } = stubApi({ [ME]: account, [LOGOUT]: logout.reply })
     const { address } = renderApp('/')
-    await heading(texts.home.heading)
+    await settledHome()
 
     await userEvent.click(signOutButton())
     replies[ME] = status(401)
@@ -357,7 +360,7 @@ describe('App', () => {
   it('does not reload on an ordinary page show', async () => {
     const { calls } = stubApi({ [ME]: account })
     renderApp('/')
-    await heading(texts.home.heading)
+    await settledHome()
     calls.length = 0
 
     act(() => {
@@ -365,27 +368,6 @@ describe('App', () => {
     })
 
     expect(calls).toEqual([])
-  })
-
-  it('tells that a draft portfolio is visible to nobody, with its future address', async () => {
-    stubApi({ [ME]: account })
-    renderApp('/')
-
-    await heading(texts.home.heading)
-
-    expect(screen.getByRole('main')).toHaveTextContent(`${texts.home.draft} ${PORTFOLIO.url}`)
-  })
-
-  it('says nothing about a draft once the portfolio is published', async () => {
-    stubApi({
-      [ME]: account,
-      'GET /api/portfolio': () => Response.json({ ...PORTFOLIO, status: 'published' }),
-    })
-    renderApp('/')
-
-    await heading(texts.home.heading)
-
-    expect(screen.getByRole('main')).not.toHaveTextContent(texts.home.draft)
   })
 
   it('can be used with the keyboard', async () => {

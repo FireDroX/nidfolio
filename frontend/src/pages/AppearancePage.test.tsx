@@ -36,9 +36,9 @@ const {
   contrast,
   pages,
   achievements,
-  preview,
   publication,
 } = texts.appearance
+const { preview } = texts
 
 const SIGNATURE: Template = {
   slug: 'signature',
@@ -435,7 +435,7 @@ describe('AppearancePage preview', () => {
         }
         observe() {
           this.report(
-            [{ contentRect: { width: 640 } } as ResizeObserverEntry],
+            [{ contentRect: { width: 642 } } as ResizeObserverEntry],
             this as unknown as ResizeObserver,
           )
         }
@@ -443,6 +443,7 @@ describe('AppearancePage preview', () => {
         disconnect() {}
       },
     )
+    vi.stubGlobal('innerHeight', 1200)
     const { user, sent } = await open()
     await waitFor(() => expect(frame()).toBeInTheDocument())
     const first = frame()

@@ -2,9 +2,15 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
-## 1.1.3 — 2026-12-28
+## 1.1.4 — 2026-12-28
 
 - Legal notice, privacy and terms pages: the same colours and fonts as the dashboard, in light and dark, with an “On this page” list of their sections beside the text, above it on narrower screens. Their text has not changed.
+
+## 1.1.3 — 2026-12-28
+
+- Home: while your portfolio is not online, the home page now guides you step by step (profile, path, skills, projects, appearance, publication), shows what is done and puts forward the next thing to do. Only your name and your headline are needed to publish, and you can publish from there.
+- Home: once your portfolio is online, the home page shows its address, a “Copy my link” button, a link to visit it and the views of the last 30 days.
+- Preview: the home page shows a preview of your site. There and on the Appearance page, it starts in phone width on a narrow screen and can be opened in a new tab.
 
 ## 1.1.2 — 2026-12-28
 
