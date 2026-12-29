@@ -18,6 +18,7 @@ const at = (file: string, name: string): TestReference => ({ file, name });
 const headers = 'backend/test/security/headers.e2e-spec.ts';
 const writes = 'backend/test/security/write-routes.e2e-spec.ts';
 const hostile = 'backend/test/security/hostile-content.e2e-spec.ts';
+const hostileChrome = 'backend/test/security/hostile-chrome.e2e-spec.ts';
 const sessionSibling = 'backend/test/security/session-cookies.e2e-spec.ts';
 const suspension = 'backend/test/security/suspension.e2e-spec.ts';
 const trapped = 'backend/test/security/archives.e2e-spec.ts';
@@ -2868,8 +2869,8 @@ base-uri 'none'; object-src 'none'; frame-ancestors 'none'
       at(templates, 'template %s > only loads its own files from its styles'),
       at(templates, 'template %s > only has inert images'),
       at(
-        hostile,
-        'hostile content > executes nothing in Chrome on any page of $template, $policy the policy',
+        hostileChrome,
+        'hostile content in Chrome > executes nothing in Chrome on any page of $template, $policy the policy',
       ),
     ],
   },
