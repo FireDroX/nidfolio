@@ -2,6 +2,10 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
+## 1.1.12 — 2026-12-29
+
+- Dashboard home: after publication, the steps that are still to do stay listed until everything is done.
+
 ## 1.1.11 — 2026-12-29
 
 - New home page: the example portfolio opens in a frame that you can browse, in each of the six templates, with a phone view on wide screens.
