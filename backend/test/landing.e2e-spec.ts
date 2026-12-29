@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import sharp from 'sharp';
 import request from 'supertest';
 import { QueryFailedError } from 'typeorm';
 import { Portfolio } from '../src/portfolios/entities/portfolio.entity.js';
@@ -139,6 +140,34 @@ describe('product home page', () => {
     expect(headers['content-security-policy']).not.toContain('nonce');
     expect(headers['set-cookie']).toBeUndefined();
     expect(text).not.toMatch(/<script|<style|<iframe|\sstyle=|\son\w+=/i);
+  });
+
+  it.each([
+    '/?lang=fr',
+    '/?lang=en',
+    '/legal?lang=fr',
+    '/privacy?lang=fr',
+    '/terms?lang=en',
+  ])('announces a share image on %s', async (url) => {
+    const { text } = await visit(url);
+    const announced = /<meta property="og:image" content="([^"]*)"/.exec(text);
+    expect(announced).not.toBeNull();
+    const image = new URL(announced![1].replaceAll('&amp;', '&'));
+    expect(image.origin).toBe(ORIGINS.site.origin);
+    expect(image.pathname).toBe('/assets/share.jpg');
+    expect(image.searchParams.get('lang')).toBe(url.slice(-2));
+    expect(text).toContain(
+      '<meta name="twitter:card" content="summary_large_image">',
+    );
+
+    const picture = await visit(`${image.pathname}${image.search}`);
+
+    expect(picture.status).toBe(200);
+    expect(picture.type).toBe('image/jpeg');
+    expect(await sharp(picture.body as Buffer).metadata()).toMatchObject({
+      width: 1200,
+      height: 630,
+    });
   });
 
   it('only loads files of its own origin, all of them available', async () => {

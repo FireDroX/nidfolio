@@ -5,10 +5,7 @@
 <link rel="canonical" href="{{ canonical_url }}">
 {% for alternate in alternates %}<link rel="alternate" hreflang="{{ alternate.hreflang }}" href="{{ alternate.url }}">
 {% endfor -%}
-<meta property="og:type" content="website">
-<meta property="og:title" content="{{ title }}">
-<meta property="og:description" content="{{ description }}">
-<meta property="og:url" content="{{ canonical_url }}">
+{% render 'platform/share-tags', page: share, url: canonical_url -%}
 <link rel="icon" type="image/svg+xml" href="{{ 'favicon.svg' | platform_url }}">
 <link rel="stylesheet" href="{{ 'fonts.css' | platform_url }}">
 <link rel="stylesheet" href="{{ 'pages.css' | platform_url }}">

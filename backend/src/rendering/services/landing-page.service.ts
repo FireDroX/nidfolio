@@ -45,7 +45,6 @@ export class LandingPageService {
     requested: Locale | null,
     example: LandingExample | null,
   ): LandingContext {
-    const shared = toProductPageContext(this.origins, '/', locale, requested);
     const { appName, site } = this.origins;
     const {
       title,
@@ -54,6 +53,10 @@ export class LandingPageService {
       registration_closed_note,
       ...texts
     } = LANDING_MESSAGES[locale];
+    const shared = toProductPageContext(this.origins, '/', locale, requested, {
+      title: title(appName),
+      description: texts.description,
+    });
     return {
       ...shared,
       site_host: site.host,

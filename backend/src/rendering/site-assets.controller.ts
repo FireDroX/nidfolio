@@ -19,7 +19,10 @@ import {
   PAGE_CACHE_CONTROL,
   VERSIONED_ASSET_CACHE_CONTROL,
 } from './rendering.constants.js';
-import { ShareImagesService } from './services/share-images.service.js';
+import {
+  type ShareImage,
+  ShareImagesService,
+} from './services/share-images.service.js';
 import { SiteAssetsService } from './services/site-assets.service.js';
 import { SiteImagesService } from './services/site-images.service.js';
 import { setSiteHeaders } from './site-security.js';
@@ -63,6 +66,19 @@ export class SiteAssetsController {
     );
   }
 
+  @Get('share.jpg')
+  productShareImage(
+    @Query('lang') lang: unknown,
+    @Req() request: Request,
+    @Res() response: Response,
+  ): Promise<void> {
+    return this.sendShareImage(
+      request,
+      response,
+      this.shareImages.findProduct(typeof lang === 'string' ? lang : null),
+    );
+  }
+
   @Get('portfolios/:username/avatar')
   async avatar(
     @Param('username') username: string,
@@ -80,7 +96,15 @@ export class SiteAssetsController {
     @Req() request: Request,
     @Res() response: Response,
   ): Promise<void> {
-    return this.sendShareImage(request, response, username, null, lang);
+    return this.sendShareImage(
+      request,
+      response,
+      this.shareImages.find({
+        username,
+        projectSlug: null,
+        lang: typeof lang === 'string' ? lang : null,
+      }),
+    );
   }
 
   @Get('portfolios/:username/projects/:slug/share.jpg')
@@ -91,7 +115,15 @@ export class SiteAssetsController {
     @Req() request: Request,
     @Res() response: Response,
   ): Promise<void> {
-    return this.sendShareImage(request, response, username, slug, lang);
+    return this.sendShareImage(
+      request,
+      response,
+      this.shareImages.find({
+        username,
+        projectSlug: slug,
+        lang: typeof lang === 'string' ? lang : null,
+      }),
+    );
   }
 
   @Get('projects/:publicId/image')
@@ -107,15 +139,9 @@ export class SiteAssetsController {
   private async sendShareImage(
     request: Request,
     response: Response,
-    username: string,
-    projectSlug: string | null,
-    lang: unknown,
+    found: ShareImage | Promise<ShareImage>,
   ): Promise<void> {
-    const image = await this.shareImages.find({
-      username,
-      projectSlug,
-      lang: typeof lang === 'string' ? lang : null,
-    });
+    const image = await found;
     setSiteHeaders(response, { appOrigin: this.origins.app.origin });
     response.set({
       'Cache-Control': PAGE_CACHE_CONTROL,
