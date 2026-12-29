@@ -27,11 +27,16 @@ export class FeedbackService {
     private readonly feedback: FeedbackRepository,
   ) {}
 
-  submit(userId: number, { page, message }: CreateFeedbackDto): Promise<void> {
+  submit(
+    userId: number,
+    { page, message, browser, system }: CreateFeedbackDto,
+  ): Promise<void> {
     return this.feedback.record({
       userId,
       page,
       message: cleanText(message)!,
+      browser: browser ?? null,
+      system: system ?? null,
     });
   }
 

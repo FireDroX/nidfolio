@@ -177,6 +177,7 @@ export const LEGAL_EN: LegalMessages = {
               list(
                 'the text of the message',
                 'the dashboard page concerned',
+                'the browser, with its version, and the system it was sent with',
                 'the date of the message, its state and the date it was handled',
               ),
               facts(

@@ -18,6 +18,7 @@ import {
 import { alertVariants } from '#components/ui/alert'
 import { Button } from '#components/ui/button'
 import { Textarea } from '#components/ui/textarea'
+import { feedbackClient } from '#lib/feedback-client'
 import { feedbackPage } from '#lib/feedback-page'
 import { lengthError } from '#lib/length-error'
 import { usePortfolio } from '../../portfolio/usePortfolio'
@@ -35,6 +36,7 @@ export function FeedbackDialog({ account }: { account: Account }) {
   const confirmation = useRef<HTMLParagraphElement>(null)
   const { portfolio } = usePortfolio()
   const page = feedbackPage(useLocation().pathname)
+  const client = feedbackClient(navigator)
   const labels = texts.feedback
 
   useEffect(() => {
@@ -75,7 +77,7 @@ export function FeedbackDialog({ account }: { account: Account }) {
     busy.current = true
     setSending(true)
     try {
-      await sendFeedback({ message, page })
+      await sendFeedback({ message, page, ...client })
       setMessage('')
       setSent(true)
     } catch (error) {
@@ -148,6 +150,18 @@ export function FeedbackDialog({ account }: { account: Account }) {
                     <bdi>{page}</bdi>
                   </dd>
                 </div>
+                {client.browser && (
+                  <div>
+                    <dt className="inline font-semibold">{labels.browser}</dt>{' '}
+                    <dd className="inline">{client.browser}</dd>
+                  </div>
+                )}
+                {client.system && (
+                  <div>
+                    <dt className="inline font-semibold">{labels.system}</dt>{' '}
+                    <dd className="inline">{client.system}</dd>
+                  </div>
+                )}
                 <div>
                   <dt className="inline font-semibold">{labels.account}</dt>{' '}
                   <dd className="inline">

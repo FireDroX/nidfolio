@@ -7,6 +7,8 @@ export interface NewFeedback {
   userId: number;
   page: string;
   message: string;
+  browser: string | null;
+  system: string | null;
 }
 
 export interface FeedbackQuery {
@@ -17,7 +19,7 @@ export interface FeedbackQuery {
 
 export type AuthoredFeedback = Pick<
   FeedbackMessage,
-  'id' | 'page' | 'message' | 'createdAt' | 'resolvedAt'
+  'id' | 'page' | 'message' | 'browser' | 'system' | 'createdAt' | 'resolvedAt'
 > & { author: { username: string | null; email: string } };
 
 export interface FeedbackRepository {

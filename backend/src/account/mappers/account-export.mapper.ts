@@ -47,12 +47,16 @@ export function toAccountExport(
       ),
     },
     portfolio: exported && toPortfolio(exported),
-    feedback: feedback.map(({ page, message, createdAt, resolvedAt }) => ({
-      page,
-      message,
-      createdAt,
-      resolvedAt,
-    })),
+    feedback: feedback.map(
+      ({ page, message, browser, system, createdAt, resolvedAt }) => ({
+        page,
+        message,
+        browser,
+        system,
+        createdAt,
+        resolvedAt,
+      }),
+    ),
   };
 }
 

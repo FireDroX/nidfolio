@@ -393,12 +393,16 @@ describe('account export and deletion', () => {
         {
           page: '/projects',
           message: 'first message',
+          browser: null,
+          system: null,
           createdAt: '2026-12-02T00:00:00.000Z',
           resolvedAt: handled.toISOString(),
         },
         {
           page: '/projects',
           message: 'second message',
+          browser: null,
+          system: null,
           createdAt: '2026-12-03T00:00:00.000Z',
           resolvedAt: null,
         },

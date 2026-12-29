@@ -1017,13 +1017,19 @@ describe('administration', () => {
         createdAt: new Date('2026-01-01T00:00:00Z'),
         resolvedAt: createdAt,
       });
-      const newer = await addFeedback(site.id, { createdAt });
+      const newer = await addFeedback(site.id, {
+        createdAt,
+        browser: 'Firefox 142',
+        system: 'Linux',
+      });
 
       expect((await listFeedback(admin)).items).toStrictEqual([
         {
           id: newer,
           page: '/projects',
           message: 'Stuck here',
+          browser: 'Firefox 142',
+          system: 'Linux',
           status: 'open',
           createdAt: createdAt.toISOString(),
           resolvedAt: null,
@@ -1033,6 +1039,8 @@ describe('administration', () => {
           id: older,
           page: '/',
           message: 'No portfolio yet',
+          browser: null,
+          system: null,
           status: 'resolved',
           createdAt: '2026-01-01T00:00:00.000Z',
           resolvedAt: createdAt.toISOString(),
