@@ -1,0 +1,11 @@
+<ol class="path">
+  {% for step in path_steps -%}
+  <li{% if step.kind == 'next' %} class="next"{% endif %}>
+    <h3>{{ step.title }}</h3>
+    <p class="path-place">{{ step.kind_label }}{% if step.place %}, {{ step.place }}{% endif %}</p>
+    {% if step.period %}<p class="path-when">{{ step.period }}</p>{% endif %}
+    {% if step.description %}<p class="path-text">{{ step.description }}</p>{% endif %}
+    {% if step.stack.size > 0 %}<p class="path-stack">{{ step.stack | join: ', ' }}</p>{% endif %}
+  </li>
+  {% endfor %}
+</ol>

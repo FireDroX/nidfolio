@@ -1,0 +1,30 @@
+{% layout 'layout' %}
+{% block content %}
+{%- assign projects_page = nav | where: 'key', 'projects' | first -%}
+{%- assign story = project.description | paragraphs -%}
+<article class="inset sheet">
+  <header>
+    <p><a class="back" href="{{ projects_page.url }}">{% render 'platform/icon', name: 'back' %}{{ t.project_back }}</a></p>
+    <h1>{{ project.name }}</h1>
+  </header>
+  {% if project.player_url %}{% render 'platform/project-player', project: project %}
+  {% elsif project.image_url %}<img class="picture" src="{{ project.image_url }}" alt="{{ project.image_alt }}" width="640" height="400" fetchpriority="high">{% endif %}
+  <div class="sheet-cols">
+    {% if story.size > 0 or project.demo_url or project.repo_url %}<div class="story">
+      {% if story.size > 0 %}<h2>{{ t.project_about }}</h2>
+      {% for paragraph in story %}<p>{{ paragraph }}</p>
+      {% endfor %}{% endif %}
+      {% if project.demo_url or project.repo_url %}<p class="actions">
+        {% if project.demo_url %}<a class="btn btn--main" href="{{ project.demo_url }}" target="_blank" rel="noopener noreferrer">{{ t.project_demo }}</a>{% endif %}
+        {% if project.repo_url %}<a class="btn" href="{{ project.repo_url }}" target="_blank" rel="noopener noreferrer">{{ t.project_code }}</a>{% endif %}
+      </p>{% endif %}
+    </div>{% endif %}
+    <dl class="facts">
+      <div>{% if project.type_label %}<dt>{{ project.type_label }}</dt>{% endif %}<dd><time datetime="{{ project.created_on }}">{{ project.date_label }}</time></dd></div>
+      {% if project.stack.size > 0 %}<div><dt>{{ t.project_stack }}</dt><dd>{{ project.stack | join: ', ' }}</dd></div>{% endif %}
+      {% if project.contributors.size > 0 %}<div><dt>{{ t.project_contributors }}</dt><dd>{% for person in project.contributors %}{% unless forloop.first %}, {% endunless %}{% if person.url %}<a href="{{ person.url }}" target="_blank" rel="noopener noreferrer">{{ person.name }}</a>{% else %}{{ person.name }}{% endif %}{% endfor %}</dd></div>{% endif %}
+    </dl>
+  </div>
+  {% if project.player_url and project.image_url %}<img class="picture" src="{{ project.image_url }}" alt="{{ project.image_alt }}" width="640" height="400" loading="lazy" decoding="async">{% endif %}
+</article>
+{% endblock %}

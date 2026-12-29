@@ -30,7 +30,7 @@ export const LANDING_FR: LandingMessages = {
   device_phone: 'Téléphone',
   play_title: 'Le recruteur joue avec votre projet',
   play_text:
-    'Envoyez un ZIP ou choisissez un dossier GitHub. Votre projet web tourne dans la page de votre portfolio, en plein écran si besoin.',
+    'Envoyez un ZIP ou choisissez un dossier GitHub. Votre projet web tourne dans la page de votre portfolio, en plein écran si besoin. Comme sur GitHub Pages, il doit être 100 % statique. Ici, il tourne en plus sans accès à Internet.',
   play_try: 'Essayez : rattrapez les œufs dans le nid.',
   game_label: 'Jeu : déplacez le nid avec la souris, le doigt ou les flèches',
   game_score: 'Œufs rattrapés : {count}',
@@ -102,7 +102,7 @@ export const LANDING_FR: LandingMessages = {
     {
       question: 'Quels projets peuvent être joués ?',
       answer:
-        'Les pages web statiques : HTML, CSS et JavaScript, ou le résultat de la compilation. Ils tournent isolés et ne chargent rien de l’extérieur.',
+        'Les pages web 100 % statiques, comme sur GitHub Pages : HTML, CSS et JavaScript, ou le résultat de la compilation. Elles tournent isolées et sans accès à Internet : pas de serveur, d’API ni de CDN. Tous les fichiers doivent être dans le projet.',
     },
     {
       question: 'Faut-il savoir faire du design ?',

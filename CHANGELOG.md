@@ -2,6 +2,11 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
+## 1.1.14 — 2026-12-29
+
+- New template, Arum, for Pro accounts: a large arum lily on a burgundy opening, the menu in a side column, leaf-shaped pictures and a path drawn as a growing stem. Its colours follow the chosen accent.
+- Home page: Arum joins the templates of the example. The text now says that a playable project must be a 100% static web page, as on GitHub Pages, and that it runs without internet access.
+
 ## 1.1.13 — 2026-12-29
 
 - New tab icon: the letter n sheltering an egg. The dashboard now has it too.
