@@ -30,7 +30,7 @@ export const LANDING_EN: LandingMessages = {
   device_phone: 'Phone',
   play_title: 'The recruiter plays with your project',
   play_text:
-    'Upload a ZIP or pick a GitHub folder. Your web project runs on your portfolio page, full screen if needed.',
+    'Upload a ZIP or pick a GitHub folder. Your web project runs on your portfolio page, full screen if needed. As on GitHub Pages, it must be 100% static. Here, it also runs without internet access.',
   play_try: 'Try it: catch the eggs in the nest.',
   game_label: 'Game: move the nest with the mouse, a finger or the arrow keys',
   game_score: 'Eggs caught: {count}',
@@ -93,7 +93,7 @@ export const LANDING_EN: LandingMessages = {
     const subject =
       templates.length === 1
         ? `The ${templates[0]} template`
-        : `The ${templates.join(', ')} templates`;
+        : `The ${new Intl.ListFormat('en').format(templates)} templates`;
     return `${subject} and higher limits are part of the Pro plan, turned on by hand.`;
   },
   faq_title: 'Your questions',
@@ -101,7 +101,7 @@ export const LANDING_EN: LandingMessages = {
     {
       question: 'Which projects can be played?',
       answer:
-        'Static web pages: HTML, CSS and JavaScript, or the output of your build. They run isolated and load nothing from outside.',
+        '100% static web pages, as on GitHub Pages: HTML, CSS and JavaScript, or the output of your build. They run isolated and without internet access: no server, API or CDN. Every file must be in the project.',
     },
     {
       question: 'Do I need design skills?',

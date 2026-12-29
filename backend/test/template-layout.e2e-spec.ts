@@ -16,7 +16,15 @@ import { Project } from '../src/projects/entities/project.entity.js';
 import { createTestApp } from './support/create-test-app.js';
 import { type DemoContent, openDemoContent } from './support/seed-demos.js';
 
-const TEMPLATES = ['signature', 'minimal', 'neon', 'commit', 'nuage', 'bureau'];
+const TEMPLATES = [
+  'signature',
+  'minimal',
+  'neon',
+  'commit',
+  'nuage',
+  'bureau',
+  'arum',
+];
 
 const word = (length: number) =>
   'Anticonstitutionnellement'.repeat(20).slice(0, length);
@@ -364,6 +372,11 @@ describe('template layout in Chrome', () => {
       template: 'bureau',
       locked: 'flex',
       animations: ['bureau-away', 'bureau-open', 'bureau-wiggle', 'pl-toast'],
+    },
+    {
+      template: 'arum',
+      locked: 'none',
+      animations: ['arum-bud', 'pl-toast'],
     },
   ])(
     'animates the notification of $template, then shows what was unlocked',

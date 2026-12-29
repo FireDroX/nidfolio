@@ -292,6 +292,7 @@ describe('product home page', () => {
       ),
     ].map(([, slug]) => slug);
     expect(offered.toSorted()).toEqual([
+      'arum',
       'bureau',
       'commit',
       'minimal',

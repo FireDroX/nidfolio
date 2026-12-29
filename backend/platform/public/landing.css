@@ -206,6 +206,14 @@ h1 {
   --stage-accent: #982b16;
 }
 
+.stage[data-template='arum'] {
+  --stage: #460c25;
+  --stage-ink: #f4e9ec;
+  --stage-muted: #d3bcc3;
+  --stage-accent: #f07fb0;
+  --stage-on: #2a0a14;
+}
+
 .stage h2 {
   font-size: clamp(1.375rem, 1.8vw, 1.625rem);
 }
@@ -278,6 +286,10 @@ h1 {
 
 .pick i[data-template='bureau'] {
   background: #982b16;
+}
+
+.pick i[data-template='arum'] {
+  background: #b01d64;
 }
 
 .browser {

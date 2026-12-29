@@ -1,0 +1,63 @@
+{% layout 'layout' %}
+{% block content %}
+{%- assign projects_page = nav | where: 'key', 'projects' | first -%}
+{%- assign about_page = nav | where: 'key', 'about' | first -%}
+{%- assign contact_page = nav | where: 'key', 'contact' | first -%}
+{%- assign school = path_steps | where: 'kind', 'education' | first -%}
+{%- assign featured = projects | where: 'featured', true -%}
+{%- if featured.size == 0 %}{% assign featured = projects %}{% endif -%}
+{%- assign words = profile.name | split: ' ' -%}
+{%- assign longest = 0 -%}
+{%- for word in words %}{% if word.size > longest %}{% assign longest = word.size %}{% endif %}{% endfor -%}
+{%- if longest <= 7 %}{% assign fit = 'short' %}{% elsif longest <= 10 %}{% assign fit = 'mid' %}{% elsif longest <= 14 %}{% assign fit = 'long' %}{% else %}{% assign fit = 'huge' %}{% endif -%}
+<section class="opening">
+  {% render 'partials/bloom' %}
+  <div class="opening-text">
+    <h1><span class="name name--{{ fit }}">{{ profile.name }}</span>{% if profile.headline %} <span class="role">{{ profile.headline }}</span>{% endif %}</h1>
+    {% if projects.size > 0 or contact_page %}<p class="actions">
+      {% if projects.size > 0 %}<a class="btn btn--pale" href="{{ projects_page.url }}">{{ t.view_projects }}</a>{% endif %}
+      {% if contact_page %}<a class="btn{% if projects.size == 0 %} btn--pale{% endif %}" href="{{ contact_page.url }}">{{ t.contact_title }}</a>{% endif %}
+    </p>{% endif %}
+  </div>
+</section>
+{% if profile.bio or availability or school or profile.location -%}
+<section class="intro inset" aria-label="{{ t.facts_label }}">
+  {% if profile.bio %}<p class="statement">{{ profile.bio }}</p>{% endif %}
+  {% if availability or school or profile.location %}<dl class="facts">
+    {% if availability %}<div><dt>{{ availability.type_label }}</dt><dd>{{ availability.from_label }}{% if availability.duration_label %}, {{ availability.duration_label }}{% endif %}</dd></div>{% endif %}
+    {% if school %}<div><dt>{{ t.fact_school }}</dt><dd>{{ school.place }}</dd></div>{% endif %}
+    {% if profile.location %}<div><dt>{{ t.fact_location }}</dt><dd>{{ profile.location }}</dd></div>{% endif %}
+  </dl>{% endif %}
+</section>
+{%- endif %}
+{% if projects.size > 0 -%}
+<section class="works inset">
+  <h2>{{ t.selected_projects }}</h2>
+  <ul class="features">
+    {% for project in featured limit: 4 -%}
+    <li><a class="work" href="{{ project.url }}">
+      {% render 'partials/figure', project: project %}
+      <div class="work-body">{% render 'partials/caption', project: project, level: 3 %}</div>
+    </a></li>
+    {% endfor %}
+  </ul>
+  <p><a class="btn" href="{{ projects_page.url }}">{{ t.all_projects }}</a></p>
+</section>
+{%- elsif about_page and profile.about -%}
+<section class="works inset">
+  <h2>{{ t.about_title }}</h2>
+  <p class="measure">{{ profile.about | paragraphs | first }}</p>
+  <p><a class="btn" href="{{ about_page.url }}">{{ t.about_link }}</a></p>
+</section>
+{%- endif %}
+{% if contact_page -%}
+{% if profile.email or links.size > 0 %}<section class="closing inset">
+  <h2>{{ availability.label | default: t.contact_title }}</h2>
+  {% if profile.email %}<p class="address"><a href="mailto:{{ profile.email }}">{{ profile.email }}</a></p>{% endif %}
+  {% if links.size > 0 %}<ul class="closing-links">
+    {% for link in links limit: 5 %}<li><a href="{{ link.url }}" target="_blank" rel="noopener noreferrer">{{ link.label }}</a></li>
+    {% endfor %}
+  </ul>{% endif %}
+</section>{% endif %}
+{%- endif %}
+{% endblock %}

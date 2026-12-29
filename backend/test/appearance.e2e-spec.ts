@@ -517,6 +517,7 @@ describe('appearance and publication', () => {
         { slug: 'commit', name: 'Commit', defaults: defaultsOf('commit') },
         { slug: 'nuage', name: 'Nuage', defaults: defaultsOf('nuage') },
         { slug: 'bureau', name: 'Bureau', defaults: defaultsOf('bureau') },
+        { slug: 'arum', name: 'Arum', defaults: defaultsOf('arum') },
       ]);
     });
   });

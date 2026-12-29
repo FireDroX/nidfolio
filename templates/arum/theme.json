@@ -1,0 +1,21 @@
+{
+  "name": "Arum",
+  "mode": "auto",
+  "colors": {
+    "dark": {
+      "bg": "#0f1217",
+      "surface": "#161b22",
+      "ink": "#e7eaee",
+      "muted": "#9aa8b6",
+      "accent": "#e24b8f"
+    },
+    "light": {
+      "bg": "#f2f4f6",
+      "surface": "#ffffff",
+      "ink": "#1a1e24",
+      "muted": "#4f5d6b",
+      "accent": "#b01d64"
+    }
+  },
+  "fonts": { "display": "familjen-grotesk", "text": "inter" }
+}
