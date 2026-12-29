@@ -198,7 +198,11 @@ describe('HomePage guide', () => {
 
     expect(await title(home.online.heading)).toHaveFocus()
     await act(() => vi.advanceTimersByTimeAsync(PREVIEW_DEBOUNCE_MS))
-    expect(screen.queryByRole('list', { name: home.stepsLabel })).not.toBeInTheDocument()
+    expect((await rows()).at(-1)!.text).toEqual([
+      home.stepNames.publication,
+      'En ligne',
+      home.done,
+    ])
     const note = `${texts.preview.status.published} ${texts.preview.follows.saved}`
     expect(main().getByText(note)).toBeInTheDocument()
     expect(marks()).toHaveLength(1)
@@ -296,8 +300,38 @@ describe('HomePage guide', () => {
 })
 
 describe('HomePage online', () => {
-  it('shows the address, one action and no step', async () => {
-    const { calls } = open(PUBLISHED)
+  it('keeps the steps that are still to do on a published portfolio', async () => {
+    open(PUBLISHED, { [PATH_STEPS]: items(2) })
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: home.remaining }),
+    ).toBeInTheDocument()
+    expect((await rows()).map(({ text, current }) => [text[0], text[2], current])).toEqual([
+      [home.stepNames.profile, home.done, null],
+      [home.stepNames.path, home.done, null],
+      [home.stepNames.skills, home.toDo, 'step'],
+      [home.stepNames.projects, home.toDo, null],
+      [home.stepNames.appearance, home.done, null],
+      [home.stepNames.publication, home.done, null],
+    ])
+    expect(marks()).toHaveLength(1)
+  })
+
+  it('reports a failure to read the steps of a published portfolio, then retries', async () => {
+    const { user, replies } = open(PUBLISHED, { [SKILLS]: status(500) })
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(texts.apiErrors.server)
+    expect(screen.getByRole('button', { name: publication.copy })).toBeInTheDocument()
+
+    replies[SKILLS] = items(0)
+    await user.click(main().getByRole('button', { name: texts.common.retry }))
+
+    expect(await stepList()).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('shows the address, one action and no step once everything is filled', async () => {
+    const { calls } = open(PUBLISHED, FILLED)
 
     await title(home.online.heading)
 
@@ -307,10 +341,12 @@ describe('HomePage online', () => {
     const link = main().getByRole('link', { name: texts.legal.newTab(home.online.view) })
     expect(link).toHaveAttribute('href', PORTFOLIO.url)
     expect(link).toHaveAttribute('target', '_blank')
-    expect(screen.queryByRole('list', { name: home.stepsLabel })).not.toBeInTheDocument()
-    expect(screen.getByRole('main')).not.toHaveTextContent(home.futureAddress)
     await frame()
-    expect(calls).not.toContain(PATH_STEPS)
+    await settle()
+    expect(calls).toContain(PATH_STEPS)
+    expect(screen.queryByRole('list', { name: home.stepsLabel })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: home.remaining })).not.toBeInTheDocument()
+    expect(screen.getByRole('main')).not.toHaveTextContent(home.futureAddress)
     expect(calls).not.toContain(LINK_COPY)
   })
 

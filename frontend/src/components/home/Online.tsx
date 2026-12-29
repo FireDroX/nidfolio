@@ -2,6 +2,7 @@ import { Copy } from 'lucide-react'
 import type { Ref } from 'react'
 import type { Portfolio } from '#api/portfolio'
 import { HomeTitle } from '#components/home/HomeTitle'
+import { Remaining } from '#components/home/Remaining'
 import { ViewsSection } from '#components/home/ViewsSection'
 import { Button } from '#components/ui/button'
 import { useLinkCopy } from '#hooks/useLinkCopy'
@@ -43,6 +44,7 @@ export function Online({ portfolio, titleRef }: OnlineProps) {
       <p role="status" className="mt-2 min-h-5 text-sm text-muted-foreground">
         {result && publication[result]}
       </p>
+      <Remaining portfolio={portfolio} />
       <ViewsSection portfolio={portfolio} />
     </>
   )

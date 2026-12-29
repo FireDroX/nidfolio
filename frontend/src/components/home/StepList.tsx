@@ -4,11 +4,17 @@ import type { GuideStep } from '#lib/guide-steps'
 import { cn } from '#lib/utils'
 import { texts } from '../../texts'
 
-export function StepList({ steps, next }: { steps: GuideStep[]; next: GuideStep }) {
+interface StepListProps {
+  steps: GuideStep[]
+  next: GuideStep
+  className?: string
+}
+
+export function StepList({ steps, next, className = 'mt-8' }: StepListProps) {
   const labels = texts.home
 
   return (
-    <ol aria-label={labels.stepsLabel} className="mt-8 border-t">
+    <ol aria-label={labels.stepsLabel} className={cn('border-t', className)}>
       {steps.map((step) => {
         const current = step.key === next.key
         return (

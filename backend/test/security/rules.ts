@@ -1416,7 +1416,11 @@ base-uri 'none'; object-src 'none'; frame-ancestors 'none'
     tests: [
       at(
         homePage,
-        'HomePage online > shows the address, one action and no step',
+        'HomePage online > shows the address, one action and no step once everything is filled',
+      ),
+      at(
+        homePage,
+        'HomePage online > keeps the steps that are still to do on a published portfolio',
       ),
       at(homePage, 'HomePage online > copies the link and records every click'),
       at(

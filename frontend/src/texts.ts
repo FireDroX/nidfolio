@@ -132,6 +132,7 @@ export const texts = {
     required:
       'Pour publier, seuls votre nom et votre accroche sont obligatoires. Le reste peut attendre.',
     futureAddress: 'Votre future adresse :',
+    remaining: 'Pour compléter votre portfolio',
     online: {
       heading: 'Votre portfolio est en ligne.',
       view: 'Voir mon portfolio',
