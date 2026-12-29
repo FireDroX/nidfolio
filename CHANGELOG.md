@@ -2,6 +2,10 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
+## 1.1.13 — 2026-12-29
+
+- New tab icon: the letter n sheltering an egg. The dashboard now has it too.
+
 ## 1.1.12 — 2026-12-29
 
 - Dashboard home: after publication, the steps that are still to do stay listed until everything is done.

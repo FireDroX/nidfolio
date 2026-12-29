@@ -1,7 +1,7 @@
 {
   "name": "frontend",
   "private": true,
-  "version": "1.1.12",
+  "version": "1.1.13",
   "description": "Dashboard: React, TypeScript and Vite.",
   "license": "UNLICENSED",
   "author": "FireDroX",
