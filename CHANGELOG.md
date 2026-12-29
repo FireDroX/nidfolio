@@ -2,6 +2,12 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
+## 1.1.11 — 2026-12-29
+
+- New home page: the example portfolio opens in a frame that you can browse, in each of the six templates, with a phone view on wide screens.
+- The home page also shows the GitHub import, the two languages, the shared link, the free plan’s figures, frequent questions and a small game.
+- Changing the template applies to the example only: `?template=` is still ignored on published portfolios.
+
 ## 1.1.10 — 2026-12-29
 
 - The home page, the legal pages and the dashboard now have a share image, so a link to them shows a preview.

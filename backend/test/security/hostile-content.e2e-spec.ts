@@ -269,6 +269,8 @@ const translated = (name: string, maxLength: number) => ({
 const hostileUrl = (name: string) =>
   `https://links.example.test/"'><svg/onload=hit('${name}')>`;
 
+const EXAMPLE_FRAME = /^\/_example\/[a-z-]+\?lang=(fr|en)$/;
+
 function inspect(html: string, email: string, nonce: string | null) {
   const document = parseDocument(html, 'text/html');
   const elements: DomElement[] = [...document.getElementsByTagName('*')];
@@ -300,7 +302,7 @@ function inspect(html: string, email: string, nonce: string | null) {
         (nonce === null || element.getAttribute('nonce') !== nonce)) ||
       (tag === 'img' && !/^\/(assets|_preview)\//.test(src)) ||
       (tag === 'svg' && element.getAttribute('class') !== 'pl-icon') ||
-      (tag === 'iframe' && src !== '')
+      (tag === 'iframe' && src !== '' && !EXAMPLE_FRAME.test(src))
     ) {
       problems.push(`unexpected ${tag} ${src}`);
     }
@@ -513,6 +515,19 @@ describe('hostile content', () => {
         '/achievements',
       ].map((page) => ({ path: `${published}${page}`, status: 200 })),
       { path: `${published}/nothing`, status: 404 },
+      ...[
+        '',
+        '/about',
+        '/projects',
+        '/projects/game',
+        '/projects/game/play',
+        '/projects/linked',
+        '/contact',
+        '/achievements',
+      ].map((page) => ({
+        path: `/_example/${template}${page}`,
+        status: 200,
+      })),
       { path: preview, status: 200 },
       { path: `${preview}/projects/game`, status: 200 },
       { path: `${preview}/projects/game/play`, status: 200 },

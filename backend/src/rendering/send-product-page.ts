@@ -9,8 +9,9 @@ export function sendProductPage(
   origins: Origins,
   locale: Locale,
   html: string,
+  frameOrigin: string | null = null,
 ): void {
-  setSiteHeaders(response, { appOrigin: origins.app.origin });
+  setSiteHeaders(response, { appOrigin: origins.app.origin, frameOrigin });
   response.vary('Accept-Language');
   response
     .set({

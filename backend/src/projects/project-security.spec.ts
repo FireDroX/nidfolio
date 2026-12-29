@@ -104,7 +104,7 @@ describe('writeProjectHeaders', () => {
     expect(await playerFrame(false)).toContain(' allow="gamepad; autoplay" ');
   });
 
-  it('has a single frame for both players in the platform', () => {
+  it('has one frame for both players, and one for the home page example', () => {
     const frames = readdirSync(PLATFORM_ROOT, {
       recursive: true,
       withFileTypes: true,
@@ -117,6 +117,9 @@ describe('writeProjectHeaders', () => {
           ),
         ].map(() => name),
       );
-    expect(frames).toEqual(['project-frame.liquid']);
+    expect(frames.toSorted()).toEqual([
+      'landing.liquid',
+      'project-frame.liquid',
+    ]);
   });
 });

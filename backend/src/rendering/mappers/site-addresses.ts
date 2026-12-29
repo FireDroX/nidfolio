@@ -1,4 +1,4 @@
-import { PREVIEW_ROUTE } from '../../common/variables.global.js';
+import { EXAMPLE_ROUTE, PREVIEW_ROUTE } from '../../common/variables.global.js';
 import type { Locale } from '../../portfolios/entities/localized-text.js';
 import type { SitePageKey } from '../interfaces/site-context.interface.js';
 
@@ -57,6 +57,16 @@ export function shareImagePath(
 ): string {
   const project = projectSlug === null ? '' : `/projects/${projectSlug}`;
   return `/assets/portfolios/${username}${project}/share.jpg`;
+}
+
+export function exampleAddresses(
+  username: string,
+  template: string,
+): SiteAddresses {
+  return {
+    ...publicAddresses(username),
+    basePath: `/${EXAMPLE_ROUTE}/${template}`,
+  };
 }
 
 export function publicAddresses(username: string): SiteAddresses {

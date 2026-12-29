@@ -22,6 +22,6 @@ export class LandingController {
       locale,
       readRequestedLocale(request),
     );
-    sendProductPage(response, this.origins, locale, html);
+    sendProductPage(response, this.origins, locale, html, "'self'");
   }
 }

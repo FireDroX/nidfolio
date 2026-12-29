@@ -86,4 +86,6 @@ export const PREVIEW_ROUTE = '_preview';
 
 export const VIEWS_ROUTE = '_views';
 
+export const EXAMPLE_ROUTE = '_example';
+
 export const ROBOTS_POLICY = 'noindex, nofollow';

@@ -296,8 +296,12 @@ describe('security headers', () => {
           ...portfolio({ frame: `http://${projectHost(site.game)}` }),
           ...html,
         }),
-      'the landing page': () =>
-        page('/', { ...portfolio(), ...html, vary: 'Accept-Language' }),
+      'the landing page, framing only itself': () =>
+        page('/', {
+          ...portfolio({ frame: "'self'" }),
+          ...html,
+          vary: 'Accept-Language',
+        }),
       'a legal page': () =>
         page('/legal', { ...portfolio(), ...html, vary: 'Accept-Language' }),
       'a missing page': () => ({
