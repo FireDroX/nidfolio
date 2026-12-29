@@ -36,19 +36,21 @@ export class LegalPagesService {
     locale: Locale,
     requested: Locale | null,
   ): LegalContext {
+    const { updated_on, contents_label, translation_notice, documents } =
+      LEGAL_MESSAGES[locale];
+    const document = documents[page](this.readDetails(locale));
+    const updatedOn = LEGAL_UPDATED_ON[page];
+    const title = `${document.title} · ${this.origins.appName}`;
     const shared = toProductPageContext(
       this.origins,
       `/${page}`,
       locale,
       requested,
+      { title, description: document.description },
     );
-    const { updated_on, contents_label, translation_notice, documents } =
-      LEGAL_MESSAGES[locale];
-    const document = documents[page](this.readDetails(locale));
-    const updatedOn = LEGAL_UPDATED_ON[page];
     return {
       ...shared,
-      title: `${document.title} · ${this.origins.appName}`,
+      title,
       updated_on: updatedOn,
       updated_on_label: formatDay(updatedOn, locale),
       document,

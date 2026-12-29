@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="{{ locale }}">
 <head>
-{% render 'platform/product-head', title: title, description: document.description, canonical_url: canonical_url, alternates: alternates -%}
+{% render 'platform/product-head', title: title, description: document.description, canonical_url: canonical_url, alternates: alternates, share: share -%}
 <link rel="stylesheet" href="{{ 'legal.css' | platform_url }}">
 </head>
 <body>
-{% render 'platform/product-header', app_name: app_name, home_url: home_url, languages: languages, sign_in_url: sign_in_url, t: t -%}
+{% render 'platform/product-header', sections: false, app_name: app_name, home_url: home_url, languages: languages, sign_in_url: sign_in_url, t: t -%}
 <div class="legal">
 <nav class="contents" aria-labelledby="contents-title">
 <p id="contents-title">{{ t.contents_label }}</p>

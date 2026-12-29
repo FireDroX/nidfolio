@@ -63,6 +63,8 @@ export interface ProjectRepository {
     change: (current: string | null) => string | null,
   ): Promise<string | null>;
   findPlan(userId: number): Promise<Plan>;
+
+  findPlanByCode(code: string): Promise<Plan>;
   createWithBundle(
     portfolioId: number,
     project: NewProject,

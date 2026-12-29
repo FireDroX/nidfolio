@@ -152,8 +152,13 @@ describe('legal pages', () => {
     async (page) => {
       const { headers, text } = await visit(`/${page}`);
       const home = await visit('/');
+      expect(headers['content-security-policy']).toBe(
+        home.headers['content-security-policy'].replace(
+          "frame-src 'self'",
+          "frame-src 'none'",
+        ),
+      );
       for (const name of [
-        'content-security-policy',
         'cache-control',
         'vary',
         'referrer-policy',

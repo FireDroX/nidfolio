@@ -23,6 +23,7 @@ import type {
 } from '../interfaces/site-context.interface.js';
 import { toPlayPageContext } from '../mappers/play-page.mapper.js';
 import {
+  exampleAddresses,
   previewAddresses,
   publicAddresses,
   type SiteAddresses,
@@ -70,6 +71,7 @@ interface PublishableContent {
 interface PageSource extends PreviewPageRequest, PublishableContent {
   portfolio: Portfolio;
   templateOverride: string | null;
+  templateInAddress?: boolean;
   addresses: SiteAddresses;
   isPreview: boolean;
 }
@@ -94,6 +96,26 @@ export class SitePagesService {
       templateOverride: this.readTemplateOverride(request.template),
       addresses: publicAddresses(portfolio.username),
       isPreview: false,
+    });
+  }
+
+  async renderExample(
+    portfolio: Portfolio,
+    template: string,
+    request: PreviewPageRequest,
+  ): Promise<RenderedPage> {
+    const slug = this.templates.find(template);
+    if (slug === undefined) {
+      throw new PageNotFoundException();
+    }
+    return this.renderPortfolio({
+      ...request,
+      ...(await this.load(portfolio)),
+      portfolio,
+      templateOverride: slug,
+      templateInAddress: true,
+      addresses: exampleAddresses(portfolio.username, slug),
+      isPreview: true,
     });
   }
 
@@ -134,6 +156,7 @@ export class SitePagesService {
     content,
     projects,
     templateOverride,
+    templateInAddress,
     addresses,
     isPreview,
     ...request
@@ -148,7 +171,7 @@ export class SitePagesService {
       pageKey: request.pageKey,
       projectSlug: request.projectSlug,
       requestedLocale: request.locale,
-      templateOverride,
+      templateOverride: templateInAddress ? null : templateOverride,
       addresses,
       origins: this.origins,
       today: new Date().toISOString().slice(0, 10),

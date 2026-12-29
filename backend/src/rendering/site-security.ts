@@ -11,12 +11,14 @@ interface PagePolicy {
   appOrigin: string;
   nonce?: string;
   frameOrigin?: string | null;
+  frameAncestors?: string;
 }
 
 export function writePagePolicy({
   appOrigin,
   nonce,
   frameOrigin,
+  frameAncestors = appOrigin,
 }: PagePolicy): string {
   return [
     "default-src 'none'",
@@ -28,7 +30,7 @@ export function writePagePolicy({
     `frame-src ${frameOrigin ?? "'none'"}`,
     "form-action 'none'",
     "base-uri 'none'",
-    `frame-ancestors ${appOrigin}`,
+    `frame-ancestors ${frameAncestors}`,
   ].join('; ');
 }
 

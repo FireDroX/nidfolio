@@ -1,9 +1,12 @@
 import { Logger } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import sharp from 'sharp';
 import request from 'supertest';
 import { QueryFailedError } from 'typeorm';
+import { Plan } from '../src/plans/entities/plan.entity.js';
 import { Portfolio } from '../src/portfolios/entities/portfolio.entity.js';
 import { PortfoliosService } from '../src/portfolios/services/portfolios.service.js';
+import { Template } from '../src/templates/entities/template.entity.js';
 import { createTestApp } from './support/create-test-app.js';
 import { type DemoContent, openDemoContent } from './support/seed-demos.js';
 
@@ -120,31 +123,71 @@ describe('product home page', () => {
     expect(text).toContain('Atelier');
     expect(text).not.toContain('Nidfolio');
     expect(text).not.toContain('localhost');
-    expect(text).toContain('pages.atelier.test:8080/<strong>votre-pseudo<');
+    expect(text).toContain(
+      'pages.atelier.test:8080/<strong class="who">votre-pseudo<',
+    );
     expect(
       text.split('href="http://dashboard.atelier.test:8443/login"'),
-    ).toHaveLength(3);
+    ).toHaveLength(4);
   });
 
-  it('follows the policy of the portfolios, without script', async () => {
+  it('follows the policy of the portfolios, and frames only itself', async () => {
     const { headers, text } = await visit('/');
     const missing = await visit('/nobody');
     expect(headers['content-security-policy']).toBe(
-      missing.headers['content-security-policy'],
+      missing.headers['content-security-policy'].replace(
+        "frame-src 'none'",
+        "frame-src 'self'",
+      ),
     );
     expect(headers['content-security-policy']).toContain(
       "default-src 'none'; script-src 'self'; style-src 'self';",
     );
-    expect(headers['content-security-policy']).toContain("frame-src 'none'");
+    expect(headers['content-security-policy']).toContain("frame-src 'self'");
     expect(headers['content-security-policy']).not.toContain('nonce');
     expect(headers['set-cookie']).toBeUndefined();
-    expect(text).not.toMatch(/<script|<style|<iframe|\sstyle=|\son\w+=/i);
+    expect(text).not.toMatch(/<style|\sstyle=|\son\w+=/i);
+    expect(text.match(/<script[^>]*>/gi)).toEqual([
+      expect.stringMatching(
+        /^<script type="module" src="\/assets\/platform\/landing\.js\?v=\w+">$/,
+      ),
+    ]);
+    expect(text.match(/<iframe/g)).toHaveLength(1);
+  });
+
+  it.each([
+    '/?lang=fr',
+    '/?lang=en',
+    '/legal?lang=fr',
+    '/privacy?lang=fr',
+    '/terms?lang=en',
+  ])('announces a share image on %s', async (url) => {
+    const { text } = await visit(url);
+    const announced = /<meta property="og:image" content="([^"]*)"/.exec(text);
+    expect(announced).not.toBeNull();
+    const image = new URL(announced![1].replaceAll('&amp;', '&'));
+    expect(image.origin).toBe(ORIGINS.site.origin);
+    expect(image.pathname).toBe('/assets/share.jpg');
+    expect(image.searchParams.get('lang')).toBe(url.slice(-2));
+    expect(text).toContain(
+      '<meta name="twitter:card" content="summary_large_image">',
+    );
+
+    const picture = await visit(`${image.pathname}${image.search}`);
+
+    expect(picture.status).toBe(200);
+    expect(picture.type).toBe('image/jpeg');
+    expect(await sharp(picture.body as Buffer).metadata()).toMatchObject({
+      width: 1200,
+      height: 630,
+    });
   });
 
   it('only loads files of its own origin, all of them available', async () => {
     const { text } = await visit('/');
     const sources = [
-      ...text.matchAll(/<img src="([^"]*)"/g),
+      ...text.matchAll(/<img[^>]* src="([^"]*)"/g),
+      ...text.matchAll(/<script[^>]* src="([^"]*)"/g),
       ...text.matchAll(/<link rel="(?:stylesheet|icon)"[^>]* href="([^"]*)"/g),
     ].map(([, url]) => url);
     expect(sources.length).toBeGreaterThan(4);
@@ -212,25 +255,75 @@ describe('product home page', () => {
     },
   );
 
-  it('shows the example portfolio', async () => {
+  it('shows the example portfolio in a frame', async () => {
     const { text } = await visit('/');
     expect(text).toContain('Un vrai portfolio fait avec Atelier');
     expect(text).toContain('<h3>Adrien</h3>');
     expect(text).toContain('Développeur web, je cherche une alternance');
     expect(text).toContain('pages.atelier.test:8080/firedrox');
     expect(text).toContain('href="/firedrox">Voir ce portfolio</a>');
-    expect(text.match(/<li>\s*<a href="\/firedrox\/projects\//g)).toHaveLength(
-      3,
+    expect(text).toMatch(
+      /<iframe name="example"[^>]* src="\/_example\/signature\?lang=fr"/,
     );
-    expect(text).toMatch(/<img src="\/assets\/projects\/\w+\/image\?v=/);
+    expect(text).not.toContain('allow-top-navigation');
     expect(text).not.toContain('<div lang=');
+  });
+
+  it('frames the example in the template of its owner first', async () => {
+    const { manager } = content.database;
+    const commit = await manager.findOneByOrFail(Template, { slug: 'commit' });
+    await manager.update(
+      Portfolio,
+      { username: 'firedrox' },
+      { template: { id: commit.id } },
+    );
+
+    const { text } = await visit('/');
+
+    expect(text).toContain('src="/_example/commit?lang=fr"');
+    expect(text).toContain('data-template="commit" aria-current="true"');
+  });
+
+  it('offers the example in every template', async () => {
+    const { text } = await visit('/');
+    const offered = [
+      ...text.matchAll(
+        /href="\/_example\/([a-z-]+)\?lang=fr" target="example"/g,
+      ),
+    ].map(([, slug]) => slug);
+    expect(offered.toSorted()).toEqual([
+      'bureau',
+      'commit',
+      'minimal',
+      'neon',
+      'nuage',
+      'signature',
+    ]);
   });
 
   it('shows the example in the language of the visitor', async () => {
     const { text } = await visit('/?lang=en');
     expect(text).toContain('Web developer looking for a work-study placement');
     expect(text).toContain('href="/firedrox?lang=en">See this portfolio</a>');
-    expect(text).toContain('href="/firedrox/projects/orbite?lang=en"');
+    expect(text).toContain('src="/_example/signature?lang=en"');
+  });
+
+  it('announces the limits of the free plan from the plans table', async () => {
+    const { manager } = content.database;
+    const free = await manager.findOneByOrFail(Plan, { code: 'free' });
+    await manager.update(Plan, 'free', {
+      maxProjects: 7,
+      maxBundleBytes: String(20 * 1024 * 1024),
+      maxStorageBytes: String(300 * 1024 * 1024),
+    });
+    try {
+      const { text } = await visit('/');
+      expect(text).toContain('<b>7</b>');
+      expect(text).toContain('<b>20 Mio</b>');
+      expect(text).toContain('300 Mio');
+    } finally {
+      await manager.update(Plan, 'free', free);
+    }
   });
 
   it('marks the language of an example that has no translation', async () => {
@@ -244,7 +337,7 @@ describe('product home page', () => {
   it('hides the example when none is configured', async () => {
     const { status, text } = await visit('/', withoutExample);
     expect(status).toBe(200);
-    expect(text).not.toContain('class="example"');
+    expect(text).not.toContain('<iframe');
     expect(text).not.toContain('firedrox');
     expect(text).toContain('Créer mon portfolio');
   });
@@ -253,7 +346,7 @@ describe('product home page', () => {
     const unknown = await withExample('nobody');
     const { status, text } = await visit('/', unknown);
     expect(status).toBe(200);
-    expect(text).not.toContain('class="example"');
+    expect(text).not.toContain('<iframe');
     expect(text).not.toContain('nobody');
     await unknown.close();
   });
@@ -264,7 +357,7 @@ describe('product home page', () => {
       await changeExample({ status });
       const response = await visit('/');
       expect(response.status).toBe(200);
-      expect(response.text).not.toContain('class="example"');
+      expect(response.text).not.toContain('<iframe');
       expect(response.text).not.toContain('firedrox');
     },
   );
@@ -273,7 +366,7 @@ describe('product home page', () => {
     await changeExample({ config: { version: 1, achievements: 'yes' } });
     const { status, text } = await visit('/');
     expect(status).toBe(200);
-    expect(text).not.toContain('class="example"');
+    expect(text).not.toContain('<iframe');
   });
 
   it('logs only the reason when the query of the example fails', async () => {
@@ -293,7 +386,7 @@ describe('product home page', () => {
     const log = vi.spyOn(Logger.prototype, 'error').mockReturnValue();
     const { status, text } = await visit('/');
     expect(status).toBe(200);
-    expect(text).not.toContain('class="example"');
+    expect(text).not.toContain('<iframe');
     expect(log.mock.calls).toEqual([
       ['The example portfolio could not be loaded: ER_NO_SUCH_TABLE'],
     ]);

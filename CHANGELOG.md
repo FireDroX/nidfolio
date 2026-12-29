@@ -2,6 +2,24 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
+## 1.1.12 — 2026-12-29
+
+- Dashboard home: after publication, the steps that are still to do stay listed until everything is done.
+
+## 1.1.11 — 2026-12-29
+
+- New home page: the example portfolio opens in a frame that you can browse, in each of the six templates, with a phone view on wide screens.
+- The home page also shows the GitHub import, the two languages, the shared link, the free plan’s figures, frequent questions and a small game.
+- Changing the template applies to the example only: `?template=` is still ignored on published portfolios.
+
+## 1.1.10 — 2026-12-29
+
+- The home page, the legal pages and the dashboard now have a share image, so a link to them shows a preview.
+
+## 1.1.9 — 2026-12-29
+
+- Templates neon, nuage, commit and bureau: a click anywhere on a project’s card opens the project, not only a click on its title.
+
 ## 1.1.8 — 2026-12-28
 
 - Profile, path and skills pages: a new look, with the same possibilities as before and help texts that say what to write in each field.

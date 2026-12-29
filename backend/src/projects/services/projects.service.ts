@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { ProjectNotFoundException } from '../../common/exceptions/projects/project-not-found.exception.js';
 import { isSafeSegment } from '../../common/safe-segment.js';
 import { PUBLIC_ID_PATTERN } from '../../common/variables.global.js';
+import type { Plan } from '../../plans/entities/plan.entity.js';
 import type { Project } from '../entities/project.entity.js';
 import type {
   ProjectRepository,
@@ -30,6 +31,10 @@ export class ProjectsService {
     @Inject('ProjectsRepository')
     private readonly projects: ProjectRepository,
   ) {}
+
+  findPlanByCode(code: string): Promise<Plan> {
+    return this.projects.findPlanByCode(code);
+  }
 
   findAll(portfolioId: number): Promise<Project[]> {
     return this.projects.findAll(portfolioId);

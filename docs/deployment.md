@@ -7,6 +7,7 @@ Ce document décrit la mise en production de Nidfolio : un serveur qui a déjà 
 1. Un push sur `main` lance la CI (`ci.yml`), qui teste puis publie les images `ghcr.io/firedrox/nidfolio-{backend,frontend}`, avec les tags `sha-<commit>` et `<version>`.
 2. Si la CI est verte, `.github/workflows/deploy.yml` se connecte au serveur en SSH par le tunnel, avance le clone sur le commit testé et lance `scripts/deploy.sh sha-<commit>`.
 3. `scripts/deploy.sh` télécharge les images, démarre `docker-compose.prod.yml` et attend que `/api/health` réponde. Il note alors la version dans `.last-healthy-tag`, à la racine du clone. En cas d'échec, il remet la dernière version ainsi notée : une version qui n'a jamais répondu n'est jamais reprise.
+4. Une fois le déploiement réussi, `deploy.yml` crée la release GitHub `v<version>` sur le commit déployé, avec les sections du `CHANGELOG.md` parues depuis la release précédente. Une release qui existe déjà n'est pas touchée.
 
 `deploy.yml` ne se déclenche que s'il est présent sur la branche par défaut (`main`). Les variables de dépôt `APP_NAME` et `SITE_ORIGIN` (Settings → Secrets and variables → Actions → Variables) sont obligatoires pour publier les images. Elles sont inscrites dans le dashboard : elles doivent être identiques à celles du `.env` du serveur, sinon l'aperçu ne s'affiche pas.
 

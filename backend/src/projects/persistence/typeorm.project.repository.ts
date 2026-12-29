@@ -184,6 +184,10 @@ export class TypeOrmProjectRepository implements ProjectRepository {
     });
   }
 
+  findPlanByCode(code: string): Promise<Plan> {
+    return this.repository.manager.findOneByOrFail(Plan, { code });
+  }
+
   findPlan(userId: number): Promise<Plan> {
     return this.findPlanWith(this.repository.manager, userId);
   }
