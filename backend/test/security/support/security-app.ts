@@ -54,13 +54,13 @@ export interface Snapshot {
   files: string[];
 }
 
-interface NewAccount {
+export interface NewAccount {
   admin?: boolean;
   login?: string;
   email?: string;
 }
 
-interface RequestOptions {
+export interface RequestOptions {
   cookie?: string;
   origin?: string | null;
   host?: string;
