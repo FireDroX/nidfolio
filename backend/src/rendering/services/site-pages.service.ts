@@ -104,16 +104,17 @@ export class SitePagesService {
     template: string,
     request: PreviewPageRequest,
   ): Promise<RenderedPage> {
-    if (this.templates.find(template) === undefined) {
+    const slug = this.templates.find(template);
+    if (slug === undefined) {
       throw new PageNotFoundException();
     }
     return this.renderPortfolio({
       ...request,
       ...(await this.load(portfolio)),
       portfolio,
-      templateOverride: template,
+      templateOverride: slug,
       templateInAddress: true,
-      addresses: exampleAddresses(portfolio.username, template),
+      addresses: exampleAddresses(portfolio.username, slug),
       isPreview: true,
     });
   }
