@@ -2,6 +2,10 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
+## 1.1.10 — 2026-12-29
+
+- The home page, the legal pages and the dashboard now have a share image, so a link to them shows a preview.
+
 ## 1.1.9 — 2026-12-29
 
 - Templates neon, nuage, commit and bureau: a click anywhere on a project’s card opens the project, not only a click on its title.

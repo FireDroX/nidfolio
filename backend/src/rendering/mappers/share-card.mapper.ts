@@ -10,6 +10,7 @@ import type { Locale } from '../../portfolios/entities/localized-text.js';
 import type { Portfolio } from '../../portfolios/entities/portfolio.entity.js';
 import type { Project } from '../../projects/entities/project.entity.js';
 import type { Theme } from '../theme/theme.interface.js';
+import { LANDING_MESSAGES } from '../messages/messages.js';
 import { localize } from './site-locale.js';
 
 export interface ShareCardSource {
@@ -57,6 +58,30 @@ export function toShareCard({
         author: displayName,
         picture: toPicture(project.imageKey, 'thumbnail'),
       };
+}
+
+const PRODUCT_COLORS = {
+  bg: '#0e0e0e',
+  surface: '#171616',
+  ink: '#e7e5e5',
+  muted: '#acabaa',
+  accent: '#e7e5e5',
+};
+
+export function toProductShareCard(
+  { appName, site }: Origins,
+  locale: Locale,
+): ShareCard {
+  return {
+    title: appName,
+    fallbackTitle: appName,
+    subtitle: LANDING_MESSAGES[locale].heading,
+    author: null,
+    address: site.host,
+    colors: PRODUCT_COLORS,
+    fonts: { display: 'urbanist', text: 'urbanist' },
+    picture: null,
+  };
 }
 
 export function shareCardVersion(card: ShareCard): string {

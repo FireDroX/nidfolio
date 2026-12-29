@@ -13,7 +13,11 @@ import { ProjectsService } from '../../projects/services/projects.service.js';
 import type { StorageService } from '../../storage/services/storage.service.js';
 import { withTimeLimit } from '../../storage/with-time-limit.js';
 import { TemplateRegistryService } from '../../templates/services/template-registry.service.js';
-import { shareCardVersion, toShareCard } from '../mappers/share-card.mapper.js';
+import {
+  shareCardVersion,
+  toProductShareCard,
+  toShareCard,
+} from '../mappers/share-card.mapper.js';
 import { SiteContextMapper } from '../mappers/site-context.mapper.js';
 import { resolveLocale } from '../mappers/site-locale.js';
 import {
@@ -87,6 +91,11 @@ export class ShareImagesService {
       locale: resolveLocale(portfolio, lang),
       origins: this.origins,
     });
+    return { card, version: shareCardVersion(card) };
+  }
+
+  findProduct(lang: string | null): ShareImage {
+    const card = toProductShareCard(this.origins, lang === 'en' ? 'en' : 'fr');
     return { card, version: shareCardVersion(card) };
   }
 
