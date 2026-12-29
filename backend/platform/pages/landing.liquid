@@ -3,54 +3,148 @@
 <head>
 {% render 'platform/product-head', title: t.title, description: t.description, canonical_url: canonical_url, alternates: alternates, share: share -%}
 <link rel="stylesheet" href="{{ 'landing.css' | platform_url }}">
+<script type="module" src="{{ 'landing.js' | platform_url }}"></script>
 </head>
 <body>
-{% render 'platform/product-header', app_name: app_name, home_url: home_url, languages: languages, sign_in_url: sign_in_url, t: t -%}
+{% render 'platform/product-header', app_name: app_name, home_url: home_url, languages: languages, sign_in_url: sign_in_url, sections: sections, t: t -%}
 <main id="content">
-<section class="hero">
+<section class="open wrap">
 <h1>{{ t.heading }}</h1>
-<p class="intro">{{ t.intro }}</p>
-<p><a class="button" href="{{ sign_in_url }}">{{ t.create }}</a></p>
+<div class="open-foot">
+<p class="lead">{{ t.intro }}</p>
+<div class="claim">
+<label for="pseudo">{{ t.claim_label }}</label>
+<div class="claim-row">
+<span class="field">{{ site_host }}/<input id="pseudo" placeholder="{{ t.username_placeholder }}" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="30"></span>
+<a class="button" id="create" href="{{ sign_in_url }}">{{ t.create }}</a>
+</div>
 <p class="note">{{ t.sign_in_note }}</p>
-<p class="address">{{ site_host }}/<strong>{{ t.username_placeholder }}</strong></p>
+</div>
+</div>
 </section>
-{% if example %}<section class="example" aria-labelledby="example-title">
+{% if example %}<section class="stage" id="example" aria-labelledby="example-title" data-template="{{ example.template }}" data-address="{{ example.address }}">
+<div class="wrap">
+<div class="stage-head">
+<div>
 <h2 id="example-title">{{ t.example_title }}</h2>
-<div class="panel">
+<p class="hint">{{ t.example_hint }}</p>
+</div>
+{% if templates.size > 1 %}<ul class="pick" aria-label="{{ t.templates_label }}">
+{% for template in templates %}<li><a href="{{ template.url }}" target="example" data-template="{{ template.slug }}"{% if template.current %} aria-current="true"{% endif %}><i data-template="{{ template.slug }}"></i>{{ template.label }}</a></li>
+{% endfor %}</ul>
+{% endif -%}
+</div>
+<div class="browser">
+<div class="chrome"><span class="url">{{ example.address }}</span><a class="link" href="{{ example.url }}">{{ t.example_link }}</a></div>
+<iframe name="example" src="{{ example.frame_url }}" title="{{ t.frame_title }}" allow="fullscreen; gamepad; autoplay"></iframe>
+</div>
+<div class="stage-foot">
 <div class="identity">
-{% if example.avatar_url %}<img src="{{ example.avatar_url }}" alt="" width="72" height="72">
+{% if example.avatar_url %}<img src="{{ example.avatar_url }}" alt="" width="48" height="48">
 {% endif -%}
 <div{% if example.locale != locale %} lang="{{ example.locale }}"{% endif %}>
 <h3>{{ example.name }}</h3>
 <p>{{ example.headline }}</p>
 </div>
 </div>
-<p class="address">{{ example.address }}</p>
-{% if example.projects.size > 0 %}<ul class="covers">
-{% for project in example.projects %}<li>
-<a href="{{ project.url }}">
-{% if project.image_url %}<img src="{{ project.image_url }}" alt="" width="640" height="400" loading="lazy">
-{% else %}<span class="blank"></span>
-{% endif -%}
-<span class="name"{% if example.locale != locale %} lang="{{ example.locale }}"{% endif %}>{{ project.name }}</span>
-{% if project.type_label %}<span class="type"{% if example.locale != locale %} lang="{{ example.locale }}"{% endif %}>{{ project.type_label }}</span>
-{% endif -%}
-{% if project.playable %}<span class="playable">{{ t.playable }}</span>
-{% endif -%}
-</a>
-</li>
-{% endfor %}</ul>
-{% endif -%}
-<p><a class="link" href="{{ example.url }}">{{ t.example_link }}</a></p>
+<div class="devices" role="group" aria-label="{{ t.device_label }}" data-script hidden>
+<button type="button" data-device="desktop" aria-pressed="true">{{ t.device_desktop }}</button>
+<button type="button" data-device="phone" aria-pressed="false">{{ t.device_phone }}</button>
+</div>
+</div>
 </div>
 </section>
 {% endif -%}
-<ul class="features">
-{% for feature in t.features %}<li>
-<h2>{{ feature.title }}</h2>
-<p>{{ feature.text }}</p>
+<section class="wrap split" id="play">
+<div>
+<h2>{{ t.play_title }}</h2>
+<p class="lead">{{ t.play_text }}</p>
+<p class="lead" data-script hidden>{{ t.play_try }}</p>
+</div>
+<div class="player" data-script hidden>
+<canvas width="640" height="400" tabindex="0" aria-label="{{ t.game_label }}"></canvas>
+<div class="player-bar">
+<span class="score" aria-live="polite" data-text="{{ t.game_score }}">{{ t.game_score_start }}</span>
+<span><button type="button" class="start" data-play="{{ t.game_play }}" data-pause="{{ t.game_pause }}">{{ t.game_play }}</button> <button type="button" class="full">{{ t.game_full }}</button></span>
+</div>
+</div>
+</section>
+<section class="wrap split split--flip">
+<div>
+<h2>{{ t.import_title }}</h2>
+<p class="lead">{{ t.import_text }}</p>
+<div data-script hidden>
+<fieldset class="repos">
+<legend>{{ t.import_legend }}</legend>
+{% for repository in t.repositories %}<label><input type="checkbox" value="{{ repository.name }}"><span>{{ repository.name }}</span><span>{{ repository.language }}</span></label>
+{% endfor %}</fieldset>
+<button class="button" type="button" id="import" data-none="{{ t.import_button }}" data-one="{{ t.import_one }}" data-many="{{ t.import_many }}" disabled>{{ t.import_button }}</button>
+</div>
+</div>
+<div class="shelf" aria-live="polite" data-created="{{ t.import_created }}" data-script hidden><p>{{ t.import_empty }}</p></div>
+</section>
+<section class="wrap split">
+<div>
+<h2>{{ t.languages_title }}</h2>
+<p class="lead">{{ t.languages_text }}</p>
+<div class="lang-switch" role="group" aria-label="{{ t.languages_label }}" data-script hidden>
+{% for sample in samples %}<button type="button" data-lang="{{ sample.locale }}" lang="{{ sample.locale }}" aria-pressed="{{ sample.current }}">{{ sample.name }}</button>
+{% endfor %}</div>
+</div>
+<div class="samples">
+{% for sample in samples %}<div class="sample" lang="{{ sample.locale }}"{% unless sample.current %} data-other{% endunless %}>
+<h3>{{ sample.headline }}</h3>
+<p>{{ sample.intro }}</p>
+</div>
+{% endfor %}</div>
+</section>
+<section class="wrap split split--flip">
+<div>
+<h2>{{ t.share_title }}</h2>
+<p class="lead">{{ t.share_text }}</p>
+</div>
+<div class="message">
+<p>{{ t.share_message }} {{ site_host }}/<span class="who">{{ t.username_placeholder }}</span></p>
+<div class="card">
+<div class="card-art"><i></i><div><b class="who">{{ t.username_placeholder }}</b><span>{{ t.sample.headline }}</span></div><span>{{ site_host }}/<span class="who">{{ t.username_placeholder }}</span></span></div>
+<p class="card-text">{{ t.share_caption }}</p>
+</div>
+</div>
+</section>
+<section class="wrap" id="publish">
+<h2>{{ t.steps_title }}</h2>
+<ol class="steps">
+{% for step in t.steps %}<li>
+<h3>{{ step.title }}</h3>
+<p>{{ step.text }}</p>
 </li>
-{% endfor %}</ul>
+{% endfor %}</ol>
+</section>
+{% if offer %}<section class="free" id="free">
+<div class="wrap">
+<h2>{{ t.free_title }}</h2>
+<div class="figures">
+<p><b>{{ offer.max_projects }}</b> {{ t.free_projects }}</p>
+<p><b>{{ offer.templates }}</b> {{ t.free_templates }}</p>
+<p><b>{{ offer.bundle_size }}</b> {{ offer.bundle_note }}</p>
+</div>
+<p class="note">{{ offer.paid_note }}</p>
+</div>
+</section>
+{% endif -%}
+<section class="wrap split">
+<h2>{{ t.faq_title }}</h2>
+<div>
+{% for entry in t.faq %}<details>
+<summary>{{ entry.question }}</summary>
+<p>{{ entry.answer }}</p>
+</details>
+{% endfor %}</div>
+</section>
+<section class="wrap close">
+<h2>{{ site_host }}/<strong class="who">{{ t.username_placeholder }}</strong></h2>
+<a class="button" href="{{ sign_in_url }}">{{ t.create }}</a>
+</section>
 </main>
 {% render 'platform/product-footer', app_name: app_name, legal_links: legal_links, t: t -%}
 </body>

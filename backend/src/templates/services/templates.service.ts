@@ -20,6 +20,19 @@ export class TemplatesService {
     return { slug, name, defaults: { mode, colors, fonts } };
   }
 
+  async findAvailable(): Promise<
+    { slug: string; name: string; free: boolean }[]
+  > {
+    const templates = await this.templates.findAll();
+    return templates
+      .filter(({ available }) => available)
+      .map(({ slug, name, minPlan }) => ({
+        slug,
+        name,
+        free: minPlan === FREE_PLAN,
+      }));
+  }
+
   async findUsable(plan: string): Promise<Template[]> {
     const templates = await this.templates.findAll();
     return templates.filter(

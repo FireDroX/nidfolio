@@ -1,6 +1,10 @@
 <a class="skip" href="#content">{{ t.skip_to_content }}</a>
 <header>
 <a class="brand" href="{{ home_url }}">{{ app_name }}</a>
+{% if sections %}<nav class="sections" aria-label="{{ t.sections_label }}">
+{% for section in sections %}<a class="link" href="#{{ section.anchor }}">{{ section.label }}</a>
+{% endfor %}</nav>
+{% endif -%}
 <nav class="languages" aria-label="{{ t.language_label }}">
 {% for language in languages %}<a class="link" href="{{ language.url }}" lang="{{ language.code }}" hreflang="{{ language.code }}"{% if language.current %} aria-current="true"{% endif %}>{{ language.code | upcase }}</a>
 {% endfor %}</nav>

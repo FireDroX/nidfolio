@@ -44,6 +44,7 @@ const projects = 'backend/test/projects.e2e-spec.ts';
 const reports = 'backend/test/reports.e2e-spec.ts';
 const feedback = 'backend/test/feedback.e2e-spec.ts';
 const shareImages = 'backend/test/share-images.e2e-spec.ts';
+const landingExample = 'backend/test/landing-example.e2e-spec.ts';
 const site = 'backend/test/site.e2e-spec.ts';
 const storedArchives = 'backend/test/archives.e2e-spec.ts';
 const views = 'backend/test/views.e2e-spec.ts';
@@ -154,6 +155,19 @@ export const RULES: Rule[] = [
       at(
         hostile,
         'hostile content > keeps about and descriptions as plain text with their paragraphs on %s',
+      ),
+    ],
+  },
+  {
+    rule: "Deux exceptions : l'accueil du produit porte `frame-src 'self'` et les pages de l'[exemple](#exemple-de-laccueil) qu'il affiche portent `frame-ancestors 'self'`.",
+    tests: [
+      at(
+        headers,
+        'security headers > %s > answers %s with exactly its headers',
+      ),
+      at(
+        landingExample,
+        'framed example of the product home page > serves %j in the asked template, even in production',
       ),
     ],
   },
@@ -1642,7 +1656,7 @@ base-uri 'none'; object-src 'none'; frame-ancestors 'none'
     tests: [
       at(
         projectHeaders,
-        'writeProjectHeaders > has a single frame for both players in the platform',
+        'writeProjectHeaders > has one frame for both players, and one for the home page example',
       ),
     ],
   },

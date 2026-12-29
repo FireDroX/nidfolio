@@ -1,3 +1,4 @@
+import { ConfigService } from '@nestjs/config';
 import { METHODS } from 'node:http';
 import request from 'supertest';
 import { Portfolio } from '../../src/portfolios/entities/portfolio.entity.js';
@@ -705,6 +706,7 @@ describe('write routes', () => {
         ':username': victim.username,
         ':slug': 'game',
         ':token': token,
+        ':template': 'signature',
         ':repositoryId': repositoryId(victim),
         ':page': 1,
       };
@@ -731,6 +733,7 @@ describe('write routes', () => {
       );
       expect(paths).toContain(OAUTH_CALLBACK);
       paths.delete(OAUTH_CALLBACK);
+      security.app.get(ConfigService).set('EXAMPLE_PORTFOLIO', victim.username);
       const before = await security.snapshot();
 
       for (const path of paths) {
