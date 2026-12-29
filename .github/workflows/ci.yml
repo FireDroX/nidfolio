@@ -65,8 +65,8 @@ jobs:
           - suite: project isolation in Chrome
             files: test/project-isolation.e2e-spec.ts
           - suite: security
-            files: test/security
-    steps:
+            files: test/security --exclude test/security/hostile-chrome.e2e-spec.ts
+    steps: &e2e-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -83,6 +83,45 @@ jobs:
       - name: Wait for MariaDB and object storage
         run: .github/scripts/test-services.sh wait
       - run: pnpm run test:e2e ${{ matrix.files }}
+
+  templates:
+    name: list the templates
+    runs-on: ubuntu-latest
+    outputs:
+      slugs: ${{ steps.list.outputs.slugs }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: list
+        shell: bash
+        run: |
+          slugs="$(ls templates/*/theme.json | cut -d/ -f2 | jq -Rsc 'split("\n") | map(select(. != ""))')"
+          echo "slugs=$slugs" >> "$GITHUB_OUTPUT"
+
+  e2e-template:
+    name: e2e tests (template ${{ matrix.template }})
+    needs: templates
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        template: ${{ fromJSON(needs.templates.outputs.slugs) }}
+        files: [test/security/hostile-chrome.e2e-spec.ts]
+    env:
+      E2E_TEMPLATE: ${{ matrix.template }}
+    steps: *e2e-steps
+
+  e2e-templates:
+    name: e2e tests (templates)
+    needs: [templates, e2e-template]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail unless every template passed
+        env:
+          RESULT: ${{ needs.e2e-template.result }}
+        run: test "$RESULT" = success
 
   images:
     name: production images (build, smoke test)
@@ -180,7 +219,7 @@ jobs:
 
   publish:
     name: publish the images to GHCR
-    needs: [checks, e2e, images, trivy]
+    needs: [checks, e2e, e2e-templates, images, trivy]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:

@@ -18,6 +18,7 @@ const at = (file: string, name: string): TestReference => ({ file, name });
 const headers = 'backend/test/security/headers.e2e-spec.ts';
 const writes = 'backend/test/security/write-routes.e2e-spec.ts';
 const hostile = 'backend/test/security/hostile-content.e2e-spec.ts';
+const hostileChrome = 'backend/test/security/hostile-chrome.e2e-spec.ts';
 const sessionSibling = 'backend/test/security/session-cookies.e2e-spec.ts';
 const suspension = 'backend/test/security/suspension.e2e-spec.ts';
 const trapped = 'backend/test/security/archives.e2e-spec.ts';
@@ -1265,7 +1266,7 @@ base-uri 'none'; object-src 'none'; frame-ancestors 'none'
     ],
   },
   {
-    rule: "Messages de retour : sous la file, les [messages](#retours) à traiter par défaut, filtrés (à traiter, traités, tous) et paginés sans que le filtre ni la page n'entrent dans l'adresse, qui reste celle de la file. Chaque message montre son auteur (le pseudo, sinon l'e-mail), l'e-mail, la date, la page concernée et le texte en entier. Le texte, la page, le pseudo et l'e-mail sont affichés comme du texte, isolés des caractères bidirectionnels, sans aucun lien. « Marquer comme traité » agit sans confirmation, met la liste à jour, y compris quand le message avait déjà été traité ailleurs, et se relance sans risque après une coupure réseau. Sans message, un état vide ; après un échec, un nouvel essai sans gêner la file.",
+    rule: "Messages de retour : sous la file, les [messages](#retours) à traiter par défaut, filtrés (à traiter, traités, tous) et paginés sans que le filtre ni la page n'entrent dans l'adresse, qui reste celle de la file. Chaque message montre son auteur (le pseudo, sinon l'e-mail), l'e-mail, la date, la page concernée, le navigateur et le système quand ils sont connus, et le texte en entier. Le texte, la page, le pseudo et l'e-mail sont affichés comme du texte, isolés des caractères bidirectionnels, sans aucun lien. « Marquer comme traité » agit sans confirmation, met la liste à jour, y compris quand le message avait déjà été traité ailleurs, et se relance sans risque après une coupure réseau. Sans message, un état vide ; après un échec, un nouvel essai sans gêner la file.",
     tests: [
       at(
         feedbackSection,
@@ -2868,8 +2869,8 @@ base-uri 'none'; object-src 'none'; frame-ancestors 'none'
       at(templates, 'template %s > only loads its own files from its styles'),
       at(templates, 'template %s > only has inert images'),
       at(
-        hostile,
-        'hostile content > executes nothing in Chrome on any page of $template, $policy the policy',
+        hostileChrome,
+        'hostile content in Chrome > executes nothing in Chrome on any page of $template, $policy the policy',
       ),
     ],
   },

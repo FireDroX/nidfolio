@@ -28,6 +28,12 @@ export class FeedbackMessage {
   @Column({ type: 'varchar', length: 1000 })
   message: string;
 
+  @Column({ type: 'varchar', length: 40, nullable: true })
+  browser: string | null;
+
+  @Column({ type: 'varchar', length: 40, nullable: true })
+  system: string | null;
+
   @CreateDateColumn({ name: 'created_at', type: 'datetime' })
   createdAt: Date;
 

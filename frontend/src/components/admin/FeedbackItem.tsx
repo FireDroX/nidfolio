@@ -27,6 +27,7 @@ export function FeedbackItem({
   const headingId = useId()
   const labels = texts.admin.feedback
   const { author, status, resolvedAt } = feedback
+  const client = [feedback.browser, feedback.system].filter(Boolean).join(', ')
 
   const resolve = async () => {
     if (busy.current) {
@@ -70,6 +71,11 @@ export function FeedbackItem({
       <p className="text-sm">
         {labels.concerned} <bdi>{feedback.page}</bdi>
       </p>
+      {client && (
+        <p className="text-sm">
+          {labels.client} <bdi>{client}</bdi>
+        </p>
+      )}
       <p dir="auto" className="whitespace-pre-wrap">
         {feedback.message}
       </p>

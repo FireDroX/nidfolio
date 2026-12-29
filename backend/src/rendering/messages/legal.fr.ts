@@ -176,6 +176,7 @@ export const LEGAL_FR: LegalMessages = {
               list(
                 'le texte du message',
                 'la page du tableau de bord concernée',
+                'le navigateur, avec sa version, et le système avec lesquels il a été envoyé',
                 'la date du message, son état et la date de son traitement',
               ),
               facts(

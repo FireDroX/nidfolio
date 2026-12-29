@@ -29,6 +29,24 @@ describe('FeedbackService', () => {
       userId: 7,
       page: '/projects',
       message: 'Stuck \ufffd here',
+      browser: null,
+      system: null,
+    });
+  });
+
+  it('records the browser and the system it was sent with', async () => {
+    await service.submit(7, {
+      page: '/projects',
+      message: 'Stuck',
+      browser: 'Edge 141',
+      system: 'Windows',
+    });
+    expect(record).toHaveBeenCalledExactlyOnceWith({
+      userId: 7,
+      page: '/projects',
+      message: 'Stuck',
+      browser: 'Edge 141',
+      system: 'Windows',
     });
   });
 
