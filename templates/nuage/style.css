@@ -395,6 +395,7 @@ h2 {
 }
 
 .service {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
   align-items: center;
@@ -426,6 +427,12 @@ h2 {
 .service-name {
   margin-bottom: 0.625rem;
   font-size: clamp(1.6rem, 3vw, 2.4rem);
+}
+
+.service-name a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
 }
 
 .service-text {

@@ -342,6 +342,7 @@ h1 {
 }
 
 .app {
+  position: relative;
   min-width: 0;
   overflow: hidden;
   border: var(--edge);
@@ -363,6 +364,13 @@ h1 {
 
 .app-name {
   font-size: 1.625rem;
+}
+
+.app-name a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
 }
 
 .app-text {

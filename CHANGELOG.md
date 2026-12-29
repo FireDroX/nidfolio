@@ -2,6 +2,10 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
+## 1.1.9 — 2026-12-29
+
+- Templates neon, nuage, commit and bureau: a click anywhere on a project’s card opens the project, not only a click on its title.
+
 ## 1.1.8 — 2026-12-28
 
 - Profile, path and skills pages: a new look, with the same possibilities as before and help texts that say what to write in each field.
