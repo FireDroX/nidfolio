@@ -1,6 +1,7 @@
 import type { DataSource } from 'typeorm';
 import { ChangePlanLimits1798116300000 } from '../src/database/migrations/1798116300000-ChangePlanLimits.js';
 import { ReserveSignatureToPro1798400000000 } from '../src/database/migrations/1798400000000-ReserveSignatureToPro.js';
+import { AddArumTemplate1798600000000 } from '../src/database/migrations/1798600000000-AddArumTemplate.js';
 import { Plan } from '../src/plans/entities/plan.entity.js';
 import { openTestDatabase } from './support/test-database.js';
 
@@ -152,7 +153,7 @@ describe('database schema', () => {
     );
     await expect(readPlans()).resolves.toEqual(PLANS);
     expect(templates).toEqual(
-      ['bureau', 'commit', 'minimal', 'neon', 'nuage', 'signature'].map(
+      ['arum', 'bureau', 'commit', 'minimal', 'neon', 'nuage', 'signature'].map(
         (slug) => ({ slug }),
       ),
     );
@@ -177,6 +178,26 @@ describe('database schema', () => {
         { slug: 'signature', min_plan: 'free' },
       ]);
     } finally {
+      await runner.release();
+    }
+  });
+
+  it('adds the arum template to the pro plan', async () => {
+    const migration = new AddArumTemplate1798600000000();
+    const runner = database.createQueryRunner();
+    const readArum = () =>
+      database.query(
+        "SELECT name, min_plan FROM templates WHERE slug = 'arum'",
+      );
+    try {
+      await migration.down(runner);
+      await expect(readArum()).resolves.toEqual([]);
+      await migration.up(runner);
+      await expect(readArum()).resolves.toEqual([
+        { name: 'Arum', min_plan: 'pro' },
+      ]);
+    } finally {
+      await database.query("UPDATE templates SET min_plan = 'free'");
       await runner.release();
     }
   });

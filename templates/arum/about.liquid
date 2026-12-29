@@ -1,0 +1,24 @@
+{% layout 'layout' %}
+{% block content %}
+{%- assign story = profile.about | default: profile.bio | paragraphs -%}
+<section class="about inset{% if profile.avatar_url %} about--portrait{% endif %}">
+  <h1>{{ t.about_title }}</h1>
+  {% if profile.avatar_url %}<img class="portrait" src="{{ profile.avatar_url }}" alt="{{ profile.name }}" width="512" height="512" fetchpriority="high">{% endif %}
+  <div class="story">
+    {% for paragraph in story %}<p{% if forloop.first %} class="statement"{% endif %}>{{ paragraph }}</p>
+    {% else %}<p class="statement">{{ profile.headline | default: profile.name }}</p>{% endfor %}
+  </div>
+</section>
+{% if path_steps.size > 0 -%}
+<section class="growth inset">
+  <h2>{{ t.path_title }}</h2>
+  {% render 'partials/path', path_steps: path_steps %}
+</section>
+{%- endif %}
+{% if skills.size > 0 -%}
+<section class="toolbox inset">
+  <h2>{{ t.skills_title }}</h2>
+  {% render 'partials/skills', skills: skills %}
+</section>
+{%- endif %}
+{% endblock %}

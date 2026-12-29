@@ -273,6 +273,7 @@ describe('creating a portfolio', () => {
       listed('commit', 'Commit'),
       listed('nuage', 'Nuage'),
       listed('bureau', 'Bureau'),
+      listed('arum', 'Arum'),
     ];
 
     it('lists only what the plan can use, in creation order', async () => {

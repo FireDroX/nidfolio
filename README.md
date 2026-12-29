@@ -24,7 +24,7 @@ pnpm run back:dev
 |---|---|
 | Real portfolio, Signature template | http://localhost:3000/firedrox |
 | Fictional portfolio, Minimal template | http://localhost:3000/demo |
-| Same content, other template (outside production): `minimal`, `neon`, `commit`, `nuage` or `bureau` | http://localhost:3000/firedrox?template=minimal |
+| Same content, other template (outside production): `minimal`, `neon`, `commit`, `nuage`, `bureau` or `arum` | http://localhost:3000/firedrox?template=minimal |
 | API health | http://app.localhost:3000/api/health |
 
 `pnpm run front:dev` starts the React application on http://app.localhost:5173. It is the dashboard: sign in with GitHub, create your portfolio by choosing a username and a template, edit your profile, availability, links, path and skills, see your account, download your data, delete your account and sign out.
