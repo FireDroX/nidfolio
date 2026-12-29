@@ -52,6 +52,8 @@ const HOSTILE = [
 ];
 
 const CLOSED: Record<string, string> = {
+  'feedback_messages.browser': 'closed list of names and a version number',
+  'feedback_messages.system': 'closed list of operating systems',
   'oauth_accounts.provider': 'closed list of sign-in providers',
   'oauth_accounts.providerUserId': 'numeric GitHub account identifier',
   'plans.code': 'written by the migrations only',

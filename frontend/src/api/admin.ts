@@ -39,6 +39,8 @@ export interface Feedback {
   id: number
   page: string
   message: string
+  browser: string | null
+  system: string | null
   status: FeedbackStatus
   createdAt: string
   resolvedAt: string | null

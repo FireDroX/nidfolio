@@ -126,6 +126,21 @@ describe('feedback messages', () => {
     ]);
   });
 
+  it('stores the browser and the system it was sent with', async () => {
+    const { access } = await createStudent();
+    const client = { browser: 'Firefox 142', system: 'Windows' };
+    await send(filled(client), { access }).expect(204);
+    expect(await stored()).toEqual([expect.objectContaining(client)]);
+  });
+
+  it('keeps no browser and no system when none is sent', async () => {
+    const { access } = await createStudent();
+    await send(filled(), { access }).expect(204);
+    expect(await stored()).toEqual([
+      expect.objectContaining({ browser: null, system: null }),
+    ]);
+  });
+
   it('accepts an account without a portfolio and a suspended one', async () => {
     const without = await createStudent();
     const suspended = await createStudent();
@@ -150,6 +165,9 @@ describe('feedback messages', () => {
     ['an unknown page of the dashboard', { page: '/nothing/here' }],
     ['a page that only starts like the API', { page: '/apis' }],
     ['a page of 200 characters', { page: `/${'a'.repeat(199)}` }],
+    ['a browser without a version', { browser: 'Safari' }],
+    ['a browser with a name of two words', { browser: 'Samsung Internet 28' }],
+    ['a system alone', { system: 'iPadOS' }],
   ])('accepts %s', async (_case, changes) => {
     const { access } = await createStudent();
     await send(filled(changes), { access }).expect(204);
@@ -181,6 +199,12 @@ describe('feedback messages', () => {
     ['a page with a space', { page: '/my projects' }, 'page'],
     ['a page with a control character', { page: '/projects\u0007' }, 'page'],
     ['a page of 201 characters', { page: `/${'a'.repeat(200)}` }, 'page'],
+    ['an unknown browser', { browser: 'Netscape 4' }, 'browser'],
+    ['a whole user agent', { browser: 'Mozilla/5.0 (X11)' }, 'browser'],
+    ['a browser that is not a text', { browser: 3 }, 'browser'],
+    ['an empty system', { system: '' }, 'system'],
+    ['an unknown system', { system: 'BeOS' }, 'system'],
+    ['a system followed by free text', { system: 'Linux <b>' }, 'system'],
     ['an unknown field', { userId: 1 }, 'userId'],
   ])('refuses %s', async (_case, changes, field) => {
     const { access } = await createStudent();

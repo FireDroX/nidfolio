@@ -1266,7 +1266,7 @@ base-uri 'none'; object-src 'none'; frame-ancestors 'none'
     ],
   },
   {
-    rule: "Messages de retour : sous la file, les [messages](#retours) à traiter par défaut, filtrés (à traiter, traités, tous) et paginés sans que le filtre ni la page n'entrent dans l'adresse, qui reste celle de la file. Chaque message montre son auteur (le pseudo, sinon l'e-mail), l'e-mail, la date, la page concernée et le texte en entier. Le texte, la page, le pseudo et l'e-mail sont affichés comme du texte, isolés des caractères bidirectionnels, sans aucun lien. « Marquer comme traité » agit sans confirmation, met la liste à jour, y compris quand le message avait déjà été traité ailleurs, et se relance sans risque après une coupure réseau. Sans message, un état vide ; après un échec, un nouvel essai sans gêner la file.",
+    rule: "Messages de retour : sous la file, les [messages](#retours) à traiter par défaut, filtrés (à traiter, traités, tous) et paginés sans que le filtre ni la page n'entrent dans l'adresse, qui reste celle de la file. Chaque message montre son auteur (le pseudo, sinon l'e-mail), l'e-mail, la date, la page concernée, le navigateur et le système quand ils sont connus, et le texte en entier. Le texte, la page, le pseudo et l'e-mail sont affichés comme du texte, isolés des caractères bidirectionnels, sans aucun lien. « Marquer comme traité » agit sans confirmation, met la liste à jour, y compris quand le message avait déjà été traité ailleurs, et se relance sans risque après une coupure réseau. Sans message, un état vide ; après un échec, un nouvel essai sans gêner la file.",
     tests: [
       at(
         feedbackSection,

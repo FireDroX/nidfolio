@@ -126,6 +126,22 @@ describe('FeedbackDialog', () => {
     expect(bodies).toEqual([{ message: 'Bonjour', page: '/account' }])
   })
 
+  it('shows and sends the browser and the system', async () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
+      'Mozilla/5.0 (X11; Linux x86_64; rv:142.0) Gecko/20100101 Firefox/142.0',
+    )
+    const { bodies } = await openForm()
+
+    expect(attached()).toEqual(['/account', 'Firefox 142', 'Linux', `@ada, ${ACCOUNT.email}`])
+
+    await send('Bonjour')
+
+    await expectConfirmation()
+    expect(bodies).toEqual([
+      { message: 'Bonjour', page: '/account', browser: 'Firefox 142', system: 'Linux' },
+    ])
+  })
+
   it('shows only the e-mail of an account without a portfolio', async () => {
     await openForm({ [PORTFOLIO_CALL]: status(404) })
 

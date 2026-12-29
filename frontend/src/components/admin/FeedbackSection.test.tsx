@@ -32,6 +32,8 @@ function feedback(overrides: Partial<Feedback> = {}): Feedback {
     id: 5,
     page: '/projects',
     message: 'Je ne trouve pas le bouton',
+    browser: null,
+    system: null,
     status: 'open',
     createdAt: '2026-12-22T09:30:00.000Z',
     resolvedAt: null,
@@ -115,6 +117,22 @@ describe('FeedbackSection', () => {
     expect(resolveButton()).toHaveAccessibleDescription('@grace')
     expect(within(item()).queryByRole('link')).not.toBeInTheDocument()
     expect(address()).toBe('/admin')
+  })
+
+  it.each([
+    ['Firefox 142', 'Linux', 'Firefox 142, Linux'],
+    ['Safari', null, 'Safari'],
+    [null, 'Windows', 'Windows'],
+  ])('shows the browser %s and the system %s', async (browser, system, shown) => {
+    await open({ [LIST]: listOf([feedback({ browser, system })]) })
+
+    expect(item()).toHaveTextContent(`${labels.client} ${shown}`)
+  })
+
+  it('says nothing of an unknown browser and system', async () => {
+    await open()
+
+    expect(item()).not.toHaveTextContent(labels.client)
   })
 
   it('names an author without a portfolio by the e-mail, written once', async () => {
