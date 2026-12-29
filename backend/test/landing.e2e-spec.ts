@@ -147,7 +147,7 @@ describe('product home page', () => {
     expect(headers['content-security-policy']).not.toContain('nonce');
     expect(headers['set-cookie']).toBeUndefined();
     expect(text).not.toMatch(/<style|\sstyle=|\son\w+=/i);
-    expect(text.match(/<script[^>]*>/g)).toEqual([
+    expect(text.match(/<script[^>]*>/gi)).toEqual([
       expect.stringMatching(
         /^<script type="module" src="\/assets\/platform\/landing\.js\?v=\w+">$/,
       ),
