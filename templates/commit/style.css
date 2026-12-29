@@ -320,6 +320,7 @@ h1 > span,
 }
 
 .file {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 20rem) minmax(0, 1fr);
   background: var(--surface);
@@ -361,6 +362,12 @@ h1 > span,
   content: "> ";
   content: "> " / "";
   color: var(--accent);
+}
+
+.file-name a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
 }
 
 .file-text {

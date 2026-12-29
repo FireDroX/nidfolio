@@ -372,6 +372,7 @@ a {
 }
 
 .job {
+  position: relative;
   display: flex;
   grid-column: span 3;
   flex-direction: column;
@@ -426,6 +427,12 @@ a {
 .job-name a {
   display: inline-block;
   text-decoration: none;
+}
+
+.job-name a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
 }
 
 .job-name a:hover {

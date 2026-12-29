@@ -88,6 +88,27 @@ const MOVING = `(() => {
   return found;
 })()`;
 
+const CARD_MISSES = `(() => {
+  const projectLink = 'a[href*="/projects/"]';
+  const cards = [...document.querySelectorAll('main li')].filter((item) => item.querySelector(projectLink));
+  const misses = [];
+  for (const card of cards) {
+    const href = card.querySelector(projectLink).getAttribute('href');
+    for (const part of card.querySelectorAll('img, h2, h3, p, strong, time, dd')) {
+      if (!part.checkVisibility()) {
+        continue;
+      }
+      part.scrollIntoView({ block: 'center', behavior: 'instant' });
+      const box = part.getClientRects()[0];
+      const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+      if (hit?.closest('a')?.getAttribute('href') !== href) {
+        misses.push(href + ' ' + part.tagName);
+      }
+    }
+  }
+  return { cards: cards.length > 0, misses };
+})()`;
+
 const UNLOCK = `window.dispatchEvent(new CustomEvent('portfolio:achievement', {
   detail: { key: 'konami-code', emoji: '🎮', name: 'Konami Code', description: 'Up, up, down, down.', unlocked: 1, total: 16 },
 }))`;
@@ -433,6 +454,21 @@ describe('template layout in Chrome', () => {
     expect(await facts()).toEqual({ shown: false, filled: false });
     await content.seeder.seed(FIREDROX_PORTFOLIO);
   });
+
+  it.each(TEMPLATES)(
+    'opens a project from anywhere on its card in %s',
+    async (template) => {
+      const page = await open({ width: 1280, height: 800 });
+      for (const path of ['', '/projects']) {
+        await visit(page, `/firedrox${path}?template=${template}`);
+        await page.evaluate('document.fonts.ready');
+        expect(await page.evaluate(CARD_MISSES), path).toEqual({
+          cards: true,
+          misses: [],
+        });
+      }
+    },
+  );
 
   it.each(TEMPLATES)(
     'reserves the room of a project picture in %s',
