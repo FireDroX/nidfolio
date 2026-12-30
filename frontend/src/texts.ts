@@ -627,7 +627,7 @@ export const texts = {
     unchanged: 'Votre portfolio n’a pas été modifié.',
     cancelled: 'Envoi annulé. Votre portfolio n’a pas été modifié.',
     cancelledTooLate:
-      'Vous n’attendez plus la réponse. L’analyse continue peut-être et cet import compte pour l’heure en cours. Votre portfolio n’a pas été modifié.',
+      'Vous n’attendez plus la réponse. L’analyse continue peut-être, et cet import peut compter pour l’heure en cours. Votre portfolio n’a pas été modifié.',
     sent: 'Votre CV a été analysé. La proposition est gardée 24 heures et votre portfolio n’a pas changé. L’écran pour la comparer et choisir ce que vous gardez n’est pas encore disponible.',
     close: 'Fermer',
     interrupted:

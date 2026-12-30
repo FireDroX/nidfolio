@@ -271,6 +271,42 @@ describe('CV import dialog', () => {
     expect(fileInput()).toHaveAttribute('aria-invalid', 'false')
   })
 
+  it.each([
+    ['passes', '%PDF-1.7', undefined],
+    ['refuses the file', 'hello', labels.notPdf],
+  ])('sends nothing while a new file is checked, until the check %s', async (_, start, problem) => {
+    const { calls, uploads, user } = await openDialog()
+    await choose(user)
+    await user.click(consentBox())
+    const next = pdf('next.pdf')
+    let answer!: (start: string) => void
+    const slice = vi.spyOn(next, 'slice').mockReturnValue({
+      text: () => new Promise<string>((resolve) => (answer = resolve)),
+    } as Blob)
+    await user.upload(fileInput(), next)
+
+    expect(dialog().queryByText(chosenLine(pdf()))).not.toBeInTheDocument()
+    await user.click(sendButton())
+    expect(uploads).toHaveLength(0)
+    expect(writes(calls)).toEqual([])
+
+    await act(async () => answer(start))
+    slice.mockRestore()
+
+    if (problem) {
+      expect(fileInput()).toHaveAccessibleDescription(expect.stringContaining(problem))
+      await user.click(sendButton())
+      expect(writes(calls)).toEqual([])
+    } else {
+      expect(fileInput()).toHaveAttribute('aria-invalid', 'false')
+      expect(dialog().queryByText(labels.missingFile)).not.toBeInTheDocument()
+      expect(dialog().getByText(chosenLine(next))).toBeInTheDocument()
+      await user.click(sendButton())
+      await waitFor(() => expect(uploads).toHaveLength(1))
+      expect(uploads[0].form!.get('file')).toBe(next)
+    }
+  })
+
   it('lets the same file be picked again, keeping the chosen one', async () => {
     const { user } = await openDialog()
     await choose(user)

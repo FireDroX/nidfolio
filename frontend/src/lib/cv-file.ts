@@ -2,6 +2,7 @@ import { CV_MAX_BYTES } from '#api/cv-imports'
 import { texts } from '../texts'
 
 const PDF_SIGNATURE = '%PDF-'
+const SIGNATURE_WINDOW = 1024
 
 export async function cvFileError(file: File) {
   const labels = texts.cvImport
@@ -12,8 +13,8 @@ export async function cvFileError(file: File) {
     return labels.refusals.cv_too_large()
   }
   const start = await file
-    .slice(0, PDF_SIGNATURE.length)
+    .slice(0, SIGNATURE_WINDOW)
     .text()
     .catch(() => '')
-  return start === PDF_SIGNATURE ? undefined : labels.notPdf
+  return start.includes(PDF_SIGNATURE) ? undefined : labels.notPdf
 }

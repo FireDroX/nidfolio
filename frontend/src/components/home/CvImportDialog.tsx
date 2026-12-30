@@ -78,6 +78,9 @@ export function CvImportDialog({ model }: { model: string }) {
       return
     }
     const choice = ++latestChoice.current
+    setFile(null)
+    setFileError(undefined)
+    clearOutcome()
     const problem = await cvFileError(chosen)
     if (choice !== latestChoice.current) {
       return
@@ -87,7 +90,6 @@ export function CvImportDialog({ model }: { model: string }) {
     }
     setFile(problem ? null : chosen)
     setFileError(problem)
-    clearOutcome()
   }
 
   const send = async (event: FormEvent) => {
