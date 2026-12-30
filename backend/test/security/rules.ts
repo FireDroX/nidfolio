@@ -75,6 +75,12 @@ const usersService = 'backend/src/users/services/users.service.spec.ts';
 const originGuard = 'backend/src/common/guards/origin.guard.spec.ts';
 const sessionGuard = 'backend/src/common/guards/session.guard.spec.ts';
 const env = 'backend/src/config/env.validation.spec.ts';
+const workersAi = 'backend/src/cv-imports/services/workers-ai.service.spec.ts';
+const cvAnalysis =
+  'backend/src/cv-imports/services/cv-analysis.service.spec.ts';
+const cvPrompt = 'backend/src/cv-imports/cv-prompt.spec.ts';
+const cvProposal = 'backend/src/cv-imports/cv-proposal.spec.ts';
+const cvSource = 'backend/src/cv-imports/cv-source.spec.ts';
 const turnstile = 'backend/src/reports/services/turnstile.service.spec.ts';
 const reportsService = 'backend/src/reports/services/reports.service.spec.ts';
 const monitoring = 'backend/test/monitoring.e2e-spec.ts';
@@ -3050,6 +3056,126 @@ base-uri 'none'; object-src 'none'; frame-ancestors 'none'
       at(
         monitoring,
         'error tracking > leaves the content security policies unchanged',
+      ),
+    ],
+  },
+  {
+    rule: "Le texte d'un CV est l'écrit d'un inconnu : le serveur fait un seul appel à Cloudflare Workers AI, sans outil et sans secret dans la conversation, sans nouvel essai, avec ce texte, débarrassé de ses caractères invisibles et de contrôle (une tabulation devient une espace, les retours à la ligne sont gardés), entre deux marques tirées au hasard à chaque appel.",
+    tests: [
+      at(
+        workersAi,
+        'WorkersAiService > sends one request with thinking off, a token limit and a time limit',
+      ),
+      at(
+        workersAi,
+        'WorkersAiService > consumes nothing when Cloudflare answers %d, without asking again',
+      ),
+      at(
+        cvPrompt,
+        'toMessages > sends the hardened prompt, then the CV between two marks',
+      ),
+      at(cvPrompt, 'toMessages > draws a new mark at every call'),
+      at(
+        cvPrompt,
+        'toMessages > removes invisible and control characters, keeping line breaks',
+      ),
+      at(
+        cvPrompt,
+        'toMessages > turns blank characters into spaces and every return into a line break',
+      ),
+      at(cvPrompt, 'toMessages > cannot have its mark closed by the CV'),
+    ],
+  },
+  {
+    rule: 'La réflexion du modèle est désactivée et la réponse est bornée : 8 000 jetons, 120 secondes, 8 Mio reçus, 64 Ki caractères par ligne et 100 000 caractères de texte.',
+    tests: [
+      at(
+        workersAi,
+        'WorkersAiService > sends one request with thinking off, a token limit and a time limit',
+      ),
+      at(
+        workersAi,
+        'WorkersAiService > gives up after the time limit on a %s service',
+      ),
+      at(workersAi, 'WorkersAiService > stops reading %s and cancels it'),
+      at(workersAi, 'WorkersAiService > refuses a whole line over the limit'),
+      at(
+        workersAi,
+        'WorkersAiService > accepts an answer at the limit and refuses one character more',
+      ),
+    ],
+  },
+  {
+    rule: "Au-delà d'une borne de réception, la lecture s'arrête et la connexion est coupée.",
+    tests: [
+      at(workersAi, 'WorkersAiService > stops reading %s and cancels it'),
+    ],
+  },
+  {
+    rule: "La réponse est une entrée non fiable : seuls les champs connus sont lus, avec les limites de l'API du portfolio, sans nom affiché ni e-mail de contact, et les textes restent du texte simple.",
+    tests: [
+      at(cvProposal, 'readProposal > reads %j as an empty proposal'),
+      at(
+        cvProposal,
+        'readProposal > drops a value over the limit of the API instead of cutting it',
+      ),
+      at(
+        cvAnalysis,
+        'CvAnalysisService > gives a proposal the API accepts for $name, marked for review',
+      ),
+      at(
+        cvAnalysis,
+        'CvAnalysisService > against a trapped CV and a model that obeys it > ignores the name a fake system message asks for',
+      ),
+      at(
+        cvAnalysis,
+        'CvAnalysisService > against a trapped CV and a model that obeys it > drops every added field',
+      ),
+      at(
+        cvAnalysis,
+        'CvAnalysisService > against a trapped CV and a model that obeys it > keeps vandalism and HTML as plain text in their own field',
+      ),
+    ],
+  },
+  {
+    rule: "Un lien proposé est toujours l'un de ceux que le serveur a trouvés dans le CV, tel qu'il l'a lu, en `https` ; tout autre lien est rejeté.",
+    tests: [
+      at(cvSource, 'CvSource > proposes %j as the server read it'),
+      at(cvSource, 'CvSource > never proposes %j'),
+      at(
+        cvAnalysis,
+        'CvAnalysisService > against a trapped CV and a model that obeys it > rejects a link that is not in the CV, even one imitating it',
+      ),
+    ],
+  },
+  {
+    rule: "Un lien écrit dans le CV par un tiers est donc proposé : c'est l'étudiant qui décide.",
+    tests: [
+      at(
+        cvAnalysis,
+        'CvAnalysisService > against a trapped CV and a model that obeys it > keeps a link written in the CV, for the student to decide',
+      ),
+    ],
+  },
+  {
+    rule: 'Ni le texte du CV, ni la réponse, ni le jeton ne sont journalisés : un échec écrit une seule ligne, avec une raison fixe.',
+    tests: [
+      at(
+        workersAi,
+        'WorkersAiService > consumes nothing when Cloudflare answers %d, without asking again',
+      ),
+      at(
+        workersAi,
+        'WorkersAiService > estimates what was sent after a network failure, without its message',
+      ),
+      at(
+        workersAi,
+        'WorkersAiService > gives up after the time limit on a %s service',
+      ),
+      at(workersAi, 'WorkersAiService > refuses %s'),
+      at(
+        cvAnalysis,
+        'CvAnalysisService > refuses the answer %j and keeps its cost',
       ),
     ],
   },
