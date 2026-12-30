@@ -15,7 +15,8 @@ export interface FakeWorkersAiRequest {
   };
 }
 
-type Outage = { status: number } | 'network' | 'silent' | 'stalled';
+type Outage =
+  { status: number; code?: number } | 'network' | 'silent' | 'stalled';
 
 const PIECE_LENGTH = 12;
 
@@ -74,21 +75,24 @@ export class FakeWorkersAi {
       return Promise.resolve(new Response(this.stalledStream(signal)));
     }
     if (this.outage !== null) {
+      const { status, code } = this.outage;
       return Promise.resolve(
-        Response.json(
-          { errors: [{ message: 'detail from Cloudflare' }] },
-          { status: this.outage.status },
-        ),
+        this.raw === null && this.endless === null
+          ? Response.json(
+              { errors: [{ code, message: 'detail from Cloudflare' }] },
+              { status },
+            )
+          : new Response(this.body(), { status }),
       );
     }
-    return Promise.resolve(
-      new Response(
-        this.endless === null
-          ? this.stream(this.raw ?? this.events())
-          : this.endlessStream(this.endless),
-      ),
-    );
+    return Promise.resolve(new Response(this.body()));
   };
+
+  private body(): ReadableStream<Uint8Array> {
+    return this.endless === null
+      ? this.stream(this.raw ?? this.events())
+      : this.endlessStream(this.endless);
+  }
 
   private events(): string {
     const answer =

@@ -15,6 +15,7 @@ import { User } from '../../../src/users/entities/user.entity.js';
 import { createTestApp } from '../../support/create-test-app.js';
 import { FakeGithub, profile } from '../../support/fake-github.js';
 import { FakeTurnstile } from '../../support/fake-turnstile.js';
+import { FakeWorkersAi } from '../../support/fake-workers-ai.js';
 import { picture } from '../../support/images.js';
 import { openSession } from '../../support/sign-in.js';
 import { openTestDatabase } from '../../support/test-database.js';
@@ -78,17 +79,22 @@ export async function openSecurityApp(
     origins,
     trustProxyHops: 1,
     rateLimits,
+    workersAi: true,
   });
   const application = origins.app ?? new URL(APP);
   const siteHost = origins.site?.host ?? SITE_HOST;
   await app.listen(0);
   const github = new FakeGithub();
   const turnstile = new FakeTurnstile();
-  vi.stubGlobal('fetch', (url: string, init: RequestInit) =>
-    url === TURNSTILE_VERIFY_URL
+  const workersAi = new FakeWorkersAi();
+  vi.stubGlobal('fetch', (url: string, init: RequestInit) => {
+    if (url === workersAi.url) {
+      return workersAi.fetch(url, init);
+    }
+    return url === TURNSTILE_VERIFY_URL
       ? turnstile.fetch(init)
-      : github.fetch(url, init),
-  );
+      : github.fetch(url, init);
+  });
   let accounts = 0;
   let visitors = 0;
 

@@ -12,6 +12,7 @@ import type { Request, Response } from 'express';
 import { transactionOf } from '../../monitoring/error-event.js';
 import type { ErrorTrackerService } from '../../monitoring/services/error-tracker.service.js';
 import { ErrorResponseDto } from '../dto/error-response.dto.js';
+import { TooManyRequestsException } from '../exceptions/rate-limits/too-many-requests.exception.js';
 
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
@@ -39,6 +40,12 @@ export class HttpExceptionFilter implements ExceptionFilter {
       return;
     }
 
+    if (
+      exception instanceof TooManyRequestsException &&
+      exception.retryAfterSeconds !== undefined
+    ) {
+      response.setHeader('Retry-After', exception.retryAfterSeconds);
+    }
     const status = HttpExceptionFilter.statusOf(exception);
     if (status >= 500 && !(exception instanceof HttpException)) {
       const name =

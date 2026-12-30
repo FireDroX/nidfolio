@@ -20,6 +20,7 @@ import {
 const EVALUATED_LIQUID = 'L49L';
 
 const HOSTILE = [
+  'cv_imports.proposal',
   'feedback_messages.message',
   'feedback_messages.page',
   'links.label',
@@ -74,6 +75,7 @@ const CLOSED: Record<string, string> = {
 };
 
 const NOT_ON_PAGES = [
+  'cv_imports.proposal',
   'feedback_messages.message',
   'feedback_messages.page',
   'oauth_accounts.login',

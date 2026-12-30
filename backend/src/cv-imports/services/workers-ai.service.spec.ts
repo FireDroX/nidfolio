@@ -167,6 +167,75 @@ describe('WorkersAiService', () => {
     },
   );
 
+  it.each([
+    ['its daily allocation is used up', 3036, CvAnalysisRateLimitedException],
+    ['it is out of capacity', 3040, CvAnalysisUnavailableException],
+  ])(
+    'tells from the code of a 429 that %s, without logging the body',
+    async (_, code, type) => {
+      fake.outage = { status: 429, code };
+      const failure = await failureOf(toService().ask(MESSAGES));
+      expect(failure).toBeInstanceOf(type);
+      expect(failure.neurons).toBe(0);
+      expectOneQuietLine('status 429');
+    },
+  );
+
+  it.each([
+    ['is not JSON', '{"errors":[{"code":3040}'],
+    ['has no list of errors', '{"errors":{"code":3040}}'],
+    ['is null', 'null'],
+    ['is empty', ''],
+  ])(
+    'takes a 429 whose body %s for the end of the allocation',
+    async (_, body) => {
+      fake.outage = { status: 429 };
+      fake.raw = body;
+      await expect(toService().ask(MESSAGES)).rejects.toThrow(
+        CvAnalysisRateLimitedException,
+      );
+      expectOneQuietLine('status 429');
+    },
+  );
+
+  it('stops reading the body of a 429 over the limit and cancels it', async () => {
+    fake.outage = { status: 429 };
+    fake.endless = '{"errors":[{"code":3040}]}'.padEnd(1024, ' ');
+    await expect(toService().ask(MESSAGES)).rejects.toThrow(
+      CvAnalysisRateLimitedException,
+    );
+    expect(fake.cancelled).toBe(true);
+    expectOneQuietLine('status 429');
+  });
+
+  it('reads the body of a 429 up to 16 KiB', async () => {
+    const body = '{"errors":[{"code":3040}]}';
+    fake.outage = { status: 429 };
+    fake.chunkSize = 4096;
+    fake.raw = body.padEnd(16 * 1024, ' ');
+    await expect(toService().ask(MESSAGES)).rejects.toThrow(
+      CvAnalysisUnavailableException,
+    );
+    fake.raw = body.padEnd(16 * 1024 + 1, ' ');
+    await expect(toService().ask(MESSAGES)).rejects.toThrow(
+      CvAnalysisRateLimitedException,
+    );
+  });
+
+  it('takes a 429 without a body for the end of the allocation', async () => {
+    fetch.mockResolvedValue(new Response(null, { status: 429 }));
+    await expect(toService().ask(MESSAGES)).rejects.toThrow(
+      CvAnalysisRateLimitedException,
+    );
+  });
+
+  it('names its model only when it is on', () => {
+    expect(toService().model).toBe(FAKE_WORKERS_AI.CLOUDFLARE_AI_MODEL);
+    expect(
+      toService({ ...FAKE_WORKERS_AI, CLOUDFLARE_AI_TOKEN: '' }).model,
+    ).toBeNull();
+  });
+
   const estimatedInput = Math.ceil(3000 / 3) * SMALL_MODEL_INPUT;
 
   it('estimates what was sent after a network failure, without its message', async () => {
