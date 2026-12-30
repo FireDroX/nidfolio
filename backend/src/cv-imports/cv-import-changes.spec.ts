@@ -1,7 +1,7 @@
 import { LimitReachedException } from '../common/exceptions/portfolios/limit-reached.exception.js';
 import { ProjectLimitReachedException } from '../common/exceptions/projects/project-limit-reached.exception.js';
 import type { Plan } from '../plans/entities/plan.entity.js';
-import { planImport } from './cv-import-changes.js';
+import { planImport, planRestore } from './cv-import-changes.js';
 import type { CvPortfolioState } from './cv-import-version.interface.js';
 import type { CvProposal } from './cv-proposal.interface.js';
 import type { ApplyCvImportDto } from './dto/apply-cv-import.dto.js';
@@ -281,5 +281,45 @@ describe('planImport', () => {
     expect(() =>
       plan({ projects: [{ index: 0 }, { index: 2 }] }, current),
     ).toThrow(ProjectLimitReachedException);
+  });
+});
+
+describe('planRestore', () => {
+  const content = {
+    profile: {
+      headline: { fr: 'Accroche' },
+      bio: { fr: 'Bio' },
+      about: null,
+      location: null,
+    },
+    links: [PROPOSAL.links[0]],
+    pathSteps: [
+      { ...PROPOSAL.path[0], place: 'Lyon', title: { fr: 'Titre' } },
+      {
+        ...PROPOSAL.path[0],
+        place: 'Lyon',
+        title: { fr: 'Titre', en: 'Title' },
+      },
+    ],
+    skills: PROPOSAL.skills,
+  };
+
+  it('copies the other language into a headline or a step title without the default one', () => {
+    expect(planRestore(content, 'en')).toStrictEqual({
+      ...content,
+      profile: {
+        ...content.profile,
+        headline: { fr: 'Accroche', en: 'Accroche' },
+      },
+      pathSteps: [
+        { ...content.pathSteps[0], title: { fr: 'Titre', en: 'Titre' } },
+        content.pathSteps[1],
+      ],
+    });
+  });
+
+  it('puts back as it was what has the default language, and adds no section', () => {
+    expect(planRestore(content, 'fr')).toStrictEqual(content);
+    expect(planRestore({ skills: [] }, 'en')).toStrictEqual({ skills: [] });
   });
 });

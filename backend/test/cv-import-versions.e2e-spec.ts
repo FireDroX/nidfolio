@@ -744,6 +744,37 @@ describe('CV import: apply and restore', () => {
     });
   });
 
+  it('fills a default language chosen since the import, so that the profile can still be saved', async () => {
+    const student = await createFilledStudent();
+    await database.manager.update(Portfolio, student.portfolioId, {
+      headline: { fr: 'Ancienne accroche' },
+    });
+    await propose(student);
+    const original = await content(student);
+    await apply(student, EVERYTHING).expect(200);
+    await api('patch', '/api/portfolio/profile', student.access)
+      .send({ defaultLocale: 'en' })
+      .expect(200);
+
+    await restore(student).expect(204);
+
+    const [education, experience] = original.pathSteps;
+    expect(await content(student)).toEqual({
+      ...original,
+      profile: {
+        ...original.profile,
+        headline: { fr: 'Ancienne accroche', en: 'Ancienne accroche' },
+      },
+      pathSteps: [
+        { ...education, title: { fr: 'Baccalauréat', en: 'Baccalauréat' } },
+        experience,
+      ],
+    });
+    await api('patch', '/api/portfolio/profile', student.access)
+      .send({ location: 'Paris' })
+      .expect(200);
+  });
+
   it('asks before losing content changed since the import', async () => {
     const student = await createFilledStudent();
     await propose(student);

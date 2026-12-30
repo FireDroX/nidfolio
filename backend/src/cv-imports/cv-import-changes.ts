@@ -17,6 +17,7 @@ import type {
   CvImportChanges,
   CvPortfolioState,
   CvProfileContent,
+  CvVersionContent,
 } from './cv-import-version.interface.js';
 import type { CvProfile, CvProposal } from './cv-proposal.interface.js';
 import type { ApplyCvImportDto } from './dto/apply-cv-import.dto.js';
@@ -161,5 +162,23 @@ export function planImport(
     }),
     ...(replace.includes('skills') && { skills: notEmpty(proposal.skills) }),
     projects: planProjects(proposal, chosenProjects, projects, plan),
+  };
+}
+
+export function planRestore(
+  { profile, pathSteps, ...content }: CvVersionContent,
+  locale: Locale,
+): CvVersionContent {
+  return {
+    ...content,
+    ...(profile && {
+      profile: { ...profile, headline: inLocale(profile.headline, locale) },
+    }),
+    ...(pathSteps && {
+      pathSteps: pathSteps.map((step) => ({
+        ...step,
+        title: inLocale(step.title, locale),
+      })),
+    }),
   };
 }

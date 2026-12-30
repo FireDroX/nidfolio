@@ -3,7 +3,7 @@ import { CvImportedContentChangedException } from '../../common/exceptions/cv-im
 import { CvPreviousVersionNotFoundException } from '../../common/exceptions/cv-imports/cv-previous-version-not-found.exception.js';
 import { CvProposalNotFoundException } from '../../common/exceptions/cv-imports/cv-proposal-not-found.exception.js';
 import { NothingToImportException } from '../../common/exceptions/cv-imports/nothing-to-import.exception.js';
-import { planImport } from '../cv-import-changes.js';
+import { planImport, planRestore } from '../cv-import-changes.js';
 import {
   describeImport,
   isModified,
@@ -81,7 +81,7 @@ export class CvImportVersionsService {
         throw new CvImportedContentChangedException();
       }
       return {
-        content: live.content,
+        content: planRestore(live.content, state.portfolio.defaultLocale),
         removedProjectIds: removableProjects(live.applied, state.projects).map(
           ({ id }) => id,
         ),

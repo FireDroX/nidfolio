@@ -439,7 +439,7 @@ Un import appliqué garde, pendant 7 jours ou jusqu'au suivant, l'ancien contenu
 
 `POST /api/cv-imports/previous-version/restore` revient en arrière, en une transaction. Sans version valable, 404 avec `code: "cv_previous_version_not_found"`. Quand le contenu a changé et que `discardChanges` n'est pas `true`, 409 avec `code: "cv_imported_content_changed"`, et rien ne change. Sinon, 204 :
 
-- chaque section gardée est remise telle quelle, valeurs et ordre ; les sections que l'import n'avait pas touchées gardent les modifications faites depuis ;
+- chaque section gardée est remise telle quelle, valeurs et ordre, à une exception près : quand l'accroche ou un titre d'étape n'a pas de texte dans la langue par défaut actuelle du portfolio, celui de l'autre langue y est copié, comme à l'application ; les sections que l'import n'avait pas touchées gardent les modifications faites depuis ;
 - les projets ajoutés par l'import sont retirés, sauf ceux qui ont reçu depuis une vignette ou des fichiers, gardés en entier ; aucun fichier du stockage n'est touché ;
 - la version est effacée.
 
