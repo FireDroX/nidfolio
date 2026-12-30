@@ -80,8 +80,14 @@ export const LEGAL_EN: LegalMessages = {
       };
     },
     privacy: (details) => {
-      const { appName, publisher, host, networkProvider, tracksErrors } =
-        details;
+      const {
+        appName,
+        publisher,
+        host,
+        networkProvider,
+        tracksErrors,
+        cvImportModel,
+      } = details;
       return {
         title: 'Privacy',
         description: `The data ${appName} stores, what for, how long, and your rights.`,
@@ -168,6 +174,50 @@ export const LEGAL_EN: LegalMessages = {
               ),
             ],
           },
+          ...(cvImportModel
+            ? [
+                {
+                  title: 'CV import',
+                  blocks: [
+                    text(
+                      'From the dashboard, you can import your CV as a PDF to get a content proposal. Nothing is sent without your agreement, asked before each import.',
+                    ),
+                    text(
+                      'The server reads the PDF file, then deletes it. The PDF is neither kept nor passed on to a third party.',
+                    ),
+                    text(
+                      `The text of the CV is sent to Cloudflare Workers AI, a service of the company Cloudflare, where the model ${cvImportModel} processes it. Before sending it, the server removes the e-mail address, the phone number and the links. It can miss a contact detail written in an unusual way. The rest of the text is sent, your name and postal address included if they are in it.`,
+                    ),
+                    text(
+                      'Cloudflare states that it does not train models on these texts and does not keep them after the answer.',
+                    ),
+                    text('We store, linked to your account:'),
+                    list(
+                      'the proposal obtained, so that you can examine it',
+                      'the previous version: the content of your portfolio just before a proposal is applied, so that you can go back to it',
+                      'the dates of your imports and what they consumed, to apply the usage limits',
+                    ),
+                    facts(
+                      {
+                        label: 'Purpose',
+                        text: 'To fill in your portfolio from your CV.',
+                      },
+                      {
+                        label: 'Proposal kept',
+                        text: '7 days at most, or until the next import.',
+                      },
+                      {
+                        label: 'Previous version kept',
+                        text: '7 days, or until the next import.',
+                      },
+                    ),
+                    text(
+                      'Deleting the account erases the proposal and the previous version. Only consumption totals, not linked to you, are kept afterwards.',
+                    ),
+                  ],
+                },
+              ]
+            : []),
           {
             title: 'Feedback messages',
             blocks: [
@@ -357,6 +407,9 @@ export const LEGAL_EN: LegalMessages = {
                 'GitHub, for signing in and importing your public repositories',
                 'the provider of the contact mailbox, for the e-mails you send to it',
                 'Cloudflare, for the robot check of the report page',
+                ...(cvImportModel
+                  ? ['Cloudflare, for the analysis of the text of imported CVs']
+                  : []),
                 ...(networkProvider
                   ? [`${networkProvider}, which relays the connections`]
                   : []),
@@ -379,6 +432,13 @@ export const LEGAL_EN: LegalMessages = {
               text(
                 'Cloudflare is an American company. On the report page, it can process your IP address and the information about your browser in the United States.',
               ),
+              ...(cvImportModel
+                ? [
+                    text(
+                      'When you import a CV, Cloudflare can process its text outside the European Union, notably in the United States.',
+                    ),
+                  ]
+                : []),
               ...(networkProvider
                 ? [
                     text(
@@ -430,6 +490,14 @@ export const LEGAL_EN: LegalMessages = {
                   text: 'Legitimate interest.',
                 },
                 { label: 'Feedback messages', text: 'Legitimate interest.' },
+                ...(cvImportModel
+                  ? [
+                      {
+                        label: 'CV import',
+                        text: 'Your consent, asked before each import. You can withdraw it at any time, with no effect on what has already been sent.',
+                      },
+                    ]
+                  : []),
               ),
               text(
                 'You have rights of access, rectification, erasure, portability, restriction and objection. To use them, write to the contact.',

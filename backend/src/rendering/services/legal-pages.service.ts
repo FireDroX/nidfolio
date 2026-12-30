@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { CLOUDFLARE_AI_KEYS } from '../../common/variables.global.js';
 import { ErrorTrackerService } from '../../monitoring/services/error-tracker.service.js';
 import type { Origins } from '../../origins/origins.interface.js';
 import type { Locale } from '../../portfolios/entities/localized-text.js';
@@ -11,7 +12,10 @@ import type {
 import { toProductPageContext } from '../mappers/product-page.mapper.js';
 import { formatDay } from '../mappers/site-dates.js';
 import { LEGAL_MESSAGES } from '../messages/messages.js';
-import { LEGAL_UPDATED_ON } from '../rendering.constants.js';
+import {
+  CV_IMPORT_UPDATED_ON,
+  LEGAL_UPDATED_ON,
+} from '../rendering.constants.js';
 import { LiquidRendererService } from './liquid-renderer.service.js';
 
 @Injectable()
@@ -38,8 +42,15 @@ export class LegalPagesService {
   ): LegalContext {
     const { updated_on, contents_label, translation_notice, documents } =
       LEGAL_MESSAGES[locale];
-    const document = documents[page](this.readDetails(locale));
-    const updatedOn = LEGAL_UPDATED_ON[page];
+    const details = this.readDetails(locale);
+    const document = documents[page](details);
+    const baseDate = LEGAL_UPDATED_ON[page];
+    const updatedOn =
+      page === 'privacy' &&
+      details.cvImportModel &&
+      CV_IMPORT_UPDATED_ON > baseDate
+        ? CV_IMPORT_UPDATED_ON
+        : baseDate;
     const title = `${document.title} · ${this.origins.appName}`;
     const shared = toProductPageContext(
       this.origins,
@@ -72,6 +83,9 @@ export class LegalPagesService {
       host: shown('LEGAL_HOST'),
       networkProvider: read('LEGAL_NETWORK_PROVIDER'),
       tracksErrors: this.tracker.enabled,
+      cvImportModel: CLOUDFLARE_AI_KEYS.every(read)
+        ? read('CLOUDFLARE_AI_MODEL')
+        : null,
     };
   }
 }

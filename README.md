@@ -86,6 +86,8 @@ The server can read the text of a CV and turn it into a portfolio proposal with 
 
 The three are optional: without them the feature is off, and with only some of them the server does not start.
 
+With the three set, the privacy page also describes CV import and names the model.
+
 ## Administrators
 
 There is no administrator at first, and no route names one. Sign in once with the account, then run on the server:
