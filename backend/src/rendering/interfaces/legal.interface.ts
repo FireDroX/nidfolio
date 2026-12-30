@@ -15,6 +15,7 @@ export interface LegalDetails {
   host: string;
   networkProvider: string | null;
   tracksErrors: boolean;
+  cvImportModel: string | null;
 }
 
 export interface LegalFact {

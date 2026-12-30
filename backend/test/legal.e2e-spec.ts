@@ -1,3 +1,4 @@
+import { ConfigService } from '@nestjs/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import {
@@ -8,9 +9,13 @@ import {
 import { PREVIEW_LIFETIME_MS } from '../src/previews/services/preview-store.service.js';
 import type { LegalPage } from '../src/rendering/interfaces/legal.interface.js';
 import { formatDay } from '../src/rendering/mappers/site-dates.js';
-import { LEGAL_UPDATED_ON } from '../src/rendering/rendering.constants.js';
+import {
+  CV_IMPORT_UPDATED_ON,
+  LEGAL_UPDATED_ON,
+} from '../src/rendering/rendering.constants.js';
 import { createTestApp } from './support/create-test-app.js';
 import { FAKE_BUGSINK_DSN } from './support/fake-bugsink.js';
+import { FAKE_WORKERS_AI } from './support/fake-workers-ai.js';
 
 const ORIGINS = {
   appName: 'Atelier',
@@ -45,6 +50,8 @@ describe('legal pages', () => {
   let relayed: NestExpressApplication;
   let unconfigured: NestExpressApplication;
   let tracked: NestExpressApplication;
+  let importing: NestExpressApplication;
+  let halfImporting: NestExpressApplication;
 
   function visit(url: string, target = app) {
     return request(target.getHttpServer())
@@ -64,6 +71,14 @@ describe('legal pages', () => {
       legal: LEGAL,
       bugsinkDsn: FAKE_BUGSINK_DSN,
     });
+    importing = await createTestApp({ origins: ORIGINS, legal: LEGAL });
+    for (const [key, value] of Object.entries(FAKE_WORKERS_AI)) {
+      importing.get(ConfigService).set(key, value);
+    }
+    halfImporting = await createTestApp({ origins: ORIGINS, legal: LEGAL });
+    halfImporting
+      .get(ConfigService)
+      .set('CLOUDFLARE_AI_MODEL', FAKE_WORKERS_AI.CLOUDFLARE_AI_MODEL);
   });
 
   afterAll(async () => {
@@ -71,6 +86,8 @@ describe('legal pages', () => {
     await relayed.close();
     await unconfigured.close();
     await tracked.close();
+    await importing.close();
+    await halfImporting.close();
   });
 
   it.each(CASES)(
@@ -448,6 +465,96 @@ describe('legal pages', () => {
         expect(off).not.toContain(fact);
       }
       expect(off).not.toMatch(/Bugsink|Discord/);
+    },
+  );
+
+  it.each([
+    [
+      'fr',
+      [
+        '<h2>Import de CV</h2>',
+        'Le serveur lit le fichier PDF, puis le supprime. Le PDF n’est ni conservé ni transmis à un tiers.',
+        'Le texte du CV est envoyé à Cloudflare Workers AI',
+        `où le modèle ${FAKE_WORKERS_AI.CLOUDFLARE_AI_MODEL} le traite.`,
+        'Le serveur en retire avant l’envoi l’adresse e-mail, le numéro de téléphone et les liens qu’il reconnaît.',
+        'Une adresse de site écrite sans https:// ni www. peut rester dans le texte envoyé.',
+        'la proposition obtenue',
+        'la version d’avant : le contenu de votre portfolio',
+        'la date de votre dernier import, pour appliquer la limite d’usage',
+        'Durée de la proposition et de la date</dt>\n<dd>24 heures environ, ou jusqu’à l’import suivant.',
+        'Durée de la version d’avant</dt>\n<dd>7 jours, ou jusqu’à l’import suivant.',
+        'La suppression du compte efface aussi ces données.',
+        'La proposition ne figure pas dans l’export de vos données',
+        'comptés par jour, pour tout le service, sans lien avec vous. Ces totaux restent après la suppression du compte.',
+        'Cloudflare, pour l’analyse du texte des CV importés',
+        'Cloudflare peut traiter son texte hors de l’Union européenne',
+        'Import de CV</dt>\n<dd>Votre consentement, demandé avant chaque import.',
+      ],
+    ],
+    [
+      'en',
+      [
+        '<h2>CV import</h2>',
+        'The server reads the PDF file, then deletes it. The PDF is neither kept nor passed on to a third party.',
+        'The text of the CV is sent to Cloudflare Workers AI',
+        `where the model ${FAKE_WORKERS_AI.CLOUDFLARE_AI_MODEL} processes it.`,
+        'Before sending it, the server removes the e-mail address, the phone number and the links it recognises.',
+        'A site address written without https:// or www. can remain in the text sent.',
+        'the proposal obtained',
+        'the previous version: the content of your portfolio',
+        'the date of your last import, to apply the usage limit',
+        'Proposal and date kept</dt>\n<dd>About 24 hours, or until the next import.',
+        'Previous version kept</dt>\n<dd>7 days, or until the next import.',
+        'Deleting the account also erases this data.',
+        'The proposal is not in the export of your data',
+        'counted per day, for the whole service, not linked to you. These totals remain after the account is deleted.',
+        'Cloudflare, for the analysis of the text of imported CVs',
+        'Cloudflare can process its text outside the European Union',
+        'CV import</dt>\n<dd>Your consent, asked before each import.',
+      ],
+    ],
+  ])(
+    'describes CV import in %s only when it is configured',
+    async (locale, facts) => {
+      const on = (await visit(`/privacy?lang=${locale}`, importing)).text;
+      const off = (await visit(`/privacy?lang=${locale}`)).text;
+      for (const fact of facts) {
+        expect(on).toContain(fact);
+        expect(off).not.toContain(fact);
+      }
+      expect(off).not.toContain('Workers AI');
+    },
+  );
+
+  it.each(['fr', 'en'] as const)(
+    'moves the date of the privacy page in %s only when CV import is configured',
+    async (locale) => {
+      const time = (date: string) =>
+        `<time datetime="${date}">${formatDay(date, locale)}</time>`;
+      const on = (await visit(`/privacy?lang=${locale}`, importing)).text;
+      const off = (await visit(`/privacy?lang=${locale}`)).text;
+      expect(on).toContain(
+        time([LEGAL_UPDATED_ON.privacy, CV_IMPORT_UPDATED_ON].sort()[1]),
+      );
+      expect(off).toContain(time(LEGAL_UPDATED_ON.privacy));
+    },
+  );
+
+  it.each(CASES.filter(({ page }) => page !== 'privacy'))(
+    'leaves /$page in $locale unchanged when CV import is configured',
+    async ({ page, locale }) => {
+      const url = `/${page}?lang=${locale}`;
+      expect((await visit(url, importing)).text).toBe((await visit(url)).text);
+    },
+  );
+
+  it.each(['fr', 'en'])(
+    'leaves the privacy page in %s unchanged when CV import is only partly configured',
+    async (locale) => {
+      const url = `/privacy?lang=${locale}`;
+      expect((await visit(url, halfImporting)).text).toBe(
+        (await visit(url)).text,
+      );
     },
   );
 

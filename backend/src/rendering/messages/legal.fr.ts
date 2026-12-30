@@ -79,8 +79,14 @@ export const LEGAL_FR: LegalMessages = {
       };
     },
     privacy: (details) => {
-      const { appName, publisher, host, networkProvider, tracksErrors } =
-        details;
+      const {
+        appName,
+        publisher,
+        host,
+        networkProvider,
+        tracksErrors,
+        cvImportModel,
+      } = details;
       return {
         title: 'Confidentialité',
         description: `Les données que ${appName} enregistre, leur but, leur durée et vos droits.`,
@@ -167,6 +173,53 @@ export const LEGAL_FR: LegalMessages = {
               ),
             ],
           },
+          ...(cvImportModel
+            ? [
+                {
+                  title: 'Import de CV',
+                  blocks: [
+                    text(
+                      'Depuis le tableau de bord, vous pouvez importer votre CV en PDF pour obtenir une proposition de contenu. Rien n’est envoyé sans votre accord, demandé avant chaque import.',
+                    ),
+                    text(
+                      'Le serveur lit le fichier PDF, puis le supprime. Le PDF n’est ni conservé ni transmis à un tiers.',
+                    ),
+                    text(
+                      `Le texte du CV est envoyé à Cloudflare Workers AI, un service de la société Cloudflare, où le modèle ${cvImportModel} le traite. Le serveur en retire avant l’envoi l’adresse e-mail, le numéro de téléphone et les liens qu’il reconnaît. Une adresse de site écrite sans https:// ni www. peut rester dans le texte envoyé. Une coordonnée écrite de façon inhabituelle peut aussi échapper au serveur. Le reste du texte est envoyé, nom et adresse postale compris s’ils y figurent.`,
+                    ),
+                    text(
+                      'Cloudflare indique ne pas entraîner de modèle avec ces textes et ne pas les conserver après la réponse.',
+                    ),
+                    text('Nous enregistrons, liés à votre compte :'),
+                    list(
+                      'la proposition obtenue, pour que vous puissiez l’examiner',
+                      'la version d’avant : le contenu de votre portfolio juste avant l’application d’une proposition, pour que vous puissiez y revenir',
+                      'la date de votre dernier import, pour appliquer la limite d’usage',
+                    ),
+                    facts(
+                      {
+                        label: 'But',
+                        text: 'Remplir votre portfolio à partir de votre CV.',
+                      },
+                      {
+                        label: 'Durée de la proposition et de la date',
+                        text: '24 heures environ, ou jusqu’à l’import suivant.',
+                      },
+                      {
+                        label: 'Durée de la version d’avant',
+                        text: '7 jours, ou jusqu’à l’import suivant.',
+                      },
+                    ),
+                    text(
+                      'La suppression du compte efface aussi ces données. La proposition ne figure pas dans l’export de vos données, puisqu’elle est effacée au bout d’un jour environ.',
+                    ),
+                    text(
+                      'Le nombre d’imports et leur consommation sont aussi comptés par jour, pour tout le service, sans lien avec vous. Ces totaux restent après la suppression du compte.',
+                    ),
+                  ],
+                },
+              ]
+            : []),
           {
             title: 'Messages de retour',
             blocks: [
@@ -359,6 +412,9 @@ export const LEGAL_FR: LegalMessages = {
                 'GitHub, pour la connexion et l’import de vos dépôts publics',
                 'le fournisseur de la boîte du contact, pour les e-mails que vous y envoyez',
                 'Cloudflare, pour le contrôle anti-robot de la page de signalement',
+                ...(cvImportModel
+                  ? ['Cloudflare, pour l’analyse du texte des CV importés']
+                  : []),
                 ...(networkProvider
                   ? [`${networkProvider}, qui relaie les connexions`]
                   : []),
@@ -381,6 +437,13 @@ export const LEGAL_FR: LegalMessages = {
               text(
                 'Cloudflare est une société américaine. Sur la page de signalement, elle peut traiter votre adresse IP et les informations de votre navigateur aux États-Unis.',
               ),
+              ...(cvImportModel
+                ? [
+                    text(
+                      'Quand vous importez un CV, Cloudflare peut traiter son texte hors de l’Union européenne, notamment aux États-Unis.',
+                    ),
+                  ]
+                : []),
               ...(networkProvider
                 ? [
                     text(
@@ -435,6 +498,14 @@ export const LEGAL_FR: LegalMessages = {
                   label: 'Messages de retour',
                   text: 'L’intérêt légitime.',
                 },
+                ...(cvImportModel
+                  ? [
+                      {
+                        label: 'Import de CV',
+                        text: 'Votre consentement, demandé avant chaque import. Vous pouvez le retirer à tout moment, sans effet sur les envois déjà faits.',
+                      },
+                    ]
+                  : []),
               ),
               text(
                 'Vous avez des droits d’accès, de rectification, d’effacement, de portabilité, de limitation et d’opposition. Pour les exercer, écrivez au contact.',

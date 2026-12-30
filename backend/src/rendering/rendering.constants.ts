@@ -14,6 +14,8 @@ export const LEGAL_UPDATED_ON = {
   terms: '2026-12-25',
 } as const;
 
+export const CV_IMPORT_UPDATED_ON = '2026-12-30';
+
 export const SITEMAP_LIFETIME_MS = 60 * 60 * 1000;
 
 export const SITEMAP_BATCH = 200;
