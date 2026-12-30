@@ -194,7 +194,7 @@ export const LEGAL_FR: LegalMessages = {
                     list(
                       'la proposition obtenue, pour que vous puissiez l’examiner',
                       'la version d’avant : le contenu de votre portfolio juste avant l’application d’une proposition, pour que vous puissiez y revenir',
-                      'la date de vos imports et leur consommation, pour appliquer les limites d’usage',
+                      'la date de votre dernier import, pour appliquer la limite d’usage',
                     ),
                     facts(
                       {
@@ -202,8 +202,8 @@ export const LEGAL_FR: LegalMessages = {
                         text: 'Remplir votre portfolio à partir de votre CV.',
                       },
                       {
-                        label: 'Durée de la proposition',
-                        text: '7 jours au plus, ou jusqu’à l’import suivant.',
+                        label: 'Durée de la proposition et de la date',
+                        text: '24 heures environ, ou jusqu’à l’import suivant.',
                       },
                       {
                         label: 'Durée de la version d’avant',
@@ -211,7 +211,10 @@ export const LEGAL_FR: LegalMessages = {
                       },
                     ),
                     text(
-                      'La suppression du compte efface la proposition et la version d’avant. Seuls des totaux de consommation, sans lien avec vous, sont gardés ensuite.',
+                      'La suppression du compte efface aussi ces données. La proposition ne figure pas dans l’export de vos données, puisqu’elle est effacée au bout d’un jour environ.',
+                    ),
+                    text(
+                      'Le nombre d’imports et leur consommation sont aussi comptés par jour, pour tout le service, sans lien avec vous. Ces totaux restent après la suppression du compte.',
                     ),
                   ],
                 },

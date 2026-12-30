@@ -195,7 +195,7 @@ export const LEGAL_EN: LegalMessages = {
                     list(
                       'the proposal obtained, so that you can examine it',
                       'the previous version: the content of your portfolio just before a proposal is applied, so that you can go back to it',
-                      'the dates of your imports and what they consumed, to apply the usage limits',
+                      'the date of your last import, to apply the usage limit',
                     ),
                     facts(
                       {
@@ -203,8 +203,8 @@ export const LEGAL_EN: LegalMessages = {
                         text: 'To fill in your portfolio from your CV.',
                       },
                       {
-                        label: 'Proposal kept',
-                        text: '7 days at most, or until the next import.',
+                        label: 'Proposal and date kept',
+                        text: 'About 24 hours, or until the next import.',
                       },
                       {
                         label: 'Previous version kept',
@@ -212,7 +212,10 @@ export const LEGAL_EN: LegalMessages = {
                       },
                     ),
                     text(
-                      'Deleting the account erases the proposal and the previous version. Only consumption totals, not linked to you, are kept afterwards.',
+                      'Deleting the account also erases this data. The proposal is not in the export of your data, since it is erased after about a day.',
+                    ),
+                    text(
+                      'The number of imports and their consumption are also counted per day, for the whole service, not linked to you. These totals remain after the account is deleted.',
                     ),
                   ],
                 },
