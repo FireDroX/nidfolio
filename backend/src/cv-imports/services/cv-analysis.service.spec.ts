@@ -253,12 +253,11 @@ describe('CvAnalysisService', () => {
   });
 
   it('is not misled by a __proto__ key', async () => {
-    const answer = JSON.stringify(OBEYED_ANSWER)
-      .replace('{', '{"__proto__":{"polluted":true},')
-      .replaceAll(
-        '"profile":{',
-        '"profile":{"__proto__":{"location":"Paris"},',
-      );
+    const members = JSON.stringify(OBEYED_ANSWER).slice(1);
+    const answer = `{"__proto__":{"polluted":true},${members}`.replaceAll(
+      '"profile":{',
+      '"profile":{"__proto__":{"location":"Paris"},',
+    );
     const proposal = await analyse(answer, TRAPPED_CV, TRAPPED_LINKS);
     expect(proposal.profile.location).toBe('Lille');
     expect(Object.getPrototypeOf(proposal.profile)).toBe(Object.prototype);
