@@ -103,6 +103,34 @@ describe('apiRequest', () => {
     await expect(apiRequest('/api/thing')).rejects.toMatchObject({ retryAfterSeconds })
   })
 
+  it('reads the code of a 429 beside its delay', async () => {
+    const body = { error: 'no', code: 'cv_import_hourly_limit' }
+    stubApi({
+      [THING]: () => Response.json(body, { status: 429, headers: { 'Retry-After': '30' } }),
+    })
+
+    await expect(apiRequest('/api/thing')).rejects.toMatchObject({
+      kind: 'rateLimited',
+      code: 'cv_import_hourly_limit',
+      retryAfterSeconds: 30,
+    })
+  })
+
+  it.each<[string, string | null]>([
+    ['an empty body', null],
+    ['a body that is not JSON', 'Too many requests'],
+  ])('keeps the delay of a 429 with %s', async (_, body) => {
+    stubApi({
+      [THING]: () => new Response(body, { status: 429, headers: { 'Retry-After': '30' } }),
+    })
+
+    await expect(apiRequest('/api/thing')).rejects.toMatchObject({
+      kind: 'rateLimited',
+      code: undefined,
+      retryAfterSeconds: 30,
+    })
+  })
+
   it.each([400, 409])('reads the field of a %i', async (code) => {
     stubApi({ [THING]: () => Response.json({ error: 'no', field: 'username' }, { status: code }) })
 

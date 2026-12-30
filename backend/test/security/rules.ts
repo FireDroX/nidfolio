@@ -118,6 +118,7 @@ const feedbackSection =
   'frontend/src/components/admin/FeedbackSection.test.tsx';
 const homePage = 'frontend/src/pages/HomePage.test.tsx';
 const guideSteps = 'frontend/src/lib/guide-steps.test.ts';
+const cvImport = 'frontend/src/components/home/CvImportDialog.test.tsx';
 const sitePreview = 'frontend/src/components/preview/SitePreview.test.tsx';
 const profilePage = 'frontend/src/pages/ProfilePage.test.tsx';
 const avatarSection = 'frontend/src/components/profile/AvatarSection.test.tsx';
@@ -1479,6 +1480,51 @@ base-uri 'none'; object-src 'none'; frame-ancestors 'none'
       at(
         homePage,
         'HomePage views > reports %s without blocking the page, then retries',
+      ),
+    ],
+  },
+  {
+    rule: "Import de CV : quand l'import est [configuré](#import-de-cv), un brouillon et un portfolio publié proposent « Importer un CV ». Rien n'est envoyé avant d'avoir coché un accord, jamais coché d'avance, qui nomme Cloudflare Workers AI et le modèle configuré, ni pour un fichier vide, de plus de 5 Mo ou qui n'est pas un PDF. L'attente, jusqu'à une minute, est annoncée, le dialogue ne se ferme pas pendant l'envoi, qui s'annule, chaque échec a son message et le portfolio n'est pas modifié.",
+    tests: [
+      at(cvImport, 'CV import on the home page > has no button when %s'),
+      at(
+        cvImport,
+        'CV import on the home page > has no button, and no error, when the availability %s',
+      ),
+      at(
+        cvImport,
+        'CV import on the home page > has no button on a suspended portfolio',
+      ),
+      at(
+        cvImport,
+        'CV import on the home page > offers the import on a %s portfolio, without adding a second main action',
+      ),
+      at(
+        cvImport,
+        'CV import dialog > names Cloudflare Workers AI and the model before anything is sent',
+      ),
+      at(
+        cvImport,
+        'CV import dialog > asks for a file and for the consent, and sends nothing',
+      ),
+      at(cvImport, 'CV import dialog > sends nothing without the consent'),
+      at(cvImport, 'CV import dialog > refuses %s before sending anything'),
+      at(
+        cvImport,
+        'CV import dialog > sends the consent then the file, announces the wait and confirms',
+      ),
+      at(
+        cvImport,
+        'CV import dialog > cannot be closed while sending, and sends once',
+      ),
+      at(cvImport, 'CV import dialog > cancels %s'),
+      at(
+        cvImport,
+        'CV import dialog > explains %s and leaves the portfolio alone',
+      ),
+      at(
+        cvImport,
+        'CV import dialog > reports %s during the analysis as an interruption',
       ),
     ],
   },

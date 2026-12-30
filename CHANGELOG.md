@@ -2,6 +2,10 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
+## 1.2.6 — 2026-12-30
+
+- When CV import is configured, the home page of the dashboard has an « Importer un CV » button. The CV is sent only after the student agrees that its text goes to Cloudflare Workers AI. The proposal is kept for 24 hours and the portfolio is left unchanged: no screen shows or applies the proposal yet.
+
 ## 1.2.5 — 2026-12-30
 
 - Tests: the check that the Tab key reaches the project on its full page now waits for the frame to take focus. It could fail when the project was busy.

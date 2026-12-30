@@ -5,14 +5,24 @@ import { formatBytes } from '#lib/format-bytes'
 import { cn } from '#lib/utils'
 import { texts } from '../../texts'
 
+type ProgressLabels = Pick<
+  typeof texts.projects.bundle,
+  'sending' | 'checking' | 'cancelling' | 'progress' | 'amount' | 'cancel'
+>
+
 interface UploadProgressProps {
   state: UploadState
   onCancel: () => void
   onCancelGone: () => void
+  labels?: ProgressLabels
 }
 
-export function UploadProgress({ state, onCancel, onCancelGone }: UploadProgressProps) {
-  const labels = texts.projects.bundle
+export function UploadProgress({
+  state,
+  onCancel,
+  onCancelGone,
+  labels = texts.projects.bundle,
+}: UploadProgressProps) {
   const latestGone = useRef(onCancelGone)
   const percent =
     state.phase === 'sending' && state.total > 0 ? Math.round((state.sent / state.total) * 100) : 0

@@ -373,7 +373,8 @@ async function toApiError(response: Response): Promise<ApiError> {
   if (status === 429) {
     const seconds = Number(headers.get('Retry-After'))
     const retryAfterSeconds = seconds > 0 ? Math.ceil(seconds) : undefined
-    return new ApiError('rateLimited', status, { retryAfterSeconds })
+    const body = await readErrorBody(response)
+    return new ApiError('rateLimited', status, { ...body, retryAfterSeconds })
   }
   const details = [400, 409, 413, 503].includes(status) ? await readErrorBody(response) : {}
   const kind = status === 413 ? 'tooLarge' : status >= 500 ? 'server' : 'unexpected'
