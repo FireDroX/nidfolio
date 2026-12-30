@@ -3,7 +3,7 @@ import { readProposal } from './cv-proposal.js';
 const CV = 'Camille, Lyon, 2024. Lycée Exemple. React. https://example.com';
 const LINKS = ['https://example.com'];
 
-function read(answer: object, text = CV, links = LINKS) {
+function read(answer: object, text = CV, links: string[] = []) {
   return readProposal(JSON.stringify(answer), text, links)!;
 }
 
@@ -32,7 +32,7 @@ describe('readProposal', () => {
     '{"profile":{"headline":"text","location":12},"path":[null,1,"a",[]]}',
     '{"displayName":"Camille","toReview":["profile.bio"]}',
   ])('reads %j as an empty proposal', (answer) => {
-    expect(readProposal(answer, CV, LINKS)).toEqual(EMPTY);
+    expect(readProposal(answer, CV, [])).toEqual(EMPTY);
   });
 
   it.each([
@@ -156,19 +156,23 @@ describe('readProposal', () => {
   });
 
   it('keeps one link per address and one skill per category and name', () => {
-    const { links, skills } = read({
-      links: [
-        { kind: 'website', label: 'First', url: 'https://example.com' },
-        { kind: 'other', label: 'Second', url: 'http://www.example.com/' },
-      ],
-      skills: [
-        { category: 'Développement', name: 'React' },
-        { category: 'developpement', name: 'REACT' },
-        { category: 'Outils', name: 'React' },
-        { category: 'Outils' },
-        { name: 'React' },
-      ],
-    });
+    const { links, skills } = read(
+      {
+        links: [
+          { kind: 'website', label: 'First', url: 'https://example.com' },
+          { kind: 'other', label: 'Second', url: 'http://www.example.com/' },
+        ],
+        skills: [
+          { category: 'Développement', name: 'React' },
+          { category: 'developpement', name: 'REACT' },
+          { category: 'Outils', name: 'React' },
+          { category: 'Outils' },
+          { name: 'React' },
+        ],
+      },
+      CV,
+      LINKS,
+    );
     expect(links.map(({ label }) => label)).toEqual(['First']);
     expect(skills).toEqual([
       { category: 'Développement', name: 'React' },
@@ -178,13 +182,65 @@ describe('readProposal', () => {
 
   it('gives a link a known kind and a label', () => {
     for (const fields of [{}, { kind: 'blog', label: 'x'.repeat(61) }]) {
-      const { links } = read({
-        links: [{ url: 'https://example.com', ...fields }],
-      });
+      const { links } = read(
+        { links: [{ url: 'https://example.com', ...fields }] },
+        CV,
+        LINKS,
+      );
       expect(links).toEqual([
         { kind: 'other', label: 'example.com', url: 'https://example.com/' },
       ]);
     }
+  });
+
+  it('adds the links of the CV that the model left out, for review', () => {
+    const { links, projects, toReview } = read(
+      {
+        links: [{ kind: 'website', label: 'Site', url: 'camille.example.com' }],
+        projects: [
+          { name: 'React', repoUrl: 'https://github.com/camille/app' },
+        ],
+      },
+      CV,
+      [
+        'https://www.linkedin.com/in/camille',
+        'https://github.com/camille',
+        'https://github.com/camille/app',
+        'https://camille.example.com',
+        'https://fr.linkedin.com/company/exemple',
+        'https://notlinkedin.com/camille',
+      ],
+    );
+    expect(projects[0].repoUrl).toBe('https://github.com/camille/app');
+    expect(links).toEqual([
+      {
+        kind: 'website',
+        label: 'Site',
+        url: 'https://camille.example.com/',
+      },
+      {
+        kind: 'linkedin',
+        label: 'LinkedIn',
+        url: 'https://www.linkedin.com/in/camille',
+      },
+      { kind: 'github', label: 'GitHub', url: 'https://github.com/camille' },
+      {
+        kind: 'linkedin',
+        label: 'LinkedIn',
+        url: 'https://fr.linkedin.com/company/exemple',
+      },
+      {
+        kind: 'other',
+        label: 'notlinkedin.com',
+        url: 'https://notlinkedin.com/camille',
+      },
+    ]);
+    expect(toReview.filter((path) => path.startsWith('links.'))).toEqual([
+      'links.1.url',
+      'links.2.url',
+      'links.3.url',
+      'links.4.url',
+    ]);
   });
 
   it('keeps only steps and projects that can be saved', () => {

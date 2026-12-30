@@ -310,11 +310,13 @@ Aucune route pour l'instant : à partir du texte d'un CV et des liens que le ser
 **Proposition.** `{profile: {headline, bio, about, location}, links, path, skills, projects, toReview}`, sans nom affiché ni e-mail de contact. Les textes et les listes suivent les règles de l'[API du portfolio](#api-du-portfolio) et de l'[API des projets](#api-des-projets), avec 20 projets au plus.
 - Une valeur trop longue est écartée, jamais coupée, et le mot « null » écrit à la place d'une valeur est retiré.
 - Un lien, une démo ou un dépôt absent des liens du CV est rejeté.
+- Le modèle ne reçoit pas la liste des liens : ceux qu'il ne propose pas, et qui ne sont ni la démo ni le dépôt d'un projet, sont ajoutés par le serveur après les siens, avec leur site pour libellé, dans la limite des 10 liens du portfolio.
 - Une étape sans type ou sans titre, une compétence sans catégorie ou sans nom et un projet sans nom sont écartés.
 - Une étape sans lieu est gardée avec `place: null`, à compléter. Une date impossible vaut `null`, comme une date de fin antérieure à la date de début.
 
 **`toReview`** liste, par leur chemin (`path.0.place`, `profile.bio.fr`, `skills.3.name`, `projects.0.stack.1`), les valeurs que l'étudiant doit relire. Le serveur le calcule seul, celui du modèle est ignoré :
 - un titre ou un lieu d'étape, un nom de compétence ou de projet, une technologie ou le lieu du profil absents du CV ;
+- chaque lien ajouté par le serveur (`links.2.url`) ;
 - une année absente du CV, dans une date ou dans un texte traduit ;
 - un lieu d'étape manquant, ou une date écartée ;
 - `next`, quand le CV dit chercher quelque chose et qu'aucune étape « objectif » n'est proposée.

@@ -61,6 +61,10 @@ export class CvSource {
     }
   }
 
+  allLinks(): string[] {
+    return [...this.links.values()];
+  }
+
   mentions(name: string): boolean {
     const words = toWords(name);
     return words.trim() !== '' && this.words.includes(words);

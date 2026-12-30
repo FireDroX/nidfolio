@@ -55,6 +55,10 @@ interface ReadStep {
 const PROJECT_TYPES: ProjectType[] = ['game', 'webapp', 'tool'];
 const LINK_KINDS =
   REPLACE_LINKS_SCHEMA.properties.links.items.properties.kind.enum;
+const KNOWN_SITES = [
+  { domain: 'linkedin.com', kind: 'linkedin', label: 'LinkedIn' },
+  { domain: 'github.com', kind: 'github', label: 'GitHub' },
+] as const;
 const NULL_IN_PARENTHESES = /(?<!\s)\s*\(\s*null\s*\)/gi;
 const SEGMENT_SEPARATOR = /([,;|]|\s[-–—]\s)/;
 
@@ -152,6 +156,18 @@ function readLink(item: RawObject, source: CvSource): CvLink | null {
   };
 }
 
+function foundLink(url: string): CvLink {
+  const host = new URL(url).hostname.replace(/^www\./, '');
+  const site = KNOWN_SITES.find(
+    ({ domain }) => host === domain || host.endsWith(`.${domain}`),
+  );
+  return {
+    kind: site?.kind ?? 'other',
+    label: site?.label ?? host.slice(0, LINK_LABEL_MAX_LENGTH),
+    url,
+  };
+}
+
 function readDate(value: unknown): { date: string | null; rejected: boolean } {
   const text = typeof value === 'string' ? toText(value) : (value ?? null);
   if (text === null) {
@@ -220,7 +236,8 @@ function readProject(item: RawObject, source: CvSource): CvProject | null {
 }
 
 function listDoubts(
-  { profile, path, skills, projects }: Omit<CvProposal, 'toReview'>,
+  { profile, links, path, skills, projects }: Omit<CvProposal, 'toReview'>,
+  proposedLinks: number,
   steps: ReadStep[],
   source: CvSource,
 ): string[] {
@@ -246,6 +263,9 @@ function listDoubts(
   flag(
     profile.location !== null && !source.mentionsParts(profile.location),
     'profile.location',
+  );
+  links.forEach((_, index) =>
+    flag(index >= proposedLinks, `links.${index}.url`),
   );
   path.forEach((step, index) => {
     const field = `path.${index}`;
@@ -301,6 +321,21 @@ export function readProposal(
   const source = new CvSource(text, links);
   const profile = isObject(json.profile) ? json.profile : {};
   const steps = readItems(json.path, readStep).slice(0, PATH_STEPS_MAX_COUNT);
+  const proposedLinks = unique(
+    readItems(json.links, (item) => readLink(item, source)),
+    ({ url }) => url,
+  );
+  const projects = readItems(json.projects, (item) =>
+    readProject(item, source),
+  ).slice(0, PROJECTS_MAX_COUNT);
+  const placed = new Set([
+    ...proposedLinks.map(({ url }) => url),
+    ...projects.flatMap(({ demoUrl, repoUrl }) => [demoUrl, repoUrl]),
+  ]);
+  const forgottenLinks = source
+    .allLinks()
+    .filter((url) => !placed.has(url))
+    .map(foundLink);
   const proposal = {
     profile: {
       headline: readTranslated(profile.headline, HEADLINE_MAX_LENGTH),
@@ -308,17 +343,15 @@ export function readProposal(
       about: readTranslated(profile.about, ABOUT_MAX_LENGTH, true),
       location: readText(profile.location, LOCATION_MAX_LENGTH),
     },
-    links: unique(
-      readItems(json.links, (item) => readLink(item, source)),
-      ({ url }) => url,
-    ).slice(0, LINKS_MAX_COUNT),
+    links: [...proposedLinks, ...forgottenLinks].slice(0, LINKS_MAX_COUNT),
     path: steps.map(({ step }) => step),
     skills: unique(readItems(json.skills, readSkill), ({ category, name }) =>
       JSON.stringify([fold(category), fold(name)]),
     ).slice(0, SKILLS_MAX_COUNT),
-    projects: readItems(json.projects, (item) =>
-      readProject(item, source),
-    ).slice(0, PROJECTS_MAX_COUNT),
+    projects,
   };
-  return { ...proposal, toReview: listDoubts(proposal, steps, source) };
+  return {
+    ...proposal,
+    toReview: listDoubts(proposal, proposedLinks.length, steps, source),
+  };
 }
