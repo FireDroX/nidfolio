@@ -223,12 +223,12 @@ describe('readProposal', () => {
         label: 'LinkedIn',
         url: 'https://www.linkedin.com/in/camille',
       },
-      { kind: 'github', label: 'GitHub', url: 'https://github.com/camille' },
       {
         kind: 'linkedin',
         label: 'LinkedIn',
         url: 'https://fr.linkedin.com/company/exemple',
       },
+      { kind: 'github', label: 'GitHub', url: 'https://github.com/camille' },
       {
         kind: 'other',
         label: 'notlinkedin.com',
@@ -240,6 +240,24 @@ describe('readProposal', () => {
       'links.2.url',
       'links.3.url',
       'links.4.url',
+    ]);
+  });
+
+  it('keeps LinkedIn and GitHub when the CV has more links than allowed', () => {
+    const sites = Array.from(
+      { length: 12 },
+      (_, index) => `https://example.com/${index}`,
+    );
+    const { links } = read({ links: [{ url: 'https://example.com/0' }] }, CV, [
+      ...sites,
+      'https://github.com/camille',
+      'https://linkedin.com/in/camille',
+    ]);
+    expect(links.map(({ url }) => url)).toEqual([
+      'https://example.com/0',
+      'https://linkedin.com/in/camille',
+      'https://github.com/camille',
+      ...sites.slice(1, 8),
     ]);
   });
 

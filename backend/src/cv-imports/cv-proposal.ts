@@ -3,6 +3,7 @@ import { isCalendarDate } from '../portfolios/calendar-date.js';
 import { cleanText } from '../portfolios/clean-text.js';
 import { PATH_STEP_PROPERTIES } from '../portfolios/dto/create-path-step.dto.js';
 import { REPLACE_LINKS_SCHEMA } from '../portfolios/dto/replace-links.dto.js';
+import type { LinkKind } from '../portfolios/entities/link.entity.js';
 import {
   LOCALES,
   type LocalizedText,
@@ -59,6 +60,7 @@ const KNOWN_SITES = [
   { domain: 'linkedin.com', kind: 'linkedin', label: 'LinkedIn' },
   { domain: 'github.com', kind: 'github', label: 'GitHub' },
 ] as const;
+const FOUND_LINK_ORDER: LinkKind[] = ['linkedin', 'github', 'other'];
 const NULL_IN_PARENTHESES = /(?<!\s)\s*\(\s*null\s*\)/gi;
 const SEGMENT_SEPARATOR = /([,;|]|\s[-–—]\s)/;
 
@@ -335,7 +337,12 @@ export function readProposal(
   const forgottenLinks = source
     .allLinks()
     .filter((url) => !placed.has(url))
-    .map(foundLink);
+    .map(foundLink)
+    .sort(
+      (one, other) =>
+        FOUND_LINK_ORDER.indexOf(one.kind) -
+        FOUND_LINK_ORDER.indexOf(other.kind),
+    );
   const proposal = {
     profile: {
       headline: readTranslated(profile.headline, HEADLINE_MAX_LENGTH),
