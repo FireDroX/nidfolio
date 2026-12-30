@@ -2,6 +2,10 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
+## 1.1.17 — 2026-12-30
+
+- Tests: the check that the notification of a template stays inside the screen no longer depends on how far the animations of the page have run. It failed on Arum, about one run in three.
+
 ## 1.1.16 — 2026-12-29
 
 - Feedback messages now carry the browser, with its major version, and the system they were sent with. The dialog shows both before sending, and the privacy page says so. The administration and the account export include them.
