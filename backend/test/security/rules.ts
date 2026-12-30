@@ -84,6 +84,7 @@ const cvSource = 'backend/src/cv-imports/cv-source.spec.ts';
 const cvImports = 'backend/test/cv-imports.e2e-spec.ts';
 const cvImportsService =
   'backend/src/cv-imports/services/cv-imports.service.spec.ts';
+const cvVersions = 'backend/test/cv-import-versions.e2e-spec.ts';
 const turnstile = 'backend/src/reports/services/turnstile.service.spec.ts';
 const reportsService = 'backend/src/reports/services/reports.service.spec.ts';
 const monitoring = 'backend/test/monitoring.e2e-spec.ts';
@@ -3224,6 +3225,27 @@ base-uri 'none'; object-src 'none'; frame-ancestors 'none'
       at(
         cvAnalysis,
         'CvAnalysisService > refuses the answer %j and keeps its cost',
+      ),
+    ],
+  },
+  {
+    rule: "[Appliquer un import](#appliquer-une-proposition) et revenir en arrière exigent la session du propriétaire et ne portent que sur son compte : le navigateur n'envoie que des choix, des lieux d'étape et des adresses de démo, le reste venant de la proposition gardée par le serveur, et chacun s'écrit en une seule transaction, qu'un refus ou une panne ne laisse jamais à moitié faite.",
+    tests: [
+      at(
+        cvVersions,
+        'CV import: apply and restore > requires a session and a portfolio on the three routes',
+      ),
+      at(
+        cvVersions,
+        'CV import: apply and restore > never shows nor restores the version of another account',
+      ),
+      at(
+        cvVersions,
+        'CV import: apply and restore > refuses %s and changes nothing',
+      ),
+      at(
+        cvVersions,
+        'CV import: apply and restore > writes everything in one transaction: a failed last write leaves nothing',
       ),
     ],
   },

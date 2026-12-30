@@ -7,6 +7,7 @@ import { MemoryStorage } from '../../../test/support/memory-storage.js';
 import { readZip } from '../../../test/support/read-zip.js';
 import { ExportInProgressException } from '../../common/exceptions/account/export-in-progress.exception.js';
 import { StorageUnavailableException } from '../../common/exceptions/storage/storage-unavailable.exception.js';
+import type { CvImportVersionsService } from '../../cv-imports/services/cv-import-versions.service.js';
 import type { FeedbackService } from '../../feedback/services/feedback.service.js';
 import type { PortfoliosService } from '../../portfolios/services/portfolios.service.js';
 import type { ProjectsService } from '../../projects/services/projects.service.js';
@@ -52,6 +53,7 @@ describe('AccountExportService', () => {
   const findOwn = vi.fn();
   const captureUnexpected = vi.fn();
   const findFeedback = vi.fn();
+  const findVersion = vi.fn();
   let storage: MemoryStorage;
   let service: AccountExportService;
 
@@ -59,6 +61,7 @@ describe('AccountExportService', () => {
     captureUnexpected.mockReset();
     findOauthAccounts.mockReset().mockResolvedValue([]);
     findFeedback.mockReset().mockResolvedValue([]);
+    findVersion.mockReset().mockResolvedValue(null);
     findOwn.mockReset().mockResolvedValue({
       id: 1,
       username: 'ada',
@@ -94,6 +97,7 @@ describe('AccountExportService', () => {
       storage,
       { captureUnexpected } as unknown as ErrorTrackerService,
       { findOwn: findFeedback } as unknown as FeedbackService,
+      { findOwn: findVersion } as unknown as CvImportVersionsService,
     );
   });
 
@@ -152,6 +156,25 @@ describe('AccountExportService', () => {
       /^attachment; filename="export-\d{4}-\d{2}-\d{2}\.zip"$/,
     );
     expect(response.timeoutAfter).toBe(STALL_TIMEOUT_MS);
+  });
+
+  it('puts the previous version of the account in the data', async () => {
+    findVersion.mockResolvedValue({
+      appliedAt: new Date('2026-12-30T12:00:00Z'),
+      expiresAt: new Date('2027-01-06T12:00:00Z'),
+      content: { profile: { location: 'Lyon' } },
+      applied: { profile: 'a-hash', projects: [] },
+    });
+    const entries = await download();
+    expect(JSON.parse(entries.get('data.json')!.toString())).toMatchObject({
+      previousVersion: {
+        appliedAt: '2026-12-30T12:00:00.000Z',
+        expiresAt: '2027-01-06T12:00:00.000Z',
+        content: { profile: { location: 'Lyon' } },
+        addedProjects: [],
+      },
+    });
+    expect(findVersion).toHaveBeenCalledWith(ACCOUNT.id);
   });
 
   it('puts the feedback messages of the account in the data', async () => {
