@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
-import { open, stat } from 'node:fs/promises';
+import { open } from 'node:fs/promises';
 import { extname } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { errorReason } from '../../common/error-reason.js';
@@ -43,12 +43,12 @@ const WORKER_FLAGS =
 const SIGNATURE_WINDOW = 1024;
 
 async function checkFile(path: string): Promise<void> {
-  const { size } = await stat(path);
-  if (size > MAX_CV_BYTES) {
-    throw new CvTooLargeException();
-  }
   const file = await open(path);
   try {
+    const { size } = await file.stat();
+    if (size > MAX_CV_BYTES) {
+      throw new CvTooLargeException();
+    }
     const { buffer, bytesRead } = await file.read(
       Buffer.alloc(SIGNATURE_WINDOW),
     );
