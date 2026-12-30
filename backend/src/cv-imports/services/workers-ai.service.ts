@@ -8,9 +8,11 @@ import { type ReceivedAnswer, readAnswerStream } from '../answer-stream.js';
 import {
   CALL_TIMEOUT_MS,
   MAX_OUTPUT_TOKENS,
+  OUT_OF_CAPACITY_CODE,
   TEMPERATURE,
 } from '../cv-imports.constants.js';
 import type { ChatMessage } from '../cv-prompt.js';
+import { readErrorCodes } from '../error-answer.js';
 import { countNeurons } from '../neurons.js';
 
 const WORKERS_AI_ACCOUNTS_URL = 'https://api.cloudflare.com/client/v4/accounts';
@@ -29,6 +31,10 @@ export class WorkersAiService {
 
   get enabled(): boolean {
     return this.settings() !== null;
+  }
+
+  get model(): string | null {
+    return this.settings()?.model ?? null;
   }
 
   async ask(
@@ -57,11 +63,15 @@ export class WorkersAiService {
       throw this.unavailable((error as Error).name, spent());
     }
     if (!response.ok) {
-      await response.body?.cancel().catch(() => undefined);
       const reason = `status ${response.status}`;
       if (response.status === 429) {
-        this.log(reason);
-        throw new CvAnalysisRateLimitedException(0);
+        const codes = await readErrorCodes(response.body);
+        if (!codes.includes(OUT_OF_CAPACITY_CODE)) {
+          this.log(reason);
+          throw new CvAnalysisRateLimitedException(0);
+        }
+      } else {
+        await response.body?.cancel().catch(() => undefined);
       }
       throw this.unavailable(reason, 0);
     }

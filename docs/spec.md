@@ -293,7 +293,37 @@ Les autres refus répondent 400 avec le champ en cause dans `field`, et un champ
 
 ## Import de CV
 
-Aucune route pour l'instant : le serveur extrait le texte d'un CV en PDF et, à partir de ce texte et des liens qu'il y a trouvés, il obtient une proposition au format du portfolio. Rien n'est enregistré.
+Un étudiant envoie son CV en PDF : le serveur en extrait le texte, obtient, à partir de ce texte et des liens qu'il y a trouvés, une proposition au format du portfolio, et la garde 24 heures. Le portfolio n'est ni lu ni modifié, et il n'est pas nécessaire d'en avoir un. Aucune page du dashboard ne s'en sert encore.
+
+| Route | Réponse |
+|---|---|
+| `GET /api/cv-imports` | 200 et `{available, model}` : `model` est le nom du modèle configuré, `null` quand l'import est désactivé |
+| `POST /api/cv-imports`, formulaire `multipart` : `file`, le PDF, et `consent` | 201 et `{proposal, expiresAt}` |
+
+Les deux routes exigent une session (401), et `POST` l'en-tête `Origin` de l'application (403). Leurs réponses portent `Cache-Control: no-store`.
+
+**Accord.** `consent` vaut exactement `true` : l'étudiant accepte que le texte de son CV soit envoyé à Cloudflare. Absent ou différent, la réponse est 400 avec `field: "consent"`, et le PDF n'est pas lu.
+
+**Ordre des contrôles.**
+
+1. Import désactivé : 404 avec `code: "cv_imports_disabled"`, avant de recevoir quoi que ce soit.
+2. Un seul import à la fois par compte (409, `upload_in_progress`), puis les deux limites, pour ne pas recevoir un fichier en vain.
+3. Réception du formulaire, accord, puis [extraction du texte](#extraction-du-texte).
+4. Réservation de l'appel : en une transaction, les deux limites sont vérifiées à nouveau et l'appel est compté. Seul ce contrôle fait foi.
+5. [Appel au modèle](#proposition-du-modèle), enregistrement de ses neurones, puis de la proposition.
+
+**Limites.** 1 import par heure et par compte, à partir du dernier appel, et 100 par jour UTC pour tous les comptes, gardés en base. Seul un appel envoyé à Cloudflare compte, qu'il réussisse ou non : un appel que Cloudflare refuse, qui tombe en panne ou dont la réponse est inutilisable compte, et n'est jamais rendu. Un PDF refusé ne compte pas. L'heure est vérifiée avant le jour.
+
+| Cas | Statut | `code` |
+|---|---|---|
+| Moins d'une heure depuis le dernier appel du compte | 429, avec `Retry-After`, les secondes à attendre | `cv_import_hourly_limit` |
+| 100 appels déjà comptés ce jour-là, ou quota Cloudflare du jour épuisé | 503 | `cv_import_quota_reached` |
+
+Le message de ce 503 est « `<APP_NAME>` is a student product with a very small budget. The AI quota is reached for today: try again tomorrow, or fill in your portfolio by hand ». Le dashboard en a la version française. S'y ajoute la limite de débit `cvImport`, gardée en mémoire, qui compte aussi les requêtes refusées (voir [Sécurité](#sécurité)).
+
+**Proposition en attente.** Une par compte : la suivante la remplace, et un appel en échec laisse la précédente. Elle expire 24 heures après son enregistrement. Elle est effacée avec le compte, ou par une purge qui passe toutes les heures et retire les imports dont le dernier appel date d'une heure ou plus et qui n'ont plus de proposition valable. Elle ne figure pas dans l'export du compte, puisqu'elle expire en un jour. Aucune route ne la relit pour l'instant.
+
+**Totaux du jour.** Le nombre d'appels et leurs neurones sont enregistrés par jour UTC, sans identifiant de compte : ils survivent à la suppression d'un compte. Les neurones sont ceux du jour de la réservation, et sont enregistrés après un échec aussi.
 
 ### Extraction du texte
 
@@ -369,7 +399,7 @@ Un nom écrit quelque part dans le CV n'est pas marqué, même si le modèle le 
 
 **Neurones.** La consommation est celle que Cloudflare annonce. Sans elle, elle est calculée avec les jetons annoncés, ou estimée à un jeton pour 3 caractères envoyés et reçus, au prix du modèle par million de jetons : 9 091 en entrée et 27 273 en sortie pour `@cf/google/gemma-4-26b-a4b-it`, 127 273 et 606 061, les plus hauts tarifs de Cloudflare au 30 décembre 2026, pour tout autre modèle. Un appel refusé par Cloudflare ne consomme rien.
 
-**Erreurs.** 503 avec `code` : `cv_imports_disabled` (fonction désactivée), `cv_analysis_rate_limited` (Cloudflare répond 429) ou `cv_analysis_unavailable` (toute autre panne, réponse inutilisable comprise).
+**Erreurs.** Fonction désactivée : 404 avec `code: "cv_imports_disabled"`. Cloudflare répond 429 dans deux cas, que le corps de sa réponse distingue, lu sur 16 Ki octets au plus : à court de capacité (code 3040), la réponse est 503 avec `cv_analysis_unavailable` ; allocation gratuite du jour épuisée (code 3036), comme tout autre 429, corps illisible compris, 503 avec `cv_import_quota_reached`. Toute autre panne, réponse inutilisable comprise, donne 503 avec `cv_analysis_unavailable`.
 
 ## Aperçu privé
 
@@ -894,6 +924,7 @@ Au-delà d'une limite, la réponse est 429 avec `Retry-After`, le nombre de seco
 | Aperçus | 30 par minute | compte | `preview` |
 | Signalements | 10 par heure | adresse | `report` |
 | Messages de retour | 10 par heure | compte | `feedback` |
+| Import de CV | 30 par heure | compte | `cvImport` |
 | Vues | 120 par minute | adresse | `view` |
 | Fichiers de projet | 6 000 par minute | adresse | `projectFiles` |
 
@@ -973,6 +1004,8 @@ Un projet est le code d'un inconnu. Il est isolé par le bac à sable du navigat
 **Vie privée** : pas d'IP, de user-agent ni de cookie dans les statistiques. Pour les [vues](#vues), seuls un portfolio, un jour et un nombre sont enregistrés, sans identifiant de visiteur. Les [messages de retour](#messages-de-retour) ne sont montrés qu'à leur auteur, dans son export, et aux administrateurs, ne sont jamais journalisés ni envoyés à Bugsink, et sont effacés avec le compte. Les signalements gardent une copie du pseudo, de l'adresse et du titre du projet signalé, et l'e-mail du signaleur s'il le donne, qui ne sert qu'à lui répondre et n'est jamais montré au propriétaire signalé ; Turnstile, sur la seule page de signalement, fait traiter à Cloudflare l'adresse IP et des informations sur le navigateur du visiteur ; ils survivent à la suppression de leur cible et sont [effacés 30 jours après leur traitement](#signalements). Supprimer un compte efface ses autres lignes en cascade puis, une fois cette suppression validée en base, tous les fichiers S3 sous `portfolios/<id>/`. Si le stockage est en panne, le compte est supprimé quand même et l'échec est journalisé sans donnée personnelle ; les fichiers restants, qu'aucune ligne ne désigne plus, sont effacés par le [nettoyage périodique](#fichiers-jouables). Les images d'un portfolio sont servies avec `Cache-Control: no-cache` : le navigateur les revalide à chaque affichage.
 
 **Import de CV**
+- Rien n'est envoyé à Cloudflare sans session ni sans accord explicite (`consent` égal à `true`) : sans lui, le PDF n'est pas même lu.
+- Les limites d'1 import par heure et par compte et de 100 par jour sont gardées en base et vérifiées à la réservation de l'appel, en une transaction, avant l'envoi : des requêtes simultanées n'en font pas passer davantage, et un redémarrage ne les efface pas.
 - Le texte d'un CV est l'écrit d'un inconnu : le serveur fait un seul appel à Cloudflare Workers AI, sans outil et sans secret dans la conversation, sans nouvel essai, avec ce texte, débarrassé de ses caractères invisibles et de contrôle (une tabulation devient une espace, les retours à la ligne sont gardés), entre deux marques tirées au hasard à chaque appel.
 - La réflexion du modèle est désactivée et la réponse est bornée : 8 000 jetons, 120 secondes, 8 Mio reçus, 64 Ki caractères par ligne et 100 000 caractères de texte. Au-delà d'une borne de réception, la lecture s'arrête et la connexion est coupée.
 - La réponse est une entrée non fiable : seuls les champs connus sont lus, avec les limites de l'API du portfolio, sans nom affiché ni e-mail de contact, et les textes restent du texte simple.
@@ -980,7 +1013,7 @@ Un projet est le code d'un inconnu. Il est isolé par le bac à sable du navigat
 - Ni le texte du CV, ni la réponse, ni le jeton ne sont journalisés : un échec écrit une seule ligne, avec une raison fixe.
 
 **Suivi des erreurs**
-- Avec `BUGSINK_DSN`, le serveur envoie à Bugsink ses erreurs inattendues, avec la version du service : celles qui répondent 5xx, et les pannes qu'il absorbe à la connexion, au comptage d'une vue, au chargement du portfolio d'exemple de l'accueil ou de celui d'une page introuvable, à l'effacement des fichiers d'un compte supprimé, à la purge des signalements, au nettoyage du stockage et pendant un export.
+- Avec `BUGSINK_DSN`, le serveur envoie à Bugsink ses erreurs inattendues, avec la version du service : celles qui répondent 5xx, et les pannes qu'il absorbe à la connexion, au comptage d'une vue, au chargement du portfolio d'exemple de l'accueil ou de celui d'une page introuvable, à l'effacement des fichiers d'un compte supprimé, à la purge des signalements, à celle des propositions de CV, au nettoyage du stockage et pendant un export.
 - Une réponse 4xx et un refus volontaire du serveur, 503 compris, n'envoient rien.
 - Un événement d'erreur ne contient que le type et le code de l'erreur, les lignes de la pile situées dans le dépôt ou dans Node, le modèle de la route (`GET /_site/:username`, jamais l'adresse demandée), l'environnement, la version et la date.
 - Le message de l'erreur n'est jamais envoyé, ni l'adresse, les en-têtes, le corps, l'utilisateur ou le nom de la machine : ni cookie, ni jeton, ni e-mail, ni adresse IP, ni contenu saisi ne partent. Si le message a changé depuis la création de la pile, aucune de ses lignes n'est envoyée. La lecture de la pile s'arrête à la première ligne qui n'en décrit pas un appel, comme le message d'une erreur imbriquée.

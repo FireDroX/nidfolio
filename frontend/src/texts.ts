@@ -608,6 +608,8 @@ export const texts = {
         'Ce PDF contient trop de texte pour un CV. Raccourcissez-le, puis réessayez.',
       unreadable_cv: () =>
         'Ce PDF ne contient pas de texte lisible. Exportez votre CV depuis votre traitement de texte, puis réessayez.',
+      cv_import_quota_reached: (appName: string) =>
+        `${appName} est un produit étudiant, avec très peu de budget. Le quota d’IA est atteint pour aujourd’hui : réessayez demain, ou remplissez votre portfolio à la main.`,
     },
   },
   githubImport: {

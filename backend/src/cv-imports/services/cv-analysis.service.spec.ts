@@ -284,6 +284,11 @@ describe('CvAnalysisService', () => {
         CvImportsModule,
       ],
     })
+      .useMocker(() => ({
+        options: {},
+        entityMetadatas: [],
+        getRepository: () => ({}),
+      }))
       .overrideProvider(ConfigService)
       .useValue({
         get: (key: keyof typeof FAKE_WORKERS_AI) => FAKE_WORKERS_AI[key],

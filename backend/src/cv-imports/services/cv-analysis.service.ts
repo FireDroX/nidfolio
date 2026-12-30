@@ -15,6 +15,10 @@ export class CvAnalysisService {
     return this.workersAi.enabled;
   }
 
+  get model(): string | null {
+    return this.workersAi.model;
+  }
+
   async analyse(
     text: string,
     links: string[],

@@ -5,7 +5,8 @@ import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import {
   fakeUpload,
-  fileForm,
+  multipart,
+  type Part,
   partHeader,
 } from '../../../test/support/multipart.js';
 import { column, pdf, type PdfPage } from '../../../test/support/pdf.js';
@@ -13,6 +14,7 @@ import { CvTooLargeException } from '../../common/exceptions/cv-imports/cv-too-l
 import { CvTooManyPagesException } from '../../common/exceptions/cv-imports/cv-too-many-pages.exception.js';
 import { CvTooMuchTextException } from '../../common/exceptions/cv-imports/cv-too-much-text.exception.js';
 import { UnreadableCvException } from '../../common/exceptions/cv-imports/unreadable-cv.exception.js';
+import { InvalidRequestException } from '../../common/exceptions/validation/invalid-request.exception.js';
 import { FORM_OVERHEAD_BYTES } from '../../common/uploads/file-receiver.js';
 import { MAX_CV_BYTES } from '../cv-imports.constants.js';
 import { CvExtractionService } from './cv-extraction.service.js';
@@ -45,8 +47,15 @@ describe('CvExtractionService', () => {
   const service = new CvExtractionService(new PdfTextReaderService());
   let sandbox: string;
 
-  const extract = (document: Buffer) =>
-    service.extract(fakeUpload(fileForm(document)));
+  const file = (document: Buffer): Part => ({
+    name: 'file',
+    filename: 'cv.pdf',
+    content: document,
+  });
+  const consent = (content: string): Part => ({ name: 'consent', content });
+  const send = (...parts: Part[]) =>
+    service.extract(fakeUpload(multipart(...parts)));
+  const extract = (document: Buffer) => send(file(document), consent('true'));
 
   beforeEach(async () => {
     sandbox = await mkdtemp(join(tmpdir(), 'cv-spec-'));
@@ -187,6 +196,47 @@ describe('CvExtractionService', () => {
     expect(email).toBe('camille@exemple.fr');
     expect(text).toContain('Développement web');
     expect(text).not.toMatch(/[^\n\P{C}]|[\u00a0\u00ad]/u);
+  });
+
+  it('accepts the consent sent before the file', async () => {
+    const document = pdf([{ lines: column(40, FRENCH) }]);
+    await expect(send(consent('true'), file(document))).resolves.toHaveProperty(
+      'text',
+    );
+  });
+
+  describe('without an explicit consent', () => {
+    const document = pdf([{ lines: column(40, FRENCH) }]);
+
+    async function expectRefusal(
+      sending: Promise<unknown>,
+      message: string,
+    ): Promise<void> {
+      const refusal = await sending.then(
+        () => expect.fail('the CV was read'),
+        (error: unknown) => error as InvalidRequestException,
+      );
+      expect(refusal).toBeInstanceOf(InvalidRequestException);
+      expect(refusal.getResponse()).toEqual({ message, field: 'consent' });
+    }
+
+    it('asks for it, without reading the PDF', async () => {
+      const read = vi.spyOn(PdfTextReaderService.prototype, 'read');
+      await expectRefusal(send(file(document)), 'Missing field');
+      expect(read).not.toHaveBeenCalled();
+    });
+
+    it.each(['false', 'TRUE', 'true ', '1', 'on', ''])(
+      'refuses %j, without reading the PDF',
+      async (value) => {
+        const read = vi.spyOn(PdfTextReaderService.prototype, 'read');
+        await expectRefusal(
+          send(file(document), consent(value)),
+          'Invalid field',
+        );
+        expect(read).not.toHaveBeenCalled();
+      },
+    );
   });
 
   describe('refuses', () => {
