@@ -1,8 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import sharp, { type OverlayOptions } from 'sharp';
+import { ImageServiceBusyException } from '../../common/exceptions/images/image-service-busy.exception.js';
 import { ImageTooLargeException } from '../../common/exceptions/images/image-too-large.exception.js';
 import { InvalidImageException } from '../../common/exceptions/images/invalid-image.exception.js';
 import { StorageObjectNotFoundException } from '../../common/exceptions/storage/storage-object-not-found.exception.js';
+import { TurnQueue } from '../../common/turn-queue.js';
 import { transformImage } from '../decode-image.js';
 import {
   MAX_WAITING_SHARE_IMAGES,
@@ -16,7 +18,6 @@ import {
   type ShareTypefaces,
   writeShareImageSvg,
 } from '../share-image-svg.js';
-import { TurnQueue } from '../turn-queue.js';
 import { TextOutlinerService } from './text-outliner.service.js';
 
 const UNUSABLE_PICTURE = [
@@ -45,7 +46,10 @@ function cutOut(
 @Injectable()
 export class ShareImageEncoderService {
   private readonly logger = new Logger(ShareImageEncoderService.name);
-  private readonly turns = new TurnQueue(MAX_WAITING_SHARE_IMAGES);
+  private readonly turns = new TurnQueue(
+    MAX_WAITING_SHARE_IMAGES,
+    () => new ImageServiceBusyException(),
+  );
 
   constructor(private readonly outliner: TextOutlinerService) {}
 

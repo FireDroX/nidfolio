@@ -599,6 +599,17 @@ export const texts = {
       failed: (reason: string) => `L’aperçu n’a pas pu s’ouvrir. ${reason}`,
     },
   },
+  cvImport: {
+    refusals: {
+      cv_too_large: () => 'Ce PDF dépasse 5 Mo. Exportez une version plus légère, puis réessayez.',
+      cv_too_many_pages: () =>
+        'Ce PDF compte plus de 10 pages. Envoyez uniquement votre CV, puis réessayez.',
+      cv_too_much_text: () =>
+        'Ce PDF contient trop de texte pour un CV. Raccourcissez-le, puis réessayez.',
+      unreadable_cv: () =>
+        'Ce PDF ne contient pas de texte lisible. Exportez votre CV depuis votre traitement de texte, puis réessayez.',
+    },
+  },
   githubImport: {
     title: 'Importer depuis GitHub',
     intro:

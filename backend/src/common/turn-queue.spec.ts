@@ -1,9 +1,11 @@
-import { ImageServiceBusyException } from '../common/exceptions/images/image-service-busy.exception.js';
+import { ImageServiceBusyException } from './exceptions/images/image-service-busy.exception.js';
 import { TurnQueue } from './turn-queue.js';
+
+const busy = () => new ImageServiceBusyException();
 
 describe('TurnQueue', () => {
   it('runs one task at a time, in the order of the requests', async () => {
-    const queue = new TurnQueue(5);
+    const queue = new TurnQueue(5, busy);
     const events: string[] = [];
     const first = Promise.withResolvers<void>();
     const task = (name: string, wait?: Promise<void>) => async () => {
@@ -26,7 +28,7 @@ describe('TurnQueue', () => {
   });
 
   it('refuses a task once enough are waiting, then accepts again', async () => {
-    const queue = new TurnQueue(2);
+    const queue = new TurnQueue(2, busy);
     const gate = Promise.withResolvers<void>();
     const accepted = [1, 2, 3].map(() => queue.run(() => gate.promise));
 
@@ -41,7 +43,7 @@ describe('TurnQueue', () => {
   });
 
   it('keeps going after a task that fails', async () => {
-    const queue = new TurnQueue(2);
+    const queue = new TurnQueue(2, busy);
     const failed = queue.run(() => Promise.reject(new Error('broken')));
     const next = queue.run(() => Promise.resolve('next'));
 
