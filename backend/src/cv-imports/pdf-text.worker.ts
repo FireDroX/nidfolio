@@ -6,6 +6,10 @@ import type { PDFPageProxy } from 'pdfjs-dist';
 import { getDocument, VerbosityLevel } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 import type { TextContent } from 'pdfjs-dist/types/src/display/api.js';
+import { cleanText } from './clean-text.js';
+import { extractContactDetails } from './contact-details.js';
+import type { CvContents } from './cv-contents.interface.js';
+import { MIN_CV_LETTERS } from './cv-imports.constants.js';
 
 export interface PdfTextTask {
   path: string;
@@ -14,16 +18,14 @@ export interface PdfTextTask {
   maxLinkLength: number;
 }
 
-export interface PdfText {
-  text: string;
-  urls: string[];
-}
-
-export type PdfTextOutcome =
-  | ({ kind: 'read' } & PdfText)
+type Refusal =
   | { kind: 'too_many_pages' }
   | { kind: 'too_much_text' }
   | { kind: 'unreadable' };
+
+export type PdfTextOutcome = { kind: 'read'; contents: CvContents } | Refusal;
+
+type PdfReading = { kind: 'read'; text: string; urls: string[] } | Refusal;
 
 const MAX_URLS = 100;
 const LINK_URL = /^(https?|mailto|tel):/i;
@@ -94,7 +96,7 @@ async function readPdfText({
   maxPages,
   maxCharacters,
   maxLinkLength,
-}: PdfTextTask): Promise<PdfTextOutcome> {
+}: PdfTextTask): Promise<PdfReading> {
   const data = new Uint8Array(await readFile(path));
   try {
     const document = await getDocument({
@@ -133,4 +135,15 @@ async function readPdfText({
   }
 }
 
-parentPort!.postMessage(await readPdfText(workerData as PdfTextTask));
+function extract(reading: PdfReading): PdfTextOutcome {
+  if (reading.kind !== 'read') {
+    return reading;
+  }
+  const text = cleanText(reading.text);
+  if ((text.match(/\p{L}/gu)?.length ?? 0) < MIN_CV_LETTERS) {
+    return { kind: 'unreadable' };
+  }
+  return { kind: 'read', contents: extractContactDetails(text, reading.urls) };
+}
+
+parentPort!.postMessage(extract(await readPdfText(workerData as PdfTextTask)));

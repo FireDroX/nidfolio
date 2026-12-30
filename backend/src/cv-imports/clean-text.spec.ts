@@ -1,6 +1,12 @@
 import { cleanText } from './clean-text.js';
 
 describe('cleanText', () => {
+  it('cuts a run of combining marks, slow to normalise', () => {
+    const marks = '\u0301\u0316'.repeat(20_000);
+    expect(cleanText(`a${marks} fin`)).toHaveLength(34);
+    expect(cleanText('Vie\u0323\u0302t Nam')).toBe('Vi\u1ec7t Nam');
+  });
+
   it('removes control and invisible characters, without cutting words', () => {
     const hidden = [
       '\u0000',

@@ -1,5 +1,5 @@
 import {
-  breakable,
+  findWritten,
   linkTarget,
   unbroken,
   type VisibleAddress,
@@ -12,7 +12,8 @@ const LABEL = '[\\p{L}\\p{M}\\p{N}-]{1,63}';
 const NEXT_LINE = '\\n(?=[\\p{Ll}\\p{N}])';
 const FIRST_LABEL = `${LABEL}(?:${NEXT_LINE}${LABEL}){0,2}\\n?`;
 const NEXT_LABEL = `${LABEL}(?:${AFTER_HYPHEN}${LABEL}){0,2}`;
-const FINISHED = '\\.(?:com|net|org|edu|info|fr|be|ch|uk|eu)\\.\\n';
+const USUAL_ENDINGS = 'com|net|org|edu|info|fr|be|ch|uk|eu';
+const FINISHED = `\\.(?:${USUAL_ENDINGS})\\.\\n`;
 const COUNTRY_ALONE = '\\p{Ll}{2}(?![^\\n])';
 const AFTER_LATER_DOT = `(?:${NEXT_LINE}(?![^\\s/]{0,253}/)(?:(?<!${FINISHED})|(?=${COUNTRY_ALONE})))?`;
 const BROKEN_ENDING = [
@@ -30,7 +31,8 @@ const BROKEN_ENDING = [
 ].join('|');
 const ENDING = `(?:(?:${BROKEN_ENDING})(?![^\\n])|\\p{L}{2,24})`;
 const WORD_OR_NUMBER = "(?:\\p{Lu}[\\p{L}\\p{M}'’-]{0,63}|[\\d.-]{1,64})\\n";
-const CUT_BEFORE_AT = `(?<![\\p{L}\\p{M}\\p{N}._%+-])(?!${WORD_OR_NUMBER})${LOCAL}\\n@${NEXT_LABEL}`;
+const USUAL_DOMAIN_LINE = `(?=@(?:${NEXT_LABEL}\\.\\n?){1,8}(?:${BROKEN_ENDING}|${USUAL_ENDINGS})(?![\\p{L}\\p{M}\\p{N}_@-]))`;
+const CUT_BEFORE_AT = `(?<![\\p{L}\\p{M}\\p{N}._%+-])(?!${WORD_OR_NUMBER})${LOCAL}\\n${USUAL_DOMAIN_LINE}@${NEXT_LABEL}`;
 export const EMAIL = new RegExp(
   `(?:${LOCAL}@[ \\n]?${FIRST_LABEL}|${CUT_BEFORE_AT})\\.(?:${NEXT_LINE})?(?:${NEXT_LABEL}\\.${AFTER_LATER_DOT}){0,7}${ENDING}`,
   'gu',
@@ -49,9 +51,11 @@ export function linkedEmail(url: string): string | null {
 
 export function visibleEmail(address: string): VisibleAddress {
   return {
-    pattern: new RegExp(
-      `(?<![\\p{L}\\p{M}\\p{N}._%+@-])${breakable(address)}(?![\\p{L}\\p{N}_@-]|\\.[\\p{L}\\p{N}])`,
-      'giu',
+    replace: findWritten(
+      address,
+      [''],
+      /(?<![\p{L}\p{M}\p{N}._%+@-])/uy,
+      /(?![\p{L}\p{N}_@-]|\.[\p{L}\p{N}])/uy,
     ),
     join: unbroken,
   };

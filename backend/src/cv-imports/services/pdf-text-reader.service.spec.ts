@@ -18,7 +18,8 @@ import {
 } from '../cv-imports.constants.js';
 import { PdfTextReaderService } from './pdf-text-reader.service.js';
 
-const LINE = 'Une ligne de texte ordinaire pour ce CV fictif';
+const LINE =
+  'Une ligne de texte ordinaire et assez longue pour ce CV entièrement fictif';
 const DOCUMENT = pdf([{ lines: column(40, [LINE]) }]);
 
 async function inflationBomb(megabytes: number): Promise<Buffer> {
@@ -64,16 +65,21 @@ describe('PdfTextReaderService', () => {
     await rm(folder, { recursive: true, force: true });
   });
 
-  it('gives the text and the links', async () => {
+  it('gives the text and the contact details, found in its thread', async () => {
     const path = await save(
       pdf([
-        { lines: column(40, [LINE]), links: ['https://example.org/'] },
+        {
+          lines: column(40, [LINE, 'camille@exemple.fr']),
+          links: ['https://example.org/'],
+        },
         { links: ['ftp://example.org/', 'tel:0612345678'] },
       ]),
     );
     await expect(new PdfTextReaderService().read(path)).resolves.toEqual({
-      text: `${LINE}\n\n`,
-      urls: ['https://example.org/', 'tel:0612345678'],
+      text: LINE,
+      email: 'camille@exemple.fr',
+      phone: '0612345678',
+      links: ['https://example.org/'],
     });
     expect(warn).not.toHaveBeenCalled();
   });

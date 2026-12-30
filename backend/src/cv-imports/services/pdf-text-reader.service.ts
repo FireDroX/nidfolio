@@ -20,11 +20,8 @@ import {
   MAX_WORKER_HEAP_MB,
   MEMORY_CHECK_MS,
 } from '../cv-imports.constants.js';
-import type {
-  PdfText,
-  PdfTextOutcome,
-  PdfTextTask,
-} from '../pdf-text.worker.js';
+import type { CvContents } from '../cv-contents.interface.js';
+import type { PdfTextOutcome, PdfTextTask } from '../pdf-text.worker.js';
 
 export interface CvReadLimits {
   timeoutMs: number;
@@ -37,10 +34,12 @@ const DEFAULT_LIMITS: CvReadLimits = {
   maxHeapMb: MAX_WORKER_HEAP_MB,
   maxBufferBytes: MAX_WORKER_BUFFER_BYTES,
 };
-const WORKER = new URL(
-  `../pdf-text.worker${extname(import.meta.url)}`,
-  import.meta.url,
-);
+const EXTENSION = extname(import.meta.url);
+const WORKER = new URL(`../pdf-text.worker${EXTENSION}`, import.meta.url);
+const WORKER_FLAGS =
+  EXTENSION === '.ts'
+    ? ['--import', new URL('../register-sources.ts', import.meta.url).href]
+    : [];
 const SIGNATURE_WINDOW = 1024;
 
 async function checkFile(path: string): Promise<void> {
@@ -75,12 +74,12 @@ export class PdfTextReaderService {
     private readonly limits: CvReadLimits = DEFAULT_LIMITS,
   ) {}
 
-  async read(path: string): Promise<PdfText> {
+  async read(path: string): Promise<CvContents> {
     await checkFile(path);
     const outcome = await this.turns.run(() => this.runWorker(path));
     switch (outcome.kind) {
       case 'read':
-        return { text: outcome.text, urls: outcome.urls };
+        return outcome.contents;
       case 'too_many_pages':
         throw new CvTooManyPagesException();
       case 'too_much_text':
@@ -100,7 +99,7 @@ export class PdfTextReaderService {
     const worker = new Worker(WORKER, {
       workerData: task,
       env: {},
-      execArgv: [],
+      execArgv: WORKER_FLAGS,
       stdout: true,
       stderr: true,
       resourceLimits: { maxOldGenerationSizeMb: this.limits.maxHeapMb },

@@ -44,6 +44,22 @@ describe('extractContactDetails', () => {
       });
     });
 
+    it.each([
+      ['JDupont.DEV', ''],
+      ['HTTPS://www.jdupont.dev/', ''],
+      ['ht\ntp\ns://\nwww.\njdu\npont.dev\n/', ''],
+      ['(jdupont.dev).', '().'],
+      ['jdupont.dev\n/blog', '/blog'],
+      ['https://jdupont.dev jdupont.dev', ''],
+      ['xjdupont.dev', 'xjdupont.dev'],
+      ['a.jdupont.dev', 'a.jdupont.dev'],
+      ['jdupont.dev.br', 'jdupont.dev.br'],
+      ['jdupont.devs', 'jdupont.devs'],
+      ['jdupont\n\n.dev', 'jdupont\n\n.dev'],
+    ])('removes the linked address from %j', (written, text) => {
+      expect(find(written, ['https://jdupont.dev/']).text).toBe(text);
+    });
+
     it('lists an address once, however it is written', () => {
       expect(
         find('github.com/jdupont https://www.github.com/jdupont/', [
@@ -152,6 +168,19 @@ describe('extractContactDetails', () => {
       '07911 123456',
       '07911123456',
       '0800 123 456',
+      '06/12/34/56/78',
+      '06\u201112\u201134\u201156\u201178',
+      '06\u201312\u201334\u201356\u201378',
+      '06\u201012\u201034\u201056\u201078',
+      '555\u2011123\u20114567',
+      '(555) 123\u20134567',
+      '(+33) 6 12 34 56 78',
+      '(+33)612345678',
+      '(+33) (0)6 12 34 56 78',
+      '(0033) 6 12 34 56 78',
+      '(+44) 20 7946 0958',
+      '(+1) 555 123 4567',
+      '(+32) 470 12 34 56',
     ])('removes %s', (number) => {
       expect(find(`Tél : ${number}.`)).toMatchObject({
         text: 'Tél : .',
@@ -185,6 +214,14 @@ describe('extractContactDetails', () => {
       '4.555.123.4567',
       '4 555 123 4567',
       '2019 555 123 4567',
+      '2019\u20132023',
+      '09/2019 \u2013 12/2021',
+      '01/09/2020 \u2013 30/06/2023',
+      '01.09.2020 \u2013 30.06.2023',
+      '01/09/2020\u201330/06/2023',
+      '09 2019 \u2013 12 2021',
+      '2020\u201109\u201101 \u2013 2023\u201106\u201130',
+      'TOEIC 945/990 - 09/2019',
     ])('keeps %s', (text) => {
       expect(find(text)).toMatchObject({ text, phone: null });
     });
@@ -198,6 +235,48 @@ describe('extractContactDetails', () => {
       expect(find(`${before} ${number}`)).toMatchObject({
         text: before,
         phone: number,
+      });
+    });
+
+    it.each([
+      ['Nice 06000', '06 39 98 12 34'],
+      ['Nice 06000', '06.39.98.12.34'],
+      ['Nice 06000', '0639981234'],
+      ['Nice 06000', '06/39/98/12/34'],
+      ['Nice 06000', '(01) 23 45 67 89'],
+      ['Nice 06000', '+33 6 39 98 12 34'],
+      ['Nice 06000', '0033 6 39 98 12 34'],
+      ['Nice 06000', '07700 900456'],
+      ['Boston, MA 02115', '617-555-0143'],
+      ['Boston, MA 02115', '617.555.0143'],
+      ['Boston, MA 02115', '617 555 0143'],
+      ['Boston, MA 02115', '1-617-555-0143'],
+      ['Boston, MA 02115', '1 617 555 0143'],
+      ['Boston, MA 02115', '(617) 555-0143'],
+      ['Boston, MA 02115', '+1 617 555 0143'],
+      ['San Juan, PR 00901', '787-555-0143'],
+      ['Austin, TX 78701', '555 123 4567'],
+    ])('keeps the postcode of %s before %s', (before, number) => {
+      expect(find(`${before} ${number}`)).toMatchObject({
+        text: before,
+        phone: number,
+      });
+    });
+
+    it.each(['Nice 06000 -', 'Nice 06000 \u2013'])(
+      'keeps the postcode and the dash of %s before a number',
+      (before) => {
+        expect(find(`${before} 06 39 98 12 34`)).toMatchObject({
+          text: before,
+          phone: '06 39 98 12 34',
+        });
+      },
+    );
+
+    it('removes a wrapped number written after a postcode', () => {
+      expect(find('Nice 06000 06 39 98\n12 34')).toMatchObject({
+        text: 'Nice 06000',
+        phone: '06 39 98 12 34',
       });
     });
 
@@ -438,6 +517,12 @@ describe('extractContactDetails', () => {
       ['(555)\n123-4567', '(555) 123-4567'],
       ['(555) 123-\n4567', '(555) 123-4567'],
       ['555 123\n4567', '555 123 4567'],
+      [
+        '06\u201139\u201198\u2011\n12\u201134',
+        '06\u201139\u201198\u201112\u201134',
+      ],
+      ['(+33) 6 39 98\n12 34', '(+33) 6 39 98 12 34'],
+      ['(+33)\n6 39 98 12 34', '(+33) 6 39 98 12 34'],
     ])('reads the phone of %j', (written, phone) => {
       expect(find(`Phone: ${written}\nLangues`)).toMatchObject({
         text: 'Phone:\nLangues',
@@ -653,6 +738,30 @@ describe('extractContactDetails', () => {
     });
 
     it.each([
+      ['photographie\n@marie.photo'],
+      ['Design graphique\n@studio.design'],
+      ['passion : dessin\n@ marie'],
+      ['node.js\n@jane.codes'],
+    ])('keeps the line before the handle of %j', (text) => {
+      expect(find(`${text}\njane@example.com`)).toMatchObject({
+        text,
+        email: 'jane@example.com',
+      });
+    });
+
+    it.each([
+      ['jdupont\n@example.com', 'jdupont@example.com'],
+      ['jean.dupont\n@example.co.uk', 'jean.dupont@example.co.uk'],
+      ['marie\n@example.\nfr', 'marie@example.fr'],
+      ['marie\n@exemple.c\nom', 'marie@exemple.com'],
+    ])('still reads the address cut before the @ of %j', (written, email) => {
+      expect(find(`Contact :\n${written}\nLangues`)).toMatchObject({
+        text: 'Contact :\n\nLangues',
+        email,
+      });
+    });
+
+    it.each([
       ['+447700900456', '07700 900456'],
       ['+447700900456', '07700\n900456'],
       ['+447700900456', '0770\n0 900456'],
@@ -776,6 +885,18 @@ describe('extractContactDetails', () => {
         Array.from({ length: 100 }, (_, index) => urls[index % urls.length]),
       ),
     ).not.toThrow();
+  });
+
+  it('searches 40,000 characters for long near-matching links in linear time', () => {
+    const name = (index: number) => `${'a'.repeat(1990)}${index}.fr`;
+    const before = 'a\n'.repeat(19_000);
+    const urls = Array.from({ length: 20 }, (_, i) => `https://${name(i)}`);
+    expect(find(`${before}${name(0)}`, urls).text).toBe(before.trim());
+  });
+
+  it('reads 1,000,000 characters of e-mails and links in linear time', () => {
+    const { email } = find('a@a.co www.a.co '.repeat(62_500));
+    expect(email).toBe('a@a.co');
   });
 
   it.each([

@@ -1,6 +1,10 @@
 import { EMAIL } from './emails.js';
 import { isPhone } from './phones.js';
-import { breakable, unbroken, type VisibleAddress } from './visible-address.js';
+import {
+  findWritten,
+  unbroken,
+  type VisibleAddress,
+} from './visible-address.js';
 
 const LABEL = '[\\p{L}\\p{N}-]{1,63}';
 const URL_CHARACTER = '[^\\s<>"«»|•·]';
@@ -36,6 +40,14 @@ const CUT_HOST = new RegExp(
   `(?<![\\p{L}\\p{N}_@.-])(?:(?:https?://|www\\.)(?:${LABEL}\\.){0,8}${CUT_LABEL}${NEXT_LABEL}\\.[\\p{L}\\p{N}]|${CUT_LABEL}${NEXT_LABEL}\\.github\\.io(?![\\p{L}\\p{N}_@-]))`,
   'gu',
 );
+const LINK_PREFIXES = [
+  'https://www.',
+  'http://www.',
+  'https://',
+  'http://',
+  'www.',
+  '',
+];
 const MAX_BREAKS = 3;
 const TRAILING_PUNCTUATION = new Set(".,;:!?)]}'’");
 
@@ -70,11 +82,12 @@ export function linkKey(link: string): string {
 }
 
 export function visibleLink(link: string): VisibleAddress {
-  const scheme = `(?:${breakable('https')}|${breakable('http')})\\n?${breakable('://')}\\n?`;
   return {
-    pattern: new RegExp(
-      `(?<![\\p{L}\\p{N}_@.-])(?:${scheme})?(?:${breakable('www.')}\\n?)?${breakable(bare(link))}(?:\\n?/)?(?![\\p{L}\\p{N}_/@-]|\\.[\\p{L}\\p{N}])`,
-      'giu',
+    replace: findWritten(
+      bare(link),
+      LINK_PREFIXES,
+      /(?<![\p{L}\p{N}_@.-])/uy,
+      /(?:\n?\/)?(?![\p{L}\p{N}_/@-]|\.[\p{L}\p{N}])/uy,
     ),
     join: unbroken,
   };
@@ -132,11 +145,16 @@ export function takeLinks(
     return link !== null && complete.has(linkKey(link));
   };
   const emails = [...text.matchAll(EMAIL)];
-  const partOfEmail = (position: number) =>
-    emails.some(
-      ({ index, 0: email }) =>
-        position > index && position < index + email.length,
-    );
+  let next = 0;
+  const partOfEmail = (position: number) => {
+    while (
+      next < emails.length &&
+      emails[next].index + emails[next][0].length <= position
+    ) {
+      next += 1;
+    }
+    return next < emails.length && position > emails[next].index;
+  };
 
   let rest = '';
   let done = 0;

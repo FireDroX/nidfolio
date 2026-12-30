@@ -9,7 +9,7 @@ import type { VisibleAddress } from './visible-address.js';
 const present = <T>(value: T | null): value is T => value !== null;
 
 const remove = (text: string, addresses: VisibleAddress[]) =>
-  addresses.reduce((rest, { pattern }) => rest.replace(pattern, ''), text);
+  addresses.reduce((rest, { replace }) => replace(rest, () => ''), text);
 
 export function extractContactDetails(
   text: string,
@@ -23,9 +23,10 @@ export function extractContactDetails(
     }
   };
 
-  const linked = urls.map(webAddress).filter(present);
-  const emails = urls.map(linkedEmail).filter(present);
-  const phones = urls.map(linkedPhone).filter(present);
+  const annotated = [...new Set(urls)];
+  const linked = annotated.map(webAddress).filter(present);
+  const emails = annotated.map(linkedEmail).filter(present);
+  const phones = annotated.map(linkedPhone).filter(present);
   const pages = linked.map(visibleLink);
   const contacts = [
     ...emails.map(visibleEmail),
@@ -33,7 +34,7 @@ export function extractContactDetails(
   ];
 
   let rest = [...pages, ...contacts].reduce(
-    (joined, { pattern, join }) => joined.replace(pattern, join),
+    (joined, { replace, join }) => replace(joined, join),
     text,
   );
   rest = takeLinks(rest, linked, keep);

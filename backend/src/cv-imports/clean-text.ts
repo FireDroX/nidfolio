@@ -1,3 +1,4 @@
+const EXCESS_MARKS = /(\p{M}{30})\p{M}+/gu;
 const LINE_BREAKS = /\r\n?|[\u2028\u2029]/g;
 const SPACES = /[\t\p{Zs}]/gu;
 const ICONS = /\p{Co}/gu;
@@ -6,6 +7,7 @@ const INVISIBLE =
 
 export function cleanText(text: string): string {
   return text
+    .replace(EXCESS_MARKS, '$1')
     .normalize('NFC')
     .replace(LINE_BREAKS, '\n')
     .replace(SPACES, ' ')

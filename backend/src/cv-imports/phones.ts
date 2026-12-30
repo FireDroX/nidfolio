@@ -1,17 +1,30 @@
 import { linkTarget, type VisibleAddress } from './visible-address.js';
 
-const SEPARATORS = '[ .()-]{0,3}';
-const DATES = '0\\d[ .-]{1,3}(?:\\d{1,2}[ .-]{1,3})?(?:19|20)\\d\\d(?!\\d)';
-const NOT_A_COUNTRY_CODE = `(?![2-689][ .()-]|7${SEPARATORS}0)`;
-const INTERNATIONAL_PREFIX = `(?:(?<!\\p{L})\\+ ?${NOT_A_COUNTRY_CODE}|00 ?)`;
+const DASHES = '\\-\\u2010-\\u2013';
+const SEPARATORS = `[ .()${DASHES}]{0,3}`;
+const DATES = `0\\d[ .${DASHES}]{1,3}(?:\\d{1,2}[ .${DASHES}]{1,3})?(?:19|20)\\d\\d(?!\\d)`;
+const NOT_A_COUNTRY_CODE = `(?![2-689][ .()${DASHES}]|7${SEPARATORS}0)`;
+const BRACKET_BEFORE_CODE = '(?:\\((?=(?:\\+ ?|00 ?)\\d{1,3}\\)))?';
+const INTERNATIONAL_PREFIX = `${BRACKET_BEFORE_CODE}(?:(?<!\\p{L})\\+ ?${NOT_A_COUNTRY_CODE}|00 ?)`;
 const FRENCH_OR_BRITISH = `(?:33|44)${SEPARATORS}(?:\\(?0\\)?${SEPARATORS})?[1-9](?:${SEPARATORS}\\d){8}\\d?(?!\\d)`;
 const INTERNATIONAL = `${INTERNATIONAL_PREFIX}(?:1${SEPARATORS}[2-9](?:${SEPARATORS}\\d){9}|${FRENCH_OR_BRITISH}|[2-9](?:${SEPARATORS}\\d){8,14})`;
-const AREA = '(?:(?<!\\p{L})1[ -])?[2-9]\\d\\d';
+const AREA = `(?:(?<!\\p{L})1[ ${DASHES}])?[2-9]\\d\\d`;
 const DIGITS_OF_A_WORD = '(?:[\\p{L}/°]|\\+ ?)\\d{0,3}';
-const AMERICAN = `(?<!\\d[.-])(?:${AREA}([.-])[1-9]\\d\\d\\1\\d{4}|(?<!(?<!${DIGITS_OF_A_WORD})\\d )${AREA} [1-9]\\d\\d \\d{4})`;
+const AFTER_AN_ISOLATED_NUMBER = `(?<!(?<!${DIGITS_OF_A_WORD})\\d )`;
+const AFTER_A_POSTCODE = `(?<=(?<![\\d.${DASHES}])\\d{5} )`;
+const BRACKETED = `\\(\\d{3}\\)[ .${DASHES}]?\\d{3}[ .${DASHES}]?\\d{4}`;
+const NATIONAL = `(?!\\(?${DATES})\\(?0(?!${SEPARATORS}0)(?:${SEPARATORS}\\d){9}\\d?`;
+const SLASHED_FRENCH = '0[1-9](?:/\\d\\d){4}(?!/\\d)';
+
+function phoneNumber(group: string): string {
+  const american = `(?<!\\d[.${DASHES}])(?:${AREA}(?<${group}>[.${DASHES}])[1-9]\\d\\d\\k<${group}>\\d{4}|(?:${AFTER_A_POSTCODE}|${AFTER_AN_ISOLATED_NUMBER})${AREA} [1-9]\\d\\d \\d{4})`;
+  return `(?:${INTERNATIONAL}|${american}|${BRACKETED}|${SLASHED_FRENCH}|${NATIONAL})(?!\\d)`;
+}
+
+const NOT_A_POSTCODE = `(?!0\\d{4}[ .${DASHES}]{1,3}${phoneNumber('next')})`;
 const LOOKBEHIND_LENGTH = 7;
 export const PHONE = new RegExp(
-  `(?<![\\d+])(?:${INTERNATIONAL}|${AMERICAN}|\\(\\d{3}\\)[ .-]?\\d{3}[ .-]?\\d{4}|(?!\\(?${DATES})\\(?0(?!${SEPARATORS}0)(?:${SEPARATORS}\\d){9}\\d?)(?!\\d)`,
+  `(?<![\\d+])${NOT_A_POSTCODE}${phoneNumber('same')}`,
   'gu',
 );
 const PHONE_HERE = new RegExp(PHONE.source, 'uy');
@@ -37,7 +50,9 @@ const digitsOf = (value: string) => value.replace(/\D/g, '');
 const spread = (digits: string) => [...digits].join(GAP);
 
 function joinLines(number: string): string {
-  return number.replace(/(?<=[-.])\n|\n(?=[-.)])/g, '').replaceAll('\n', ' ');
+  return number
+    .replace(/(?<=[-.\u2010-\u2013])\n|\n(?=[-.)\u2010-\u2013])/g, '')
+    .replaceAll('\n', ' ');
 }
 
 export function isPhone(value: string): boolean {
@@ -47,7 +62,7 @@ export function isPhone(value: string): boolean {
 function afterCountryCode(number: string) {
   const [, code, national] =
     /^(?:\+|00)(1|33|44)(.*)$/.exec(
-      number.replace('(0)', '').replace(/[ .()-]/g, ''),
+      number.replace('(0)', '').replace(/[ .()\-\u2010-\u2013]/g, ''),
     ) ?? [];
   return code === undefined
     ? null
@@ -59,7 +74,7 @@ function isBrokenNational(head: string, tail: string): boolean {
   return (
     !DATE.test(head) &&
     !DATE.test(tail) &&
-    (digitsOf(head).length >= 4 || /[ .()-]/.test(head + tail)) &&
+    (digitsOf(head).length >= 4 || /[ .()\-\u2010-\u2013]/.test(head + tail)) &&
     (digits.length === 10 || /^0[12378]\d{9}$/.test(digits))
   );
 }
@@ -126,8 +141,12 @@ export function visiblePhone(number: string): VisibleAddress | null {
   if (digitsOf(number).length < 6) {
     return null;
   }
+  const pattern = new RegExp(
+    `(?<![\\d+])\\(?${visibleForms(number)}(?!\\d)`,
+    'g',
+  );
   return {
-    pattern: new RegExp(`(?<![\\d+])\\(?${visibleForms(number)}(?!\\d)`, 'g'),
+    replace: (text, by) => text.replace(pattern, by),
     join: joinLines,
   };
 }
