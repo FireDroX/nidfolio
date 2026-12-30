@@ -1,5 +1,8 @@
 import { InvalidEnvironmentException } from '../common/exceptions/config/invalid-environment.exception.js';
 import {
+  CLOUDFLARE_ACCOUNT_ID_PATTERN,
+  CLOUDFLARE_AI_KEYS,
+  CLOUDFLARE_AI_MODEL_PATTERN,
   CONTACT_EMAIL_PATTERN,
   KNOWN_DEFAULT_SECRETS,
   PUBLIC_ID_PATTERN,
@@ -123,6 +126,39 @@ function turnstileProblems(config: RawEnvironment): string[] {
   });
 }
 
+function formatProblems(
+  config: RawEnvironment,
+  key: string,
+  pattern: RegExp,
+  expected: string,
+): string[] {
+  const value = readValue(config, key);
+  if (value === undefined) {
+    return [`${key}: is required`];
+  }
+  return pattern.test(value) ? [] : [`${key}: must be ${expected}`];
+}
+
+function cloudflareAiProblems(config: RawEnvironment): string[] {
+  return CLOUDFLARE_AI_KEYS.every((key) => readValue(config, key) === undefined)
+    ? []
+    : [
+        ...formatProblems(
+          config,
+          'CLOUDFLARE_ACCOUNT_ID',
+          CLOUDFLARE_ACCOUNT_ID_PATTERN,
+          '32 hexadecimal characters',
+        ),
+        ...requiredSecret(config, 'CLOUDFLARE_AI_TOKEN'),
+        ...formatProblems(
+          config,
+          'CLOUDFLARE_AI_MODEL',
+          CLOUDFLARE_AI_MODEL_PATTERN,
+          'a Workers AI model, such as @cf/author/model',
+        ),
+      ];
+}
+
 function portProblems(config: RawEnvironment, key: string): string[] {
   const value = readValue(config, key);
   return value === undefined ||
@@ -195,6 +231,7 @@ export function validateEnvironment(config: RawEnvironment): RawEnvironment {
     ...registrationProblems(config),
     ...legalProblems(config),
     ...turnstileProblems(config),
+    ...cloudflareAiProblems(config),
   ];
   if (problems.length > 0) {
     throw new InvalidEnvironmentException(problems);

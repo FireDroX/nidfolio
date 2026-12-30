@@ -74,6 +74,18 @@ Every page of a portfolio links to a report form on the application (`<APP_ORIGI
 
 Outside production, leave both empty to use Cloudflare's test keys, which accept every visitor. In production, the server does not start without both keys or with a test key.
 
+## CV import
+
+The server can read the text of a CV and turn it into a portfolio proposal with Cloudflare Workers AI. No page uses it yet. When it is used, the text of the CV is sent to Cloudflare. To turn it on, create an API token limited to Workers AI in the Cloudflare dashboard, then set:
+
+| Variable | Value |
+|---|---|
+| `CLOUDFLARE_ACCOUNT_ID` | identifier of the Cloudflare account, 32 hexadecimal characters |
+| `CLOUDFLARE_AI_TOKEN` | API token limited to Workers AI |
+| `CLOUDFLARE_AI_MODEL` | model to call; tested with `@cf/google/gemma-4-26b-a4b-it` |
+
+The three are optional: without them the feature is off, and with only some of them the server does not start.
+
 ## Administrators
 
 There is no administrator at first, and no route names one. Sign in once with the account, then run on the server:
@@ -128,7 +140,7 @@ docker build -f frontend/Dockerfile -t nidfolio-frontend \
   --build-arg APP_NAME=Nidfolio --build-arg SITE_ORIGIN=https://example.org .
 ```
 
-The server requires `APP_NAME`, `APP_ORIGIN`, `SITE_ORIGIN`, `PROJECTS_ORIGIN`, `DB_HOST`, `DB_USERNAME`, `DB_PASSWORD`, `DB_DATABASE`, `MINIO_ENDPOINT`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `MINIO_BUCKET`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `LEGAL_PUBLISHER`, `LEGAL_CONTACT_EMAIL`, `LEGAL_HOST`, `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`. `PORT`, `DB_PORT`, `MINIO_PORT`, `MINIO_USE_SSL`, `TRUST_PROXY_HOPS`, `REGISTRATION` and `LEGAL_NETWORK_PROVIDER` are optional. See `.env.example`. `PROJECTS_ORIGIN` can be the same as `SITE_ORIGIN`: each playable project is then served on a direct subdomain of the portfolios' domain, so the DNS record and the TLS certificate must cover `*.<domain>`. The images run in production mode, where `PROJECTS_ORIGIN` must not be a subdomain of `APP_ORIGIN`.
+The server requires `APP_NAME`, `APP_ORIGIN`, `SITE_ORIGIN`, `PROJECTS_ORIGIN`, `DB_HOST`, `DB_USERNAME`, `DB_PASSWORD`, `DB_DATABASE`, `MINIO_ENDPOINT`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `MINIO_BUCKET`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `LEGAL_PUBLISHER`, `LEGAL_CONTACT_EMAIL`, `LEGAL_HOST`, `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`. `PORT`, `DB_PORT`, `MINIO_PORT`, `MINIO_USE_SSL`, `TRUST_PROXY_HOPS`, `REGISTRATION` and `LEGAL_NETWORK_PROVIDER` are optional, as are `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AI_TOKEN` and `CLOUDFLARE_AI_MODEL` (all three or none). See `.env.example`. `PROJECTS_ORIGIN` can be the same as `SITE_ORIGIN`: each playable project is then served on a direct subdomain of the portfolios' domain, so the DNS record and the TLS certificate must cover `*.<domain>`. The images run in production mode, where `PROJECTS_ORIGIN` must not be a subdomain of `APP_ORIGIN`.
 
 The server applies the pending migrations before it listens. If one fails, or if a variable is missing, the container stops with an error.
 

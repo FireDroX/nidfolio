@@ -27,6 +27,12 @@ function validConfig(): Record<string, unknown> {
   };
 }
 
+const WORKERS_AI = {
+  CLOUDFLARE_ACCOUNT_ID: '0123456789ABCDEF0123456789abcdef',
+  CLOUDFLARE_AI_TOKEN: 'workers-ai-token-from-a-vault',
+  CLOUDFLARE_AI_MODEL: '@cf/google/gemma-4-26b-a4b-it',
+};
+
 function problemsFor(changes: Record<string, unknown>): string[] {
   try {
     validateEnvironment({ ...validConfig(), ...changes });
@@ -78,6 +84,57 @@ describe('validateEnvironment', () => {
       }
     },
   );
+
+  it('accepts Workers AI left out in every environment, or set in full', () => {
+    const blank = {
+      CLOUDFLARE_ACCOUNT_ID: '  ',
+      CLOUDFLARE_AI_TOKEN: '',
+      CLOUDFLARE_AI_MODEL: undefined,
+    };
+    for (const NODE_ENV of [undefined, 'development', 'test', 'production']) {
+      expect(problemsFor({ ...blank, NODE_ENV })).toEqual([]);
+      expect(problemsFor({ ...WORKERS_AI, NODE_ENV })).toEqual([]);
+    }
+  });
+
+  it.each(Object.keys(WORKERS_AI))(
+    'requires %s once another Workers AI variable is set',
+    (key) => {
+      for (const value of [undefined, '  ']) {
+        expect(problemsFor({ ...WORKERS_AI, [key]: value })).toEqual([
+          `${key}: is required`,
+        ]);
+      }
+      const others = Object.keys(WORKERS_AI).filter((other) => other !== key);
+      expect(
+        problemsFor({ [key]: WORKERS_AI[key as keyof typeof WORKERS_AI] }),
+      ).toEqual(others.map((other) => `${other}: is required`));
+    },
+  );
+
+  it.each([
+    ['CLOUDFLARE_ACCOUNT_ID', 'abc123'],
+    ['CLOUDFLARE_ACCOUNT_ID', 'g'.repeat(32)],
+    ['CLOUDFLARE_ACCOUNT_ID', `${'a'.repeat(32)}/x`],
+    ['CLOUDFLARE_AI_MODEL', 'gemma'],
+    ['CLOUDFLARE_AI_MODEL', '@cf/google'],
+    ['CLOUDFLARE_AI_MODEL', '@cf/google/..'],
+    ['CLOUDFLARE_AI_MODEL', '@cf/../model'],
+    ['CLOUDFLARE_AI_MODEL', '@cf/google/model/more'],
+    ['CLOUDFLARE_AI_MODEL', '@cf/google/model?x=1'],
+    ['CLOUDFLARE_AI_MODEL', '@other/google/model'],
+  ])('refuses %s set to %s without repeating it', (key, value) => {
+    const problems = problemsFor({ ...WORKERS_AI, [key]: value });
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatch(new RegExp(`^${key}: must be `));
+    expect(problems[0]).not.toContain(value);
+  });
+
+  it('refuses a well-known default value as the Workers AI token', () => {
+    expect(
+      problemsFor({ ...WORKERS_AI, CLOUDFLARE_AI_TOKEN: 'changeme' }),
+    ).toEqual(['CLOUDFLARE_AI_TOKEN: uses a well-known default value']);
+  });
 
   it.each(['TURNSTILE_SITE_KEY', 'TURNSTILE_SECRET_KEY'])(
     'requires %s in production, and outside it once the other is set',
