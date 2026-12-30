@@ -25,6 +25,7 @@ const SITE = 'http://localhost:3000';
 const SITE_HOST = 'localhost:3000';
 const REPORTS = '/api/admin/reports';
 const MILESTONES = '/api/admin/milestones';
+const AI_USAGE = '/api/admin/ai-usage';
 const FEEDBACK = '/api/admin/feedback';
 const UNKNOWN = '/api/nothing';
 const DAY = 24 * 60 * 60 * 1000;
@@ -274,6 +275,7 @@ describe('administration', () => {
         ['delete', suspension(portfolioId)],
         ['options', REPORTS],
         ['get', MILESTONES],
+        ['get', AI_USAGE],
         ['get', FEEDBACK],
         ['get', `${FEEDBACK}?status=open&page=1`],
         ['get', `${FEEDBACK}?page=zero`],
@@ -1221,6 +1223,16 @@ describe('administration', () => {
         linkCopied: 0,
         medianSecondsToLinkCopy: null,
       });
+    });
+  });
+
+  describe('AI usage', () => {
+    it('gives nothing when CV import is not configured, without caching', async () => {
+      const admin = await createAdmin();
+      const response = await api('get', AI_USAGE, admin.access);
+      expect(response.status).toBe(200);
+      expect(response.headers['cache-control']).toBe('no-store');
+      expect(response.body).toEqual({ usage: null });
     });
   });
 

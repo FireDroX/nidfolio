@@ -978,6 +978,13 @@ export const texts = {
           : `${total} compte publié n’a pas de date enregistrée : il ne compte pas dans le délai.`,
       note: '« Lien partagé » correspond à un clic sur « Copier mon lien ». Les délais sont des médianes, comptées à partir de l’inscription.',
     },
+    aiUsage: {
+      heading: 'Consommation de l’IA',
+      loading: 'Chargement de la consommation…',
+      imports: (count: string, max: string) => `Imports aujourd’hui : ${count} / ${max}`,
+      neurons: (count: string, max: string) => `${count} / ${max} neurones`,
+      note: 'Ces chiffres ne comptent que les appels de ce serveur, échecs compris. Les neurones d’un appel en échec peuvent être estimés. Remise à zéro à 00:00 UTC.',
+    },
     feedback: {
       heading: 'Messages de retour',
       filter: 'Messages affichés',

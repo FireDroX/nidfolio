@@ -1330,6 +1330,39 @@ base-uri 'none'; object-src 'none'; frame-ancestors 'none'
     ],
   },
   {
+    rule: "Consommation de l'IA : sous les étapes, quand l'import de CV est configuré, « Imports aujourd'hui : n / 100 » et « n / 10 000 neurones », remis à zéro à 00:00 UTC ; la page dit que les chiffres ne comptent que les appels de ce serveur, échecs compris, et que les neurones d'un appel en échec peuvent être estimés. Sans import configuré, le bloc est absent ; après un échec, un nouvel essai sans gêner la file.",
+    tests: [
+      at(
+        adminPage,
+        'AdminPage > AI usage > shows the imports and neurons of the day with their limits',
+      ),
+      at(
+        adminPage,
+        'AdminPage > AI usage > is absent when CV import is not configured',
+      ),
+      at(
+        adminPage,
+        'AdminPage > AI usage > offers to retry after a failure, keeping the focus on its heading',
+      ),
+      at(
+        cvImports,
+        'CV imports > AI usage of the administration > counts the imports that succeed and those that fail, with their neurons',
+      ),
+      at(
+        cvImports,
+        'CV imports > AI usage of the administration > keeps the totals when an account that imported is deleted',
+      ),
+      at(
+        cvImports,
+        'CV imports > AI usage of the administration > starts again from zero at 00:00 UTC, keeping the previous day',
+      ),
+      at(
+        admin,
+        'administration > AI usage > gives nothing when CV import is not configured, without caching',
+      ),
+    ],
+  },
+  {
     rule: 'Contenu hostile : le message, l\'e-mail, le titre et le pseudo sont affichés comme du texte, isolés des caractères bidirectionnels, sans aucun lien cliquable, et le navigateur ne doit pas en créer (`format-detection`). Les seuls liens sont construits à partir de `SITE_ORIGIN`, ouverts dans un nouvel onglet avec `rel="noopener noreferrer"`, et seulement quand le portfolio est publié.',
     tests: [
       at(

@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { Milestones, Report } from '#api/admin'
+import type { AiUsage, Milestones, Report } from '#api/admin'
 import {
   account,
   ACCOUNT,
@@ -25,6 +25,7 @@ const RESOLVE = 'POST /api/admin/reports/1/resolve'
 const SUSPEND = 'PUT /api/admin/portfolios/7/suspension'
 const LIFT = 'DELETE /api/admin/portfolios/7/suspension'
 const MILESTONES = 'GET /api/admin/milestones'
+const AI_USAGE = 'GET /api/admin/ai-usage'
 const FEEDBACK = 'GET /api/admin/feedback?status=open&page=1'
 const REFRESH = 'POST /api/auth/refresh'
 
@@ -317,6 +318,93 @@ describe('AdminPage', () => {
     })
   })
 
+  describe('AI usage', () => {
+    const usageLabels = labels.aiUsage
+
+    const figures =
+      (overrides: Partial<AiUsage> = {}): Reply =>
+      () =>
+        Response.json({
+          usage: {
+            imports: 3,
+            maxImports: 100,
+            neurons: 1234,
+            maxNeurons: 10000,
+            ...overrides,
+          },
+        })
+
+    const region = () => screen.queryByRole('region', { name: usageLabels.heading })
+    const section = () => within(region()!)
+    const heading = () => screen.queryByRole('heading', { name: usageLabels.heading })
+
+    it('shows the imports and neurons of the day with their limits', async () => {
+      await open({ [AI_USAGE]: figures() })
+
+      expect(await screen.findByText('Imports aujourd’hui : 3 / 100')).toBeInTheDocument()
+      expect(section().getByText('1 234 / 10 000 neurones')).toBeInTheDocument()
+      expect(
+        section().getByText(
+          'Ces chiffres ne comptent que les appels de ce serveur, échecs compris. Les neurones d’un appel en échec peuvent être estimés. Remise à zéro à 00:00 UTC.',
+        ),
+      ).toBeInTheDocument()
+    })
+
+    it('is absent when CV import is not configured', async () => {
+      const { calls } = await open()
+      await settle()
+
+      expect(calls).toContain(AI_USAGE)
+      expect(heading()).not.toBeInTheDocument()
+      expect(screen.queryByText(usageLabels.loading)).not.toBeInTheDocument()
+    })
+
+    it('shows nothing before the first answer', async () => {
+      const pending = deferred()
+      await open({ [AI_USAGE]: pending.reply })
+
+      expect(heading()).not.toBeInTheDocument()
+      expect(screen.queryByText(usageLabels.loading)).not.toBeInTheDocument()
+
+      await act(async () => pending.resolve(await figures()()))
+      expect(await screen.findByText(usageLabels.heading)).toBeInTheDocument()
+    })
+
+    it('offers to retry after a failure, keeping the focus on its heading', async () => {
+      const { replies } = await open({ [AI_USAGE]: status(500) })
+      await screen.findByRole('region', { name: usageLabels.heading })
+      expect(section().getByRole('alert')).toHaveTextContent(texts.apiErrors.server)
+      expect(item()).toBeInTheDocument()
+
+      const pending = deferred()
+      replies[AI_USAGE] = pending.reply
+      await userEvent.click(section().getByRole('button', { name: texts.common.retry }))
+
+      expect(section().getByRole('status')).toHaveTextContent(usageLabels.loading)
+      expect(heading()).toHaveFocus()
+
+      await act(async () => pending.resolve(await figures()()))
+
+      expect(await screen.findByText('Imports aujourd’hui : 3 / 100')).toBeInTheDocument()
+      expect(section().queryByRole('alert')).not.toBeInTheDocument()
+      expect(heading()).toHaveFocus()
+    })
+
+    it('leaves the page when the role is withdrawn before the figures answer', async () => {
+      const { replies } = stubApi({ [ME]: admin, [LIST]: deferred().reply })
+      replies[MILESTONES] = deferred().reply
+      replies[AI_USAGE] = () => {
+        replies[ME] = account
+        return new Response(null, { status: 404 })
+      }
+      const { address } = renderApp('/admin')
+
+      await screen.findByRole('heading', { name: texts.home.heading })
+
+      expect(address()).toBe('/')
+    })
+  })
+
   describe('queue', () => {
     it('shows the open reports by default, whatever the address says', async () => {
       const { calls } = await open({}, '/admin?status=closed&page=zero')
@@ -324,7 +412,9 @@ describe('AdminPage', () => {
       expect(filter()).toHaveValue('open')
       expect(screen.getByText(labels.total(1))).toBeInTheDocument()
       expect(
-        adminCalls(calls).filter((call) => ![LIST, FEEDBACK, MILESTONES].includes(call)),
+        adminCalls(calls).filter(
+          (call) => ![LIST, FEEDBACK, MILESTONES, AI_USAGE].includes(call),
+        ),
       ).toEqual([])
       expect(screen.queryByRole('navigation', { name: labels.pagination })).not.toBeInTheDocument()
     })

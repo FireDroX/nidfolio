@@ -1,22 +1,21 @@
 import { useCallback, useEffect, useState } from 'react'
-import { getMilestones, type Milestones } from '#api/admin'
 import { asApiError, type ApiError } from '#api/client'
 
-export type MilestonesState =
+export type AdminTotalsState<Data> =
   | { status: 'loading' }
-  | { status: 'ready'; milestones: Milestones }
+  | { status: 'ready'; data: Data }
   | { status: 'error'; error: ApiError }
 
-export function useMilestones() {
-  const [state, setState] = useState<MilestonesState>({ status: 'loading' })
+export function useAdminTotals<Data>(load: (signal: AbortSignal) => Promise<Data>) {
+  const [state, setState] = useState<AdminTotalsState<Data>>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     const controller = new AbortController()
-    getMilestones(controller.signal).then(
-      (milestones) => {
+    load(controller.signal).then(
+      (data) => {
         if (!controller.signal.aborted) {
-          setState({ status: 'ready', milestones })
+          setState({ status: 'ready', data })
         }
       },
       (error: unknown) => {
@@ -26,7 +25,7 @@ export function useMilestones() {
       },
     )
     return () => controller.abort()
-  }, [attempt])
+  }, [load, attempt])
 
   const retry = useCallback(() => {
     setState({ status: 'loading' })

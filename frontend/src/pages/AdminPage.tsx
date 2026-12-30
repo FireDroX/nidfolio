@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Navigate, useLocation, useNavigate, useOutletContext, useSearchParams } from 'react-router'
 import type { ReportStatus } from '#api/admin'
 import type { Account } from '#api/auth'
+import { AiUsageSection } from '#components/admin/AiUsageSection'
 import { FeedbackSection } from '#components/admin/FeedbackSection'
 import { MilestonesSection } from '#components/admin/MilestonesSection'
 import { Pagination } from '#components/admin/Pagination'
@@ -60,6 +61,7 @@ export function AdminPage() {
       <ReportQueue />
       <FeedbackSection />
       <MilestonesSection />
+      <AiUsageSection />
     </>
   )
 }

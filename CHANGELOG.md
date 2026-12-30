@@ -2,6 +2,10 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
+## 1.2.6 — 2026-12-30
+
+- Administrators: when CV import is configured, the administration page shows how many CVs were imported today and how many neurons those imports used, against the daily limits. The figures start again at 00:00 UTC.
+
 ## 1.2.5 — 2026-12-30
 
 - Tests: the check that the Tab key reaches the project on its full page now waits for the frame to take focus. It could fail when the project was busy.

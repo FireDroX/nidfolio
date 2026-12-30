@@ -618,6 +618,7 @@ Ces routes sont réservées aux comptes de rôle `admin`, relu en base à chaque
 | `PUT /api/admin/portfolios/:id/suspension` avec `{reason}` | 200 et `{id, username, status, suspensionReason}` |
 | `DELETE /api/admin/portfolios/:id/suspension` | 200 et le même corps |
 | `GET /api/admin/milestones` | 200 et les totaux des [étapes](#étapes) |
+| `GET /api/admin/ai-usage` | 200 et `{usage}`, la [consommation de l'IA](#consommation-de-lia) du jour |
 | `GET /api/admin/feedback?status=…&page=…` | 200 et `{items, total, page, pageSize}` |
 | `POST /api/admin/feedback/:id/resolve` | 200 et le [message de retour](#retours) |
 
@@ -669,6 +670,19 @@ Les totaux des étapes de la bêta, calculés au même instant, sans identifiant
 | `medianSecondsToLinkCopy` | délai médian, en secondes, de l'inscription à ce clic ; `null` s'il n'y en a aucun |
 
 L'inscription est datée par la création du compte, la première publication par la [date](#apparence-et-publication) déjà enregistrée, sans seconde copie ; seule la date du lien copié est propre aux étapes. Un compte publié sans date est compté, mais jamais dans le délai, et aucune date n'est inventée. Les médianes sont arrondies à la seconde et un délai négatif vaut 0. Sans aucun compte, les nombres valent 0 et les médianes `null`. Un compte supprimé n'est plus compté. Aucune donnée sur les visiteurs, aucun cookie ni outil de mesure externe.
+
+### Consommation de l'IA
+
+Ce que l'[import de CV](#import-de-cv) a consommé pendant le jour UTC en cours. `usage` vaut `null` quand l'import n'est pas configuré, sinon :
+
+| Champ | Contenu |
+|---|---|
+| `imports` | appels au modèle comptés ce jour-là par ce serveur, échecs compris |
+| `maxImports` | 100, la limite d'imports par jour |
+| `neurons` | neurones de ces appels, arrondis à l'unité ; ceux d'un appel en échec peuvent être estimés |
+| `maxNeurons` | 10 000, l'allocation quotidienne gratuite de Cloudflare pour tout le compte |
+
+Les chiffres repartent de zéro à 00:00 UTC. Ils viennent des totaux du jour, sans identifiant de compte : supprimer un compte ne les fait pas baisser. Les autres usages du même compte Cloudflare ne sont pas vus.
 
 ### Retours
 
@@ -885,6 +899,7 @@ Le nonce ne sert qu'au bloc de variables CSS écrit par la plateforme. Aucun coo
   - File : les signalements ouverts par défaut, filtrés par état (`?status=actioned`, `dismissed` ou `all`) et paginés (`&page=n`) dans l'adresse ; une valeur inconnue revient aux ouverts et à la page 1, changer de filtre aussi à la page 1, et une page vidée ou hors limites mène à la dernière qui existe. Chaque signalement montre son motif, sa date, sa cible, le nombre de signalements sur la même cible et l'état du portfolio ; son détail montre le message et, quand l'API la donne, l'adresse e-mail saisie.
   - Messages de retour : sous la file, les [messages](#retours) à traiter par défaut, filtrés (à traiter, traités, tous) et paginés sans que le filtre ni la page n'entrent dans l'adresse, qui reste celle de la file. Chaque message montre son auteur (le pseudo, sinon l'e-mail), l'e-mail, la date, la page concernée, le navigateur et le système quand ils sont connus, et le texte en entier. Le texte, la page, le pseudo et l'e-mail sont affichés comme du texte, isolés des caractères bidirectionnels, sans aucun lien. « Marquer comme traité » agit sans confirmation, met la liste à jour, y compris quand le message avait déjà été traité ailleurs, et se relance sans risque après une coupure réseau. Sans message, un état vide ; après un échec, un nouvel essai sans gêner la file.
   - Étapes : sous les messages de retour, le nombre de comptes à l'« Inscription », à la « Première publication » et au « Lien partagé » (l'écran indique qu'il s'agit d'un clic sur « Copier mon lien »), avec pour les deux dernières le délai médian depuis l'inscription, ou « Aucun délai à calculer ». Les comptes publiés sans date, absents du délai, sont signalés. Sans aucun compte, un état vide ; après un échec, un nouvel essai sans gêner la file.
+  - Consommation de l'IA : sous les étapes, quand l'import de CV est configuré, « Imports aujourd'hui : n / 100 » et « n / 10 000 neurones », remis à zéro à 00:00 UTC ; la page dit que les chiffres ne comptent que les appels de ce serveur, échecs compris, et que les neurones d'un appel en échec peuvent être estimés. Sans import configuré, le bloc est absent ; après un échec, un nouvel essai sans gêner la file.
   - Contenu hostile : le message, l'e-mail, le titre et le pseudo sont affichés comme du texte, isolés des caractères bidirectionnels, sans aucun lien cliquable, et le navigateur ne doit pas en créer (`format-detection`). Les seuls liens sont construits à partir de `SITE_ORIGIN`, ouverts dans un nouvel onglet avec `rel="noopener noreferrer"`, et seulement quand le portfolio est publié.
   - Cible supprimée : un portfolio supprimé n'a ni lien, ni suspension, ni levée, car son pseudo a pu être repris ; un projet supprimé d'un portfolio existant n'a pas de lien. Le signalement se classe toujours.
   - Actions : « Classer sans suite » et « Marquer comme traité » agissent sans confirmation, et ne suspendent rien. La suspension se confirme avec le pseudo et un motif obligatoire, la levée avec le rappel du retour en brouillon. Après une action, la file est relue et un message donne le résultat, y compris quand le signalement avait déjà été traité ailleurs. Après une coupure réseau, l'action se relance sans double effet. La page s'utilise au clavier et sur un écran étroit.

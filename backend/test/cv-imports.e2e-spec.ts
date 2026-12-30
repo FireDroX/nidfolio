@@ -27,6 +27,7 @@ import { openTestDatabase } from './support/test-database.js';
 const APP = 'http://app.localhost:5173';
 const APP_HOST = 'app.localhost:5173';
 const CV_IMPORTS = '/api/cv-imports';
+const AI_USAGE = '/api/admin/ai-usage';
 const HOUR_MS = 60 * 60 * 1000;
 const NOW = new Date(Math.floor(Date.now() / 1000) * 1000);
 const TODAY = NOW.toISOString().slice(0, 10);
@@ -500,6 +501,76 @@ describe('CV imports', () => {
     });
     expect(kept.map(({ userId }) => userId)).toEqual([live.id, recent.id]);
     expect(await day(YESTERDAY)).toMatchObject({ calls: 3 });
+  });
+
+  describe('AI usage of the administration', () => {
+    async function createAdmin(): Promise<Student> {
+      const student = await createStudent();
+      await database.manager.update(User, student.id, { role: 'admin' });
+      return student;
+    }
+
+    async function usage(admin: Student): Promise<unknown> {
+      const response = await api('get', AI_USAGE, admin.access).expect(200);
+      expect(response.headers['cache-control']).toBe('no-store');
+      return response.body;
+    }
+
+    function figures(imports: number, neurons: number): unknown {
+      return {
+        usage: { imports, maxImports: 100, neurons, maxNeurons: 10_000 },
+      };
+    }
+
+    async function importTwice(): Promise<Student> {
+      vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      const [succeeding, failing] = [
+        await createStudent(),
+        await createStudent(),
+      ];
+      await upload({ access: succeeding.access }).expect(201);
+      workersAi.answer = 'not a proposal';
+      await upload({ access: failing.access }).expect(503);
+      return succeeding;
+    }
+
+    it('gives zeros and the limits before any import', async () => {
+      expect(await usage(await createAdmin())).toEqual(figures(0, 0));
+    });
+
+    it('counts the imports that succeed and those that fail, with their neurons', async () => {
+      const admin = await createAdmin();
+      await importTwice();
+      expect(await usage(admin)).toEqual(
+        figures(2, 2 * FAKE_WORKERS_AI_NEURONS),
+      );
+    });
+
+    it('keeps the totals when an account that imported is deleted', async () => {
+      const admin = await createAdmin();
+      const student = await importTwice();
+      const before = await usage(admin);
+
+      await api('delete', '/api/account', student.access)
+        .send({ confirmation: student.email })
+        .expect(204);
+
+      expect(await usage(admin)).toEqual(before);
+      expect(before).toEqual(figures(2, 2 * FAKE_WORKERS_AI_NEURONS));
+    });
+
+    it('starts again from zero at 00:00 UTC, keeping the previous day', async () => {
+      const midnight = new Date(TODAY).getTime() + 24 * HOUR_MS;
+      await setDay(TODAY, 7);
+      vi.setSystemTime(midnight - 1);
+      const admin = await createAdmin();
+      expect(await usage(admin)).toEqual(figures(7, 0));
+
+      vi.setSystemTime(midnight);
+
+      expect(await usage(admin)).toEqual(figures(0, 0));
+      expect(await day()).toMatchObject({ calls: 7 });
+    });
   });
 
   it('answers 404 when it is off, and says so', async () => {

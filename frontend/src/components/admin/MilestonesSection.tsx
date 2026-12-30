@@ -1,9 +1,9 @@
 import { useEffect, useId, useRef } from 'react'
-import { AdminRoleLostError, type Milestones } from '#api/admin'
+import { AdminRoleLostError, getMilestones, type Milestones } from '#api/admin'
 import { ApiErrorMessage } from '#components/ApiErrorMessage'
 import { EmptyState } from '#components/EmptyState'
 import { Button } from '#components/ui/button'
-import { useMilestones } from '#hooks/useMilestones'
+import { useAdminTotals } from '#hooks/useAdminTotals'
 import { formatDuration } from '#lib/format-duration'
 import { useSession } from '#session/useSession'
 import { texts } from '../../texts'
@@ -11,7 +11,7 @@ import { texts } from '../../texts'
 const NUMBER_FORMAT = new Intl.NumberFormat('fr-FR')
 
 export function MilestonesSection() {
-  const { state, retry } = useMilestones()
+  const { state, retry } = useAdminTotals(getMilestones)
   const { recheck } = useSession()
   const heading = useRef<HTMLHeadingElement>(null)
   const headingId = useId()
@@ -56,12 +56,12 @@ export function MilestonesSection() {
         </>
       )}
       {state.status === 'ready' &&
-        (state.milestones.accounts === 0 ? (
+        (state.data.accounts === 0 ? (
           <EmptyState>
             <p>{labels.empty}</p>
           </EmptyState>
         ) : (
-          <Steps milestones={state.milestones} />
+          <Steps milestones={state.data} />
         ))}
     </section>
   )
