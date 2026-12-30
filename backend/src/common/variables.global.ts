@@ -17,6 +17,17 @@ export const KNOWN_DEFAULT_SECRETS: readonly string[] = [
 
 export const TURNSTILE_TEST_KEY_PATTERN = /^[123]x0+[A-F]{2}$/;
 
+export const CLOUDFLARE_AI_KEYS = [
+  'CLOUDFLARE_ACCOUNT_ID',
+  'CLOUDFLARE_AI_TOKEN',
+  'CLOUDFLARE_AI_MODEL',
+] as const;
+
+export const CLOUDFLARE_ACCOUNT_ID_PATTERN = /^[a-f0-9]{32}$/i;
+
+export const CLOUDFLARE_AI_MODEL_PATTERN =
+  /^@(?:cf|hf)(?:\/(?!\.+(?:\/|$))[\w.-]+){2}$/;
+
 export const RESERVED_USERNAMES: ReadonlySet<string> = new Set([
   'about',
   'account',

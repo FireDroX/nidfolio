@@ -2,6 +2,10 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
+## 1.1.17 — 2026-12-30
+
+- Server settings for CV import with Cloudflare Workers AI: `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AI_TOKEN` and `CLOUDFLARE_AI_MODEL`, optional, all three or none. No page uses it yet. ⚠️ If your `.env` already has only some of them, the server no longer starts: set all three or remove them.
+
 ## 1.1.16 — 2026-12-29
 
 - Feedback messages now carry the browser, with its major version, and the system they were sent with. The dialog shows both before sending, and the privacy page says so. The administration and the account export include them.

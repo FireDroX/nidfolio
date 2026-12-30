@@ -72,6 +72,7 @@ Tous les secrets sont neufs, propres à la production, et restent sur le serveur
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | un widget Turnstile limité à `app.<domaine>` |
 | `LEGAL_PUBLISHER`, `LEGAL_CONTACT_EMAIL`, `LEGAL_HOST` | les mentions légales |
 | `LEGAL_NETWORK_PROVIDER` | `Cloudflare` |
+| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AI_TOKEN`, `CLOUDFLARE_AI_MODEL` | facultatives, les trois ou aucune : l'identifiant du compte, un jeton limité à Workers AI et le modèle (`@cf/google/gemma-4-26b-a4b-it`) ; vides, l'import de CV est désactivé |
 | `DATABASE_NETWORK`, `STORAGE_NETWORK` | `db-nidfolio`, `storage-nidfolio` |
 | `BACKEND_HOST_PORT`, `DASHBOARD_HOST_PORT` | `3100`, `8180` (NestWiki occupe déjà `3000` et `8080`) |
 | `BIND_ADDRESS` | `127.0.0.1` |

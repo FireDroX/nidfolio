@@ -291,6 +291,40 @@ Les textes suivent les règles du profil : espaces de début et de fin retirés,
 
 Les autres refus répondent 400 avec le champ en cause dans `field`, et un champ inconnu est refusé. Un `PATCH` doit contenir au moins un champ.
 
+## Import de CV
+
+Aucune route pour l'instant : à partir du texte d'un CV et des liens que le serveur y a trouvés, il obtient une proposition au format du portfolio et la consommation de l'appel. Rien n'est enregistré.
+
+**Configuration.** `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AI_TOKEN` et `CLOUDFLARE_AI_MODEL`, les trois ou aucune. Sans elles, la fonction est désactivée. Avec une partie seulement, ou un identifiant de compte ou un nom de modèle mal formé, le serveur refuse de démarrer.
+
+**Envoi.** Le texte du CV est envoyé avec le prompt à Cloudflare Workers AI, en un appel, à une température de 0,2, et la réponse est lue en flux.
+
+| Borne | Valeur |
+|---|---|
+| `max_tokens` | 8 000 |
+| Durée de l'appel, réponse comprise | 120 secondes |
+| Flux reçu | 8 Mio |
+| Ligne du flux | 64 Ki caractères |
+| Texte de la réponse | 100 000 caractères |
+
+**Proposition.** `{profile: {headline, bio, about, location}, links, path, skills, projects, toReview}`, sans nom affiché ni e-mail de contact. Les textes et les listes suivent les règles de l'[API du portfolio](#api-du-portfolio) et de l'[API des projets](#api-des-projets), avec 20 projets au plus.
+- Une valeur trop longue est écartée, jamais coupée, et le mot « null » écrit à la place d'une valeur est retiré.
+- Un lien, une démo ou un dépôt absent des liens du CV est rejeté.
+- Une étape sans type ou sans titre, une compétence sans catégorie ou sans nom et un projet sans nom sont écartés.
+- Une étape sans lieu est gardée avec `place: null`, à compléter. Une date impossible vaut `null`, comme une date de fin antérieure à la date de début.
+
+**`toReview`** liste, par leur chemin (`path.0.place`, `profile.bio.fr`, `skills.3.name`, `projects.0.stack.1`), les valeurs que l'étudiant doit relire. Le serveur le calcule seul, celui du modèle est ignoré :
+- un titre ou un lieu d'étape, un nom de compétence ou de projet, une technologie ou le lieu du profil absents du CV ;
+- une année absente du CV, dans une date ou dans un texte traduit ;
+- un lieu d'étape manquant, ou une date écartée ;
+- `next`, quand le CV dit chercher quelque chose et qu'aucune étape « objectif » n'est proposée.
+
+Un nom écrit quelque part dans le CV n'est pas marqué, même si le modèle le range au mauvais endroit ou le tire d'une consigne glissée dans le CV.
+
+**Neurones.** La consommation est celle que Cloudflare annonce. Sans elle, elle est calculée avec les jetons annoncés, ou estimée à un jeton pour 3 caractères envoyés et reçus, au prix du modèle par million de jetons : 9 091 en entrée et 27 273 en sortie pour `@cf/google/gemma-4-26b-a4b-it`, 127 273 et 606 061, les plus hauts tarifs de Cloudflare au 30 décembre 2026, pour tout autre modèle. Un appel refusé par Cloudflare ne consomme rien.
+
+**Erreurs.** 503 avec `code` : `cv_imports_disabled` (fonction désactivée), `cv_analysis_rate_limited` (Cloudflare répond 429) ou `cv_analysis_unavailable` (toute autre panne, réponse inutilisable comprise).
+
 ## Aperçu privé
 
 `POST /api/portfolio/preview` montre le portfolio du compte, publié ou non, tel qu'il serait une fois publié. La route exige une session (401) et l'en-tête `Origin` (403). Le corps est facultatif et strict :
@@ -891,6 +925,13 @@ Un projet est le code d'un inconnu. Il est isolé par le bac à sable du navigat
 **Quotas** : la base ne les bloque pas. Dans une transaction, verrouiller la ligne du portfolio (`SELECT … FOR UPDATE`), puis compter, puis insérer ou remplacer. Une vérification faite avant la réception d'un fichier n'est qu'un confort.
 
 **Vie privée** : pas d'IP, de user-agent ni de cookie dans les statistiques. Pour les [vues](#vues), seuls un portfolio, un jour et un nombre sont enregistrés, sans identifiant de visiteur. Les [messages de retour](#messages-de-retour) ne sont montrés qu'à leur auteur, dans son export, et aux administrateurs, ne sont jamais journalisés ni envoyés à Bugsink, et sont effacés avec le compte. Les signalements gardent une copie du pseudo, de l'adresse et du titre du projet signalé, et l'e-mail du signaleur s'il le donne, qui ne sert qu'à lui répondre et n'est jamais montré au propriétaire signalé ; Turnstile, sur la seule page de signalement, fait traiter à Cloudflare l'adresse IP et des informations sur le navigateur du visiteur ; ils survivent à la suppression de leur cible et sont [effacés 30 jours après leur traitement](#signalements). Supprimer un compte efface ses autres lignes en cascade puis, une fois cette suppression validée en base, tous les fichiers S3 sous `portfolios/<id>/`. Si le stockage est en panne, le compte est supprimé quand même et l'échec est journalisé sans donnée personnelle ; les fichiers restants, qu'aucune ligne ne désigne plus, sont effacés par le [nettoyage périodique](#fichiers-jouables). Les images d'un portfolio sont servies avec `Cache-Control: no-cache` : le navigateur les revalide à chaque affichage.
+
+**Import de CV**
+- Le texte d'un CV est l'écrit d'un inconnu : le serveur fait un seul appel à Cloudflare Workers AI, sans outil et sans secret dans la conversation, sans nouvel essai, avec ce texte, débarrassé de ses caractères invisibles et de contrôle (une tabulation devient une espace, les retours à la ligne sont gardés), entre deux marques tirées au hasard à chaque appel.
+- La réflexion du modèle est désactivée et la réponse est bornée : 8 000 jetons, 120 secondes, 8 Mio reçus, 64 Ki caractères par ligne et 100 000 caractères de texte. Au-delà d'une borne de réception, la lecture s'arrête et la connexion est coupée.
+- La réponse est une entrée non fiable : seuls les champs connus sont lus, avec les limites de l'API du portfolio, sans nom affiché ni e-mail de contact, et les textes restent du texte simple.
+- Un lien proposé est toujours l'un de ceux que le serveur a trouvés dans le CV, tel qu'il l'a lu, en `https` ; tout autre lien est rejeté. Un lien écrit dans le CV par un tiers est donc proposé : c'est l'étudiant qui décide.
+- Ni le texte du CV, ni la réponse, ni le jeton ne sont journalisés : un échec écrit une seule ligne, avec une raison fixe.
 
 **Suivi des erreurs**
 - Avec `BUGSINK_DSN`, le serveur envoie à Bugsink ses erreurs inattendues, avec la version du service : celles qui répondent 5xx, et les pannes qu'il absorbe à la connexion, au comptage d'une vue, au chargement du portfolio d'exemple de l'accueil ou de celui d'une page introuvable, à l'effacement des fichiers d'un compte supprimé, à la purge des signalements, au nettoyage du stockage et pendant un export.
