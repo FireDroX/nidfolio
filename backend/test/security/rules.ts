@@ -81,6 +81,9 @@ const cvAnalysis =
 const cvPrompt = 'backend/src/cv-imports/cv-prompt.spec.ts';
 const cvProposal = 'backend/src/cv-imports/cv-proposal.spec.ts';
 const cvSource = 'backend/src/cv-imports/cv-source.spec.ts';
+const cvImports = 'backend/test/cv-imports.e2e-spec.ts';
+const cvImportsService =
+  'backend/src/cv-imports/services/cv-imports.service.spec.ts';
 const turnstile = 'backend/src/reports/services/turnstile.service.spec.ts';
 const reportsService = 'backend/src/reports/services/reports.service.spec.ts';
 const monitoring = 'backend/test/monitoring.e2e-spec.ts';
@@ -803,6 +806,7 @@ export const RULES: Rule[] = [
       '| Aperçus | 30 par minute | compte | `preview` |',
       '| Signalements | 10 par heure | adresse | `report` |',
       '| Messages de retour | 10 par heure | compte | `feedback` |',
+      '| Import de CV | 30 par heure | compte | `cvImport` |',
       '| Vues | 120 par minute | adresse | `view` |',
       '| Fichiers de projet | 6 000 par minute | adresse | `projectFiles` |',
     ].join('\n'),
@@ -2891,7 +2895,7 @@ base-uri 'none'; object-src 'none'; frame-ancestors 'none'
     ],
   },
   {
-    rule: "Avec `BUGSINK_DSN`, le serveur envoie à Bugsink ses erreurs inattendues, avec la version du service : celles qui répondent 5xx, et les pannes qu'il absorbe à la connexion, au comptage d'une vue, au chargement du portfolio d'exemple de l'accueil ou de celui d'une page introuvable, à l'effacement des fichiers d'un compte supprimé, à la purge des signalements, au nettoyage du stockage et pendant un export.",
+    rule: "Avec `BUGSINK_DSN`, le serveur envoie à Bugsink ses erreurs inattendues, avec la version du service : celles qui répondent 5xx, et les pannes qu'il absorbe à la connexion, au comptage d'une vue, au chargement du portfolio d'exemple de l'accueil ou de celui d'une page introuvable, à l'effacement des fichiers d'un compte supprimé, à la purge des signalements, à celle des propositions de CV, au nettoyage du stockage et pendant un export.",
     tests: [
       at(
         monitoring,
@@ -2920,6 +2924,10 @@ base-uri 'none'; object-src 'none'; frame-ancestors 'none'
       at(
         'backend/src/reports/services/report-purge.service.spec.ts',
         'ReportPurgeService > logs a failure without data and retries at the next run',
+      ),
+      at(
+        'backend/src/cv-imports/services/cv-import-purge.service.spec.ts',
+        'CvImportPurgeService > logs and tracks a failure without data, and retries at the next run',
       ),
       at(
         'backend/src/storage/cleanup/services/storage-cleanup.service.spec.ts',
@@ -3057,6 +3065,46 @@ base-uri 'none'; object-src 'none'; frame-ancestors 'none'
         monitoring,
         'error tracking > leaves the content security policies unchanged',
       ),
+    ],
+  },
+  {
+    rule: "Rien n'est envoyé à Cloudflare sans session ni sans accord explicite (`consent` égal à `true`) : sans lui, le PDF n'est pas même lu.",
+    tests: [
+      at(
+        cvImports,
+        'CV imports > requires a session, and sends nothing without one',
+      ),
+      at(cvImports, 'CV imports > sends and records nothing with %s'),
+      at(
+        cvImportsService,
+        'CvImportsService > sends nothing with a consent of %s',
+      ),
+      at(
+        'backend/src/cv-imports/services/cv-extraction.service.spec.ts',
+        'CvExtractionService > without an explicit consent > refuses %j, without reading the PDF',
+      ),
+    ],
+  },
+  {
+    rule: "Les limites d'1 import par heure et par compte et de 100 par jour sont gardées en base et vérifiées à la réservation de l'appel, en une transaction, avant l'envoi : des requêtes simultanées n'en font pas passer davantage, et un redémarrage ne les efface pas.",
+    tests: [
+      at(
+        cvImports,
+        'CV imports > takes one import per hour, and says when to retry',
+      ),
+      at(
+        cvImports,
+        'CV imports > takes 100 calls a day, whatever was done the day before',
+      ),
+      at(
+        cvImports,
+        'CV imports > never goes over the calls of the day with accounts sending together',
+      ),
+      at(
+        cvImports,
+        'CV imports > sends one request for two imports of an account sent together',
+      ),
+      at(cvImports, 'CV imports > keeps the limit of the hour after a restart'),
     ],
   },
   {

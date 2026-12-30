@@ -17,6 +17,7 @@ export type RateLimitName =
   | 'preview'
   | 'report'
   | 'feedback'
+  | 'cvImport'
   | 'view'
   | 'projectFiles';
 
@@ -43,6 +44,7 @@ export const RATE_LIMITS: RateLimits = {
   preview: { limit: 30, windowMs: MINUTE_MS, by: 'account' },
   report: { limit: 10, windowMs: HOUR_MS, by: 'address' },
   feedback: { limit: 10, windowMs: HOUR_MS, by: 'account' },
+  cvImport: { limit: 30, windowMs: HOUR_MS, by: 'account' },
   view: { limit: 120, windowMs: MINUTE_MS, by: 'address' },
   projectFiles: { limit: 6000, windowMs: MINUTE_MS, by: 'address' },
 };

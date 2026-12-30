@@ -296,6 +296,14 @@ describe('rate limits', () => {
       1,
       (student, ip) => signedIn('post', '/api/feedback', student, ip).send({}),
     ],
+    [
+      'the CV imports',
+      30,
+      3600,
+      1,
+      (student, ip) =>
+        signedIn('post', '/api/cv-imports', student, ip).send({}),
+    ],
   ])(
     'limits %s to %i per account',
     async (_, limit, windowSeconds, routes, send) => {

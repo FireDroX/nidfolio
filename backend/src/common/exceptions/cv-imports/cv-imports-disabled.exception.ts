@@ -1,6 +1,6 @@
-import { ServiceUnavailableException } from '@nestjs/common';
+import { NotFoundException } from '@nestjs/common';
 
-export class CvImportsDisabledException extends ServiceUnavailableException {
+export class CvImportsDisabledException extends NotFoundException {
   constructor() {
     super({
       message: 'CV import is not available',

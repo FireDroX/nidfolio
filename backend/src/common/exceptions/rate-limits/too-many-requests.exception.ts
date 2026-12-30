@@ -1,7 +1,10 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
 
 export class TooManyRequestsException extends HttpException {
-  constructor() {
-    super('Too many requests', HttpStatus.TOO_MANY_REQUESTS);
+  constructor(
+    response: string | Record<string, string> = 'Too many requests',
+    readonly retryAfterSeconds?: number,
+  ) {
+    super(response, HttpStatus.TOO_MANY_REQUESTS);
   }
 }

@@ -8,6 +8,7 @@ import {
   type RateLimits,
 } from '../../src/common/rate-limits/rate-limits.js';
 import type { Origins } from '../../src/origins/origins.interface.js';
+import { FAKE_WORKERS_AI } from './fake-workers-ai.js';
 
 export const FIXTURE_TEMPLATES = path.resolve(
   import.meta.dirname,
@@ -22,6 +23,7 @@ interface TestAppOptions {
   examplePortfolio?: string;
   registration?: string;
   bugsinkDsn?: string;
+  workersAi?: boolean;
   legal?: Partial<
     Record<'publisher' | 'contactEmail' | 'host' | 'networkProvider', string>
   >;
@@ -35,6 +37,7 @@ export async function createTestApp({
   examplePortfolio = '',
   registration = '',
   bugsinkDsn = '',
+  workersAi = false,
   legal = {},
 }: TestAppOptions = {}): Promise<NestExpressApplication> {
   const { AppModule } = await import('../../src/app.module.js');
@@ -60,6 +63,9 @@ export async function createTestApp({
   module.get(ConfigService).set('EXAMPLE_PORTFOLIO', examplePortfolio);
   module.get(ConfigService).set('REGISTRATION', registration);
   module.get(ConfigService).set('BUGSINK_DSN', bugsinkDsn);
+  for (const [key, value] of Object.entries(FAKE_WORKERS_AI)) {
+    module.get(ConfigService).set(key, workersAi ? value : '');
+  }
   const {
     publisher = '',
     contactEmail = '',

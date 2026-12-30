@@ -6,6 +6,10 @@ Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
 - When CV import is configured, the privacy page says what is sent to Cloudflare, what is kept and for how long. Without that configuration, nothing changes.
 
+## 1.2.3 — 2026-12-30
+
+- Groundwork for importing a CV in PDF: the server can now propose a portfolio from it, with the consent of the student, and keeps the proposal for 24 hours without changing the portfolio. One import per hour and per account, 100 per day in total. No page uses it yet. This version has a database migration.
+
 ## 1.2.2 — 2026-12-30
 
 - Tests: the check that the notification of a template stays inside the screen no longer depends on how far the animations of the page have run. It failed on Arum, about one run in three.

@@ -8,6 +8,8 @@ import path from 'node:path';
 import type { BrowserContext, Page, Route } from 'playwright-core';
 import { DataSource } from 'typeorm';
 import { TEMPLATES_ROOT } from '../../../src/common/paths.js';
+import type { CvProposal } from '../../../src/cv-imports/cv-proposal.interface.js';
+import { CvImport } from '../../../src/cv-imports/entities/cv-import.entity.js';
 import {
   type Locale,
   LOCALES,
@@ -294,6 +296,16 @@ export async function openHostileSite() {
     }).expect(204);
   }
 
+  async function writeCvImport(): Promise<void> {
+    await database.manager.insert(CvImport, {
+      userId: owner.id,
+      lastCallAt: new Date(),
+      proposal: {
+        profile: { location: payload('proposal', 80) },
+      } as unknown as CvProposal,
+    });
+  }
+
   async function visitsOf(template: string): Promise<Visit[]> {
     await write(owner, 'patch', '/api/portfolio/appearance', {
       template,
@@ -470,6 +482,7 @@ export async function openHostileSite() {
   await writeProjects();
   await writeReports();
   await writeFeedback();
+  await writeCvImport();
 
   async function shutDown(): Promise<void> {
     await closeBrowsers();

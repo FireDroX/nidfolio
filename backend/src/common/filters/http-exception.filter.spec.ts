@@ -7,12 +7,20 @@ import {
 } from '@nestjs/common';
 import type { Response } from 'express';
 import type { ErrorTrackerService } from '../../monitoring/services/error-tracker.service.js';
+import { CvImportHourlyLimitException } from '../exceptions/cv-imports/cv-import-hourly-limit.exception.js';
+import { TooManyRequestsException } from '../exceptions/rate-limits/too-many-requests.exception.js';
 import { HttpExceptionFilter } from './http-exception.filter.js';
 
-function answer(exception: unknown): [number, unknown] {
+function answer(
+  exception: unknown,
+  headers: Record<string, unknown> = {},
+): [number, unknown] {
   let status = 0;
   let body: unknown;
   const response = {
+    setHeader: (name: string, value: unknown) => {
+      headers[name] = value;
+    },
     status: (code: number) => {
       status = code;
       return response;
@@ -140,6 +148,24 @@ describe('HttpExceptionFilter', () => {
   ])('adds no code nor file otherwise', (exception) => {
     const [, body] = answer(exception);
     expect(JSON.parse(JSON.stringify(body))).toEqual({ error: 'no' });
+  });
+
+  it('says when to retry, only for an exception that knows it', () => {
+    const headers: Record<string, unknown> = {};
+    expect(answer(new CvImportHourlyLimitException(1234), headers)).toEqual([
+      429,
+      {
+        error: 'Only one CV import per hour, try again later',
+        code: 'cv_import_hourly_limit',
+      },
+    ]);
+    expect(headers).toEqual({ 'Retry-After': 1234 });
+    const other: Record<string, unknown> = {};
+    expect(answer(new TooManyRequestsException(), other)).toEqual([
+      429,
+      { error: 'Too many requests' },
+    ]);
+    expect(other).toEqual({});
   });
 
   it('lists what is missing', () => {

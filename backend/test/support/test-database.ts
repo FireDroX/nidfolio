@@ -1,5 +1,7 @@
 import type { DataSource } from 'typeorm';
 import dataSource from '../../src/config/data-source.js';
+import { CvImportDay } from '../../src/cv-imports/entities/cv-import-day.entity.js';
+import { CvImport } from '../../src/cv-imports/entities/cv-import.entity.js';
 import { FeedbackMessage } from '../../src/feedback/entities/feedback-message.entity.js';
 import { Plan } from '../../src/plans/entities/plan.entity.js';
 import { DailyView } from '../../src/portfolios/entities/daily-view.entity.js';
@@ -18,6 +20,8 @@ export function openTestDatabase(): Promise<DataSource> {
   dataSource.setOptions({
     database: process.env.DB_DATABASE,
     entities: [
+      CvImport,
+      CvImportDay,
       DailyView,
       FeedbackMessage,
       Link,

@@ -11,6 +11,7 @@ import {
   type Part,
 } from '../support/multipart.js';
 import { picture } from '../support/images.js';
+import { column, pdf } from '../support/pdf.js';
 import { buildZip } from '../support/zip-builder.js';
 import {
   APP,
@@ -71,6 +72,18 @@ function archive(): Buffer {
 
 async function imageForm(): Promise<Buffer> {
   return fileForm(await picture('png', 60, 40));
+}
+
+function cvForm(): Buffer {
+  const lines = column(40, [
+    'Camille Exemple',
+    'Développeuse à la recherche d’un stage de fin d’études',
+    'Réalisation d’une application de réservation en ligne',
+  ]);
+  return multipart(
+    { name: 'file', filename: 'cv.pdf', content: pdf([{ lines }]) },
+    { name: 'consent', content: 'true' },
+  );
 }
 
 function projectForm(): Buffer {
@@ -156,6 +169,12 @@ describe('write routes', () => {
       status: 204,
       other: 204,
       anonymous: 204,
+    },
+    'POST /api/cv-imports': {
+      access: 'session',
+      status: 201,
+      other: 201,
+      form: cvForm,
     },
     'POST /api/feedback': {
       access: 'session',
