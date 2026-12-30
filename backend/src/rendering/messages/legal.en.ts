@@ -186,7 +186,7 @@ export const LEGAL_EN: LegalMessages = {
                       'The server reads the PDF file, then deletes it. The PDF is neither kept nor passed on to a third party.',
                     ),
                     text(
-                      `The text of the CV is sent to Cloudflare Workers AI, a service of the company Cloudflare, where the model ${cvImportModel} processes it. Before sending it, the server removes the e-mail address, the phone number and the links. It can miss a contact detail written in an unusual way. The rest of the text is sent, your name and postal address included if they are in it.`,
+                      `The text of the CV is sent to Cloudflare Workers AI, a service of the company Cloudflare, where the model ${cvImportModel} processes it. Before sending it, the server removes the e-mail address, the phone number and the links it recognises. A site address written without https:// or www. can remain in the text sent. The server can also miss a contact detail written in an unusual way. The rest of the text is sent, your name and postal address included if they are in it.`,
                     ),
                     text(
                       'Cloudflare states that it does not train models on these texts and does not keep them after the answer.',

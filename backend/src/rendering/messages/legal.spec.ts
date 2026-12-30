@@ -102,6 +102,26 @@ describe('legal documents', () => {
     },
   );
 
+  it.each([
+    [
+      'fr',
+      LEGAL_FR,
+      'et les liens qu’il reconnaît. Une adresse de site écrite sans https:// ni www. peut rester dans le texte envoyé.',
+    ],
+    [
+      'en',
+      LEGAL_EN,
+      'and the links it recognises. A site address written without https:// or www. can remain in the text sent.',
+    ],
+  ])(
+    'do not claim that CV import removes every link: %s',
+    (_, { documents }, statement) => {
+      expect(
+        JSON.stringify(documents.privacy({ ...DETAILS, cvImportModel: MODEL })),
+      ).toContain(statement);
+    },
+  );
+
   it.each(LEGAL_PAGES)('never speak of money: %s', (page) => {
     for (const { documents } of [LEGAL_FR, LEGAL_EN]) {
       expect(

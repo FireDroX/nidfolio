@@ -185,7 +185,7 @@ export const LEGAL_FR: LegalMessages = {
                       'Le serveur lit le fichier PDF, puis le supprime. Le PDF n’est ni conservé ni transmis à un tiers.',
                     ),
                     text(
-                      `Le texte du CV est envoyé à Cloudflare Workers AI, un service de la société Cloudflare, où le modèle ${cvImportModel} le traite. Le serveur en retire avant l’envoi l’adresse e-mail, le numéro de téléphone et les liens. Une coordonnée écrite de façon inhabituelle peut lui échapper. Le reste du texte est envoyé, nom et adresse postale compris s’ils y figurent.`,
+                      `Le texte du CV est envoyé à Cloudflare Workers AI, un service de la société Cloudflare, où le modèle ${cvImportModel} le traite. Le serveur en retire avant l’envoi l’adresse e-mail, le numéro de téléphone et les liens qu’il reconnaît. Une adresse de site écrite sans https:// ni www. peut rester dans le texte envoyé. Une coordonnée écrite de façon inhabituelle peut aussi échapper au serveur. Le reste du texte est envoyé, nom et adresse postale compris s’ils y figurent.`,
                     ),
                     text(
                       'Cloudflare indique ne pas entraîner de modèle avec ces textes et ne pas les conserver après la réponse.',
