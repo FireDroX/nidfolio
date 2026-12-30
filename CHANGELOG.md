@@ -2,7 +2,7 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
-## 1.1.17 — 2026-12-30
+## 1.2.1 — 2026-12-30
 
 - Groundwork for importing a CV in PDF: the server can now read its text, with the e-mail address, the phone number and the links set apart. Nothing in the dashboard uses it yet.
 
