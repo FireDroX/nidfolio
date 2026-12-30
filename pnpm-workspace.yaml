@@ -2,6 +2,8 @@ packages:
   - backend
   - frontend
   - templates
+ignoredOptionalDependencies:
+  - '@napi-rs/canvas'
 allowBuilds:
   '@scarf/scarf': false
   esbuild: true

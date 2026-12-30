@@ -54,9 +54,9 @@ import { ViewsModule } from './views/views.module.js';
     RenderingModule,
     ArchivesModule,
     AccountModule,
+    CvImportsModule,
     StorageCleanupModule,
     AdminModule,
-    CvImportsModule,
   ],
   providers: [
     { provide: 'RateLimits', useValue: RATE_LIMITS },

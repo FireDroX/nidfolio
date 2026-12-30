@@ -1,3 +1,14 @@
+export const MAX_CV_BYTES = 5 * 1024 * 1024;
+export const MAX_CV_PAGES = 10;
+export const MAX_CV_CHARACTERS = 40_000;
+export const MIN_CV_LETTERS = 50;
+export const CV_TIMEOUT_MS = 10_000;
+export const MAX_WORKER_HEAP_MB = 128;
+export const MAX_WORKER_BUFFER_BYTES = 128 * 1024 * 1024;
+export const MEMORY_CHECK_MS = 25;
+export const MAX_WAITING_CVS = 5;
+export const MAX_CV_LINKS = 20;
+export const MAX_LINK_LENGTH = 2048;
 export const MAX_OUTPUT_TOKENS = 8000;
 export const TEMPERATURE = 0.2;
 export const CALL_TIMEOUT_MS = 120_000;

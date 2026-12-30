@@ -1,14 +1,17 @@
-import { ImageServiceBusyException } from '../common/exceptions/images/image-service-busy.exception.js';
+import type { HttpException } from '@nestjs/common';
 
 export class TurnQueue {
   private pending = 0;
   private last: Promise<void> = Promise.resolve();
 
-  constructor(private readonly maxWaiting: number) {}
+  constructor(
+    private readonly maxWaiting: number,
+    private readonly busy: () => HttpException,
+  ) {}
 
   async run<T>(work: () => Promise<T>): Promise<T> {
     if (this.pending > this.maxWaiting) {
-      throw new ImageServiceBusyException();
+      throw this.busy();
     }
     this.pending += 1;
     const previous = this.last;

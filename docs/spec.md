@@ -293,7 +293,51 @@ Les autres refus répondent 400 avec le champ en cause dans `field`, et un champ
 
 ## Import de CV
 
-Aucune route pour l'instant : à partir du texte d'un CV et des liens que le serveur y a trouvés, il obtient une proposition au format du portfolio et la consommation de l'appel. Rien n'est enregistré.
+Aucune route pour l'instant : le serveur extrait le texte d'un CV en PDF et, à partir de ce texte et des liens qu'il y a trouvés, il obtient une proposition au format du portfolio. Rien n'est enregistré.
+
+### Extraction du texte
+
+Le texte d'un CV en PDF est extrait par le serveur. Le fichier vient d'un inconnu : il est reçu dans un dossier temporaire, lu une fois, puis supprimé, sans être conservé ni transmis à un tiers. Rien de son contenu n'est journalisé.
+
+**Limites.** Le fichier fait 5 Mo au plus, vérifiés avant qu'il soit chargé en mémoire, 10 pages au plus, vérifiées avant la lecture de la première, et 40 000 caractères au plus, texte non retenu compris : la lecture s'arrête dès que ce total est dépassé. Il doit commencer par la signature `%PDF-` et le texte obtenu doit compter au moins 50 lettres.
+
+**Ce qui est extrait.**
+
+- Le texte, ligne par ligne, les pages séparées par une ligne vide. Aucune ligne d'une mise en page en colonnes n'est perdue, mais l'ordre des sections n'est pas garanti.
+- L'e-mail et le téléphone, retirés du texte : toutes les adresses et tous les numéros en disparaissent, et le premier de chaque est donné à part, à défaut celui d'un lien `mailto:` ou `tel:`. Les numéros reconnus sont les internationaux (`+` ou `00`, l'indicatif pouvant être entre parenthèses : `(+33)`), les numéros nationaux français et britanniques, la forme `06/12/34/56/78` comprise, et les numéros américains : `(555) 123-4567`, ou `555-123-4567` avec le même séparateur (tiret, point ou espace), précédé ou non de `1`. Sans parenthèses, un numéro américain n'est pas reconnu quand un tiret ou un point le relie à des chiffres qui le précèdent, ni, écrit avec des espaces, quand une espace le sépare d'un nombre isolé (`Python 3`) ; après `B2`, `Bac+5` ou `5/6`, il est reconnu. Son deuxième groupe ne commence pas par 0. Les traits d'union typographiques, insécables compris, et le tiret demi-cadratin valent un tiret. Un code postal de 5 chiffres ne fait pas partie du numéro qui le suit sur la ligne : après lui, un numéro américain écrit avec des espaces est reconnu. Un `+` collé à une lettre, à un chiffre ou à un autre `+` ne commence jamais un numéro, et un seul chiffre suivi d'un séparateur n'est un indicatif que pour `+1` et `+7`, ce dernier jamais devant un 0 : `Bac+5` et `niveau +3` restent devant un numéro, qui est retiré seul. Après `+` ou `00`, l'indicatif 1 demande exactement 10 chiffres de plus, dont le premier entre 2 et 9, et tout autre indicatif 9 chiffres au moins en tout : un montant comme `+10 000 000` reste. Un numéro national ou en `+33` ou `+44` s'arrête à sa longueur normale : `24 ans`, `3e année` ou `2024` écrits à sa suite restent. Les dates et les périodes restent.
+- Les liens, retirés du texte et listés à part, 20 au plus : les adresses `http`, `https` et `www.`, celles de GitHub, GitLab, LinkedIn, Behance, Dribbble et `*.github.io` écrites sans protocole, et les liens cliquables du PDF, dont l'adresse visible est retirée aussi. Les autres noms de domaine, comme `Node.js`, restent dans le texte. Une adresse qui porte des identifiants n'est pas listée.
+- Les caractères de contrôle et invisibles sont supprimés, et une suite de plus de 30 signes combinants est coupée à 30.
+
+**Coordonnées coupées à la ligne.** Une colonne étroite coupe une adresse ou un numéro, qui est alors reconstitué avant d'être retiré.
+
+- Les liens cliquables passent en premier : leur adresse visible (adresse web, adresse `mailto:`, numéro `tel:` comparé sur les chiffres) est retrouvée même coupée entre deux caractères quelconques. Un lien cliquable coupé est donc listé une seule fois, en entier. Un numéro `tel:` en `+33`, `+44` ou `+1` est aussi cherché sous sa forme nationale, l'indicatif remplacé par un `0` facultatif (sans `0` pour `+1`).
+- Un e-mail peut être coupé après un trait d'union qui suit une lettre ou un chiffre, juste avant ou après `@`, et dans le domaine tant qu'il n'a pas de point ou juste après un point. La suite du domaine commence par une minuscule ou un chiffre. Après un autre point que le premier du domaine, elle ne doit pas être une adresse avec un chemin et, quand le domaine est déjà complet (`.com.`, `.fr.`…), seul un code de pays de deux lettres seul sur sa ligne est accepté. Un point avant le `@` suivi d'un retour à la ligne termine une phrase. Une ligne qui commence par `@` ne complète ni un numéro, ni un mot seul qui commence par une majuscule, et elle ne complète un mot que si son domaine finit par une terminaison courante (`.com`, `.net`, `.org`, `.edu`, `.info`, `.fr`, `.be`, `.ch`, `.uk`, `.eu`) : `@marie.photo` reste un pseudo. Une fin coupée au milieu du mot est complétée quand la ligne suivante ne contient que les une à trois minuscules qui manquent à `com`, `net`, `org`, `edu` ou `info` (`.co` puis `m`).
+- Un numéro peut être coupé une seule fois, à un séparateur, quand la ligne suivante ne contient que des chiffres et des séparateurs, sans année. Il compte alors 9 chiffres après `+33` ou `0033`, 10 après `+44` ou `0044` (le `(0)` non compté), 10 après `+1`, 10 pour un numéro national (11 pour un britannique) et 9 à 15 en tout avec un autre indicatif. Un numéro complet sur sa ligne n'absorbe jamais la suivante : avec un autre indicatif que 33, 44 ou 1, 9 chiffres suffisent à le dire complet. Le retour à la ligne compte comme séparateur d'un numéro national quand la première ligne en porte au moins 4 chiffres (`07700` puis `900456`) ; aucune des deux moitiés ne doit se lire comme une date ou une année. Un montant rond (`250 000`, `+50 000 000`) n'est jamais le début d'un numéro.
+- Un lien peut être coupé 3 fois, la suite tenant seule sur sa ligne, sans espace : après `-` ou `_` si elle commence par une minuscule ou un chiffre ; quand elle commence par `/` ; après `/` seulement quand l'adresse attend encore un nom (`github.com/`, `linkedin.com/in/`) et que la suite commence par une minuscule ou un chiffre sans être une période (`2019-2023`). Le nom d'hôte d'une adresse `http`, `https`, `www.` ou `*.github.io` peut aussi être coupé après un trait d'union. Un autre lien, un e-mail ou un numéro n'est pas pris pour une suite, et une adresse égale à celle d'un lien cliquable est complète : elle n'absorbe jamais la ligne suivante.
+
+Quand une règle hésite, la ligne du CV est gardée, même si un morceau de coordonnée reste dans le texte.
+
+Une coupure au milieu d'un mot sans aucun de ces repères (`word-break: break-all`) n'est pas reconnue quand l'adresse n'est pas un lien cliquable.
+
+**Refus.**
+
+| Cas | Statut | `code` |
+|---|---|---|
+| Fichier de plus de 5 Mo | 413 | `cv_too_large` |
+| Plus de 10 pages | 400 | `cv_too_many_pages` |
+| Plus de 40 000 caractères | 400 | `cv_too_much_text` |
+| Fichier scanné, abîmé, demandant un mot de passe pour être ouvert, sans assez de texte, ou dont la lecture dépasse le temps ou la mémoire permis | 400 | `unreadable_cv` |
+| 5 lectures déjà en attente | 503 | — |
+
+Chaque refus 400 ou 413 porte `field: "file"`. Un PDF chiffré avec le seul mot de passe propriétaire, qui s'ouvre sans rien saisir, est lu.
+
+**Lecture isolée.** Le PDF est analysé, et les coordonnées en sont extraites, dans un fil d'exécution à part, un seul à la fois, qui ne reçoit aucune variable d'environnement et ne fait aucune requête réseau. Il est arrêté au-delà de 10 secondes, de 128 Mo de mémoire pour ses objets ou de 128 Mo pour les données décompressées ; le journal ne note alors que la raison, temps ou mémoire. Une panne du lecteur lui-même donne une erreur 500, suivie comme les autres.
+
+**Texte caché.** Un texte trop petit pour être lu (moins d'environ 2 points sur une page A4) ou placé hors de la page est écarté. Le texte blanc est gardé : beaucoup de CV en écrivent sur une colonne de couleur, et le fond n'est pas connu sans dessiner la page. Le texte en mode de rendu invisible est gardé aussi, c'est celui d'un scan passé par la reconnaissance de caractères. Tout ce qui lit ce texte doit donc le traiter comme une donnée non fiable.
+
+### Proposition du modèle
+
+À partir du texte d'un CV et des liens que le serveur y a trouvés, il obtient une proposition au format du portfolio et la consommation de l'appel.
 
 **Configuration.** `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AI_TOKEN` et `CLOUDFLARE_AI_MODEL`, les trois ou aucune. Sans elles, la fonction est désactivée. Avec une partie seulement, ou un identifiant de compte ou un nom de modèle mal formé, le serveur refuse de démarrer.
 
