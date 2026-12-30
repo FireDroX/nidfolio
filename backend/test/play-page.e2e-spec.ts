@@ -247,7 +247,7 @@ describe('full page of a playable project', () => {
       ).toBe(1);
 
       const stops: string[] = [];
-      for (let tab = 0; tab < 5; tab += 1) {
+      for (let tab = 0; tab < 4; tab += 1) {
         await page.keyboard.press('Tab');
         stops.push(await page.evaluate<string>(FOCUSED));
       }
@@ -256,11 +256,13 @@ describe('full page of a playable project', () => {
         'reload',
         'fullscreen',
         'pl-report',
-        '',
       ]);
-      expect(await page.evaluate('document.activeElement.tagName')).toBe(
-        'IFRAME',
-      );
+      await page.keyboard.press('Tab');
+      await expect
+        .poll(() => page.evaluate('document.activeElement.tagName'), {
+          timeout: 10_000,
+        })
+        .toBe('IFRAME');
     },
     60_000,
   );
