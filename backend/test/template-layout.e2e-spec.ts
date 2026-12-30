@@ -148,6 +148,16 @@ const SETTLE = `document.querySelector('.pl-toast')
     animation.currentTime = 2500;
   })`;
 
+const SETTLE_PAGE = `document.getAnimations()
+  .filter((animation) => animation.timeline === document.timeline && !animation.effect.target.closest('.pl-toast'))
+  .forEach((animation) => {
+    if (animation.effect.getComputedTiming().endTime === Infinity) {
+      animation.cancel();
+    } else {
+      animation.finish();
+    }
+  })`;
+
 const COUNT_SHIFTS = `
   window.shift = 0;
   new PerformanceObserver((list) => {
@@ -385,6 +395,7 @@ describe('template layout in Chrome', () => {
       const errors = await notify(page, template);
       expect(await page.evaluate(ANIMATIONS)).toEqual(animations);
       await page.evaluate(SETTLE);
+      await page.evaluate(SETTLE_PAGE);
       expect(await page.evaluate(TOAST)).toMatchObject({
         locked,
         lockedHidden: 'true',
