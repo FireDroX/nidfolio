@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
+import { ImageServiceBusyException } from '../../common/exceptions/images/image-service-busy.exception.js';
+import { TurnQueue } from '../../common/turn-queue.js';
 import { transformImage } from '../decode-image.js';
 import { MAX_WAITING_IMAGES, WEBP_QUALITY } from '../images.constants.js';
-import { TurnQueue } from '../turn-queue.js';
 
 export interface ImageSize {
   width: number;
@@ -11,7 +12,10 @@ export interface ImageSize {
 
 @Injectable()
 export class ImageEncoderService {
-  private readonly turns = new TurnQueue(MAX_WAITING_IMAGES);
+  private readonly turns = new TurnQueue(
+    MAX_WAITING_IMAGES,
+    () => new ImageServiceBusyException(),
+  );
 
   encode(
     path: string,

@@ -2,6 +2,10 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
+## 1.1.17 — 2026-12-30
+
+- Groundwork for importing a CV in PDF: the server can now read its text, with the e-mail address, the phone number and the links set apart. Nothing in the dashboard uses it yet.
+
 ## 1.1.16 — 2026-12-29
 
 - Feedback messages now carry the browser, with its major version, and the system they were sent with. The dialog shows both before sending, and the privacy page says so. The administration and the account export include them.

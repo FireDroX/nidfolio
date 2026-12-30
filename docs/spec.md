@@ -495,6 +495,46 @@ Une autre valeur, un champ absent ou un champ inconnu donne 400 avec `field`, et
 
 **Dans le dashboard.** Le bouton « Envoyer un retour » est dans la navigation de toutes les pages affichées avec une session, création du portfolio comprise ; il ne recouvre aucun contenu. Il ouvre une boîte de dialogue qui montre tout ce qui part avec le message et que les administrateurs verront : la page concernée, sans ses paramètres, le navigateur et le système quand ils sont reconnus, le pseudo du portfolio s'il y en a un et l'e-mail du compte. Un message vide ou de plus de 1 000 caractères est signalé avant l'envoi, avec la limite affichée. Un refus du serveur, limite de débit comprise, et une panne s'affichent dans le formulaire, qui garde le texte pour le renvoyer. Un double clic n'envoie qu'un message. Après l'envoi, une confirmation remplace le formulaire, qui est vide à la réouverture ; fermer sans envoyer garde le brouillon, d'une page à l'autre. La boîte s'utilise au clavier et rend le focus au bouton à sa fermeture.
 
+## Import de CV
+
+Le texte d'un CV en PDF est extrait par le serveur. Aucune route ne l'expose pour le moment. Le fichier vient d'un inconnu : il est reçu dans un dossier temporaire, lu une fois, puis supprimé, sans être conservé ni transmis à un tiers. Rien de son contenu n'est journalisé.
+
+**Limites.** Le fichier fait 5 Mo au plus, vérifiés avant qu'il soit chargé en mémoire, 10 pages au plus, vérifiées avant la lecture de la première, et 40 000 caractères au plus, texte non retenu compris : la lecture s'arrête dès que ce total est dépassé. Il doit commencer par la signature `%PDF-` et le texte obtenu doit compter au moins 50 lettres.
+
+**Ce qui est extrait.**
+
+- Le texte, ligne par ligne, les pages séparées par une ligne vide. Aucune ligne d'une mise en page en colonnes n'est perdue, mais l'ordre des sections n'est pas garanti.
+- L'e-mail et le téléphone, retirés du texte : toutes les adresses et tous les numéros en disparaissent, et le premier de chaque est donné à part, à défaut celui d'un lien `mailto:` ou `tel:`. Les numéros reconnus sont les internationaux (`+` ou `00`), les numéros nationaux français et britanniques et les numéros américains : `(555) 123-4567`, ou `555-123-4567` avec le même séparateur (tiret, point ou espace), précédé ou non de `1`. Sans parenthèses, un numéro américain n'est pas reconnu quand un tiret ou un point le relie à des chiffres qui le précèdent, ni, écrit avec des espaces, quand une espace le sépare d'un nombre isolé (`Python 3`) ; après `B2`, `Bac+5` ou `5/6`, il est reconnu. Son deuxième groupe ne commence pas par 0. Un `+` collé à une lettre, à un chiffre ou à un autre `+` ne commence jamais un numéro, et un seul chiffre suivi d'un séparateur n'est un indicatif que pour `+1` et `+7`, ce dernier jamais devant un 0 : `Bac+5` et `niveau +3` restent devant un numéro, qui est retiré seul. Après `+` ou `00`, l'indicatif 1 demande exactement 10 chiffres de plus, dont le premier entre 2 et 9, et tout autre indicatif 9 chiffres au moins en tout : un montant comme `+10 000 000` reste. Un numéro national ou en `+33` ou `+44` s'arrête à sa longueur normale : `24 ans`, `3e année` ou `2024` écrits à sa suite restent. Les dates et les périodes restent.
+- Les liens, retirés du texte et listés à part, 20 au plus : les adresses `http`, `https` et `www.`, celles de GitHub, GitLab, LinkedIn, Behance, Dribbble et `*.github.io` écrites sans protocole, et les liens cliquables du PDF, dont l'adresse visible est retirée aussi. Les autres noms de domaine, comme `Node.js`, restent dans le texte. Une adresse qui porte des identifiants n'est pas listée.
+- Les caractères de contrôle et invisibles sont supprimés.
+
+**Coordonnées coupées à la ligne.** Une colonne étroite coupe une adresse ou un numéro, qui est alors reconstitué avant d'être retiré.
+
+- Les liens cliquables passent en premier : leur adresse visible (adresse web, adresse `mailto:`, numéro `tel:` comparé sur les chiffres) est retrouvée même coupée entre deux caractères quelconques. Un lien cliquable coupé est donc listé une seule fois, en entier. Un numéro `tel:` en `+33`, `+44` ou `+1` est aussi cherché sous sa forme nationale, l'indicatif remplacé par un `0` facultatif (sans `0` pour `+1`).
+- Un e-mail peut être coupé après un trait d'union qui suit une lettre ou un chiffre, juste avant ou après `@`, et dans le domaine tant qu'il n'a pas de point ou juste après un point. La suite du domaine commence par une minuscule ou un chiffre. Après un autre point que le premier du domaine, elle ne doit pas être une adresse avec un chemin et, quand le domaine est déjà complet (`.com.`, `.fr.`…), seul un code de pays de deux lettres seul sur sa ligne est accepté. Un point avant le `@` suivi d'un retour à la ligne termine une phrase. Une ligne qui commence par `@` ne complète ni un numéro, ni un mot seul qui commence par une majuscule. Une fin coupée au milieu du mot est complétée quand la ligne suivante ne contient que les une à trois minuscules qui manquent à `com`, `net`, `org`, `edu` ou `info` (`.co` puis `m`).
+- Un numéro peut être coupé une seule fois, à un séparateur, quand la ligne suivante ne contient que des chiffres et des séparateurs, sans année. Il compte alors 9 chiffres après `+33` ou `0033`, 10 après `+44` ou `0044` (le `(0)` non compté), 10 après `+1`, 10 pour un numéro national (11 pour un britannique) et 9 à 15 en tout avec un autre indicatif. Un numéro complet sur sa ligne n'absorbe jamais la suivante : avec un autre indicatif que 33, 44 ou 1, 9 chiffres suffisent à le dire complet. Le retour à la ligne compte comme séparateur d'un numéro national quand la première ligne en porte au moins 4 chiffres (`07700` puis `900456`) ; aucune des deux moitiés ne doit se lire comme une date ou une année. Un montant rond (`250 000`, `+50 000 000`) n'est jamais le début d'un numéro.
+- Un lien peut être coupé 3 fois, la suite tenant seule sur sa ligne, sans espace : après `-` ou `_` si elle commence par une minuscule ou un chiffre ; quand elle commence par `/` ; après `/` seulement quand l'adresse attend encore un nom (`github.com/`, `linkedin.com/in/`) et que la suite commence par une minuscule ou un chiffre sans être une période (`2019-2023`). Le nom d'hôte d'une adresse `http`, `https`, `www.` ou `*.github.io` peut aussi être coupé après un trait d'union. Un autre lien, un e-mail ou un numéro n'est pas pris pour une suite, et une adresse égale à celle d'un lien cliquable est complète : elle n'absorbe jamais la ligne suivante.
+
+Quand une règle hésite, la ligne du CV est gardée, même si un morceau de coordonnée reste dans le texte.
+
+Une coupure au milieu d'un mot sans aucun de ces repères (`word-break: break-all`) n'est pas reconnue quand l'adresse n'est pas un lien cliquable.
+
+**Refus.**
+
+| Cas | Statut | `code` |
+|---|---|---|
+| Fichier de plus de 5 Mo | 413 | `cv_too_large` |
+| Plus de 10 pages | 400 | `cv_too_many_pages` |
+| Plus de 40 000 caractères | 400 | `cv_too_much_text` |
+| Fichier scanné, abîmé, demandant un mot de passe pour être ouvert, sans assez de texte, ou dont la lecture dépasse le temps ou la mémoire permis | 400 | `unreadable_cv` |
+| 5 lectures déjà en attente | 503 | — |
+
+Chaque refus 400 ou 413 porte `field: "file"`. Un PDF chiffré avec le seul mot de passe propriétaire, qui s'ouvre sans rien saisir, est lu.
+
+**Lecture isolée.** Le PDF est analysé dans un fil d'exécution à part, un seul à la fois, qui ne reçoit aucune variable d'environnement et ne fait aucune requête réseau. Il est arrêté au-delà de 10 secondes, de 128 Mo de mémoire pour ses objets ou de 128 Mo pour les données décompressées ; le journal ne note alors que la raison, temps ou mémoire. Une panne du lecteur lui-même donne une erreur 500, suivie comme les autres.
+
+**Texte caché.** Un texte trop petit pour être lu (moins d'environ 2 points sur une page A4) ou placé hors de la page est écarté. Le texte blanc est gardé : beaucoup de CV en écrivent sur une colonne de couleur, et le fond n'est pas connu sans dessiner la page. Le texte en mode de rendu invisible est gardé aussi, c'est celui d'un scan passé par la reconnaissance de caractères. Tout ce qui lit ce texte doit donc le traiter comme une donnée non fiable.
+
 ## API d'administration
 
 Ces routes sont réservées aux comptes de rôle `admin`, relu en base à chaque requête : un rôle donné ou retiré s'applique à la requête suivante. Sans session, avec une session invalide ou avec un compte normal, chacune répond 404 avec le même statut et le même corps qu'une route inconnue de `/api` (`{error: "Cannot <méthode> <adresse>"}`), avant toute validation. Une écriture sans en-tête `Origin` valide reçoit d'abord le 403 commun à toute l'API, avant ce 404, et la limite de débit s'applique comme ailleurs. Les réponses aux administrateurs portent `Cache-Control: no-store`. Aucune route ne change un rôle.
