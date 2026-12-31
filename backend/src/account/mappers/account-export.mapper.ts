@@ -1,4 +1,5 @@
 import path from 'node:path';
+import type { CvImportVersion } from '../../cv-imports/entities/cv-import-version.entity.js';
 import type { FeedbackMessage } from '../../feedback/entities/feedback-message.entity.js';
 import type { Portfolio } from '../../portfolios/entities/portfolio.entity.js';
 import type { PortfolioContent } from '../../portfolios/persistence/portfolio.repository.js';
@@ -29,6 +30,7 @@ export function toAccountExport(
   signInMethods: OauthAccount[],
   exported: ExportedPortfolio | null,
   feedback: FeedbackMessage[],
+  previousVersion: CvImportVersion | null,
 ) {
   return {
     exportedAt,
@@ -57,6 +59,21 @@ export function toAccountExport(
         resolvedAt,
       }),
     ),
+    previousVersion: previousVersion && toPreviousVersion(previousVersion),
+  };
+}
+
+function toPreviousVersion({
+  appliedAt,
+  expiresAt,
+  content,
+  applied,
+}: CvImportVersion) {
+  return {
+    appliedAt,
+    expiresAt,
+    content,
+    addedProjects: applied.projects.map(({ publicId }) => publicId),
   };
 }
 

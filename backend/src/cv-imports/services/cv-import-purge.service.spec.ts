@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import type { ErrorTrackerService } from '../../monitoring/services/error-tracker.service.js';
+import type { CvImportVersionRepository } from '../persistence/cv-import-version.repository.js';
 import type { CvImportRepository } from '../persistence/cv-import.repository.js';
 import {
   CvImportPurgeService,
@@ -9,6 +10,7 @@ import {
 
 describe('CvImportPurgeService', () => {
   const deleteStale = vi.fn();
+  const deleteExpired = vi.fn();
   const log = vi.fn();
   const logError = vi.fn();
   const captureUnexpected = vi.fn();
@@ -20,9 +22,11 @@ describe('CvImportPurgeService', () => {
     vi.spyOn(Logger.prototype, 'log').mockImplementation(log);
     vi.spyOn(Logger.prototype, 'error').mockImplementation(logError);
     deleteStale.mockResolvedValue(0);
+    deleteExpired.mockResolvedValue(0);
     now = new Date('2026-12-31T12:00:00Z');
     service = new CvImportPurgeService(
       { deleteStale } as unknown as CvImportRepository,
+      { deleteExpired } as unknown as CvImportVersionRepository,
       () => now,
       { captureUnexpected } as unknown as ErrorTrackerService,
     );
@@ -33,14 +37,18 @@ describe('CvImportPurgeService', () => {
     vi.useRealTimers();
   });
 
-  it('deletes what was called an hour ago or more and has no live proposal', async () => {
+  it('deletes what was called an hour ago or more and has no live proposal, and the expired versions', async () => {
     deleteStale.mockResolvedValue(3);
+    deleteExpired.mockResolvedValue(2);
     await service.run();
+    expect(deleteExpired).toHaveBeenCalledWith(now);
     expect(deleteStale).toHaveBeenCalledWith(
       new Date('2026-12-31T11:00:00Z'),
       now,
     );
-    expect(log).toHaveBeenCalledWith('CV proposal purge: 3 imports deleted');
+    expect(log).toHaveBeenCalledWith(
+      'CV proposal purge: 3 imports deleted, 2 previous versions deleted',
+    );
   });
 
   it('runs one purge at a time', async () => {

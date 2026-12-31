@@ -21,3 +21,4 @@ export const OUT_OF_CAPACITY_CODE = 3040;
 export const IMPORT_INTERVAL_MS = 60 * 60 * 1000;
 export const MAX_DAILY_CALLS = 100;
 export const PROPOSAL_LIFETIME_MS = 24 * 60 * 60 * 1000;
+export const PREVIOUS_VERSION_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;

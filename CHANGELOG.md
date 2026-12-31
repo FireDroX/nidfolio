@@ -2,6 +2,10 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
+## 1.2.6 — 2026-12-30
+
+- Groundwork for importing a CV in PDF: the server can now apply a proposal to the portfolio, keeping or replacing each section and adding only the chosen links and projects, and go back to the previous content for 7 days. That previous content is part of the account export. No page uses it yet. This version has a database migration.
+
 ## 1.2.5 — 2026-12-30
 
 - Tests: the check that the Tab key reaches the project on its full page now waits for the frame to take focus. It could fail when the project was busy.

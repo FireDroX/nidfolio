@@ -8,6 +8,7 @@ import {
 import { errorReason } from '../../common/error-reason.js';
 import { ErrorTrackerService } from '../../monitoring/services/error-tracker.service.js';
 import { IMPORT_INTERVAL_MS } from '../cv-imports.constants.js';
+import type { CvImportVersionRepository } from '../persistence/cv-import-version.repository.js';
 import type { CvImportRepository } from '../persistence/cv-import.repository.js';
 
 export const FIRST_PURGE_DELAY_MS = 10 * 60 * 1000;
@@ -24,6 +25,8 @@ export class CvImportPurgeService
   constructor(
     @Inject('CvImportsRepository')
     private readonly imports: CvImportRepository,
+    @Inject('CvImportVersionsRepository')
+    private readonly versions: CvImportVersionRepository,
     @Inject('CvImportsClock') private readonly now: () => Date,
     private readonly tracker: ErrorTrackerService,
   ) {}
@@ -57,7 +60,10 @@ export class CvImportPurgeService
         new Date(now.getTime() - IMPORT_INTERVAL_MS),
         now,
       );
-      this.logger.log(`CV proposal purge: ${deleted} imports deleted`);
+      const expired = await this.versions.deleteExpired(now);
+      this.logger.log(
+        `CV proposal purge: ${deleted} imports deleted, ${expired} previous versions deleted`,
+      );
     } catch (error) {
       this.logger.error(`CV proposal purge failed: ${errorReason(error)}`);
       this.tracker.captureUnexpected(error, 'job cv-import-purge');

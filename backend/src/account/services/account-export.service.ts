@@ -6,6 +6,7 @@ import { ZipFile } from 'yazl';
 import { errorReason } from '../../common/error-reason.js';
 import { ExportInProgressException } from '../../common/exceptions/account/export-in-progress.exception.js';
 import { StorageObjectNotFoundException } from '../../common/exceptions/storage/storage-object-not-found.exception.js';
+import { CvImportVersionsService } from '../../cv-imports/services/cv-import-versions.service.js';
 import { FeedbackService } from '../../feedback/services/feedback.service.js';
 import { ErrorTrackerService } from '../../monitoring/services/error-tracker.service.js';
 import { PortfoliosService } from '../../portfolios/services/portfolios.service.js';
@@ -54,6 +55,7 @@ export class AccountExportService {
     @Inject('StorageService') private readonly storage: StorageService,
     private readonly tracker: ErrorTrackerService,
     private readonly feedback: FeedbackService,
+    private readonly cvVersions: CvImportVersionsService,
   ) {}
 
   async send(account: User, response: Response): Promise<void> {
@@ -85,6 +87,7 @@ export class AccountExportService {
     const signInMethods = await this.users.findOauthAccounts(account.id);
     const exported = await this.findPortfolio(account.id);
     const feedback = await this.feedback.findOwn(account.id);
+    const previousVersion = await this.cvVersions.findOwn(account.id);
     const { files, missing } = await this.findFiles(exported, signal);
     return {
       exportedAt,
@@ -94,6 +97,7 @@ export class AccountExportService {
         signInMethods,
         exported,
         feedback,
+        previousVersion,
       ),
       files,
       missing,

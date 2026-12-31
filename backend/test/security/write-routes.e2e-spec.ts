@@ -1,6 +1,8 @@
 import { ConfigService } from '@nestjs/config';
 import { METHODS } from 'node:http';
 import request from 'supertest';
+import { CvImportVersion } from '../../src/cv-imports/entities/cv-import-version.entity.js';
+import { CvImport } from '../../src/cv-imports/entities/cv-import.entity.js';
 import { Portfolio } from '../../src/portfolios/entities/portfolio.entity.js';
 import { createPublicId } from '../../src/projects/public-id.js';
 import { repository } from '../support/fake-github.js';
@@ -37,6 +39,7 @@ const PASS_THROUGH = [
 ];
 const PREVIEW_CATCH_ALL = 'PreviewPagesController.notFound';
 const OAUTH_CALLBACK = '/api/auth/github/callback';
+const CV_EXPIRY = new Date(Math.floor(Date.now() / 1000 + 86_400) * 1000);
 
 interface RouteLayer {
   route?: {
@@ -116,6 +119,32 @@ describe('write routes', () => {
     );
   }
 
+  function addCvProposal({ id }: Site) {
+    return security.database.manager.insert(CvImport, {
+      userId: id,
+      lastCallAt: new Date(),
+      proposal: {
+        profile: { headline: null, bio: null, about: null, location: null },
+        links: [],
+        path: [],
+        skills: [{ category: 'Web', name: 'Rust' }],
+        projects: [],
+        toReview: [],
+      },
+      expiresAt: CV_EXPIRY,
+    });
+  }
+
+  function addCvVersion({ id }: Site) {
+    return security.database.manager.insert(CvImportVersion, {
+      userId: id,
+      appliedAt: new Date(),
+      expiresAt: CV_EXPIRY,
+      content: { skills: [{ category: 'Web', name: 'Before' }] },
+      applied: { projects: [] },
+    });
+  }
+
   function change(victim: Site, changes: Partial<Pick<Portfolio, 'status'>>) {
     return security.database.manager.update(
       Portfolio,
@@ -175,6 +204,22 @@ describe('write routes', () => {
       status: 201,
       other: 201,
       form: cvForm,
+    },
+    'POST /api/cv-imports/apply': {
+      access: 'owner',
+      status: 200,
+      other: 404,
+      prepare: addCvProposal,
+      json: () => ({
+        proposalExpiresAt: CV_EXPIRY.toISOString(),
+        replace: ['skills'],
+      }),
+    },
+    'POST /api/cv-imports/previous-version/restore': {
+      access: 'owner',
+      status: 204,
+      other: 404,
+      prepare: addCvVersion,
     },
     'POST /api/feedback': {
       access: 'session',
