@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react'
+import { useEffect, useId, type RefObject } from 'react'
 import { AdminRoleLostError, getMilestones, type Milestones } from '#api/admin'
 import { ApiErrorMessage } from '#components/ApiErrorMessage'
 import { EmptyState } from '#components/EmptyState'
@@ -10,10 +10,13 @@ import { texts } from '../../texts'
 
 const NUMBER_FORMAT = new Intl.NumberFormat('fr-FR')
 
-export function MilestonesSection() {
+export function MilestonesSection({
+  heading,
+}: {
+  heading: RefObject<HTMLHeadingElement | null>
+}) {
   const { state, retry } = useAdminTotals(getMilestones)
   const { recheck } = useSession()
-  const heading = useRef<HTMLHeadingElement>(null)
   const headingId = useId()
   const labels = texts.admin.milestones
   const withdrawn = state.status === 'error' && state.error instanceof AdminRoleLostError

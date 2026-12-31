@@ -4,7 +4,7 @@ Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
 ## 1.2.6 — 2026-12-30
 
-- Administrators: when CV import is configured, the administration page shows how many CVs were imported today and how many neurons those imports used, against the daily limits. The figures start again at 00:00 UTC.
+- Administrators: when CV import is configured, the administration page shows how many CV imports this server sent to the AI today, failed ones included, and how many neurons they used, against the daily limits. The figures start again at 00:00 UTC.
 
 ## 1.2.5 — 2026-12-30
 

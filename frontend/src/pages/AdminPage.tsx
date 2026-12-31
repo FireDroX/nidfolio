@@ -49,6 +49,7 @@ export function AdminPage() {
   const account = useOutletContext<Account>()
   const admin = account.role === 'admin'
   const [wasAdmin, setWasAdmin] = useState(admin)
+  const milestonesHeading = useRef<HTMLHeadingElement>(null)
 
   if (admin && !wasAdmin) {
     setWasAdmin(true)
@@ -60,8 +61,8 @@ export function AdminPage() {
     <>
       <ReportQueue />
       <FeedbackSection />
-      <MilestonesSection />
-      <AiUsageSection />
+      <MilestonesSection heading={milestonesHeading} />
+      <AiUsageSection previousHeading={milestonesHeading} />
     </>
   )
 }

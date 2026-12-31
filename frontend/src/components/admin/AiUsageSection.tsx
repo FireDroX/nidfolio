@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type RefObject } from 'react'
 import { AdminRoleLostError, getAiUsage, type AiUsage } from '#api/admin'
 import { ApiErrorMessage } from '#components/ApiErrorMessage'
 import { Button } from '#components/ui/button'
@@ -8,7 +8,11 @@ import { texts } from '../../texts'
 
 const NUMBER_FORMAT = new Intl.NumberFormat('fr-FR')
 
-export function AiUsageSection() {
+export function AiUsageSection({
+  previousHeading,
+}: {
+  previousHeading: RefObject<HTMLHeadingElement | null>
+}) {
   const { state, retry } = useAdminTotals(getAiUsage)
   const [retried, setRetried] = useState(false)
   const { recheck } = useSession()
@@ -16,6 +20,7 @@ export function AiUsageSection() {
   const headingId = useId()
   const labels = texts.admin.aiUsage
   const withdrawn = state.status === 'error' && state.error instanceof AdminRoleLostError
+  const unconfigured = state.status === 'ready' && state.data.usage === null
 
   useEffect(() => {
     if (withdrawn) {
@@ -23,16 +28,19 @@ export function AiUsageSection() {
     }
   }, [withdrawn, recheck])
 
+  useEffect(() => {
+    if (unconfigured && retried && document.activeElement === document.body) {
+      previousHeading.current?.focus()
+    }
+  }, [unconfigured, retried, previousHeading])
+
   const retryFromButton = () => {
     heading.current?.focus()
     setRetried(true)
     retry()
   }
 
-  if (
-    (state.status === 'loading' && !retried) ||
-    (state.status === 'ready' && state.data.usage === null)
-  ) {
+  if ((state.status === 'loading' && !retried) || unconfigured) {
     return null
   }
 

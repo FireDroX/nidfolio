@@ -390,6 +390,40 @@ describe('AdminPage', () => {
       expect(heading()).toHaveFocus()
     })
 
+    describe('when a retry says that CV import is not configured', () => {
+      const milestones = () =>
+        screen.getByRole('heading', { name: labels.milestones.heading })
+
+      async function retry() {
+        const { replies } = await open({ [AI_USAGE]: status(500) })
+        await screen.findByRole('region', { name: usageLabels.heading })
+        const pending = deferred()
+        replies[AI_USAGE] = pending.reply
+        await userEvent.click(section().getByRole('button', { name: texts.common.retry }))
+        expect(heading()).toHaveFocus()
+        return () => act(async () => pending.resolve(Response.json({ usage: null })))
+      }
+
+      it('disappears and moves the focus to the heading before it', async () => {
+        const answer = await retry()
+
+        await answer()
+
+        expect(heading()).not.toBeInTheDocument()
+        expect(milestones()).toHaveFocus()
+      })
+
+      it('leaves the focus where the administrator has moved it', async () => {
+        const answer = await retry()
+        filter().focus()
+
+        await answer()
+
+        expect(heading()).not.toBeInTheDocument()
+        expect(filter()).toHaveFocus()
+      })
+    })
+
     it('leaves the page when the role is withdrawn before the figures answer', async () => {
       const { replies } = stubApi({ [ME]: admin, [LIST]: deferred().reply })
       replies[MILESTONES] = deferred().reply
