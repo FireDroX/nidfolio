@@ -293,14 +293,17 @@ Les autres refus répondent 400 avec le champ en cause dans `field`, et un champ
 
 ## Import de CV
 
-Un étudiant envoie son CV en PDF : le serveur en extrait le texte, obtient, à partir de ce texte et des liens qu'il y a trouvés, une proposition au format du portfolio, et la garde 24 heures. Le portfolio n'est ni lu ni modifié, et il n'est pas nécessaire d'en avoir un. Aucune page du dashboard ne s'en sert encore.
+Un étudiant envoie son CV en PDF : le serveur en extrait le texte, obtient, à partir de ce texte et des liens qu'il y a trouvés, une proposition au format du portfolio, et la garde 24 heures. À cette étape, le portfolio n'est ni lu ni modifié, et il n'est pas nécessaire d'en avoir un ; seule [l'application de la proposition](#appliquer-une-proposition), ensuite, l'écrit. Aucune page du dashboard ne s'en sert encore.
 
 | Route | Réponse |
 |---|---|
 | `GET /api/cv-imports` | 200 et `{available, model}` : `model` est le nom du modèle configuré, `null` quand l'import est désactivé |
 | `POST /api/cv-imports`, formulaire `multipart` : `file`, le PDF, et `consent` | 201 et `{proposal, expiresAt}` |
+| `POST /api/cv-imports/apply` avec [les choix](#appliquer-une-proposition) | 200 et `{appliedAt, expiresAt, modified}` |
+| `GET /api/cv-imports/previous-version` | 200 et `{previousVersion}`, la [version d'avant](#version-davant) ou `null` |
+| `POST /api/cv-imports/previous-version/restore` avec `{discardChanges?}` | 204 |
 
-Les deux routes exigent une session (401), et `POST` l'en-tête `Origin` de l'application (403). Leurs réponses portent `Cache-Control: no-store`.
+Toutes exigent une session (401), et les `POST` l'en-tête `Origin` de l'application (403). Leurs réponses portent `Cache-Control: no-store`.
 
 **Accord.** `consent` vaut exactement `true` : l'étudiant accepte que le texte de son CV soit envoyé à Cloudflare. Absent ou différent, la réponse est 400 avec `field: "consent"`, et le PDF n'est pas lu.
 
@@ -321,7 +324,7 @@ Les deux routes exigent une session (401), et `POST` l'en-tête `Origin` de l'ap
 
 Le message de ce 503 est « `<APP_NAME>` is a student product with a very small budget. The AI quota is reached for today: try again tomorrow, or fill in your portfolio by hand ». Le dashboard en a la version française. S'y ajoute la limite de débit `cvImport`, gardée en mémoire, qui compte aussi les requêtes refusées (voir [Sécurité](#sécurité)).
 
-**Proposition en attente.** Une par compte : la suivante la remplace, et un appel en échec laisse la précédente. Elle expire 24 heures après son enregistrement. Elle est effacée avec le compte, ou par une purge qui passe toutes les heures et retire les imports dont le dernier appel date d'une heure ou plus et qui n'ont plus de proposition valable. Elle ne figure pas dans l'export du compte, puisqu'elle expire en un jour. Aucune route ne la relit pour l'instant.
+**Proposition en attente.** Une par compte : la suivante la remplace, et un appel en échec laisse la précédente. Elle expire 24 heures après son enregistrement, à la seconde inférieure. Elle est effacée avec le compte, ou par une purge qui passe toutes les heures et retire les imports dont le dernier appel date d'une heure ou plus et qui n'ont plus de proposition valable. Elle ne figure pas dans l'export du compte, puisqu'elle expire en un jour. Aucune route ne la renvoie après l'import : seule son [application](#appliquer-une-proposition) la relit, sur le serveur.
 
 **Totaux du jour.** Le nombre d'appels et leurs neurones sont enregistrés par jour UTC, sans identifiant de compte : ils survivent à la suppression d'un compte. Les neurones sont ceux du jour de la réservation, et sont enregistrés après un échec aussi.
 
@@ -400,6 +403,47 @@ Un nom écrit quelque part dans le CV n'est pas marqué, même si le modèle le 
 **Neurones.** La consommation est celle que Cloudflare annonce. Sans elle, elle est calculée avec les jetons annoncés, ou estimée à un jeton pour 3 caractères envoyés et reçus, au prix du modèle par million de jetons : 9 091 en entrée et 27 273 en sortie pour `@cf/google/gemma-4-26b-a4b-it`, 127 273 et 606 061, les plus hauts tarifs de Cloudflare au 30 décembre 2026, pour tout autre modèle. Un appel refusé par Cloudflare ne consomme rien.
 
 **Erreurs.** Fonction désactivée : 404 avec `code: "cv_imports_disabled"`. Cloudflare répond 429 dans deux cas, que le corps de sa réponse distingue, lu sur 16 Ki octets au plus : à court de capacité (code 3040), la réponse est 503 avec `cv_analysis_unavailable` ; allocation gratuite du jour épuisée (code 3036), comme tout autre 429, corps illisible compris, 503 avec `cv_import_quota_reached`. Toute autre panne, réponse inutilisable comprise, donne 503 avec `cv_analysis_unavailable`.
+
+### Appliquer une proposition
+
+`POST /api/cv-imports/apply` écrit dans le portfolio ce que l'étudiant a retenu de la proposition en attente. Le navigateur n'envoie que des choix : le contenu vient de la proposition gardée par le serveur. Comme les routes de la [version d'avant](#version-davant), elle répond même quand l'import est désactivé, sans appel à Cloudflare, et demande un portfolio (404 sinon).
+
+| Champ | Contenu |
+|---|---|
+| `proposalExpiresAt` | obligatoire : le `expiresAt` reçu avec la proposition, qui lie les choix à la proposition que l'étudiant a lue |
+| `replace` | les sections à remplacer, parmi `profile`, `path` et `skills` ; une section absente de la liste est gardée |
+| `links` | les positions dans `proposal.links`, à partir de 0, des liens à ajouter |
+| `projects` | `{index, demoUrl?}` : les projets à ajouter ; `demoUrl`, saisie par l'étudiant, passe avant l'adresse proposée et suit la règle de l'[API des projets](#api-des-projets) |
+| `places` | `{index, place}` : le lieu saisi par l'étudiant pour une étape, qui passe avant le lieu proposé |
+
+- **Profil** : l'accroche, la bio, « à propos » et le lieu. Une valeur que la proposition laisse vide garde l'actuelle. Un texte traduit est remplacé en entier, sans fusion par langue. Quand l'accroche proposée n'a pas la langue par défaut du portfolio, le texte de l'autre langue y est copié ; de même pour les titres d'étape. Le nom affiché, l'e-mail de contact, la disponibilité, la photo, le pseudo, l'état et l'apparence ne changent jamais.
+- **Parcours** : toutes les étapes sont supprimées, puis celles de la proposition ajoutées dans l'ordre. Une étape sans lieu, ni proposé ni saisi, donne 400 avec `field: "path.<index>.place"`.
+- **Compétences** : remplacées de la même façon. Quand la base tient deux compétences proposées pour identiques (`œ` et `oe`), seule la première est gardée.
+- **Liens** : ajoutés après les actuels, jamais remplacés. Une adresse déjà présente est ignorée. Au-delà de 10 liens, 400 avec `field: "links"`.
+- **Projets** : ajoutés en dernier, avec la source `link` ; aucun projet existant n'est modifié ni supprimé. Un projet sans adresse, ni proposée ni saisie, n'est pas créé : 400 avec `field: "projects.<index>.demoUrl"`. La limite de l'offre s'applique (409), et une adresse de page déjà prise reçoit le suffixe des autres créations.
+
+| Cas | Réponse |
+|---|---|
+| Proposition absente, expirée, ou dont l'`expiresAt` n'est pas `proposalExpiresAt` | 404, `code: "cv_proposal_not_found"` |
+| Ni section, ni lien, ni projet choisi | 400 |
+| Position absente de la proposition, ou projet ou lieu donné deux fois | 400, `field` : `links`, `projects` ou `places` |
+| Section choisie que la proposition laisse entièrement vide : un import n'efface jamais une section | 400, `field: "replace"` |
+
+Tout s'écrit en une transaction : un refus ne change rien. Un succès consomme la proposition, qu'un second envoi ne trouve plus (404) : des projets ne sont pas ajoutés deux fois. La limite d'un import par heure reste comptée depuis le dernier appel.
+
+### Version d'avant
+
+Un import appliqué garde, pendant 7 jours ou jusqu'au suivant, l'ancien contenu de ce qu'il a touché, une version par compte : le profil (les quatre champs), le parcours et les compétences quand ils sont remplacés, les liens quand au moins un est choisi. Le serveur note aussi les projets ajoutés, et une empreinte de chaque section et de chaque projet tels que l'import les laisse.
+
+`GET /api/cv-imports/previous-version` répond `{previousVersion}` : `null`, ou `{appliedAt, expiresAt, modified}`. `modified` dit qu'un contenu qu'un retour en arrière ferait perdre a changé depuis l'import : une section touchée, ou un projet ajouté qu'il retirerait. Un projet ajouté puis supprimé ne compte pas.
+
+`POST /api/cv-imports/previous-version/restore` revient en arrière, en une transaction. Sans version valable, 404 avec `code: "cv_previous_version_not_found"`. Quand le contenu a changé et que `discardChanges` n'est pas `true`, 409 avec `code: "cv_imported_content_changed"`, et rien ne change. Sinon, 204 :
+
+- chaque section gardée est remise telle quelle, valeurs et ordre, à une exception près : quand l'accroche ou un titre d'étape n'a pas de texte dans la langue par défaut actuelle du portfolio, celui de l'autre langue y est copié, comme à l'application ; les sections que l'import n'avait pas touchées gardent les modifications faites depuis ;
+- les projets ajoutés par l'import sont retirés, sauf ceux qui ont reçu depuis une vignette ou des fichiers, gardés en entier ; aucun fichier du stockage n'est touché ;
+- la version est effacée.
+
+Une version expirée compte comme absente ; la purge horaire des imports l'efface. Elle figure dans l'[export du compte](#api-du-compte) et disparaît avec lui.
 
 ## Aperçu privé
 
@@ -573,7 +617,7 @@ Les deux routes exigent une session, sinon 401, et portent toujours sur le compt
 | `DELETE /api/account` avec `{confirmation}` | 204 : le compte et ses fichiers sont effacés, les cookies de session aussi |
 
 **Archive**, dans cet ordre :
-- `data.json`, indenté : `exportedAt` ; `account` (`email`, `plan`, `role`, `createdAt`, `termsAcceptedAt` (`null` s'il n'a jamais été enregistré), `signInMethods` : `provider`, `providerUserId`, `login`) ; `feedback` (les [messages de retour](#messages-de-retour) du compte, du plus ancien au plus récent : `page`, `message`, `browser`, `system`, `createdAt`, `resolvedAt`, sans identifiant ; `[]` sans message) ; `portfolio`, `null` sans portfolio, sinon le profil, `template` (slug), `config`, `firstPublishedAt`, `linkCopiedAt` (première copie du lien, ou `null`), `links`, `pathSteps`, `skills` et `projects`, non publiés compris. `avatar`, `image` et `files` donnent un chemin dans l'archive, ou `null`.
+- `data.json`, indenté : `exportedAt` ; `account` (`email`, `plan`, `role`, `createdAt`, `termsAcceptedAt` (`null` s'il n'a jamais été enregistré), `signInMethods` : `provider`, `providerUserId`, `login`) ; `feedback` (les [messages de retour](#messages-de-retour) du compte, du plus ancien au plus récent : `page`, `message`, `browser`, `system`, `createdAt`, `resolvedAt`, sans identifiant ; `[]` sans message) ; `previousVersion`, la [version d'avant](#version-davant) un import de CV : `null` sans version valable, sinon `appliedAt`, `expiresAt`, `content` (l'ancien contenu des sections touchées : `profile`, `links`, `pathSteps`, `skills`) et `addedProjects` (les `publicId` des projets ajoutés par l'import) ; `portfolio`, `null` sans portfolio, sinon le profil, `template` (slug), `config`, `firstPublishedAt`, `linkCopiedAt` (première copie du lien, ou `null`), `links`, `pathSteps`, `skills` et `projects`, non publiés compris. `avatar`, `image` et `files` donnent un chemin dans l'archive, ou `null`.
 - `images/avatar.<ext>` et `images/projects/<publicId>.<ext>`.
 - `projects/<publicId>/…` : les fichiers des projets jouables.
 - `missing-files.json`, seulement si un fichier manque dans le stockage : la liste des chemins attendus dans l'archive. Un projet jouable sans aucun fichier y figure comme `projects/<publicId>/`.
@@ -1026,6 +1070,7 @@ Un projet est le code d'un inconnu. Il est isolé par le bac à sable du navigat
 - La réponse est une entrée non fiable : seuls les champs connus sont lus, avec les limites de l'API du portfolio, sans nom affiché ni e-mail de contact, et les textes restent du texte simple.
 - Un lien proposé est toujours l'un de ceux que le serveur a trouvés dans le CV, tel qu'il l'a lu, en `https` ; tout autre lien est rejeté. Un lien écrit dans le CV par un tiers est donc proposé : c'est l'étudiant qui décide.
 - Ni le texte du CV, ni la réponse, ni le jeton ne sont journalisés : un échec écrit une seule ligne, avec une raison fixe.
+- [Appliquer un import](#appliquer-une-proposition) et revenir en arrière exigent la session du propriétaire et ne portent que sur son compte : le navigateur n'envoie que des choix, des lieux d'étape et des adresses de démo, le reste venant de la proposition gardée par le serveur, et chacun s'écrit en une seule transaction, qu'un refus ou une panne ne laisse jamais à moitié faite.
 
 **Suivi des erreurs**
 - Avec `BUGSINK_DSN`, le serveur envoie à Bugsink ses erreurs inattendues, avec la version du service : celles qui répondent 5xx, et les pannes qu'il absorbe à la connexion, au comptage d'une vue, au chargement du portfolio d'exemple de l'accueil ou de celui d'une page introuvable, à l'effacement des fichiers d'un compte supprimé, à la purge des signalements, à celle des propositions de CV, au nettoyage du stockage et pendant un export.

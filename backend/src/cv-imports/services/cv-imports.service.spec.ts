@@ -138,6 +138,13 @@ describe('CvImportsService', () => {
     );
   });
 
+  it('gives and saves an expiry rounded down to the second', async () => {
+    clock.mockReturnValue(new Date('2026-12-30T12:00:00.987Z'));
+    const expiresAt = new Date('2026-12-31T12:00:00.000Z');
+    await expect(propose()).resolves.toHaveProperty('expiresAt', expiresAt);
+    expect(saveProposal).toHaveBeenCalledWith(USER, PROPOSAL, expiresAt);
+  });
+
   it('counts the neurons on the day of the reservation, past midnight too', async () => {
     clock
       .mockReturnValueOnce(new Date('2026-12-30T23:59:58.000Z'))

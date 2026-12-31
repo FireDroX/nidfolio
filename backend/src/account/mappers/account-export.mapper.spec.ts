@@ -92,7 +92,7 @@ const FEEDBACK = [
 
 function serialize(source: ExportedPortfolio | null) {
   return JSON.stringify(
-    toAccountExport(DATE, ACCOUNT, [SIGN_IN], source, FEEDBACK),
+    toAccountExport(DATE, ACCOUNT, [SIGN_IN], source, FEEDBACK, null),
   );
 }
 
@@ -111,6 +111,7 @@ describe('toAccountExport', () => {
         ],
       },
       portfolio: null,
+      previousVersion: null,
       feedback: [
         {
           page: '/projects',
@@ -133,7 +134,9 @@ describe('toAccountExport', () => {
   });
 
   it('gives an empty list to an account without feedback messages', () => {
-    expect(toAccountExport(DATE, ACCOUNT, [], null, []).feedback).toEqual([]);
+    expect(toAccountExport(DATE, ACCOUNT, [], null, [], null).feedback).toEqual(
+      [],
+    );
   });
 
   it('gives the date the terms were accepted', () => {
@@ -143,12 +146,20 @@ describe('toAccountExport', () => {
       [],
       null,
       [],
+      null,
     );
     expect(account.termsAcceptedAt).toBe(DATE);
   });
 
   it('replaces storage keys with the paths inside the archive', () => {
-    const { portfolio } = toAccountExport(DATE, ACCOUNT, [], exported(), []);
+    const { portfolio } = toAccountExport(
+      DATE,
+      ACCOUNT,
+      [],
+      exported(),
+      [],
+      null,
+    );
     expect(portfolio).toMatchObject({
       username: 'ada',
       template: 'minimal',
@@ -176,6 +187,7 @@ describe('toAccountExport', () => {
         [],
         exported({ portfolio: { ...PORTFOLIO, firstPublishedAt } }),
         [],
+        null,
       );
       expect(portfolio?.firstPublishedAt).toBe(firstPublishedAt);
     },
@@ -190,6 +202,7 @@ describe('toAccountExport', () => {
         [],
         exported({ portfolio: { ...PORTFOLIO, linkCopiedAt } }),
         [],
+        null,
       );
       expect(portfolio?.linkCopiedAt).toBe(linkCopiedAt);
     },
@@ -203,6 +216,34 @@ describe('toAccountExport', () => {
     );
   });
 
+  it('gives the previous version without its hashes or internal ids', () => {
+    const content = { skills: [{ category: 'Web', name: 'Old' }] };
+    const version = {
+      userId: 41,
+      appliedAt: DATE,
+      expiresAt: DATE,
+      content,
+      applied: {
+        skills: 'a-hash',
+        projects: [{ publicId: 'abcdefgh12345678', hash: 'another-hash' }],
+      },
+    };
+    const { previousVersion } = toAccountExport(
+      DATE,
+      ACCOUNT,
+      [],
+      null,
+      [],
+      version,
+    );
+    expect(previousVersion).toStrictEqual({
+      appliedAt: DATE,
+      expiresAt: DATE,
+      content,
+      addedProjects: ['abcdefgh12345678'],
+    });
+  });
+
   it('answers null to a missing image or bundle', () => {
     const { portfolio } = toAccountExport(
       DATE,
@@ -213,6 +254,7 @@ describe('toAccountExport', () => {
         projects: [{ ...PROJECT, imageKey: null, bundleKey: null }],
       }),
       [],
+      null,
     );
     expect(portfolio?.avatar).toBeNull();
     expect(portfolio?.projects[0]).toMatchObject({ image: null, files: null });

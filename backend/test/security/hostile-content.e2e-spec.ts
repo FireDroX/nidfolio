@@ -20,6 +20,7 @@ import {
 const EVALUATED_LIQUID = 'L49L';
 
 const HOSTILE = [
+  'cv_import_versions.content',
   'cv_imports.proposal',
   'feedback_messages.message',
   'feedback_messages.page',
@@ -53,6 +54,7 @@ const HOSTILE = [
 ];
 
 const CLOSED: Record<string, string> = {
+  'cv_import_versions.applied': 'hashes and public ids written by the server',
   'feedback_messages.browser': 'closed list of names and a version number',
   'feedback_messages.system': 'closed list of operating systems',
   'oauth_accounts.provider': 'closed list of sign-in providers',
@@ -75,6 +77,7 @@ const CLOSED: Record<string, string> = {
 };
 
 const NOT_ON_PAGES = [
+  'cv_import_versions.content',
   'cv_imports.proposal',
   'feedback_messages.message',
   'feedback_messages.page',

@@ -21,6 +21,7 @@ import type {
   CvImportRepository,
   CvImportUsage,
 } from '../persistence/cv-import.repository.js';
+import { wholeSecond } from '../whole-second.js';
 import { CvAnalysisService } from './cv-analysis.service.js';
 import { CvExtractionService } from './cv-extraction.service.js';
 
@@ -65,7 +66,9 @@ export class CvImportsService {
         this.assertAllowed(usage, calledAt),
       );
       const proposal = await this.analyse(text, links, day);
-      const expiresAt = new Date(this.now().getTime() + PROPOSAL_LIFETIME_MS);
+      const expiresAt = wholeSecond(
+        this.now().getTime() + PROPOSAL_LIFETIME_MS,
+      );
       await this.imports.saveProposal(userId, proposal, expiresAt);
       return { proposal, expiresAt };
     });
