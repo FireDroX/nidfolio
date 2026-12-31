@@ -180,6 +180,40 @@ describe('readProposal', () => {
     ]);
   });
 
+  it('keeps the first of the skills the database holds as identical', () => {
+    const web = (name: string) => ({ category: 'Web', name });
+    const spellings = [
+      ['C\u0153ur', 'Coeur'],
+      ['Stra\u00dfe', 'Strasse'],
+      ['\u00c6sir', 'Aesir'],
+      ['\u00d8resund', 'Oresund'],
+      ['\u00c9cole', 'ecole'],
+    ];
+    const distinct = [
+      'C',
+      'C++',
+      'C#',
+      "Gestion d'\u00e9quipe",
+      'Gestion d\u2019\u00e9quipe',
+    ].map(web);
+    const { skills, toReview } = read({
+      skills: [
+        ...spellings.flat().map(web),
+        ...distinct,
+        web('c++'),
+        { category: '\u0152uvres', name: 'React' },
+        { category: 'Oeuvres', name: 'React' },
+      ],
+    });
+    expect(skills).toEqual([
+      ...spellings.map(([first]) => web(first)),
+      ...distinct,
+      { category: '\u0152uvres', name: 'React' },
+    ]);
+    expect(toReview).toContain('skills.9.name');
+    expect(toReview).not.toContain('skills.10.name');
+  });
+
   it('gives a link a known kind and a label', () => {
     for (const fields of [{}, { kind: 'blog', label: 'x'.repeat(61) }]) {
       const { links } = read(
