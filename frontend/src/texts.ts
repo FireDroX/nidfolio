@@ -600,6 +600,40 @@ export const texts = {
     },
   },
   cvImport: {
+    heading: 'Votre CV',
+    intro: 'À partir de votre CV en PDF, obtenez une proposition de contenu pour votre portfolio.',
+    open: 'Importer un CV',
+    title: 'Importer un CV',
+    description:
+      'Le texte de votre PDF est lu pour vous proposer un contenu. Votre portfolio n’est pas modifié. Un seul import par heure.',
+    field: 'CV en PDF',
+    hint: (max: string) => `Un fichier PDF de ${max} et de 10 pages au plus.`,
+    missingFile: 'Choisissez un fichier PDF.',
+    notPdf: 'Ce fichier n’est pas un PDF. Exportez votre CV en PDF, puis choisissez-le.',
+    empty: 'Ce fichier est vide. Choisissez le PDF de votre CV.',
+    consent: (model: string) =>
+      `J’accepte que le texte de mon CV soit envoyé à Cloudflare Workers AI, où le modèle ${model} le traite.`,
+    consentRequired: 'Cochez cette case pour envoyer votre CV.',
+    sentData:
+      'Le texte est envoyé sans l’adresse e-mail et le numéro de téléphone que le serveur reconnaît. Cloudflare peut le traiter hors de l’Union européenne. Le PDF n’est pas conservé.',
+    privacy: 'Lire la page de confidentialité',
+    wait: 'L’analyse peut prendre jusqu’à une minute.',
+    send: 'Envoyer le CV',
+    upload: {
+      progress: 'Envoi du CV',
+      checking:
+        'Analyse de votre CV… Cela peut prendre jusqu’à une minute. Gardez cette page ouverte.',
+    },
+    unchanged: 'Votre portfolio n’a pas été modifié.',
+    cancelled: 'Envoi annulé. Votre portfolio n’a pas été modifié.',
+    cancelledTooLate:
+      'Vous n’attendez plus la réponse. L’analyse continue peut-être, et cet import peut compter pour l’heure en cours. Votre portfolio n’a pas été modifié.',
+    sent: 'Votre CV a été analysé. La proposition est gardée 24 heures et votre portfolio n’a pas changé. L’écran pour la comparer et choisir ce que vous gardez n’est pas encore disponible.',
+    close: 'Fermer',
+    interrupted:
+      'La connexion a été interrompue pendant l’analyse. Cet import compte peut-être pour l’heure en cours : réessayez dans une heure, ou remplissez votre portfolio à la main.',
+    hourlyLimit: (delay?: string) =>
+      `Un seul import de CV par heure. Réessayez ${delay ? `dans ${delay}` : 'plus tard'}, ou remplissez votre portfolio à la main.`,
     refusals: {
       cv_too_large: () => 'Ce PDF dépasse 5 Mo. Exportez une version plus légère, puis réessayez.',
       cv_too_many_pages: () =>
@@ -609,7 +643,15 @@ export const texts = {
       unreadable_cv: () =>
         'Ce PDF ne contient pas de texte lisible. Exportez votre CV depuis votre traitement de texte, puis réessayez.',
       cv_import_quota_reached: (appName: string) =>
-        `${appName} est un produit étudiant, avec très peu de budget. Le quota d’IA est atteint pour aujourd’hui : réessayez demain, ou remplissez votre portfolio à la main.`,
+        `${appName} est un produit étudiant, avec un très petit budget. Le quota d’IA est atteint pour aujourd’hui : réessayez demain, ou remplissez votre portfolio à la main.`,
+      cv_analysis_unavailable: () =>
+        'Le service d’analyse a échoué et cet import compte quand même. Réessayez dans une heure, ou remplissez votre portfolio à la main.',
+      upload_in_progress: () =>
+        'Un import de CV est déjà en cours sur votre compte. Attendez qu’il se termine, puis réessayez.',
+      upload_expired: () =>
+        'L’envoi a pris trop de temps et a été abandonné. Réessayez avec une meilleure connexion.',
+      cv_imports_disabled: () =>
+        'L’import de CV n’est plus disponible. Remplissez votre portfolio à la main.',
     },
   },
   githubImport: {

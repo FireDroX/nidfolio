@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { CvImport } from '#components/home/CvImport'
 import { Guide } from '#components/home/Guide'
 import { Online } from '#components/home/Online'
 import { Suspended } from '#components/home/Suspended'
@@ -60,6 +61,7 @@ export function HomePage() {
           )}
           {status === 'published' && <Online portfolio={portfolio} titleRef={title} />}
           {suspended && <Suspended portfolio={portfolio} titleRef={title} />}
+          {!suspended && <CvImport />}
         </div>
         {!suspended && (
           <div className="min-w-0 lg:sticky lg:top-6">

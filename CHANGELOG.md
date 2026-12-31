@@ -6,6 +6,10 @@ Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
 - Administrators: when CV import is configured, the administration page shows how many CV imports this server sent to the AI today, failed ones included, and how many neurons they used, against the daily limits. The figures start again at 00:00 UTC.
 
+## 1.2.7 — 2026-12-31
+
+- When CV import is configured, the home page of the dashboard has an « Importer un CV » button. The CV is sent only after the student agrees that its text goes to Cloudflare Workers AI. The proposal is kept for 24 hours and the portfolio is left unchanged: no screen shows or applies the proposal yet.
+
 ## 1.2.6 — 2026-12-30
 
 - Groundwork for importing a CV in PDF: the server can now apply a proposal to the portfolio, keeping or replacing each section and adding only the chosen links and projects, and go back to the previous content for 7 days. That previous content is part of the account export. No page uses it yet. This version has a database migration.
