@@ -265,12 +265,27 @@ describe('planImport', () => {
     ).toEqual({ message: 'Missing field', field: 'projects.1.demoUrl' });
   });
 
-  it('refuses a typed address that is not a web address', () => {
+  it.each([
+    'http://example.com/',
+    'https://a:b@example.com',
+    `https://example.com/${'a'.repeat(500)}`,
+  ])('names the chosen project whose typed address is %s', (demoUrl) => {
+    expect(
+      refusal(() => plan({ projects: [{ index: 0 }, { index: 1, demoUrl }] })),
+    ).toEqual({ message: 'Invalid field', field: 'projects.1.demoUrl' });
+  });
+
+  it('names the chosen project whose repository address is refused', () => {
+    const [game, , other] = PROPOSAL.projects;
+    const proposal = {
+      ...PROPOSAL,
+      projects: [game, { ...other, repoUrl: 'http://example.com/' }],
+    };
     expect(
       refusal(() =>
-        plan({ projects: [{ index: 1, demoUrl: 'https://a:b@example.com' }] }),
+        plan({ projects: [{ index: 0 }, { index: 1 }] }, state(), proposal),
       ),
-    ).toEqual({ message: 'Invalid field', field: 'demoUrl' });
+    ).toEqual({ message: 'Invalid field', field: 'projects.1.repoUrl' });
   });
 
   it('refuses a project beyond the limit of the plan', () => {

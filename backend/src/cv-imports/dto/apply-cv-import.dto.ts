@@ -1,7 +1,6 @@
 import { PATH_STEP_PROPERTIES } from '../../portfolios/dto/create-path-step.dto.js';
 import { PATH_STEPS_MAX_COUNT } from '../../portfolios/path.constants.js';
 import { LINKS_MAX_COUNT } from '../../portfolios/profile.constants.js';
-import { PROJECT_PROPERTIES } from '../../projects/dto/create-project.dto.js';
 import { PROJECTS_MAX_COUNT } from '../cv-imports.constants.js';
 
 const REPLACEABLE_SECTIONS = ['profile', 'path', 'skills'] as const;
@@ -41,7 +40,7 @@ export const APPLY_CV_IMPORT_SCHEMA = {
         type: 'object',
         additionalProperties: false,
         required: ['index'],
-        properties: { index: INDEX, demoUrl: PROJECT_PROPERTIES.demoUrl },
+        properties: { index: INDEX, demoUrl: { type: 'string' } },
       },
     },
     places: {

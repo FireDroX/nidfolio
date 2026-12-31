@@ -3,7 +3,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { buffer } from 'node:stream/consumers';
 import type { Readable } from 'node:stream';
 import request from 'supertest';
-import type { DataSource } from 'typeorm';
+import { type DataSource, EntityManager, type EntityTarget } from 'typeorm';
 import type { CvProposal } from '../src/cv-imports/cv-proposal.interface.js';
 import { CvImportDay } from '../src/cv-imports/entities/cv-import-day.entity.js';
 import { CvImportVersion } from '../src/cv-imports/entities/cv-import-version.entity.js';
@@ -376,6 +376,25 @@ describe('CV import: apply and restore', () => {
     };
   }
 
+  function failWrite(method: 'update' | 'delete', target: EntityTarget) {
+    const write = Reflect.get(EntityManager.prototype, method) as (
+      ...args: unknown[]
+    ) => Promise<never>;
+    return vi
+      .spyOn(
+        EntityManager.prototype as unknown as Record<
+          typeof method,
+          typeof write
+        >,
+        method,
+      )
+      .mockImplementation(function (this: EntityManager, ...args) {
+        return args[0] === target
+          ? Promise.reject(new Error('Write failed'))
+          : write.apply(this, args);
+      });
+  }
+
   async function empty(): Promise<void> {
     await database.manager.deleteAll(User);
     await database.manager.deleteAll(CvImportDay);
@@ -602,7 +621,7 @@ describe('CV import: apply and restore', () => {
       'an address that is not https',
       { projects: [{ index: 1, demoUrl: 'http://example.com' }] },
       400,
-      { error: 'Invalid field', field: 'projects' },
+      { error: 'Invalid field', field: 'projects.1.demoUrl' },
     ],
     [
       'content of the client',
@@ -627,6 +646,25 @@ describe('CV import: apply and restore', () => {
     expect(await tables()).toEqual(before);
   });
 
+  it('names the second chosen project when its typed address is refused', async () => {
+    const student = await createFilledStudent();
+    await propose(student);
+    const before = await tables();
+
+    const response = await apply(student, {
+      projects: [
+        { index: 0 },
+        { index: 1, demoUrl: 'https://a:b@example.com/' },
+      ],
+    }).expect(400);
+
+    expect(response.body).toEqual({
+      error: 'Invalid field',
+      field: 'projects.1.demoUrl',
+    });
+    expect(await tables()).toEqual(before);
+  });
+
   it('never erases a section with an empty one', async () => {
     const student = await createFilledStudent();
     await propose(student, { ...PROPOSAL, skills: [] });
@@ -643,15 +681,38 @@ describe('CV import: apply and restore', () => {
   it('writes everything in one transaction: a failed last write leaves nothing', async () => {
     vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     const student = await createFilledStudent();
-    await propose(student, {
-      ...PROPOSAL,
-      projects: [{ ...PROPOSAL.projects[0], name: 'x'.repeat(121) }],
-    });
+    await propose(student);
     const before = await tables();
+    const write = failWrite('update', CvImport);
 
     await apply(student, EVERYTHING).expect(500);
 
+    expect(write).toHaveBeenCalledWith(
+      CvImport,
+      { userId: student.id },
+      { proposal: null, expiresAt: null },
+    );
     expect(await tables()).toEqual(before);
+  });
+
+  it('restores in one transaction: a failed last write leaves nothing', async () => {
+    vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const student = await createFilledStudent();
+    await propose(student);
+    const original = await content(student);
+    const projects = await projectsOf(student);
+    await apply(student, EVERYTHING).expect(200);
+    const before = await tables();
+    const write = failWrite('delete', CvImportVersion);
+
+    await restore(student).expect(500);
+
+    expect(write).toHaveBeenCalledWith(CvImportVersion, { userId: student.id });
+    expect(await tables()).toEqual(before);
+    write.mockRestore();
+    await restore(student).expect(204);
+    expect(await content(student)).toEqual(original);
+    expect(await projectsOf(student)).toEqual(projects);
   });
 
   it('applies only the live proposal the student saw', async () => {

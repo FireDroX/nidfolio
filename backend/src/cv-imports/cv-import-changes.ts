@@ -93,6 +93,24 @@ function planLinks(
   return added;
 }
 
+function toProposedProject(
+  index: number,
+  input: Parameters<typeof toNewProject>[0],
+): NewProject {
+  try {
+    return toNewProject(input, createPublicId(), 'link');
+  } catch (error) {
+    if (!(error instanceof InvalidRequestException)) {
+      throw error;
+    }
+    const { message, field } = error.getResponse() as {
+      message: string;
+      field: string;
+    };
+    throw new InvalidRequestException(message, `projects.${index}.${field}`);
+  }
+}
+
 function planProjects(
   { projects }: CvProposal,
   chosen: Map<number, { demoUrl?: string }>,
@@ -111,19 +129,15 @@ function planProjects(
       );
     }
     assertProjectPlace(plan, current.length + position);
-    const project = toNewProject(
-      {
-        source: 'link',
-        name,
-        description,
-        type,
-        stack,
-        repoUrl,
-        demoUrl: address,
-      },
-      createPublicId(),
-      'link',
-    );
+    const project = toProposedProject(index, {
+      source: 'link',
+      name,
+      description,
+      type,
+      stack,
+      repoUrl,
+      demoUrl: address,
+    });
     if (slugs.has(project.slug)) {
       project.slug = toDistinctSlug(project.slug, project.publicId);
     }

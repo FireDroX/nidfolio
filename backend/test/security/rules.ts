@@ -3247,6 +3247,10 @@ base-uri 'none'; object-src 'none'; frame-ancestors 'none'
         cvVersions,
         'CV import: apply and restore > writes everything in one transaction: a failed last write leaves nothing',
       ),
+      at(
+        cvVersions,
+        'CV import: apply and restore > restores in one transaction: a failed last write leaves nothing',
+      ),
     ],
   },
 ];
