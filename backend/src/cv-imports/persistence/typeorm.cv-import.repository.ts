@@ -29,6 +29,10 @@ export class TypeOrmCvImportRepository implements CvImportRepository {
     private readonly days: Repository<CvImportDay>,
   ) {}
 
+  find(userId: number): Promise<CvImport | null> {
+    return this.imports.findOneBy({ userId });
+  }
+
   async findUsage(userId: number, day: string): Promise<CvImportUsage> {
     const previous = await this.imports.findOneBy({ userId });
     const total = await this.days.findOneBy({ day });

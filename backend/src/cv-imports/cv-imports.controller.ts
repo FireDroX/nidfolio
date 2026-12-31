@@ -21,6 +21,7 @@ import {
 import {
   CvImportAvailabilityResponseDto,
   CvImportProposalResponseDto,
+  CvPendingProposalResponseDto,
   CvPreviousVersionResponseDto,
   CvVersionResponseDto,
 } from './dto/cv-import-response.dto.js';
@@ -42,6 +43,13 @@ export class CvImportsController {
   @Get()
   availability(): CvImportAvailabilityResponseDto {
     return this.imports.availability();
+  }
+
+  @Get('proposal')
+  findProposal(
+    @CurrentAccount() account: User,
+  ): Promise<CvPendingProposalResponseDto> {
+    return this.imports.findProposal(account.id);
   }
 
   @Post()

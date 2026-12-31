@@ -147,7 +147,7 @@ export const requiredAddresses = (source: Project['source'] | undefined, files: 
   repoUrl: source === 'github',
 })
 
-function addressProblem(value: string, required: boolean) {
+export function addressProblem(value: string, required: boolean) {
   const address = value.trim()
   if (!address && !required) {
     return undefined

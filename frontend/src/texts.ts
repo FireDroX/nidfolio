@@ -628,7 +628,10 @@ export const texts = {
     cancelled: 'Envoi annulé. Votre portfolio n’a pas été modifié.',
     cancelledTooLate:
       'Vous n’attendez plus la réponse. L’analyse continue peut-être, et cet import peut compter pour l’heure en cours. Votre portfolio n’a pas été modifié.',
-    sent: 'Votre CV a été analysé. La proposition est gardée 24 heures et votre portfolio n’a pas changé. L’écran pour la comparer et choisir ce que vous gardez n’est pas encore disponible.',
+    sent: 'Votre CV a été analysé. La proposition est gardée 24 heures et votre portfolio n’a pas changé. Comparez-la avec votre portfolio et choisissez ce que vous gardez.',
+    compare: 'Comparer et choisir',
+    pendingUntil: 'Une proposition tirée de votre CV vous attend jusqu’au',
+    revert: 'Revenir à la version d’avant votre import',
     close: 'Fermer',
     interrupted:
       'La connexion a été interrompue pendant l’analyse. Cet import compte peut-être pour l’heure en cours : réessayez dans une heure, ou remplissez votre portfolio à la main.',
@@ -652,6 +655,99 @@ export const texts = {
         'L’envoi a pris trop de temps et a été abandonné. Réessayez avec une meilleure connexion.',
       cv_imports_disabled: () =>
         'L’import de CV n’est plus disponible. Remplissez votre portfolio à la main.',
+    },
+    review: {
+      title: 'Comparer votre CV',
+      intro:
+        'Comparez la proposition avec votre portfolio, puis choisissez ce que vous remplacez ou ajoutez. Rien n’est choisi d’avance.',
+      back: 'Retour à l’accueil',
+      loading: 'Chargement de la proposition…',
+      warning:
+        'Les informations proposées peuvent être fausses ou inventées. Lisez-les avant d’appliquer, surtout celles marquées « À relire ».',
+      keptUntil: 'Proposition gardée jusqu’au',
+      toReview: 'À relire',
+      seeksSomething:
+        'Votre CV semble indiquer que vous cherchez quelque chose, mais aucune étape « Objectif » n’est proposée.',
+      current: 'Actuel',
+      proposed: 'Proposé',
+      keep: 'Garder l’actuel',
+      replace: 'Remplacer',
+      none: 'Aucun contenu.',
+      proposesNothing: 'Le CV ne propose rien pour cette partie.',
+      keptValue: 'Rien dans le CV : la valeur actuelle est gardée.',
+      languages: { fr: 'Français', en: 'Anglais' },
+      copied: {
+        fr: 'Copié de l’anglais : le français est la langue principale de votre portfolio.',
+        en: 'Copié du français : l’anglais est la langue principale de votre portfolio.',
+      },
+      erased: {
+        fr: 'Votre texte actuel en français sera effacé.',
+        en: 'Votre texte actuel en anglais sera effacé.',
+      },
+      pathReplaces: 'Remplacer supprime toutes vos étapes actuelles.',
+      skillsReplaces: 'Remplacer supprime toutes vos compétences actuelles.',
+      placeOf: (title: string) => `Lieu de « ${title} »`,
+      noPlace: 'Le CV ne donne pas de lieu.',
+      missingPlaces: (titles: string[]) =>
+        `Pour remplacer le parcours, saisissez un lieu valable pour : ${titles.map((title) => `« ${title} »`).join(', ')}.`,
+      dateNotUnderstood: 'date non comprise',
+      linksAdded: 'Les liens cochés s’ajoutent à vos liens actuels, sans en remplacer.',
+      noLinks: 'Le CV ne propose aucun lien.',
+      linkPresent: 'Déjà dans votre portfolio.',
+      linksFull: (max: number) => `${max} liens au plus sur un portfolio : la limite est atteinte.`,
+      projectsAdded: 'Les projets cochés s’ajoutent à vos projets, sans en remplacer.',
+      noProjects: 'Le CV ne propose aucun projet.',
+      projectsFull: (max: number) =>
+        `Limite de ${max} projets de votre offre atteinte, projets masqués compris.`,
+      needsAddress:
+        'Sans adresse, ce projet ne peut pas être ajouté. Saisissez celle de sa démo, ou importez-le depuis GitHub.',
+      demoAddress: (name: string) => `Adresse de la démo de ${name}`,
+      choice: 'Votre choix',
+      nothing: 'Rien n’est choisi pour le moment.',
+      chooseFirst: 'Choisissez au moins une partie à remplacer, un lien ou un projet.',
+      actions: {
+        profile: 'Remplacer le profil',
+        path: 'Remplacer le parcours',
+        skills: 'Remplacer les compétences',
+        links: (count: number) => `Ajouter ${count} ${count > 1 ? 'liens' : 'lien'}`,
+        projects: (count: number) => `Ajouter ${projectCount(count)}`,
+      },
+      apply: 'Appliquer',
+      applying: 'Application en cours…',
+      confirmTitle: 'Appliquer ces choix ?',
+      siteChanges:
+        'Votre portfolio est publié : le site en ligne change aussitôt, à l’adresse',
+      cancel: 'Annuler',
+      unchanged: 'Rien n’a été modifié.',
+      retrySafe:
+        'Vos choix sont conservés. Réessayer est sans risque : rien n’est jamais ajouté deux fois.',
+      projectLimit: 'La limite de projets de votre offre serait dépassée : décochez un projet.',
+      linkLimit: 'Ces liens dépassent la limite de votre portfolio : décochez-en.',
+      outcomes: {
+        applied: 'Vos choix sont appliqués à votre portfolio.',
+        restored: 'Votre portfolio est revenu à la version d’avant.',
+        proposalGone:
+          'Cette proposition n’est plus disponible : elle a expiré, a déjà été appliquée ou un import plus récent l’a remplacée.',
+        versionGone: 'La version d’avant n’est plus disponible.',
+      },
+      seeHome: 'Voir l’accueil',
+      expired: 'Votre proposition a expiré le',
+      importAgain: 'Importer de nouveau depuis l’accueil',
+      applied: 'Aucune proposition n’attend. Vous en avez appliqué une le',
+      nothingToReview:
+        'Il n’y a rien à relire. Une proposition disparaît une fois appliquée, ou après 24 heures.',
+      previous: {
+        heading: 'Version d’avant',
+        appliedOn: 'Import appliqué le',
+        until: 'Retour possible jusqu’au',
+        effect:
+          'Les parties remplacées reviennent comme avant. Les projets ajoutés par l’import sont retirés, sauf ceux qui ont reçu une vignette ou des fichiers.',
+        open: 'Revenir à la version d’avant',
+        title: 'Revenir à la version d’avant ?',
+        lost: 'Des modifications faites depuis l’import seront perdues.',
+        confirm: 'Revenir en arrière',
+        restoring: 'Retour en cours…',
+      },
     },
   },
   githubImport: {

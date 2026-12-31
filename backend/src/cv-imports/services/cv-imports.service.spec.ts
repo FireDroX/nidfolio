@@ -31,6 +31,7 @@ const CONTENTS = { text: 'text of the CV', links: ['https://camille.dev/'] };
 
 describe('CvImportsService', () => {
   const steps: string[] = [];
+  const find = vi.fn<CvImportRepository['find']>();
   const findUsage = vi.fn<CvImportRepository['findUsage']>();
   const reserve = vi.fn<CvImportRepository['reserve']>();
   const addNeurons = vi.fn<CvImportRepository['addNeurons']>();
@@ -47,6 +48,7 @@ describe('CvImportsService', () => {
   function build(extraction: Pick<CvExtractionService, 'extract'>) {
     return new CvImportsService(
       {
+        find,
         findUsage,
         reserve,
         addNeurons,
@@ -109,6 +111,50 @@ describe('CvImportsService', () => {
     analysis.enabled = false;
     analysis.model = null;
     expect(service.availability()).toEqual({ available: false, model: null });
+  });
+
+  const stored = (
+    expiresAt: Date | null,
+    proposal = expiresAt && PROPOSAL,
+  ) => ({
+    userId: USER,
+    lastCallAt: NOW,
+    proposal,
+    expiresAt,
+  });
+
+  it.each([
+    ['live', new Date(NOW.getTime() + 1000), PROPOSAL],
+    ['expired at this very moment', NOW, null],
+  ])('reads a proposal that is %s', async (_, expiresAt, proposal) => {
+    find.mockResolvedValue(stored(expiresAt, PROPOSAL));
+    await expect(service.findProposal(USER)).resolves.toEqual({
+      proposal,
+      expiresAt,
+    });
+    expect(find).toHaveBeenCalledWith(USER);
+  });
+
+  it.each([
+    ['no import at all', null],
+    ['an import without a proposal', stored(null)],
+  ])('has no proposal to read with %s', async (_, found) => {
+    find.mockResolvedValue(found);
+    await expect(service.findProposal(USER)).resolves.toEqual({
+      proposal: null,
+      expiresAt: null,
+    });
+  });
+
+  it('still reads the pending proposal when the import is turned off', async () => {
+    analysis.enabled = false;
+    const expiresAt = new Date(NOW.getTime() + 1000);
+    find.mockResolvedValue(stored(expiresAt));
+    await expect(service.findProposal(USER)).resolves.toEqual({
+      proposal: PROPOSAL,
+      expiresAt,
+    });
+    expect(steps).toEqual([]);
   });
 
   it('checks, reads, reserves, asks, counts then saves the proposal for a day', async () => {

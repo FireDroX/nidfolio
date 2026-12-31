@@ -19,6 +19,8 @@ import { texts } from '../../texts'
 const ME = 'GET /api/auth/me'
 const PORTFOLIO_CALL = 'GET /api/portfolio'
 const AVAILABILITY = 'GET /api/cv-imports'
+const PROPOSAL = 'GET /api/cv-imports/proposal'
+const PREVIOUS = 'GET /api/cv-imports/previous-version'
 const IMPORT = 'POST /api/cv-imports'
 const REFRESH = 'POST /api/auth/refresh'
 const PUBLISH = 'PUT /api/portfolio/publication'
@@ -64,6 +66,11 @@ const sendButton = () => dialog().getByRole('button', { name: labels.send })
 const stopButton = () => dialog().getByRole('button', { name: bundle.cancel })
 const closeButton = () => dialog().getByRole('button', { name: collection.cancel })
 const chosenLine = (file: File) => bundle.chosen(file.name, `${file.size} o`)
+const pending: Reply = () => Response.json({ proposal: {}, expiresAt: EXPIRES_AT })
+const revertible: Reply = () =>
+  Response.json({
+    previousVersion: { appliedAt: EXPIRES_AT, expiresAt: EXPIRES_AT, modified: false },
+  })
 
 async function choose(user: Page['user'], file = pdf()) {
   await user.upload(fileInput(), file)
@@ -142,6 +149,7 @@ describe('CV import on the home page', () => {
 
     expect(screen.queryByRole('button', { name: labels.open })).not.toBeInTheDocument()
     expect(calls).not.toContain(AVAILABILITY)
+    expect(calls).not.toContain(PROPOSAL)
   })
 
   it.each(['draft', 'published'])(
@@ -157,6 +165,46 @@ describe('CV import on the home page', () => {
       )
     },
   )
+
+  it.each([
+    ['a waiting proposal', { [PROPOSAL]: pending }, labels.compare],
+    [
+      'a proposal and a previous version',
+      { [PROPOSAL]: pending, [PREVIOUS]: revertible },
+      labels.compare,
+    ],
+    ['a previous version alone', { [PREVIOUS]: revertible }, labels.revert],
+  ])('leads to the comparison screen for %s, import off', async (_, replies, name) => {
+    stubApi({ [ME]: account, ...replies })
+    renderApp('/')
+
+    const link = await screen.findByRole('link', { name })
+
+    expect(link).toHaveAttribute('href', '/cv-import')
+    expect(screen.getByRole('heading', { level: 2, name: labels.heading })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: labels.open })).not.toBeInTheDocument()
+    expect(screen.queryByText(labels.intro)).not.toBeInTheDocument()
+    expect(Boolean(screen.queryByText(labels.pendingUntil, { exact: false }))).toBe(
+      name === labels.compare,
+    )
+  })
+
+  it('says nothing of an expired proposal or of a failed reading', async () => {
+    const { calls } = stubApi({
+      [ME]: account,
+      [AVAILABILITY]: available,
+      [PROPOSAL]: () => Response.json({ proposal: null, expiresAt: EXPIRES_AT }),
+      [PREVIOUS]: status(500),
+    })
+    renderApp('/')
+
+    await screen.findByRole('button', { name: labels.open })
+    await waitFor(() => expect(calls).toContain(PREVIOUS))
+
+    expect(screen.queryByRole('link', { name: labels.compare })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: labels.revert })).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
 
   it('keeps the same section when the portfolio gets published', async () => {
     const headline = { headline: { fr: 'Étudiante à Lyon, je cherche un stage.' } }
@@ -337,10 +385,16 @@ describe('CV import dialog', () => {
     )
     upload.sent()
     expect(dialog().getByText(labels.upload.checking)).toHaveAttribute('role', 'status')
+    page.replies[PROPOSAL] = pending
 
     await upload.respond(201, { proposal: {}, expiresAt: EXPIRES_AT })
 
     expect(await dialog().findByText(labels.sent)).toHaveFocus()
+    expect(dialog().getByRole('link', { name: labels.compare })).toHaveAttribute(
+      'href',
+      '/cv-import',
+    )
+    expect(await screen.findByText(labels.pendingUntil, { exact: false })).toBeInTheDocument()
     expect(dialog().queryByLabelText(labels.field)).not.toBeInTheDocument()
     expect(writes(page.calls)).toEqual([IMPORT])
     await page.user.click(dialog().getByRole('button', { name: labels.close }))

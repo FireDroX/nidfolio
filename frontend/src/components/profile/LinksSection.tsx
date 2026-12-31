@@ -1,4 +1,4 @@
-import { LINK_KINDS, saveLinks, type LinkKind, type Profile, type ProfileLink } from '#api/profile'
+import { LINK_KINDS, LINKS_MAX, saveLinks, type LinkKind, type Profile, type ProfileLink } from '#api/profile'
 import { EditSection } from '#components/form/EditSection'
 import { Field } from '#components/form/Field'
 import { OrderableList } from '#components/form/OrderableList'
@@ -9,7 +9,6 @@ import { addressError } from '#lib/address-error'
 import { lengthError } from '#lib/length-error'
 import { texts } from '../../texts'
 
-const LINKS_MAX = 10
 const LABEL_MAX = 60
 const URL_MAX = 500
 

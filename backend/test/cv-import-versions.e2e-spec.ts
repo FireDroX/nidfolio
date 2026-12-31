@@ -30,6 +30,7 @@ import { openTestStorage } from './support/test-storage.js';
 const APP = 'http://app.localhost:5173';
 const APP_HOST = 'app.localhost:5173';
 const APPLY = '/api/cv-imports/apply';
+const PROPOSAL_ROUTE = '/api/cv-imports/proposal';
 const PREVIOUS = '/api/cv-imports/previous-version';
 const RESTORE = '/api/cv-imports/previous-version/restore';
 const HOUR_MS = 60 * 60 * 1000;
@@ -753,6 +754,22 @@ describe('CV import: apply and restore', () => {
     await apply(student, { replace: ['skills'] }, expiresAt).expect(200);
   });
 
+  it('reads back an expiry that apply accepts, then nothing once applied', async () => {
+    const student = await createFilledStudent();
+    await propose(student);
+    const read = async () =>
+      (await api('get', PROPOSAL_ROUTE, student.access).expect(200)).body as {
+        proposal: CvProposal | null;
+        expiresAt: string;
+      };
+
+    const { proposal, expiresAt } = await read();
+    expect(proposal).toEqual(PROPOSAL);
+    await apply(student, { replace: ['skills'] }, expiresAt).expect(200);
+
+    expect(await read()).toEqual({ proposal: null, expiresAt: null });
+  });
+
   it('adds the projects once when the choices are sent twice', async () => {
     const student = await createFilledStudent();
     await propose(student);
@@ -1043,6 +1060,10 @@ describe('CV import: apply and restore', () => {
       await propose(student);
       const before = await content(student);
 
+      const read = await api('get', PROPOSAL_ROUTE, student.access, off).expect(
+        200,
+      );
+      expect(read.body).toMatchObject({ proposal: PROPOSAL });
       await apply(
         student,
         EVERYTHING,

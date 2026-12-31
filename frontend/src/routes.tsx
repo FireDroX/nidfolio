@@ -4,6 +4,7 @@ import { AccountPage } from '#pages/AccountPage'
 import { AdminPage } from '#pages/AdminPage'
 import { AppearancePage } from '#pages/AppearancePage'
 import { CrashPage } from '#pages/CrashPage'
+import { CvImportPage } from '#pages/CvImportPage'
 import { GithubImportPage } from '#pages/GithubImportPage'
 import { HomePage } from '#pages/HomePage'
 import { LoginPage } from '#pages/LoginPage'
@@ -25,6 +26,7 @@ export const routes: RouteObject[] = [
         element: <RequireSession />,
         children: [
           { path: '/', element: <HomePage /> },
+          { path: '/cv-import', element: <CvImportPage /> },
           { path: '/profile', element: <ProfilePage /> },
           { path: '/path', element: <PathPage /> },
           { path: '/skills', element: <SkillsPage /> },

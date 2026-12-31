@@ -3,6 +3,7 @@ import { apiBlob, apiRequest } from './client'
 export const LOCALES = ['fr', 'en'] as const
 export const LOOKING_FOR = ['internship', 'apprenticeship', 'job', 'freelance'] as const
 export const LINK_KINDS = ['github', 'linkedin', 'website', 'other'] as const
+export const LINKS_MAX = 10
 
 export type Locale = (typeof LOCALES)[number]
 export type LookingFor = (typeof LOOKING_FOR)[number]

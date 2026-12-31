@@ -1,4 +1,5 @@
 import type { CvProposal } from '../cv-proposal.interface.js';
+import type { CvImport } from '../entities/cv-import.entity.js';
 
 export interface CvImportUsage {
   lastCallAt: Date | null;
@@ -12,6 +13,7 @@ export interface CvImportCall {
 }
 
 export interface CvImportRepository {
+  find(userId: number): Promise<CvImport | null>;
   findUsage(userId: number, day: string): Promise<CvImportUsage>;
   reserve(
     call: CvImportCall,

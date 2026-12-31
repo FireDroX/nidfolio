@@ -28,6 +28,7 @@ const APP = 'http://app.localhost:5173';
 const APP_HOST = 'app.localhost:5173';
 const CV_IMPORTS = '/api/cv-imports';
 const AI_USAGE = '/api/admin/ai-usage';
+const PROPOSAL = '/api/cv-imports/proposal';
 const HOUR_MS = 60 * 60 * 1000;
 const NOW = new Date(Math.floor(Date.now() / 1000) * 1000);
 const TODAY = NOW.toISOString().slice(0, 10);
@@ -252,6 +253,32 @@ describe('CV imports', () => {
     });
     expect(workersAi.requests).toHaveLength(1);
     expect(await portfolioContent()).toEqual(before);
+  });
+
+  it('returns the pending proposal to its account only, without a new call', async () => {
+    const student = await createStudent();
+    const other = await createStudent();
+    await api('get', PROPOSAL).expect(401);
+    const imported = await upload({ access: student.access }).expect(201);
+
+    const read = await api('get', PROPOSAL, student.access).expect(200);
+
+    expect(read.headers['cache-control']).toBe('no-store');
+    expect(read.body).toEqual(imported.body);
+    expect(workersAi.requests).toHaveLength(1);
+    expect(await day()).toMatchObject({ calls: 1 });
+    const theirs = await api('get', PROPOSAL, other.access).expect(200);
+    expect(theirs.body).toEqual({ proposal: null, expiresAt: null });
+  });
+
+  it('says that a proposal expired, without giving its content', async () => {
+    const student = await createStudent();
+    await upload({ access: student.access }).expect(201);
+    await database.manager.update(CvImport, student.id, { expiresAt: NOW });
+
+    const read = await api('get', PROPOSAL, student.access).expect(200);
+
+    expect(read.body).toEqual({ proposal: null, expiresAt: NOW.toISOString() });
   });
 
   it('does not count a refused PDF', async () => {

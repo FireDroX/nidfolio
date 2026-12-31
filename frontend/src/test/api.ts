@@ -76,6 +76,8 @@ export function stubApi(overrides: Record<string, Reply>) {
     'GET /api/portfolio/skills': () => Response.json([]),
     'GET /api/portfolio/projects': () => Response.json([]),
     'GET /api/cv-imports': () => Response.json({ available: false, model: null }),
+    'GET /api/cv-imports/proposal': () => Response.json({ proposal: null, expiresAt: null }),
+    'GET /api/cv-imports/previous-version': () => Response.json({ previousVersion: null }),
     'POST /api/portfolio/preview': homePreview,
     'GET /api/admin/milestones': () =>
       Response.json({
