@@ -9,6 +9,7 @@ import type { BrowserContext, Page, Route } from 'playwright-core';
 import { DataSource } from 'typeorm';
 import { TEMPLATES_ROOT } from '../../../src/common/paths.js';
 import type { CvProposal } from '../../../src/cv-imports/cv-proposal.interface.js';
+import { CvImportVersion } from '../../../src/cv-imports/entities/cv-import-version.entity.js';
 import { CvImport } from '../../../src/cv-imports/entities/cv-import.entity.js';
 import {
   type Locale,
@@ -303,6 +304,20 @@ export async function openHostileSite() {
       proposal: {
         profile: { location: payload('proposal', 80) },
       } as unknown as CvProposal,
+    });
+    await database.manager.insert(CvImportVersion, {
+      userId: owner.id,
+      appliedAt: new Date(),
+      expiresAt: new Date(),
+      content: {
+        profile: {
+          headline: {},
+          bio: null,
+          about: null,
+          location: payload('version', 80),
+        },
+      },
+      applied: { projects: [] },
     });
   }
 
