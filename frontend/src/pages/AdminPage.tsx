@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Navigate, useLocation, useNavigate, useOutletContext, useSearchParams } from 'react-router'
 import type { ReportStatus } from '#api/admin'
 import type { Account } from '#api/auth'
+import { AiUsageSection } from '#components/admin/AiUsageSection'
 import { FeedbackSection } from '#components/admin/FeedbackSection'
 import { MilestonesSection } from '#components/admin/MilestonesSection'
 import { Pagination } from '#components/admin/Pagination'
@@ -48,6 +49,7 @@ export function AdminPage() {
   const account = useOutletContext<Account>()
   const admin = account.role === 'admin'
   const [wasAdmin, setWasAdmin] = useState(admin)
+  const milestonesHeading = useRef<HTMLHeadingElement>(null)
 
   if (admin && !wasAdmin) {
     setWasAdmin(true)
@@ -59,7 +61,8 @@ export function AdminPage() {
     <>
       <ReportQueue />
       <FeedbackSection />
-      <MilestonesSection />
+      <MilestonesSection heading={milestonesHeading} />
+      <AiUsageSection previousHeading={milestonesHeading} />
     </>
   )
 }

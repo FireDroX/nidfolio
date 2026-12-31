@@ -63,6 +63,13 @@ export interface Milestones {
   medianSecondsToLinkCopy: number | null
 }
 
+export interface AiUsage {
+  imports: number
+  maxImports: number
+  neurons: number
+  maxNeurons: number
+}
+
 export class AdminRoleLostError extends ApiError {
   constructor() {
     super('notFound', 404)
@@ -127,4 +134,8 @@ export function resolveFeedback(id: number): Promise<Feedback> {
 
 export function getMilestones(signal?: AbortSignal): Promise<Milestones> {
   return adminRequest<Milestones>('/api/admin/milestones', { signal })
+}
+
+export function getAiUsage(signal?: AbortSignal): Promise<{ usage: AiUsage | null }> {
+  return adminRequest('/api/admin/ai-usage', { signal })
 }
