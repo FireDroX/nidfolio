@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
 import { asApiError } from '#api/client'
 import { CV_MAX_BYTES, importCv } from '#api/cv-imports'
 import { Field } from '#components/form/Field'
@@ -21,7 +22,12 @@ import { formatBytes } from '#lib/format-bytes'
 import { legalAddress } from '../../config'
 import { texts } from '../../texts'
 
-export function CvImportDialog({ model }: { model: string }) {
+interface CvImportDialogProps {
+  model: string
+  onImported: () => void
+}
+
+export function CvImportDialog({ model, onImported }: CvImportDialogProps) {
   const [open, setOpen] = useState(false)
   const [file, setFile] = useState<File | null>(null)
   const [fileError, setFileError] = useState<string>()
@@ -125,6 +131,7 @@ export function CvImportDialog({ model }: { model: string }) {
       })
       if (imported) {
         setDone(true)
+        onImported()
       }
     } catch (error) {
       if (error instanceof UploadCancelledError) {
@@ -152,11 +159,16 @@ export function CvImportDialog({ model }: { model: string }) {
             <p ref={confirmation} tabIndex={-1} className={alertVariants()}>
               {labels.sent}
             </p>
-            <AlertDialogCancel asChild>
-              <Button type="button" variant="outline" className="self-end">
-                {labels.close}
+            <div className="flex flex-wrap justify-between gap-3">
+              <AlertDialogCancel asChild>
+                <Button type="button" variant="outline">
+                  {labels.close}
+                </Button>
+              </AlertDialogCancel>
+              <Button asChild variant="mark">
+                <Link to="/cv-import">{labels.compare}</Link>
               </Button>
-            </AlertDialogCancel>
+            </div>
           </>
         ) : (
           <form noValidate onSubmit={send} className="flex min-w-0 flex-col gap-4">

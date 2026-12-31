@@ -44,6 +44,7 @@ describe('App', () => {
     ['/', '/login?redirect=%2F'],
     ['/account?tab=1#top', '/login?redirect=%2Faccount%3Ftab%3D1%23top'],
     ['/nowhere', '/login?redirect=%2Fnowhere'],
+    ['/cv-import', '/login?redirect=%2Fcv-import'],
   ])('asks to sign in before showing %s', async (path, expected) => {
     stubApi({ [ME]: status(401), [REFRESH]: status(401) })
     const { address } = renderApp(path)

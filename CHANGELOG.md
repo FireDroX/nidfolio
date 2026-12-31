@@ -2,6 +2,10 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
+## 1.2.9 — 2026-12-31
+
+- After importing a CV, the new `/cv-import` page of the dashboard compares the proposal with the portfolio. Nothing is chosen in advance: profile, path and skills are kept or replaced, links and projects are added one by one, and values to check are marked. A published portfolio is changed only after a confirmation, and the previous version can be restored for 7 days. For 24 hours you can come back to the proposal without sending the CV again.
+
 ## 1.2.8 — 2026-12-31
 
 - Administrators: when CV import is configured, the administration page shows how many CV imports this server sent to the AI today, failed ones included, and how many neurons they used, against the daily limits. The figures start again at 00:00 UTC.

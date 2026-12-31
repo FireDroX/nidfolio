@@ -76,7 +76,7 @@ Outside production, leave both empty to use Cloudflare's test keys, which accept
 
 ## CV import
 
-The server can read the text of a CV and turn it into a portfolio proposal with Cloudflare Workers AI, through `POST /api/cv-imports`. The home page of the dashboard sends the CV; comparing the proposal and applying it come later. With the consent of the student, the text of the CV is sent to Cloudflare. The proposal is kept for 24 hours and the portfolio is left unchanged. Each account gets one import per hour, and the whole instance 100 per UTC day. To turn it on, create an API token limited to Workers AI in the Cloudflare dashboard, then set:
+The server can read the text of a CV and turn it into a portfolio proposal with Cloudflare Workers AI, through `POST /api/cv-imports`. The home page of the dashboard sends the CV, and its `/cv-import` page compares the proposal with the portfolio, applies what the student chooses and can go back to the previous content for 7 days. With the consent of the student, the text of the CV is sent to Cloudflare. The proposal is kept for 24 hours and the portfolio is left unchanged until the student applies it. Each account gets one import per hour, and the whole instance 100 per UTC day. To turn it on, create an API token limited to Workers AI in the Cloudflare dashboard, then set:
 
 | Variable | Value |
 |---|---|

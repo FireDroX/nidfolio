@@ -61,6 +61,8 @@ const KNOWN_SITES = [
   { domain: 'github.com', kind: 'github', label: 'GitHub' },
 ] as const;
 const FOUND_LINK_ORDER: LinkKind[] = ['linkedin', 'github', 'other'];
+const DATABASE_LIKE = new Intl.Collator('en', { sensitivity: 'base' });
+const QUOTES = /[\p{Quotation_Mark}׳״]/gu;
 const NULL_IN_PARENTHESES = /(?<!\s)\s*\(\s*null\s*\)/gi;
 const SEGMENT_SEPARATOR = /([,;|]|\s[-–—]\s)/;
 
@@ -221,6 +223,32 @@ function readSkill(item: RawObject): CvSkill | null {
   return category === null || name === null ? null : { category, name };
 }
 
+function quotesIn(text: string): string {
+  return String(text.normalize('NFKC').match(QUOTES));
+}
+
+function isSameText(one: string, other: string): boolean {
+  return (
+    fold(one) === fold(other) ||
+    (DATABASE_LIKE.compare(one, other) === 0 &&
+      quotesIn(one) === quotesIn(other))
+  );
+}
+
+function readSkills(value: unknown): CvSkill[] {
+  const kept: CvSkill[] = [];
+  for (const skill of readItems(value, readSkill)) {
+    const isRepeated = kept.some(
+      ({ category, name }) =>
+        isSameText(category, skill.category) && isSameText(name, skill.name),
+    );
+    if (!isRepeated && kept.length < SKILLS_MAX_COUNT) {
+      kept.push(skill);
+    }
+  }
+  return kept;
+}
+
 function readProject(item: RawObject, source: CvSource): CvProject | null {
   const name = readText(item.name, NAME_LENGTH);
   if (name === null) {
@@ -352,9 +380,7 @@ export function readProposal(
     },
     links: [...proposedLinks, ...forgottenLinks].slice(0, LINKS_MAX_COUNT),
     path: steps.map(({ step }) => step),
-    skills: unique(readItems(json.skills, readSkill), ({ category, name }) =>
-      JSON.stringify([fold(category), fold(name)]),
-    ).slice(0, SKILLS_MAX_COUNT),
+    skills: readSkills(json.skills),
     projects,
   };
   return {

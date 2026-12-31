@@ -120,6 +120,7 @@ const feedbackSection =
 const homePage = 'frontend/src/pages/HomePage.test.tsx';
 const guideSteps = 'frontend/src/lib/guide-steps.test.ts';
 const cvImport = 'frontend/src/components/home/CvImportDialog.test.tsx';
+const cvImportPage = 'frontend/src/pages/CvImportPage.test.tsx';
 const sitePreview = 'frontend/src/components/preview/SitePreview.test.tsx';
 const profilePage = 'frontend/src/pages/ProfilePage.test.tsx';
 const avatarSection = 'frontend/src/components/profile/AvatarSection.test.tsx';
@@ -1162,7 +1163,7 @@ base-uri 'none'; object-src 'none'; frame-ancestors 'none'
     ],
   },
   {
-    rule: 'Dashboard : `/login` et [`/report`](#signaler) sont les seules pages publiques ; `/`, `/profile`, `/path`, `/skills`, `/projects`, `/projects/import`, `/appearance`, `/account`, `/admin` et la page 404 du dashboard, affichée pour toute autre adresse, demandent une session.',
+    rule: 'Dashboard : `/login` et [`/report`](#signaler) sont les seules pages publiques ; `/`, `/profile`, `/path`, `/skills`, `/projects`, `/projects/import`, `/cv-import`, `/appearance`, `/account`, `/admin` et la page 404 du dashboard, affichée pour toute autre adresse, demandent une session.',
     tests: [
       at(app, 'App > asks to sign in before showing %s'),
       at(app, 'App > shows a dashboard 404 for an unknown page'),
@@ -1518,7 +1519,7 @@ base-uri 'none'; object-src 'none'; frame-ancestors 'none'
     ],
   },
   {
-    rule: "Import de CV : quand l'import est [configuré](#import-de-cv), un brouillon et un portfolio publié proposent « Importer un CV ». Rien n'est envoyé avant d'avoir coché un accord, jamais coché d'avance, qui nomme Cloudflare Workers AI et le modèle configuré, ni pour un fichier vide, de plus de 5 Mo ou qui n'est pas un PDF. L'attente, jusqu'à une minute, est annoncée, le dialogue ne se ferme pas pendant l'envoi, qui s'annule, chaque échec a son message et le portfolio n'est pas modifié.",
+    rule: "Import de CV : quand l'import est [configuré](#import-de-cv), un brouillon et un portfolio publié proposent « Importer un CV ». Rien n'est envoyé avant d'avoir coché un accord, jamais coché d'avance, qui nomme Cloudflare Workers AI et le modèle configuré, ni pour un fichier vide, de plus de 5 Mo ou qui n'est pas un PDF. L'attente, jusqu'à une minute, est annoncée, le dialogue ne se ferme pas pendant l'envoi, qui s'annule, chaque échec a son message et le portfolio n'est pas modifié. L'envoi réussi mène à `/cv-import`. Une proposition en attente est signalée avec son échéance et un lien vers cette page ; avec la seule version d'avant, un lien y mène pour revenir en arrière ; l'un comme l'autre restent quand l'import est désactivé.",
     tests: [
       at(cvImport, 'CV import on the home page > has no button when %s'),
       at(
@@ -1559,6 +1560,63 @@ base-uri 'none'; object-src 'none'; frame-ancestors 'none'
       at(
         cvImport,
         'CV import dialog > reports %s during the analysis as an interruption',
+      ),
+      at(
+        cvImport,
+        'CV import on the home page > leads to the comparison screen for %s, import off',
+      ),
+      at(
+        cvImport,
+        'CV import on the home page > says nothing of an expired proposal or of a failed reading',
+      ),
+    ],
+  },
+  {
+    rule: "Page de comparaison `/cv-import` (avec un portfolio), ouverte depuis l'accueil, sans entrée dans la navigation : elle relit la [proposition en attente](#import-de-cv), la [version d'avant](#version-davant) et le contenu actuel, sans renvoyer le CV. Elle avertit que les informations proposées peuvent être fausses, dit jusqu'à quand la proposition est gardée et marque « À relire » chaque valeur de `toReview`. Rien n'est choisi d'avance : le profil, le parcours et les compétences se gardent ou se remplacent, le contenu actuel à côté de la proposition (l'un sous l'autre sur un écran étroit) ; les liens et les projets se cochent et s'ajoutent. La page montre ce que le serveur écrira : le texte copié dans la langue par défaut, la langue qui sera effacée, la valeur gardée. Les textes de la proposition sont affichés comme du texte, isolés des caractères bidirectionnels, et les adresses en entier, sans lien cliquable. Un lien déjà présent ne se coche pas, et les limites des liens et des projets sont expliquées. Un projet sans adresse n'est ajouté que si l'étudiant la saisit, avec un lien vers l'import GitHub. Tant qu'une étape n'a pas de lieu, le parcours ne peut pas être remplacé, la page dit pourquoi et le reste peut s'appliquer. Sur un portfolio publié, appliquer ou revenir en arrière demande une confirmation qui dit que le site change aussitôt ; annuler n'envoie rien. « Revenir à la version d'avant » demande toujours confirmation et prévient quand des modifications faites depuis seront perdues. Une proposition expirée ou déjà appliquée est dite. Un refus laisse les choix en place, et quitter la page avec des choix demande confirmation.",
+    tests: [
+      at(
+        cvImportPage,
+        'CvImportPage > warns that the proposal may be wrong and chooses nothing',
+      ),
+      at(
+        cvImportPage,
+        'CvImportPage > marks every value to read again, beside it',
+      ),
+      at(cvImportPage, 'CvImportPage > shows addresses in full as plain text'),
+      at(
+        cvImportPage,
+        'CvImportPage > shows what the server will write in each language',
+      ),
+      at(
+        cvImportPage,
+        'CvImportPage > adds neither a link already there nor more than ten links',
+      ),
+      at(
+        cvImportPage,
+        'CvImportPage > adds no more projects than the plan allows',
+      ),
+      at(
+        cvImportPage,
+        'CvImportPage > keeps a project whose typed address is %s',
+      ),
+      at(
+        cvImportPage,
+        'CvImportPage > replaces the path only once every step has a place',
+      ),
+      at(
+        cvImportPage,
+        'CvImportPage > says that a published site changes at once, and sends nothing when cancelled',
+      ),
+      at(cvImportPage, 'CvImportPage > keeps the choices after %s'),
+      at(cvImportPage, 'CvImportPage > says when the proposal is %s'),
+      at(cvImportPage, 'CvImportPage > asks before leaving with choices'),
+      at(
+        cvImportPage,
+        'going back to the previous version > always asks first, and sends nothing when cancelled',
+      ),
+      at(
+        cvImportPage,
+        'going back to the previous version > goes back when %s',
       ),
     ],
   },
@@ -3329,6 +3387,15 @@ base-uri 'none'; object-src 'none'; frame-ancestors 'none'
       at(
         cvVersions,
         'CV import: apply and restore > restores in one transaction: a failed last write leaves nothing',
+      ),
+    ],
+  },
+  {
+    rule: "La [proposition en attente](#import-de-cv) n'est rendue qu'à la session de son compte.",
+    tests: [
+      at(
+        cvImports,
+        'CV imports > returns the pending proposal to its account only, without a new call',
       ),
     ],
   },

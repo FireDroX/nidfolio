@@ -10,6 +10,11 @@ export class CvImportProposalResponseDto {
   expiresAt: Date;
 }
 
+export class CvPendingProposalResponseDto {
+  proposal: CvProposal | null;
+  expiresAt: Date | null;
+}
+
 export class CvVersionResponseDto {
   appliedAt: Date;
   expiresAt: Date;

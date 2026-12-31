@@ -16,6 +16,7 @@ import type { CvProposal } from '../cv-proposal.interface.js';
 import type {
   CvImportAvailabilityResponseDto,
   CvImportProposalResponseDto,
+  CvPendingProposalResponseDto,
 } from '../dto/cv-import-response.dto.js';
 import type {
   CvImportRepository,
@@ -44,6 +45,15 @@ export class CvImportsService {
 
   availability(): CvImportAvailabilityResponseDto {
     return { available: this.analysis.enabled, model: this.analysis.model };
+  }
+
+  async findProposal(userId: number): Promise<CvPendingProposalResponseDto> {
+    const stored = await this.imports.find(userId);
+    if (!stored?.proposal || !stored.expiresAt) {
+      return { proposal: null, expiresAt: null };
+    }
+    const { proposal, expiresAt } = stored;
+    return { proposal: expiresAt > this.now() ? proposal : null, expiresAt };
   }
 
   async propose(
