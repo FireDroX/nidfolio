@@ -43,13 +43,16 @@ export interface CvDocument {
   sections: CvSection[];
 }
 
-export interface CvOmissions {
-  shortenedDescriptions: number;
+export interface CvRemovals {
   experiences: number;
   educations: number;
   projects: number;
   skillCategories: number;
   skills: number;
+}
+
+export interface CvOmissions extends CvRemovals {
+  shortenedDescriptions: number;
   characters: string[];
 }
 

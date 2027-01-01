@@ -3,15 +3,29 @@ import type {
   CvDocument,
   CvEntry,
   CvPart,
+  CvRemovals,
   CvSection,
 } from './cv-document.interface.js';
 import type { CvRole } from './cv-style.js';
 import type { CvTypesetter } from './cv-typesetter.js';
 
+const REMOVED_ENTRIES = {
+  experience: 'experiences',
+  education: 'educations',
+  projects: 'projects',
+} as const;
+
 export function cleanDocument(
   document: CvDocument,
   typesetter: Pick<CvTypesetter, 'clean'>,
-): CvDocument {
+): { document: CvDocument; removed: CvRemovals } {
+  const removed: CvRemovals = {
+    experiences: 0,
+    educations: 0,
+    projects: 0,
+    skillCategories: 0,
+    skills: 0,
+  };
   const clean = (text: string, role: CvRole = 'body') =>
     typesetter.clean(text, role);
   const cleanAll = (texts: string[]) =>
@@ -38,12 +52,15 @@ export function cleanDocument(
       return paragraphs.length ? [{ ...section, heading, paragraphs }] : [];
     }
     if (section.kind === 'skills') {
-      const categories = section.categories
-        .map(({ name, items }) => ({
-          name: clean(name),
-          items: cleanAll(items),
-        }))
-        .filter(({ items }) => items.length);
+      const categories = section.categories.flatMap(({ name, items }) => {
+        const category = { name: clean(name), items: cleanAll(items) };
+        if (!category.items.length) {
+          removed.skillCategories += 1;
+          return [];
+        }
+        removed.skills += items.length - category.items.length;
+        return [category];
+      });
       return categories.length ? [{ ...section, heading, categories }] : [];
     }
     const entries = section.entries
@@ -56,9 +73,11 @@ export function cleanDocument(
           entry.technologies.length ||
           entry.link,
       );
+    removed[REMOVED_ENTRIES[section.kind]] +=
+      section.entries.length - entries.length;
     return entries.length ? [{ ...section, heading, entries }] : [];
   };
-  return {
+  const cleaned = {
     ...document,
     name: clean(document.name, 'name') || clean(document.username, 'name'),
     jobTitle: clean(document.jobTitle, 'jobTitle'),
@@ -68,4 +87,5 @@ export function cleanDocument(
     availability: document.availability && clean(document.availability),
     sections: document.sections.flatMap(cleanSection),
   };
+  return { document: cleaned, removed };
 }

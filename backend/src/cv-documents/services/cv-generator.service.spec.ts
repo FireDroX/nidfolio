@@ -324,6 +324,44 @@ const prose = (length: number) =>
     .trim();
 const oneWord = (length: number) => 'W'.repeat(length);
 
+const UNREADABLE = '漢字 \u{1F389}';
+
+function unreadableStep(kind: PathStep['kind']): Partial<PathStep> {
+  return {
+    kind,
+    title: { fr: UNREADABLE },
+    place: UNREADABLE,
+    description: { fr: UNREADABLE },
+    stack: [UNREADABLE],
+  };
+}
+
+function withSkills(
+  request: CvRequest,
+  skills: [category: string, name: string][],
+): CvRequest {
+  request.content.skills = skills.map(
+    ([category, name], position) => ({ category, name, position }) as Skill,
+  );
+  return request;
+}
+
+function withProjects(request: CvRequest, names: string[]): CvRequest {
+  request.projects = names.map(
+    (name) =>
+      ({
+        name,
+        published: true,
+        description: {},
+        stack: [],
+        demoUrl: null,
+        repoUrl: null,
+        bundleKey: null,
+      }) as unknown as Project,
+  );
+  return request;
+}
+
 function roles(node: CvStructureNode): string[] {
   return [
     ...(node.role ? [node.role] : []),
@@ -504,6 +542,90 @@ describe('CvGeneratorService', () => {
     expect(omissions.characters).toEqual(
       expect.arrayContaining(['\u{1F389}', '漢', '字', 'ệ', 'ễ']),
     );
+  });
+
+  it.each([
+    [
+      'an experience',
+      bare({
+        steps: [
+          unreadableStep('experience'),
+          { title: { fr: UNREADABLE }, place: 'Lyon' },
+        ],
+      }),
+      { experiences: 1 },
+      'Expérience professionnelle Lyon',
+    ],
+    [
+      'an education and its section',
+      bare({ steps: [unreadableStep('education')] }),
+      { educations: 1 },
+      '',
+    ],
+    [
+      'a project',
+      withProjects(bare({}), [UNREADABLE, 'Paires']),
+      { projects: 1 },
+      'Projets Paires',
+    ],
+    [
+      'a skill category, without counting its skills again',
+      withSkills(bare({}), [
+        ['Langues', UNREADABLE],
+        ['Langues', UNREADABLE],
+        ['Outils', 'Git'],
+      ]),
+      { skillCategories: 1 },
+      'Compétences Outils : Git',
+    ],
+    [
+      'a skill',
+      withSkills(bare({}), [
+        ['Outils', 'Git'],
+        ['Outils', UNREADABLE],
+      ]),
+      { skills: 1 },
+      'Compétences Outils : Git',
+    ],
+  ])(
+    'counts %s made only of characters the font lacks',
+    async (_, request, removed, rest) => {
+      const { pdf, omissions } = await generator.generate(request);
+      expect((await readCvPdf(pdf)).text).toBe(
+        `Camille Durand Développeuse web ${rest}`.trim(),
+      );
+      expect(omissions).toEqual({
+        ...NOTHING_LEFT_OUT,
+        ...removed,
+        characters: ['漢', '字', '\u{1F389}'],
+      });
+    },
+  );
+
+  it('adds what the font cannot write to what two pages cannot hold, once each', async () => {
+    const steps = Array.from({ length: 60 }, (_, index) => ({
+      title: { fr: `Stage ${index}` },
+      description: { fr: prose(150) },
+    }));
+    const { pdf, pages, omissions } = await generator.generate(
+      bare({
+        steps: [
+          ...steps,
+          unreadableStep('experience'),
+          unreadableStep('education'),
+          { kind: 'education', title: { fr: 'BUT' } },
+        ],
+      }),
+    );
+    const { text } = await readCvPdf(pdf);
+    const kept = text.match(/Stage \d+/g)!.length;
+    expect(pages).toBe(2);
+    expect(kept).toBeLessThan(steps.length);
+    expect(text).toContain('Formation BUT');
+    expect(omissions).toMatchObject({
+      experiences: steps.length + 1 - kept,
+      educations: 1,
+    });
   });
 
   it('gives a valid page for an almost empty portfolio', async () => {

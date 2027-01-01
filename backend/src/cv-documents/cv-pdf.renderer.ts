@@ -1,7 +1,7 @@
 import { buffer } from 'node:stream/consumers';
 import PDFDocument from 'pdfkit';
 import { cleanDocument } from './cv-cleaning.js';
-import type { CvDocument, CvPdf } from './cv-document.interface.js';
+import type { CvDocument, CvPdf, CvRemovals } from './cv-document.interface.js';
 import { CV_PAGE, MAX_REPORTED_CHARACTERS } from './cv-documents.constants.js';
 import { fitCv } from './cv-fit.js';
 import type { CvBlock, CvLayout, CvLine, CvTag } from './cv-layout.js';
@@ -124,8 +124,11 @@ export async function renderCvPdf({
   style,
 }: CvPdfTask): Promise<CvPdf> {
   const typesetter = await CvTypesetter.load(style.fonts);
-  const cleaned = cleanDocument(document, typesetter);
+  const { document: cleaned, removed } = cleanDocument(document, typesetter);
   const { layout, omissions } = fitCv(cleaned, style, typesetter);
+  for (const kind of Object.keys(removed) as (keyof CvRemovals)[]) {
+    omissions[kind] += removed[kind];
+  }
   const pdf = await drawCv(cleaned, layout, style, typesetter);
   return {
     pdf,
