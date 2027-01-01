@@ -89,8 +89,8 @@ const COMPACT: CvSizes = {
   paragraphGap: 1,
 };
 const DENSITIES: Record<CvDensity, CvSizes[]> = {
-  airy: [AIRY, NORMAL, COMPACT],
-  normal: [NORMAL, COMPACT],
+  airy: [AIRY, NORMAL, DENSE, COMPACT],
+  normal: [NORMAL, DENSE, COMPACT],
   dense: [DENSE, COMPACT],
 };
 

@@ -5,7 +5,14 @@ import type {
 } from './cv-document.interface.js';
 import { fitCv } from './cv-fit.js';
 import type { CvBlock, CvLayout } from './cv-layout.js';
-import { DEFAULT_CV_STYLE } from './cv-style.js';
+import {
+  type CvSizes,
+  type CvStyle,
+  DEFAULT_CV_STYLE,
+  toCvStyle,
+} from './cv-style.js';
+import type { CvDensity, Theme } from '../rendering/theme/theme.interface.js';
+import { DEFAULT_CV_THEME } from '../rendering/theme/theme.js';
 
 const TYPESETTER = {
   advance: (text: string) => text.length * 0.5,
@@ -72,6 +79,33 @@ const profile = (paragraphs: string[]): CvSection => ({
 
 const fit = (sections: CvSection[]) => fitCv(document(sections), SETTING);
 
+const PALETTE = {
+  bg: '#ffffff',
+  surface: '#ffffff',
+  ink: '#1a1a1a',
+  muted: '#555555',
+  accent: '#1a1a1a',
+};
+const THEME: Theme = {
+  name: 'Plain',
+  mode: 'light',
+  colors: { dark: PALETTE, light: PALETTE },
+  fonts: { display: 'inter', text: 'inter' },
+};
+const DENSITIES: CvDensity[] = ['airy', 'normal', 'dense'];
+
+const styleOf = (density: CvDensity): CvStyle =>
+  toCvStyle(THEME, { ...DEFAULT_CV_THEME, density });
+
+const spacings = (sizes: CvSizes) => [
+  ...(['name', 'jobTitle', 'heading', 'entryTitle', 'body'] as const).map(
+    (role) => sizes[role] * sizes.lineHeight,
+  ),
+  sizes.sectionGap,
+  sizes.entryGap,
+  sizes.paragraphGap,
+];
+
 const text = ({ sections }: CvLayout) =>
   sections
     .flat()
@@ -112,16 +146,60 @@ describe('fitCv', () => {
     expect(split.every(({ runs }) => runs[0].url === url)).toBe(true);
   });
 
-  it('keeps one page at normal size, then compact, then takes two', () => {
+  it('keeps one page at normal spacing, then dense, then compact, then takes two', () => {
     const seen = new Set<string>();
     for (let count = 1; ; count += 1) {
       const { layout, omissions } = fit([entries('experience', count)]);
       if (omissions.experiences > 0) {
         break;
       }
-      seen.add(`${layout.pages} ${layout.sizes.body}`);
+      const { pages, sizes } = layout;
+      seen.add(`${pages} ${sizes.body} ${sizes.lineHeight}`);
     }
-    expect([...seen]).toEqual(['1 10.25', '1 9.25', '2 10.25', '2 9.25']);
+    expect([...seen]).toEqual([
+      '1 10.25 1.35',
+      '1 10.25 1.28',
+      '1 9.25 1.3',
+      '2 10.25 1.35',
+      '2 10.25 1.28',
+      '2 9.25 1.3',
+    ]);
+  });
+
+  it.each(DENSITIES)(
+    'tries the spacings of %s from the roomiest to the tightest',
+    (density) => {
+      const steps = styleOf(density).sizes.map(spacings);
+      expect(steps.length).toBeGreaterThan(1);
+      steps.slice(1).forEach((step, index) => {
+        step.forEach((value, measure) => {
+          expect(value).toBeLessThanOrEqual(steps[index][measure]);
+        });
+        expect(step).not.toEqual(steps[index]);
+      });
+    },
+  );
+
+  it('never prints the body of a roomier density smaller than that of a tighter one', () => {
+    const seen = new Set<string>();
+    for (let count = 1; count <= 60; count += 1) {
+      const cv = document([entries('experience', count, 150)]);
+      const layouts = DENSITIES.map(
+        (density) =>
+          fitCv(
+            cv,
+            { style: styleOf(density), typesetter: TYPESETTER },
+            SETTING,
+          ).layout,
+      );
+      const bodies = layouts.map(({ sizes }) => sizes.body);
+      expect(bodies).toEqual([...bodies].sort((a, b) => b - a));
+      expect(new Set(layouts.map(({ pages }) => pages)).size).toBe(1);
+      seen.add(`${layouts[0].pages} ${bodies[0]}`);
+    }
+    expect([...seen]).toEqual(
+      expect.arrayContaining(['1 10.25', '1 9.25', '2 10.25', '2 9.25']),
+    );
   });
 
   it('never leaves a heading or an entry title at the bottom of a page', () => {
