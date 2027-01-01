@@ -17,6 +17,7 @@ import { validateEnvironment } from './config/env.validation.js';
 import { typeOrmConfig } from './config/typeorm.config.js';
 import { CvDocumentsModule } from './cv-documents/cv-documents.module.js';
 import { CvImportsModule } from './cv-imports/cv-imports.module.js';
+import { CvSettingsModule } from './cv-settings/cv-settings.module.js';
 import { FeedbackModule } from './feedback/feedback.module.js';
 import { HealthModule } from './health/health.module.js';
 import { MonitoringModule } from './monitoring/monitoring.module.js';
@@ -57,6 +58,7 @@ import { ViewsModule } from './views/views.module.js';
     AccountModule,
     CvImportsModule,
     CvDocumentsModule,
+    CvSettingsModule,
     StorageCleanupModule,
     AdminModule,
   ],

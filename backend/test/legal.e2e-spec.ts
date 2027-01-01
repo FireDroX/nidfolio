@@ -527,7 +527,7 @@ describe('legal pages', () => {
   );
 
   it.each(['fr', 'en'] as const)(
-    'moves the date of the privacy page in %s only when CV import is configured',
+    'dates the privacy page in %s from its latest change, CV import included when it is configured',
     async (locale) => {
       const time = (date: string) =>
         `<time datetime="${date}">${formatDay(date, locale)}</time>`;
@@ -591,6 +591,35 @@ describe('legal pages', () => {
     ],
   ])(
     'says what a feedback message stores and who reads it in %s',
+    async (locale, facts) => {
+      const { text } = await visit(`/privacy?lang=${locale}`);
+      for (const fact of facts) {
+        expect(text).toContain(fact);
+      }
+    },
+  );
+
+  it.each([
+    [
+      'fr',
+      [
+        'les réglages du CV en PDF : titre, téléphone et projets choisis',
+        'fabriquer votre CV en PDF',
+        'Il n’apparaît jamais sur le portfolio ni sur un aperçu privé. Le PDF est fabriqué à votre demande et n’est pas conservé.',
+        'Les réglages du CV figurent avec le portfolio.',
+      ],
+    ],
+    [
+      'en',
+      [
+        'the settings of the CV in PDF: title, phone number and chosen projects',
+        'to make your CV in PDF',
+        'It never appears on the portfolio or on a private preview. The PDF is made when you ask for it and is not kept.',
+        'The CV settings are listed with the portfolio.',
+      ],
+    ],
+  ])(
+    'says what is kept for the CV in PDF in %s, CV import or not',
     async (locale, facts) => {
       const { text } = await visit(`/privacy?lang=${locale}`);
       for (const fact of facts) {

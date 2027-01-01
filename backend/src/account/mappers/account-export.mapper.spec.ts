@@ -63,6 +63,7 @@ function exported(changes: Partial<ExportedPortfolio> = {}): ExportedPortfolio {
     pathSteps: [{ id: 47, portfolioId: 42, place: 'Lyon' } as never],
     skills: [{ id: 48, portfolioId: 42, name: 'TypeScript' } as never],
     projects: [PROJECT],
+    cvSettings: null,
     ...changes,
   };
 }
@@ -214,6 +215,25 @@ describe('toAccountExport', () => {
     expect(json).not.toMatch(
       /"(id|userId|portfolioId|templateId|avatarKey|imageKey|bundleKey|bundleBytes|sessionVersion)":/,
     );
+  });
+
+  it.each([
+    null,
+    {
+      title: { fr: 'Développeuse' },
+      phone: '06 12 34 56 78',
+      projects: ['abcdefgh12345678'],
+    },
+  ])('gives the CV settings of the portfolio: %j', (cvSettings) => {
+    const { portfolio } = toAccountExport(
+      DATE,
+      ACCOUNT,
+      [],
+      exported({ cvSettings }),
+      [],
+      null,
+    );
+    expect(portfolio?.cvSettings).toStrictEqual(cvSettings);
   });
 
   it('gives the previous version without its hashes or internal ids', () => {

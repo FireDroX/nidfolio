@@ -145,11 +145,12 @@ export const LEGAL_FR: LegalMessages = {
                 'l’état du portfolio (brouillon, publié ou suspendu), les dates de création et de modification, la date de première publication',
                 'la photo de profil et les fichiers des projets, images comprises',
                 'la date du premier clic sur « Copier mon lien »',
+                'les réglages du CV en PDF : titre, téléphone et projets choisis',
               ),
               facts(
                 {
                   label: 'But',
-                  text: 'Afficher votre portfolio et mesurer les étapes franchies par les comptes.',
+                  text: 'Afficher votre portfolio, fabriquer votre CV en PDF et mesurer les étapes franchies par les comptes.',
                 },
                 {
                   label: 'Durée',
@@ -158,6 +159,9 @@ export const LEGAL_FR: LegalMessages = {
               ),
               text(
                 'Ce que vous publiez est public, e-mail de contact compris si vous le renseignez. Sur le site, un brouillon n’est visible que de vous et de qui détient une adresse d’aperçu privé, valable 15 minutes.',
+              ),
+              text(
+                'Le téléphone du CV n’apparaît que dans le CV en PDF, sur vos écrans et dans l’export de vos données. Il n’apparaît jamais sur le portfolio ni sur un aperçu privé. Le PDF est fabriqué à votre demande et n’est pas conservé.',
               ),
               text(
                 'La photo de profil est redimensionnée et enregistrée sans ses métadonnées, position GPS comprise. Le fichier d’origine n’est pas conservé.',
@@ -460,7 +464,7 @@ export const LEGAL_FR: LegalMessages = {
             title: 'Exporter ou supprimer votre compte',
             blocks: [
               text(
-                'Exporter : dans le tableau de bord, ouvrez la page « Mon compte » et choisissez « Télécharger mes données ». Vous recevez une archive ZIP avec les données du compte, vos messages de retour, le portfolio et ses fichiers. Elle ne contient ni le numéro de session, ni le motif d’une suspension, ni les nombres de pages vues, ni les journaux.',
+                'Exporter : dans le tableau de bord, ouvrez la page « Mon compte » et choisissez « Télécharger mes données ». Vous recevez une archive ZIP avec les données du compte, vos messages de retour, le portfolio et ses fichiers. Les réglages du CV figurent avec le portfolio. Elle ne contient ni le numéro de session, ni le motif d’une suspension, ni les nombres de pages vues, ni les journaux.',
               ),
               text(
                 'Supprimer : sur la même page, choisissez « Supprimer mon compte » et confirmez avec votre pseudo, ou avec votre e-mail si vous n’avez pas de portfolio. Le compte, les messages de retour, le portfolio et leurs données sont effacés de la base de données immédiatement, les fichiers juste après.',

@@ -146,11 +146,12 @@ export const LEGAL_EN: LegalMessages = {
                 'the state of the portfolio (draft, published or suspended), creation and change dates, first publication date',
                 'the profile picture and the project files, images included',
                 'the date of the first click on “Copier mon lien” (“Copy my link”)',
+                'the settings of the CV in PDF: title, phone number and chosen projects',
               ),
               facts(
                 {
                   label: 'Purpose',
-                  text: 'To display your portfolio and to measure the steps accounts go through.',
+                  text: 'To display your portfolio, to make your CV in PDF and to measure the steps accounts go through.',
                 },
                 {
                   label: 'Kept',
@@ -159,6 +160,9 @@ export const LEGAL_EN: LegalMessages = {
               ),
               text(
                 'What you publish is public, the contact e-mail included if you fill it in. On the site, a draft is visible only to you and to whoever holds a private preview address, valid for 15 minutes.',
+              ),
+              text(
+                'The phone number of the CV appears only on the PDF CV, on your own screens and in the export of your data. It never appears on the portfolio or on a private preview. The PDF is made when you ask for it and is not kept.',
               ),
               text(
                 'The profile picture is resized and stored without its metadata, GPS position included. The original file is not kept.',
@@ -458,7 +462,7 @@ export const LEGAL_EN: LegalMessages = {
             title: 'Exporting or deleting your account',
             blocks: [
               text(
-                'Export: in the dashboard, which is in French, open the “Mon compte” (My account) page and choose “Télécharger mes données” (Download my data). You get a ZIP archive with the account data, your feedback messages, the portfolio and its files. It holds neither the session number, nor the reason of a suspension, nor the numbers of page views, nor the logs.',
+                'Export: in the dashboard, which is in French, open the “Mon compte” (My account) page and choose “Télécharger mes données” (Download my data). You get a ZIP archive with the account data, your feedback messages, the portfolio and its files. The CV settings are listed with the portfolio. It holds neither the session number, nor the reason of a suspension, nor the numbers of page views, nor the logs.',
               ),
               text(
                 'Delete: on the same page, choose “Supprimer mon compte” (Delete my account) and confirm with your username, or with your e-mail if you have no portfolio. The account, the feedback messages, the portfolio and their data are erased from the database at once, the files right after.',

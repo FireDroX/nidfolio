@@ -2,6 +2,10 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
+## 1.2.12 — 2027-01-01
+
+- The server can now save the settings of a CV in PDF (title, phone number and up to 6 projects) and serve the CV in French or English, through `/api/portfolio/cv`. No page of the dashboard uses it yet. The privacy page describes these settings, which are part of the account export. This version has a database migration.
+
 ## 1.2.11 — 2027-01-01
 
 - Groundwork for the CV in PDF: each template now gives the CV its own style (place of the name, section headings, rules, spacing and where the accent colour goes), with the colours and fonts of the portfolio, always readable on a white page. The text is the same whatever the template. No page uses it yet.

@@ -8,6 +8,7 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import { Template } from '../../templates/entities/template.entity.js';
+import type { CvSettings } from './cv-settings.js';
 import type { Locale, LocalizedText } from './localized-text.js';
 
 export type PortfolioStatus = 'draft' | 'published' | 'suspended';
@@ -93,6 +94,9 @@ export class Portfolio {
 
   @Column({ type: 'json' })
   config: Record<string, unknown>;
+
+  @Column({ name: 'cv_settings', type: 'json', nullable: true, select: false })
+  cvSettings?: CvSettings | null;
 
   @Column({
     name: 'suspension_reason',

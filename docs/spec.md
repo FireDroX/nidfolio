@@ -448,7 +448,7 @@ Une version expirée compte comme absente ; la purge horaire des imports l'effac
 
 ## CV en PDF
 
-Le serveur sait produire, à partir du profil, du parcours, des compétences et des projets d'un portfolio, un CV en PDF au format A4, en français ou en anglais, que les logiciels de tri de candidatures (ATS) lisent dans l'ordre. Aucune route ne le sert encore : `CvGeneratorService.generate` reçoit le portfolio, son contenu, les projets à montrer, la langue, un titre facultatif (à défaut, l'accroche) et un téléphone facultatif (le portfolio n'en a pas), avec un style facultatif. Sans lui, le style est celui du modèle du portfolio ([`cv.json` et thème](#style-du-cv)) ; un style passé explicitement le remplace. Les textes absents dans la langue demandée viennent de la langue par défaut du portfolio.
+Le serveur sait produire, à partir du profil, du parcours, des compétences et des projets d'un portfolio, un CV en PDF au format A4, en français ou en anglais, que les logiciels de tri de candidatures (ATS) lisent dans l'ordre. [Ses routes](#réglages-et-téléchargement) le servent : `CvGeneratorService.generate` reçoit le portfolio, son contenu, les projets à montrer, la langue, un titre facultatif (à défaut, l'accroche) et un téléphone facultatif (le portfolio n'en a pas), avec un style facultatif. Sans lui, le style est celui du modèle du portfolio ([`cv.json` et thème](#style-du-cv)) ; un style passé explicitement le remplace. Les textes absents dans la langue demandée viennent de la langue par défaut du portfolio.
 
 **Contenu**, dans cet ordre :
 1. Le nom, puis le titre.
@@ -477,6 +477,30 @@ Ce contenu est ensuite mis en page dans le style du modèle : sur une page, puis
 **PDF.** Balisé (`Document`, `Sect`, `H1`, `H2`, `H3`, `P`, `Link` relié à son annotation), filets et autres décorations des titres marqués comme décoratifs et dessinés avant leur texte, langue `fr-FR` ou `en-GB`, titre `CV – <nom>` et auteur, polices intégrées avec leur table Unicode. Aucune conformité PDF/UA ou PDF/A n'est annoncée.
 
 **Génération.** Dans un thread séparé, une à la fois : 5 au plus attendent, au-delà la réponse est 503. Un thread est arrêté après 15 secondes ou au-delà de 256 Mio de tas.
+
+### Réglages et téléchargement
+
+Les routes exigent une session (401) et portent toujours sur le portfolio du compte : aucune n'accepte d'identifiant de portfolio. Sans portfolio, 404. Un brouillon, un portfolio publié et un portfolio suspendu y ont droit.
+
+| Route | Réponse |
+|---|---|
+| `GET /api/portfolio/cv` | 200, les réglages |
+| `PUT /api/portfolio/cv` avec tous les réglages | 200, les réglages enregistrés |
+| `GET /api/portfolio/cv/pdf?lang=fr` ou `?lang=en` | 200, le PDF |
+
+**Réglages.** Le corps est strict, ses trois champs sont obligatoires et remplacent tout ce qui était enregistré.
+
+| Champ | Contenu | Sans réglage |
+|---|---|---|
+| `title` | `{fr, en}` avec au moins une des deux clés, 160 caractères au plus par langue ; une langue vide, `null` ou absente est effacée | `{"fr": null, "en": null}` : l'accroche sert de titre |
+| `phone` | 30 caractères au plus, ou `null`. Les caractères invisibles sont retirés et les espaces réduites à une seule ; il reste des chiffres, des espaces et `+ ( ) . - /`, `+` seulement au début (après une parenthèse ouvrante au besoin), avec 6 à 15 chiffres. Vide, il vaut `null` | `null` : aucun téléphone |
+| `projects` | `null` (choix automatique), ou les `publicId` de 6 projets publiés au plus, sans doublon, dans l'ordre du CV ; `[]` : aucun projet | `null` |
+
+**Projets.** Le choix automatique prend les projets publiés, ceux mis en avant d'abord, puis dans leur ordre, 4 au maximum. Un choix manuel garde son ordre. Un projet masqué, supprimé, inconnu ou d'un autre compte est refusé à l'enregistrement, avec la même réponse. Masqué ou supprimé ensuite, il est ignoré, sans revenir au choix automatique, et la lecture des réglages ne le rend plus ; republié avant que les réglages soient remplacés, il revient.
+
+**Refus.** 400 avec `field` (`title`, `phone`, `projects`, le nom d'un champ inconnu ou `lang`), et rien n'est enregistré. `lang` absent, répété ou différent de `fr` et `en` est refusé. La génération est limitée par compte (429, voir [Sécurité](#sécurité)) et répond 503 quand trop de CV attendent.
+
+**Réponse du PDF.** `Content-Type: application/pdf`, `X-Content-Type-Options: nosniff`, `Cache-Control: no-store` et `Content-Disposition: inline; filename="cv-prenom-nom.pdf"` : le nom affiché en minuscules et sans accent, les autres caractères devenus des traits d'union, ou le pseudo quand il n'en reste rien. Le navigateur peut l'ouvrir, et un lien de téléchargement l'enregistre sous ce nom. `X-Cv-Omissions` donne en JSON, sur une ligne, les nombres d'`omissions` (`experiences`, `educations`, `projects`, `skillCategories`, `skills`, `shortenedDescriptions`) et `characters`, le nombre de caractères remplacés ou retirés, jamais les caractères. Le PDF est fabriqué à chaque demande et n'est pas stocké.
 
 ## Aperçu privé
 
@@ -650,7 +674,7 @@ Les deux routes exigent une session, sinon 401, et portent toujours sur le compt
 | `DELETE /api/account` avec `{confirmation}` | 204 : le compte et ses fichiers sont effacés, les cookies de session aussi |
 
 **Archive**, dans cet ordre :
-- `data.json`, indenté : `exportedAt` ; `account` (`email`, `plan`, `role`, `createdAt`, `termsAcceptedAt` (`null` s'il n'a jamais été enregistré), `signInMethods` : `provider`, `providerUserId`, `login`) ; `feedback` (les [messages de retour](#messages-de-retour) du compte, du plus ancien au plus récent : `page`, `message`, `browser`, `system`, `createdAt`, `resolvedAt`, sans identifiant ; `[]` sans message) ; `previousVersion`, la [version d'avant](#version-davant) un import de CV : `null` sans version valable, sinon `appliedAt`, `expiresAt`, `content` (l'ancien contenu des sections touchées : `profile`, `links`, `pathSteps`, `skills`) et `addedProjects` (les `publicId` des projets ajoutés par l'import) ; `portfolio`, `null` sans portfolio, sinon le profil, `template` (slug), `config`, `firstPublishedAt`, `linkCopiedAt` (première copie du lien, ou `null`), `links`, `pathSteps`, `skills` et `projects`, non publiés compris. `avatar`, `image` et `files` donnent un chemin dans l'archive, ou `null`.
+- `data.json`, indenté : `exportedAt` ; `account` (`email`, `plan`, `role`, `createdAt`, `termsAcceptedAt` (`null` s'il n'a jamais été enregistré), `signInMethods` : `provider`, `providerUserId`, `login`) ; `feedback` (les [messages de retour](#messages-de-retour) du compte, du plus ancien au plus récent : `page`, `message`, `browser`, `system`, `createdAt`, `resolvedAt`, sans identifiant ; `[]` sans message) ; `previousVersion`, la [version d'avant](#version-davant) un import de CV : `null` sans version valable, sinon `appliedAt`, `expiresAt`, `content` (l'ancien contenu des sections touchées : `profile`, `links`, `pathSteps`, `skills`) et `addedProjects` (les `publicId` des projets ajoutés par l'import) ; `portfolio`, `null` sans portfolio, sinon le profil, `template` (slug), `config`, `firstPublishedAt`, `linkCopiedAt` (première copie du lien, ou `null`), `links`, `pathSteps`, `skills` et `projects`, non publiés compris, et `cvSettings`, les [réglages du CV](#réglages-et-téléchargement) tels qu'enregistrés (`title`, `phone`, `projects`), ou `null` sans réglage. `avatar`, `image` et `files` donnent un chemin dans l'archive, ou `null`.
 - `images/avatar.<ext>` et `images/projects/<publicId>.<ext>`.
 - `projects/<publicId>/…` : les fichiers des projets jouables.
 - `missing-files.json`, seulement si un fichier manque dans le stockage : la liste des chemins attendus dans l'archive. Un projet jouable sans aucun fichier y figure comme `projects/<publicId>/`.
@@ -1036,6 +1060,7 @@ Au-delà d'une limite, la réponse est 429 avec `Retry-After`, le nombre de seco
 | Signalements | 10 par heure | adresse | `report` |
 | Messages de retour | 10 par heure | compte | `feedback` |
 | Import de CV | 30 par heure | compte | `cvImport` |
+| Génération du CV en PDF | 30 par heure | compte | `cvGeneration` |
 | Vues | 120 par minute | adresse | `view` |
 | Fichiers de projet | 6 000 par minute | adresse | `projectFiles` |
 
@@ -1128,6 +1153,11 @@ Un projet est le code d'un inconnu. Il est isolé par le bac à sable du navigat
 - Le contenu d'un portfolio est l'écrit d'un inconnu : il est mis en page dans un thread séparé, sans variable d'environnement, une génération à la fois, avec une durée et une mémoire bornées.
 - Les textes sont écrits comme du texte dans le PDF, jamais interprétés ; les caractères invisibles et de contrôle en sont retirés. Seules des adresses `https`, `mailto:` et `tel:` sont cliquables, plus la propre adresse du portfolio.
 - Ni le CV ni son contenu ne sont journalisés : un échec ne donne qu'une raison fixe.
+- Les réglages et le PDF exigent la session du propriétaire et ne portent que sur son compte : un autre compte n'y accède pas, et ses projets ne peuvent pas être choisis.
+- Un projet masqué ou supprimé n'apparaît jamais dans le CV, même choisi auparavant.
+- Le téléphone des réglages n'apparaît que dans le PDF, sur l'écran de son propriétaire et dans son export : jamais sur le portfolio ni sur l'aperçu privé, jamais dans les journaux ni chez Bugsink.
+- Le PDF est fabriqué à la demande, jamais stocké, et servi avec `Cache-Control: no-store` et `nosniff`.
+- Les générations de CV sont limitées par compte.
 
 **Suivi des erreurs**
 - Avec `BUGSINK_DSN`, le serveur envoie à Bugsink ses erreurs inattendues, avec la version du service : celles qui répondent 5xx, et les pannes qu'il absorbe à la connexion, au comptage d'une vue, au chargement du portfolio d'exemple de l'accueil ou de celui d'une page introuvable, à l'effacement des fichiers d'un compte supprimé, à la purge des signalements, à celle des propositions de CV, au nettoyage du stockage et pendant un export.

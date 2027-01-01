@@ -87,6 +87,9 @@ const cvImportsService =
 const cvVersions = 'backend/test/cv-import-versions.e2e-spec.ts';
 const cvGenerator =
   'backend/src/cv-documents/services/cv-generator.service.spec.ts';
+const cvSettings = 'backend/test/cv-settings.e2e-spec.ts';
+const cvSettingsService =
+  'backend/src/cv-settings/services/cv-settings.service.spec.ts';
 const turnstile = 'backend/src/reports/services/turnstile.service.spec.ts';
 const reportsService = 'backend/src/reports/services/reports.service.spec.ts';
 const monitoring = 'backend/test/monitoring.e2e-spec.ts';
@@ -812,6 +815,7 @@ export const RULES: Rule[] = [
       '| Signalements | 10 par heure | adresse | `report` |',
       '| Messages de retour | 10 par heure | compte | `feedback` |',
       '| Import de CV | 30 par heure | compte | `cvImport` |',
+      '| Génération du CV en PDF | 30 par heure | compte | `cvGeneration` |',
       '| Vues | 120 par minute | adresse | `view` |',
       '| Fichiers de projet | 6 000 par minute | adresse | `projectFiles` |',
     ].join('\n'),
@@ -3452,6 +3456,55 @@ base-uri 'none'; object-src 'none'; frame-ancestors 'none'
         'CvGeneratorService > reports a failure of the generator without any content of the CV',
       ),
     ],
+  },
+  {
+    rule: "Les réglages et le PDF exigent la session du propriétaire et ne portent que sur son compte : un autre compte n'y accède pas, et ses projets ne peuvent pas être choisis.",
+    tests: [
+      at(cvSettings, 'CV settings and PDF > requires a session on %s %s'),
+      at(
+        cvSettings,
+        'CV settings and PDF > gives each account its own settings and CV, never a project of another',
+      ),
+    ],
+  },
+  {
+    rule: "Un projet masqué ou supprimé n'apparaît jamais dans le CV, même choisi auparavant.",
+    tests: [
+      at(
+        cvSettings,
+        'CV settings and PDF > leaves out a chosen project once it is hidden or deleted',
+      ),
+      at(
+        cvSettingsService,
+        'CvSettingsService > skips what is no longer published among %j, without another choice',
+      ),
+    ],
+  },
+  {
+    rule: "Le téléphone des réglages n'apparaît que dans le PDF, sur l'écran de son propriétaire et dans son export : jamais sur le portfolio ni sur l'aperçu privé, jamais dans les journaux ni chez Bugsink.",
+    tests: [
+      at(
+        cvSettings,
+        'CV settings and PDF > keeps the phone off the portfolio, the previews and the rest of the API',
+      ),
+      at(
+        cvSettings,
+        'CV settings and PDF > keeps the phone out of the answer, the logs and Bugsink when a generation fails',
+      ),
+    ],
+  },
+  {
+    rule: 'Le PDF est fabriqué à la demande, jamais stocké, et servi avec `Cache-Control: no-store` et `nosniff`.',
+    tests: [
+      at(
+        cvSettings,
+        'CV settings and PDF > sends a PDF made on request, named and never stored',
+      ),
+    ],
+  },
+  {
+    rule: 'Les générations de CV sont limitées par compte.',
+    tests: [at(rateLimits, 'rate limits > limits %s to %i per account')],
   },
 ];
 

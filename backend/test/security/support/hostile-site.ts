@@ -297,6 +297,19 @@ export async function openHostileSite() {
     }).expect(204);
   }
 
+  async function writeCvSettings(): Promise<void> {
+    const settings = {
+      title: translated('cv-title', 160),
+      phone: null,
+      projects: null,
+    };
+    await write(owner, 'put', '/api/portfolio/cv', {
+      ...settings,
+      phone: payload('phone', 60),
+    }).expect(400);
+    await write(owner, 'put', '/api/portfolio/cv', settings).expect(200);
+  }
+
   async function writeCvImport(): Promise<void> {
     await database.manager.insert(CvImport, {
       userId: owner.id,
@@ -498,6 +511,7 @@ export async function openHostileSite() {
   await writeReports();
   await writeFeedback();
   await writeCvImport();
+  await writeCvSettings();
 
   async function shutDown(): Promise<void> {
     await closeBrowsers();

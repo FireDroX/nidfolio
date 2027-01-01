@@ -1,9 +1,9 @@
 -- 002 : V2 (CV en PDF, suivi des ouvertures, score)
 
 -- CV : généré depuis portfolios, path_steps, skills et projects.
--- Seuls les réglages propres au PDF sont stockés.
-ALTER TABLE portfolios
-  ADD COLUMN cv_settings JSON NULL AFTER config;  -- {"accent": "#80674d", "projects": [12, 15]}
+-- Seuls les réglages propres au PDF sont stockés, dans portfolios.cv_settings,
+-- que la migration AddPortfolioCvSettings ajoute :
+-- {"title": {"fr": "…", "en": "…"}, "phone": "…", "projects": ["<public_id>"]}
 
 -- Suivi : un lien par destinataire, /<pseudo>?l=<code>
 CREATE TABLE tracked_links (
