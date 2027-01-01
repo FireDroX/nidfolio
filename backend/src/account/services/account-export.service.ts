@@ -7,6 +7,7 @@ import { errorReason } from '../../common/error-reason.js';
 import { ExportInProgressException } from '../../common/exceptions/account/export-in-progress.exception.js';
 import { StorageObjectNotFoundException } from '../../common/exceptions/storage/storage-object-not-found.exception.js';
 import { CvImportVersionsService } from '../../cv-imports/services/cv-import-versions.service.js';
+import { CvSettingsService } from '../../cv-settings/services/cv-settings.service.js';
 import { FeedbackService } from '../../feedback/services/feedback.service.js';
 import { ErrorTrackerService } from '../../monitoring/services/error-tracker.service.js';
 import { PortfoliosService } from '../../portfolios/services/portfolios.service.js';
@@ -56,6 +57,7 @@ export class AccountExportService {
     private readonly tracker: ErrorTrackerService,
     private readonly feedback: FeedbackService,
     private readonly cvVersions: CvImportVersionsService,
+    private readonly cvSettings: CvSettingsService,
   ) {}
 
   async send(account: User, response: Response): Promise<void> {
@@ -112,6 +114,7 @@ export class AccountExportService {
       portfolio && {
         portfolio,
         ...(await this.portfolios.getContent(portfolio.id)),
+        cvSettings: await this.cvSettings.findStored(portfolio.id),
         projects: await this.projects.findAll(portfolio.id),
       }
     );

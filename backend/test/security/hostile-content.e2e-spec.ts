@@ -34,6 +34,7 @@ const HOSTILE = [
   'portfolios.about',
   'portfolios.bio',
   'portfolios.contactEmail',
+  'portfolios.cvSettings',
   'portfolios.displayName',
   'portfolios.headline',
   'portfolios.location',
@@ -82,6 +83,7 @@ const NOT_ON_PAGES = [
   'feedback_messages.message',
   'feedback_messages.page',
   'oauth_accounts.login',
+  'portfolios.cvSettings',
   'portfolios.suspensionReason',
   'reports.message',
   'reports.portfolioUsername',
@@ -265,7 +267,9 @@ describe('hostile content', () => {
       const { target } = database.entityMetadatas.find(
         ({ tableName }) => tableName === table,
       )!;
-      const rows = await database.manager.find(target);
+      const rows = await database.manager.find(target, {
+        select: { [property]: true },
+      });
       if (
         !rows.some((row) =>
           JSON.stringify(
@@ -442,6 +446,7 @@ describe('hostile content', () => {
     ['owner', '/api/auth/me'],
     ['owner', '/api/portfolio'],
     ['owner', '/api/portfolio/profile'],
+    ['owner', '/api/portfolio/cv'],
     ['owner', '/api/portfolio/path-steps'],
     ['owner', '/api/portfolio/skills'],
     ['owner', '/api/portfolio/projects'],

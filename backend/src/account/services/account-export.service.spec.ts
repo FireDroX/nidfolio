@@ -8,6 +8,7 @@ import { readZip } from '../../../test/support/read-zip.js';
 import { ExportInProgressException } from '../../common/exceptions/account/export-in-progress.exception.js';
 import { StorageUnavailableException } from '../../common/exceptions/storage/storage-unavailable.exception.js';
 import type { CvImportVersionsService } from '../../cv-imports/services/cv-import-versions.service.js';
+import type { CvSettingsService } from '../../cv-settings/services/cv-settings.service.js';
 import type { FeedbackService } from '../../feedback/services/feedback.service.js';
 import type { PortfoliosService } from '../../portfolios/services/portfolios.service.js';
 import type { ProjectsService } from '../../projects/services/projects.service.js';
@@ -54,6 +55,7 @@ describe('AccountExportService', () => {
   const captureUnexpected = vi.fn();
   const findFeedback = vi.fn();
   const findVersion = vi.fn();
+  const findCvSettings = vi.fn();
   let storage: MemoryStorage;
   let service: AccountExportService;
 
@@ -62,6 +64,7 @@ describe('AccountExportService', () => {
     findOauthAccounts.mockReset().mockResolvedValue([]);
     findFeedback.mockReset().mockResolvedValue([]);
     findVersion.mockReset().mockResolvedValue(null);
+    findCvSettings.mockReset().mockResolvedValue(null);
     findOwn.mockReset().mockResolvedValue({
       id: 1,
       username: 'ada',
@@ -98,6 +101,7 @@ describe('AccountExportService', () => {
       { captureUnexpected } as unknown as ErrorTrackerService,
       { findOwn: findFeedback } as unknown as FeedbackService,
       { findOwn: findVersion } as unknown as CvImportVersionsService,
+      { findStored: findCvSettings } as unknown as CvSettingsService,
     );
   });
 
@@ -175,6 +179,16 @@ describe('AccountExportService', () => {
       },
     });
     expect(findVersion).toHaveBeenCalledWith(ACCOUNT.id);
+  });
+
+  it('puts the CV settings of the portfolio in the data', async () => {
+    const cvSettings = { title: null, phone: '06 12 34 56 78', projects: [] };
+    findCvSettings.mockResolvedValue(cvSettings);
+    const entries = await download();
+    expect(findCvSettings).toHaveBeenCalledExactlyOnceWith(1);
+    expect(JSON.parse(entries.get('data.json')!.toString())).toMatchObject({
+      portfolio: { cvSettings },
+    });
   });
 
   it('puts the feedback messages of the account in the data', async () => {

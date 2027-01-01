@@ -255,6 +255,16 @@ describe('write routes', () => {
       status: 200,
       other: 200,
     },
+    'PUT /api/portfolio/cv': {
+      access: 'owner',
+      status: 200,
+      other: 200,
+      json: () => ({
+        title: { fr: 'Développeuse web' },
+        phone: '+33 6 12 34 56 78',
+        projects: null,
+      }),
+    },
     'PUT /api/portfolio/link-copy': {
       access: 'owner',
       status: 204,
@@ -777,6 +787,7 @@ describe('write routes', () => {
       const special: Record<string, string> = {
         '/api/portfolio/path-steps/:id': `/api/portfolio/path-steps/${victim.pathSteps[0]}`,
         '/api/portfolio/skills/:id': `/api/portfolio/skills/${victim.skills[0]}`,
+        '/api/portfolio/cv/pdf': '/api/portfolio/cv/pdf?lang=fr',
         '/api/portfolio/username-availability': `/api/portfolio/username-availability?username=${victim.username}`,
         '/_site/assets/platform/*path': '/_site/assets/platform/views.js',
         '/_site/assets/templates/:slug/*path':

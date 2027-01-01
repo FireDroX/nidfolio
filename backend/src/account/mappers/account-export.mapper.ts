@@ -1,6 +1,7 @@
 import path from 'node:path';
 import type { CvImportVersion } from '../../cv-imports/entities/cv-import-version.entity.js';
 import type { FeedbackMessage } from '../../feedback/entities/feedback-message.entity.js';
+import type { CvSettings } from '../../portfolios/entities/cv-settings.js';
 import type { Portfolio } from '../../portfolios/entities/portfolio.entity.js';
 import type { PortfolioContent } from '../../portfolios/persistence/portfolio.repository.js';
 import type { Project } from '../../projects/entities/project.entity.js';
@@ -10,6 +11,7 @@ import type { User } from '../../users/entities/user.entity.js';
 export interface ExportedPortfolio extends PortfolioContent {
   portfolio: Portfolio;
   projects: Project[];
+  cvSettings: CvSettings | null;
 }
 
 export function toAvatarPath(key: string): string {
@@ -83,6 +85,7 @@ function toPortfolio({
   pathSteps,
   skills,
   projects,
+  cvSettings,
 }: ExportedPortfolio) {
   const { avatarKey } = portfolio;
   return {
@@ -100,6 +103,7 @@ function toPortfolio({
     durationMonths: portfolio.durationMonths,
     template: portfolio.template.slug,
     config: portfolio.config,
+    cvSettings,
     createdAt: portfolio.createdAt,
     updatedAt: portfolio.updatedAt,
     firstPublishedAt: portfolio.firstPublishedAt,
