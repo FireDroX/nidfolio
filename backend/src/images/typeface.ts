@@ -1,9 +1,9 @@
 import type { Font } from 'fontkit';
+import { splitGraphemes, toDrawableText } from '../common/drawable-text.js';
 
 const ELLIPSIS = '…';
 const TRAILING_PUNCTUATION = /[\s,;:.·…-]+$/u;
 const HYPHEN_BREAK = /(?<=[\p{L}\p{N}]\p{M}*[-‐])(?=[\p{L}\p{N}])/u;
-const SEGMENTER = new Intl.Segmenter('und', { granularity: 'grapheme' });
 
 export interface WrappedText {
   lines: string[];
@@ -21,10 +21,6 @@ type Fits = (line: string) => boolean;
 interface Run {
   font: Font;
   text: string;
-}
-
-function splitGraphemes(text: string): string[] {
-  return Array.from(SEGMENTER.segment(text), ({ segment }) => segment);
 }
 
 function splitPieces(text: string): Piece[] {
@@ -100,16 +96,7 @@ export class Typeface {
   constructor(private readonly fonts: Font[]) {}
 
   clean(text: string): string {
-    const spaced = text
-      .normalize('NFC')
-      .replace(/\p{Default_Ignorable_Code_Point}/gu, '')
-      .replace(/[\s\p{Cc}]+/gu, ' ');
-    return splitGraphemes(spaced)
-      .map((grapheme) => this.toDrawable(grapheme))
-      .join('')
-      .replace(/ {2,}/g, ' ')
-      .replace(/ ,/g, ',')
-      .trim();
+    return toDrawableText(text, (grapheme) => Boolean(this.findFont(grapheme)));
   }
 
   width(text: string, size: number): number {
@@ -180,14 +167,6 @@ export class Typeface {
       });
     }
     return data;
-  }
-
-  private toDrawable(grapheme: string): string {
-    if (this.findFont(grapheme)) {
-      return grapheme;
-    }
-    const base = grapheme.normalize('NFD').replace(/\p{M}/gu, '');
-    return this.findFont(base) ? base : '';
   }
 
   private findFont(grapheme: string): Font | undefined {

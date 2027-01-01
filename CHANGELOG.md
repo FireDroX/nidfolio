@@ -2,6 +2,10 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
+## 1.2.10 — 2027-01-01
+
+- Groundwork for a CV in PDF made from the portfolio: the server can now write one on one or two A4 pages, in French or English, with text that applicant tracking systems read in order, and it says what it had to leave out. No page uses it yet.
+
 ## 1.2.9 — 2026-12-31
 
 - After importing a CV, the new `/cv-import` page of the dashboard compares the proposal with the portfolio. Nothing is chosen in advance: profile, path and skills are kept or replaced, links and projects are added one by one, and values to check are marked. A published portfolio is changed only after a confirmation, and the previous version can be restored for 7 days. For 24 hours you can come back to the proposal without sending the CV again.
