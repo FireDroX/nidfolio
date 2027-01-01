@@ -527,7 +527,7 @@ describe('legal pages', () => {
   );
 
   it.each(['fr', 'en'] as const)(
-    'moves the date of the privacy page in %s only when CV import is configured',
+    'dates the privacy page in %s from its latest change, CV import included when it is configured',
     async (locale) => {
       const time = (date: string) =>
         `<time datetime="${date}">${formatDay(date, locale)}</time>`;
