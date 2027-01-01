@@ -446,6 +446,36 @@ Un import appliqué garde, pendant 7 jours ou jusqu'au suivant, l'ancien contenu
 
 Une version expirée compte comme absente ; la purge horaire des imports l'efface. Elle figure dans l'[export du compte](#api-du-compte) et disparaît avec lui.
 
+## CV en PDF
+
+Le serveur sait produire, à partir du profil, du parcours, des compétences et des projets d'un portfolio, un CV en PDF au format A4, en français ou en anglais, que les logiciels de tri de candidatures (ATS) lisent dans l'ordre. Aucune route ne le sert encore : `CvGeneratorService.generate` reçoit le portfolio, son contenu, les projets à montrer, la langue, un titre facultatif (à défaut, l'accroche) et un téléphone facultatif (le portfolio n'en a pas), avec un style facultatif (polices, couleurs, marge, tailles ; Inter par défaut). Les textes absents dans la langue demandée viennent de la langue par défaut du portfolio.
+
+**Contenu**, dans cet ordre :
+1. Le nom, puis le titre.
+2. Les coordonnées, dans le corps de la page : une ligne `e-mail | téléphone | lieu`, puis une ligne par lien (`LinkedIn`, `GitHub`, `Site web`, dans cet ordre puis selon l'ordre enregistré), puis l'adresse du portfolio s'il est publié. Seuls les liens `https` de ces trois types sont repris : les liens « autre » sont laissés de côté. Les adresses sont écrites en clair et cliquables.
+3. La disponibilité, sans titre, quand une recherche est renseignée : « Recherche un stage de 3 mois à partir de mars 2027 », ou « …, disponible immédiatement » sans date ou quand elle est passée.
+4. **Profil** : la présentation courte.
+5. **Expérience professionnelle**, puis **Formation** : titre, `lieu | dates`, description, technologies. Les étapes en cours d'abord, puis de la fin la plus récente à la plus ancienne ; les étapes sans date en dernier. Les étapes « à venir » n'y figurent pas.
+6. **Projets** : les projets publiés reçus, dans l'ordre reçu, avec nom, description, technologies et une seule adresse : la démo, sinon la page du projet quand il se joue sur un portfolio publié qui montre ses projets, sinon le dépôt.
+7. **Compétences** : une ligne par catégorie, en toutes lettres.
+
+Les titres de section sont ceux-là (en anglais : *Profile*, *Work experience*, *Education*, *Projects*, *Skills*) et une section vide n'apparaît pas. Les dates ont un seul format : `09/2024 – 06/2025`, `09/2025 – Aujourd'hui` (*Present*) pour une étape en cours, `À partir de 09/2027` (*From*) pour une étape qui n'a pas commencé.
+
+**Mise en page.** Une seule colonne, sans tableau, zone de texte, image, icône, en-tête, pied de page ni numéro de page. Les lignes ne se coupent qu'aux espaces ; seul un mot plus long que la ligne est coupé, sans trait d'union ajouté. Un titre de section, comme le titre et la ligne `lieu | dates` d'une étape, reste avec la ligne qui le suit.
+
+**Une page, deux au maximum.** Le serveur essaie, dans l'ordre : la taille normale sur une page, la taille compacte sur une page, la normale sur deux, la compacte sur deux. Si le contenu dépasse encore, il réduit en taille compacte et s'arrête dès que tout tient :
+1. Les descriptions des étapes et des projets sont coupées à 600, puis 300, puis 150 caractères, à la fin d'un mot, avec `…`. Au-delà de 8 paragraphes, la présentation et chaque description voient les suivants réunis en un seul.
+2. Le dernier élément de la section la plus haute, parmi celles qui en ont plusieurs, est retiré, un à la fois (la plus ancienne étape, le dernier projet, la dernière catégorie).
+3. Puis les sections d'un seul élément sont retirées ; une catégorie de compétences seule perd d'abord ses dernières compétences.
+
+Le nom, le titre, les coordonnées, la disponibilité et la présentation ne sont jamais retirés. Rien n'est retiré en silence : avec le PDF, le service rend le nombre de pages et, dans `omissions`, le nombre de descriptions raccourcies, d'expériences, de formations, de projets, de catégories et de compétences retirés, et les caractères remplacés ou retirés (50 au plus).
+
+**Polices et caractères.** Les cinq polices réglables des modèles existent en `.ttf` statiques, latin et latin étendu réunis, dans `platform/cv-fonts/` (400 et 700 ; DM Mono n'a que la 400, qui sert aussi aux titres). Elles n'ont pas de table de substitution : ni ligature ni remplacement contextuel, pour qu'un caractère reste un glyphe. Un caractère que la police n'a pas est réduit à sa lettre de base, sinon retiré, et signalé ; quand un glyphe sert à plusieurs caractères, un seul est écrit ; un trait d'union insécable ou une ligature collée deviennent les caractères ordinaires. Un nom dont il ne reste rien est remplacé par le pseudo.
+
+**PDF.** Balisé (`Document`, `Sect`, `H1`, `H2`, `H3`, `P`, `Link` relié à son annotation), filets marqués comme décoratifs, langue `fr-FR` ou `en-GB`, titre `CV – <nom>` et auteur, polices intégrées avec leur table Unicode. Aucune conformité PDF/UA ou PDF/A n'est annoncée.
+
+**Génération.** Dans un thread séparé, une à la fois : 5 au plus attendent, au-delà la réponse est 503. Un thread est arrêté après 15 secondes ou au-delà de 256 Mio de tas.
+
 ## Aperçu privé
 
 `POST /api/portfolio/preview` montre le portfolio du compte, publié ou non, tel qu'il serait une fois publié. La route exige une session (401) et l'en-tête `Origin` (403). Le corps est facultatif et strict :
@@ -1074,6 +1104,11 @@ Un projet est le code d'un inconnu. Il est isolé par le bac à sable du navigat
 - Un lien proposé est toujours l'un de ceux que le serveur a trouvés dans le CV, tel qu'il l'a lu, en `https` ; tout autre lien est rejeté. Un lien écrit dans le CV par un tiers est donc proposé : c'est l'étudiant qui décide.
 - Ni le texte du CV, ni la réponse, ni le jeton ne sont journalisés : un échec écrit une seule ligne, avec une raison fixe.
 - [Appliquer un import](#appliquer-une-proposition) et revenir en arrière exigent la session du propriétaire et ne portent que sur son compte : le navigateur n'envoie que des choix, des lieux d'étape et des adresses de démo, le reste venant de la proposition gardée par le serveur, et chacun s'écrit en une seule transaction, qu'un refus ou une panne ne laisse jamais à moitié faite. La [proposition en attente](#import-de-cv) n'est rendue qu'à la session de son compte.
+
+**CV en PDF**
+- Le contenu d'un portfolio est l'écrit d'un inconnu : il est mis en page dans un thread séparé, sans variable d'environnement, une génération à la fois, avec une durée et une mémoire bornées.
+- Les textes sont écrits comme du texte dans le PDF, jamais interprétés ; les caractères invisibles et de contrôle en sont retirés. Seules des adresses `https`, `mailto:` et `tel:` sont cliquables, plus la propre adresse du portfolio.
+- Ni le CV ni son contenu ne sont journalisés : un échec ne donne qu'une raison fixe.
 
 **Suivi des erreurs**
 - Avec `BUGSINK_DSN`, le serveur envoie à Bugsink ses erreurs inattendues, avec la version du service : celles qui répondent 5xx, et les pannes qu'il absorbe à la connexion, au comptage d'une vue, au chargement du portfolio d'exemple de l'accueil ou de celui d'une page introuvable, à l'effacement des fichiers d'un compte supprimé, à la purge des signalements, à celle des propositions de CV, au nettoyage du stockage et pendant un export.

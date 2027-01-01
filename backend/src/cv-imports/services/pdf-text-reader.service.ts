@@ -38,7 +38,10 @@ const EXTENSION = extname(import.meta.url);
 const WORKER = new URL(`../pdf-text.worker${EXTENSION}`, import.meta.url);
 const WORKER_FLAGS =
   EXTENSION === '.ts'
-    ? ['--import', new URL('../register-sources.ts', import.meta.url).href]
+    ? [
+        '--import',
+        new URL('../../common/register-sources.ts', import.meta.url).href,
+      ]
     : [];
 const SIGNATURE_WINDOW = 1024;
 

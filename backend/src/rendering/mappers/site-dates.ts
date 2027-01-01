@@ -2,12 +2,15 @@ import type { Locale } from '../../portfolios/entities/localized-text.js';
 import type { PathStepKind } from '../../portfolios/entities/path-step.entity.js';
 import type { Messages } from '../messages/messages.interface.js';
 
-const LANGUAGE_TAGS: Record<Locale, string> = { fr: 'fr-FR', en: 'en-GB' };
+export const LANGUAGE_TAGS: Record<Locale, string> = {
+  fr: 'fr-FR',
+  en: 'en-GB',
+};
 
 export function formatMonth(
   date: string,
   locale: Locale,
-  month: 'long' | 'short' = 'long',
+  month: 'long' | 'short' | '2-digit' = 'long',
 ): string {
   return new Intl.DateTimeFormat(LANGUAGE_TAGS[locale], {
     month,

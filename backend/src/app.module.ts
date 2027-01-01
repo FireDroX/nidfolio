@@ -15,6 +15,7 @@ import { RateLimitCounter } from './common/rate-limits/rate-limit-counter.js';
 import { RATE_LIMITS } from './common/rate-limits/rate-limits.js';
 import { validateEnvironment } from './config/env.validation.js';
 import { typeOrmConfig } from './config/typeorm.config.js';
+import { CvDocumentsModule } from './cv-documents/cv-documents.module.js';
 import { CvImportsModule } from './cv-imports/cv-imports.module.js';
 import { FeedbackModule } from './feedback/feedback.module.js';
 import { HealthModule } from './health/health.module.js';
@@ -55,6 +56,7 @@ import { ViewsModule } from './views/views.module.js';
     ArchivesModule,
     AccountModule,
     CvImportsModule,
+    CvDocumentsModule,
     StorageCleanupModule,
     AdminModule,
   ],

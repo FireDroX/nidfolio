@@ -85,6 +85,8 @@ const cvImports = 'backend/test/cv-imports.e2e-spec.ts';
 const cvImportsService =
   'backend/src/cv-imports/services/cv-imports.service.spec.ts';
 const cvVersions = 'backend/test/cv-import-versions.e2e-spec.ts';
+const cvGenerator =
+  'backend/src/cv-documents/services/cv-generator.service.spec.ts';
 const turnstile = 'backend/src/reports/services/turnstile.service.spec.ts';
 const reportsService = 'backend/src/reports/services/reports.service.spec.ts';
 const monitoring = 'backend/test/monitoring.e2e-spec.ts';
@@ -3396,6 +3398,58 @@ base-uri 'none'; object-src 'none'; frame-ancestors 'none'
       at(
         cvImports,
         'CV imports > returns the pending proposal to its account only, without a new call',
+      ),
+    ],
+  },
+  {
+    rule: "Le contenu d'un portfolio est l'écrit d'un inconnu : il est mis en page dans un thread séparé, sans variable d'environnement, une génération à la fois, avec une durée et une mémoire bornées.",
+    tests: [
+      at(
+        cvGenerator,
+        'CvGeneratorService > gives its thread no environment variable and a bounded heap',
+      ),
+      at(
+        cvGenerator,
+        'CvGeneratorService > holds the most a portfolio accepts in %s on two pages, and says what it left out',
+      ),
+      at(
+        cvGenerator,
+        'CvGeneratorService > refuses a generation once enough are waiting, then accepts again',
+      ),
+      at(
+        cvGenerator,
+        'CvGeneratorService > stops a generation that takes too long, then generates the next',
+      ),
+    ],
+  },
+  {
+    rule: 'Les textes sont écrits comme du texte dans le PDF, jamais interprétés ; les caractères invisibles et de contrôle en sont retirés.',
+    tests: [
+      at(
+        cvGenerator,
+        'CvGeneratorService > writes a hostile content as plain text, without its hidden characters nor its unsafe addresses',
+      ),
+    ],
+  },
+  {
+    rule: 'Seules des adresses `https`, `mailto:` et `tel:` sont cliquables, plus la propre adresse du portfolio.',
+    tests: [
+      at(
+        cvGenerator,
+        'CvGeneratorService > writes a hostile content as plain text, without its hidden characters nor its unsafe addresses',
+      ),
+      at(
+        cvGenerator,
+        'CvGeneratorService > tags the document and keeps everything visible in one column',
+      ),
+    ],
+  },
+  {
+    rule: "Ni le CV ni son contenu ne sont journalisés : un échec ne donne qu'une raison fixe.",
+    tests: [
+      at(
+        cvGenerator,
+        'CvGeneratorService > reports a failure of the generator without any content of the CV',
       ),
     ],
   },
