@@ -1,0 +1,7 @@
+{
+  "name": "left",
+  "headings": "underlined",
+  "rules": "none",
+  "density": "airy",
+  "accent": ["name", "entryTitles", "rules"]
+}

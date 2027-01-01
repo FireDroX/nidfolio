@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Template CV style (templates/<slug>/cv.json)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name", "headings", "rules", "density", "accent"],
+  "properties": {
+    "name": { "enum": ["left", "center"] },
+    "headings": { "enum": ["plain", "spaced", "bar", "tinted", "boxed", "underlined"] },
+    "rules": { "enum": ["none", "thin", "thick", "dashed"] },
+    "density": { "enum": ["airy", "normal", "dense"] },
+    "accent": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "enum": ["name", "jobTitle", "headings", "entryTitles", "links", "rules"] }
+    }
+  }
+}

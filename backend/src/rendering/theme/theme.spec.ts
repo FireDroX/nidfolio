@@ -4,11 +4,16 @@ import { PLATFORM_ROOT } from '../../common/paths.js';
 import type { Theme } from './theme.interface.js';
 import {
   applyConfig,
+  DEFAULT_CV_THEME,
   listFontFiles,
   listThemeColors,
   writeThemeCss,
 } from './theme.js';
-import { parsePortfolioConfig, parseTheme } from './theme.validator.js';
+import {
+  parseCvTheme,
+  parsePortfolioConfig,
+  parseTheme,
+} from './theme.validator.js';
 
 const palette = (bg: string) => ({
   bg,
@@ -24,6 +29,42 @@ const THEME: Theme = {
   colors: { dark: palette('#000000'), light: palette('#ffffff') },
   fonts: { display: 'urbanist', text: 'inter' },
 };
+
+describe('CV style of a template', () => {
+  const style = {
+    name: 'center',
+    headings: 'tinted',
+    rules: 'dashed',
+    density: 'airy',
+    accent: ['name', 'jobTitle', 'headings', 'entryTitles', 'links', 'rules'],
+  };
+
+  it.each([style, { ...style, accent: [] }, DEFAULT_CV_THEME])(
+    'accepts %j',
+    (value) => {
+      expect(parseCvTheme('plain', value)).toEqual(value);
+    },
+  );
+
+  it.each([
+    null,
+    {},
+    { ...style, name: 'right' },
+    { ...style, headings: 'uppercase' },
+    { ...style, rules: 2 },
+    { ...style, density: 'compact' },
+    { ...style, accent: ['body'] },
+    { ...style, accent: ['name', 'name'] },
+    { ...style, accent: 'name' },
+    { ...style, color: '#ff0000' },
+    { ...style, headings: '#ff0000' },
+    { ...style, accent: undefined },
+  ])('refuses %j', (value) => {
+    expect(() => parseCvTheme('plain', value)).toThrow(
+      /^Invalid template "plain": cv\.json/,
+    );
+  });
+});
 
 describe('portfolio settings', () => {
   it('use the same schema as the documentation', () => {

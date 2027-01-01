@@ -12,19 +12,18 @@ import {
   MAX_CAPPED_PARAGRAPHS,
   MAX_CV_PDF_PAGES,
 } from './cv-documents.constants.js';
-import { type CvLayout, CvLayoutEngine } from './cv-layout.js';
-import type { CvDensity, CvStyle } from './cv-style.js';
-import type { CvTypesetter } from './cv-typesetter.js';
+import { type CvLayout, CvLayoutEngine, type CvMeasurer } from './cv-layout.js';
+import type { CvSizes, CvStyle } from './cv-style.js';
 
-const ATTEMPTS: [CvDensity, number][] = [
-  ['normal', 1],
-  ['compact', 1],
-  ['normal', MAX_CV_PDF_PAGES],
-  ['compact', MAX_CV_PDF_PAGES],
-];
+const SHRINK_STEP = 0.97;
 const ENTRIES_KINDS: CvEntriesKind[] = ['experience', 'education', 'projects'];
 
 type ReducibleSection = Exclude<CvSection, { kind: 'profile' }>;
+
+export interface CvSetting {
+  style: CvStyle;
+  typesetter: CvMeasurer;
+}
 
 export interface CvFit {
   layout: CvLayout;
@@ -159,29 +158,39 @@ function countOmissions(
   };
 }
 
-export function fitCv(
+function roomiest(
+  engine: CvLayoutEngine,
   document: CvDocument,
-  style: CvStyle,
-  typesetter: Pick<CvTypesetter, 'advance'>,
-): CvFit {
-  const engine = new CvLayoutEngine(style, typesetter);
-  const fit = (kept: CvDocument, layout: CvLayout): CvFit => ({
-    layout,
-    omissions: countOmissions(document, kept),
-  });
-  for (const [density, pages] of ATTEMPTS) {
-    const layout = engine.layOut(document, density);
-    if (layout.pages <= pages) {
-      return fit(document, layout);
+  sizes: CvSizes[],
+): CvLayout | null {
+  for (const pages of [1, MAX_CV_PDF_PAGES]) {
+    for (const candidate of sizes) {
+      const layout = engine.layOut(document, candidate);
+      if (layout.pages <= pages) {
+        return layout;
+      }
     }
   }
+  return null;
+}
+
+function select(
+  document: CvDocument,
+  { style, typesetter }: CvSetting,
+): { kept: CvDocument; pages: number } {
+  const engine = new CvLayoutEngine(style, typesetter);
+  const whole = roomiest(engine, document, style.sizes);
+  if (whole) {
+    return { kept: document, pages: whole.pages };
+  }
+  const tightest = style.sizes.at(-1)!;
   let kept = document;
-  let layout = engine.layOut(kept, 'compact');
+  let layout = engine.layOut(kept, tightest);
   for (const cap of DESCRIPTION_CAPS) {
     kept = capDescriptions(document, cap);
-    layout = engine.layOut(kept, 'compact');
+    layout = engine.layOut(kept, tightest);
     if (layout.pages <= MAX_CV_PDF_PAGES) {
-      return fit(kept, layout);
+      return { kept, pages: layout.pages };
     }
   }
   while (layout.pages > MAX_CV_PDF_PAGES) {
@@ -190,7 +199,51 @@ export function fitCv(
       break;
     }
     kept = reduced;
-    layout = engine.layOut(kept, 'compact');
+    layout = engine.layOut(kept, tightest);
   }
-  return fit(kept, layout);
+  return { kept, pages: layout.pages };
+}
+
+function shrink(sizes: CvSizes, factor: number): CvSizes {
+  return {
+    name: sizes.name * factor,
+    jobTitle: sizes.jobTitle * factor,
+    heading: sizes.heading * factor,
+    entryTitle: sizes.entryTitle * factor,
+    body: sizes.body * factor,
+    lineHeight: sizes.lineHeight,
+    sectionGap: sizes.sectionGap * factor,
+    entryGap: sizes.entryGap * factor,
+    paragraphGap: sizes.paragraphGap * factor,
+  };
+}
+
+function arrange(
+  document: CvDocument,
+  { style, typesetter }: CvSetting,
+  limit: number,
+): CvLayout {
+  const engine = new CvLayoutEngine(style, typesetter);
+  const whole = roomiest(engine, document, style.sizes);
+  if (whole) {
+    return whole;
+  }
+  const tightest = style.sizes.at(-1)!;
+  let layout = engine.layOut(document, tightest);
+  for (let factor = SHRINK_STEP; layout.pages > limit; factor *= SHRINK_STEP) {
+    layout = engine.layOut(document, shrink(tightest, factor));
+  }
+  return layout;
+}
+
+export function fitCv(
+  document: CvDocument,
+  printed: CvSetting,
+  reference: CvSetting = printed,
+): CvFit {
+  const { kept, pages } = select(document, reference);
+  return {
+    layout: arrange(kept, printed, Math.max(MAX_CV_PDF_PAGES, pages)),
+    omissions: countOmissions(document, kept),
+  };
 }

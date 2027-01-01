@@ -1,0 +1,7 @@
+{
+  "name": "left",
+  "headings": "boxed",
+  "rules": "none",
+  "density": "normal",
+  "accent": ["headings", "rules"]
+}
