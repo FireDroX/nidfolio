@@ -56,7 +56,15 @@ function paragraphs(text: string | null): string[] {
 }
 
 function linkPart(url: string): CvPart {
-  return { text: displayUrl(url), url };
+  return { text: displayUrl(url), url: new URL(url).href };
+}
+
+function dialledNumber(phone: string): string {
+  const keepDialled = (text: string) => text.replace(/[^\d+]/g, '');
+  const number = keepDialled(phone);
+  return number.startsWith('+')
+    ? keepDialled(phone.replace('(0)', ''))
+    : number;
 }
 
 function recency({ startedOn, endedOn }: PathStep): string[] {
@@ -115,7 +123,7 @@ class CvDocumentMapper {
       main.push({ text: portfolio.contactEmail, url });
     }
     if (phone?.trim()) {
-      const number = phone.replace(/[^\d+]/g, '');
+      const number = dialledNumber(phone);
       main.push({ text: phone, url: number ? `tel:${number}` : null });
     }
     if (portfolio.location) {

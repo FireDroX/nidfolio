@@ -145,7 +145,7 @@ describe('toCvDocument', () => {
       [
         null,
         ['camille@exemple.fr', 'mailto:camille@exemple.fr'],
-        ['+33 (0)6 12-34', 'tel:+33061234'],
+        ['+33 (0)6 12-34', 'tel:+3361234'],
         ['Lyon', null],
       ],
       [
@@ -168,6 +168,18 @@ describe('toCvDocument', () => {
     expect(
       contactTexts(map({ portfolio: draft, phone: 'sur demande' })),
     ).toEqual([[null, ['sur demande', null]]]);
+  });
+
+  it.each([
+    ['+33 (0)6 12 34 56 78', 'tel:+33612345678'],
+    ['(+33) (0)6 12 34 56 78', 'tel:+33612345678'],
+    ['(0)6 12 34 56 78', 'tel:0612345678'],
+    ['06 12 34 56 78', 'tel:0612345678'],
+  ])('dials %s as %s, and writes it as typed', (phone, url) => {
+    const draft = portfolio({ status: 'draft' });
+    expect(contactTexts(map({ portfolio: draft, phone }))).toEqual([
+      [null, [phone, url]],
+    ]);
   });
 
   it.each([

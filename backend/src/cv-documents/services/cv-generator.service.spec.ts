@@ -523,6 +523,19 @@ describe('CvGeneratorService', () => {
     expect(file.startsWith('%PDF-1.7')).toBe(true);
   });
 
+  it('links an address with accents by its ASCII form, and writes it as typed', async () => {
+    const request = withProjects(bare({}), ['Chemin', 'Domaine']);
+    request.projects[0].demoUrl = 'https://exemple.fr/démo';
+    request.projects[1].demoUrl = 'https://démo.fr/';
+    const { pdf } = await generator.generate(request);
+    const content = await readCvPdf(pdf);
+    expect(content.text).toContain('Chemin exemple.fr/démo Domaine démo.fr');
+    expect(content.pages.flatMap((page) => page.links)).toEqual([
+      'https://exemple.fr/d%C3%A9mo',
+      'https://xn--dmo-bma.fr/',
+    ]);
+  });
+
   it('leaves no empty square nor error for characters the font lacks', async () => {
     const { pdf, omissions } = await generator.generate(
       bare({
