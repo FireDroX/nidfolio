@@ -14,9 +14,11 @@ import {
 import type { CvDensity, Theme } from '../rendering/theme/theme.interface.js';
 import { DEFAULT_CV_THEME } from '../rendering/theme/theme.js';
 
+const widestAdvance = (text: string) => text.length * 0.9;
 const TYPESETTER = {
   advance: (text: string) => text.length * 0.5,
   ascent: () => 1,
+  widestAdvance,
 };
 const SETTING = { style: DEFAULT_CV_STYLE, typesetter: TYPESETTER };
 
@@ -306,10 +308,35 @@ describe('fitCv', () => {
   const wide = {
     style: DEFAULT_CV_STYLE,
     typesetter: {
-      advance: (value: string) => value.length * 0.9,
+      advance: widestAdvance,
       ascent: () => 1,
+      widestAdvance,
     },
   };
+
+  it('cuts a word at the same places whatever the font and the sizes', () => {
+    const url = `https://exemple.fr/${'a'.repeat(200)}`;
+    const cv = document([profile([`voir ${url} en ligne`])]);
+    const settings = DENSITIES.flatMap((density) =>
+      [TYPESETTER, wide.typesetter].map((typesetter) => ({
+        style: styleOf(density),
+        typesetter,
+      })),
+    );
+    const cuts = settings.map((setting) =>
+      text(fitCv(cv, setting).layout).join(' '),
+    );
+    expect(cuts[0]).toContain('a a');
+    expect(new Set(cuts).size).toBe(1);
+  });
+
+  it('cuts a word that only some fonts would make longer than the line', () => {
+    const word = 'a'.repeat(70);
+    const { layout } = fit([profile([word])]);
+    const pieces = layout.sections[1].at(-1)!.lines;
+    expect(pieces.length).toBeGreaterThan(1);
+    expect(pieces.map(({ runs }) => runs[0].text).join('')).toBe(word);
+  });
 
   it.each([
     ['fits', entries('experience', 24, 150)],

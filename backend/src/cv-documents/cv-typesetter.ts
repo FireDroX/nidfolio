@@ -7,7 +7,13 @@ import type { ThemeFont } from '../rendering/theme/theme.interface.js';
 import type { CvRole, CvStyle } from './cv-style.js';
 
 const FONTS_ROOT = path.join(PLATFORM_ROOT, 'cv-fonts');
-const SINGLE_WEIGHT: ThemeFont[] = ['dm-mono'];
+const HAS_BOLD: Record<ThemeFont, boolean> = {
+  urbanist: true,
+  inter: true,
+  'dm-mono': false,
+  figtree: true,
+  'familjen-grotesk': true,
+};
 const FALLBACK_FONTS: ThemeFont[] = ['inter', 'familjen-grotesk'];
 const ROLES: Record<CvRole, { family: 'display' | 'text'; weight: number }> = {
   name: { family: 'display', weight: 700 },
@@ -28,6 +34,7 @@ interface Face {
 interface RoleFaces {
   chosen: Face;
   fallback: Face[];
+  every: Face[];
 }
 
 export interface CvSegment {
@@ -63,7 +70,7 @@ const faces = new Map<string, Promise<Face>>();
 function face(name: ThemeFont, weight: number): Promise<Face> {
   const file = path.join(
     FONTS_ROOT,
-    `${name}-${SINGLE_WEIGHT.includes(name) ? 400 : weight}.ttf`,
+    `${name}-${HAS_BOLD[name] ? weight : 400}.ttf`,
   );
   const loaded = faces.get(file) ?? loadFace(file);
   faces.set(file, loaded);
@@ -92,10 +99,42 @@ function canDraw(candidate: Face, grapheme: string): boolean {
   );
 }
 
+function split(
+  text: string,
+  chosen: Face,
+  fallback: Face[],
+): { face: Face; text: string }[] {
+  const parts: { face: Face; text: string }[] = [];
+  for (const character of text) {
+    const previous = parts.at(-1);
+    const drawn =
+      [chosen, ...fallback].find(
+        (candidate) =>
+          has(candidate, character) &&
+          written(candidate, character) === character,
+      ) ?? chosen;
+    if (previous && (character === ' ' || previous.face === drawn)) {
+      previous.text += character;
+    } else {
+      parts.push({ face: drawn, text: character });
+    }
+  }
+  return parts;
+}
+
+function measure(text: string, chosen: Face, fallback: Face[]): number {
+  return split(text, chosen, fallback).reduce(
+    (total, { face: { font }, text: part }) =>
+      total + font.layout(part).advanceWidth / font.unitsPerEm,
+    0,
+  );
+}
+
 export class CvTypesetter {
   private readonly faces: Record<CvRole, RoleFaces>;
   private readonly lost = new Set<string>();
   private readonly advances = new Map<string, number>();
+  private readonly widest = new Map<string, number>();
 
   private constructor(roles: Record<CvRole, RoleFaces>) {
     this.faces = roles;
@@ -104,10 +143,14 @@ export class CvTypesetter {
   static async load(fonts: CvStyle['fonts']): Promise<CvTypesetter> {
     const entries = await Promise.all(
       Object.entries(ROLES).map(async ([role, { family, weight }]) => {
-        const [chosen, ...fallback] = await Promise.all(
-          [fonts[family], ...FALLBACK_FONTS].map((name) => face(name, weight)),
-        );
-        return [role, { chosen, fallback }] as const;
+        const load = (names: ThemeFont[]) =>
+          Promise.all(names.map((name) => face(name, weight)));
+        const [chosen, ...fallback] = await load([
+          fonts[family],
+          ...FALLBACK_FONTS,
+        ]);
+        const every = await load(Object.keys(HAS_BOLD) as ThemeFont[]);
+        return [role, { chosen, fallback, every }] as const;
       }),
     );
     return new CvTypesetter(
@@ -149,7 +192,8 @@ export class CvTypesetter {
   }
 
   segments(text: string, role: CvRole): CvSegment[] {
-    return this.split(text, role).map((segment) => ({
+    const { chosen, fallback } = this.faces[role];
+    return split(text, chosen, fallback).map((segment) => ({
       file: segment.face.file,
       text: segment.text,
     }));
@@ -159,33 +203,23 @@ export class CvTypesetter {
     const key = `${role}\n${text}`;
     let advance = this.advances.get(key);
     if (advance === undefined) {
-      advance = this.split(text, role).reduce(
-        (total, { face: { font }, text: part }) =>
-          total + font.layout(part).advanceWidth / font.unitsPerEm,
-        0,
-      );
+      const { chosen, fallback } = this.faces[role];
+      advance = measure(text, chosen, fallback);
       this.advances.set(key, advance);
     }
     return advance;
   }
 
-  private split(text: string, role: CvRole): { face: Face; text: string }[] {
-    const { chosen, fallback } = this.faces[role];
-    const parts: { face: Face; text: string }[] = [];
-    for (const character of text) {
-      const previous = parts.at(-1);
-      const drawn =
-        [chosen, ...fallback].find(
-          (candidate) =>
-            has(candidate, character) &&
-            written(candidate, character) === character,
-        ) ?? chosen;
-      if (previous && (character === ' ' || previous.face === drawn)) {
-        previous.text += character;
-      } else {
-        parts.push({ face: drawn, text: character });
-      }
+  widestAdvance(text: string, role: CvRole): number {
+    const key = `${role}\n${text}`;
+    let advance = this.widest.get(key);
+    if (advance === undefined) {
+      const { every, fallback } = this.faces[role];
+      advance = Math.max(
+        ...every.map((chosen) => measure(text, chosen, fallback)),
+      );
+      this.widest.set(key, advance);
     }
-    return parts;
+    return advance;
   }
 }

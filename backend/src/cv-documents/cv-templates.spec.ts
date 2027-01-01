@@ -19,6 +19,7 @@ import { TEMPLATES_ROOT } from '../common/paths.js';
 import { FIREDROX_PORTFOLIO } from '../database/demo/firedrox.portfolio.js';
 import { STUDENT_PORTFOLIO } from '../database/demo/student.portfolio.js';
 import type { Origins } from '../origins/origins.interface.js';
+import type { Link } from '../portfolios/entities/link.entity.js';
 import type { PathStep } from '../portfolios/entities/path-step.entity.js';
 import type { Locale } from '../portfolios/entities/localized-text.js';
 import type {
@@ -40,12 +41,36 @@ import {
 const TEMPLATES = readdirSync(TEMPLATES_ROOT).filter((slug) =>
   existsSync(path.join(TEMPLATES_ROOT, slug, 'theme.json')),
 );
+const cvFile = (slug: string) => path.join(TEMPLATES_ROOT, slug, 'cv.json');
 const ORIGINS = {
   site: new URL('https://portfolios.example'),
   isProduction: false,
 } as Origins;
 const LOCALES: Locale[] = ['fr', 'en'];
 const FOREIGN = 'Łukasz Đorđe ŋ Việt Nam ʼ';
+const LONG_PROFILE =
+  'linkedin.com/in/camille-durand-de-la-fontaine-developpeuse-web-full-stack-alternance-lyon-123456789';
+
+function address(length: number, letter = 'a'): string {
+  const start = 'https://example.com/';
+  return `${start}${letter.repeat(length - start.length)}`;
+}
+
+function longAddressRequest(locale: Locale): CvRequest {
+  const request = cvRequest(STUDENT_PORTFOLIO, locale);
+  request.content.links = [
+    { kind: 'linkedin', url: `https://www.${LONG_PROFILE}/` } as Link,
+  ];
+  const [playable, linked, repository] = request.projects;
+  playable.demoUrl = address(500);
+  linked.demoUrl = address(110);
+  linked.description = {
+    fr: `Voir ${[60, 70, 80, 90, 100, 120].map((length) => address(length)).join(' puis ')} en ligne.`,
+  };
+  repository.demoUrl = null;
+  repository.repoUrl = address(110, 'm');
+  return request;
+}
 
 function foreignRequest(locale: Locale): CvRequest {
   const request = cvRequest(STUDENT_PORTFOLIO, locale);
@@ -85,6 +110,7 @@ const REQUESTS: Record<string, (locale: Locale) => CvRequest> = {
   'the demo student': (locale) => cvRequest(STUDENT_PORTFOLIO, locale),
   firedrox: (locale) => cvRequest(FIREDROX_PORTFOLIO, locale),
   'names from other languages': foreignRequest,
+  'addresses longer than a line': longAddressRequest,
   'more than two pages': longRequest,
 };
 
@@ -173,6 +199,9 @@ describe('CV of each template', () => {
   });
 
   it('is compared on portfolios that are whole, foreign and too long', () => {
+    const { text } = defaults.get('addresses longer than a line fr')!.content;
+    expect(text).not.toContain(LONG_PROFILE);
+    expect(text.replaceAll(' ', '')).toContain(LONG_PROFILE);
     expect(defaults.get('more than two pages fr')!.pages).toBe(2);
     expect(
       defaults.get('more than two pages fr')!.omissions.experiences,
@@ -184,7 +213,7 @@ describe('CV of each template', () => {
 
   describe.each(TEMPLATES)('%s', (slug) => {
     it('has a valid cv.json, or none', () => {
-      const file = path.join(TEMPLATES_ROOT, slug, 'cv.json');
+      const file = cvFile(slug);
       const value: unknown = existsSync(file)
         ? JSON.parse(readFileSync(file, 'utf8'))
         : registry.getCvTheme(slug);
@@ -213,8 +242,10 @@ describe('CV of each template', () => {
             expect(page.textModes).toEqual([]);
             for (const { x, y, width, text } of page.items) {
               if (text.trim()) {
-                expect(x).toBeGreaterThanOrEqual(0);
-                expect(x + width).toBeLessThanOrEqual(page.width);
+                expect(x).toBeGreaterThanOrEqual(DEFAULT_CV_STYLE.margin - 0.5);
+                expect(x + width).toBeLessThanOrEqual(
+                  page.width - DEFAULT_CV_STYLE.margin + 0.5,
+                );
                 expect(y).toBeGreaterThan(0);
                 expect(y).toBeLessThan(page.height);
               }
@@ -247,13 +278,14 @@ describe('CV of each template', () => {
     });
   });
 
-  it('gives every shipped template a style of its own', () => {
-    const styles = TEMPLATES.map((slug) => {
+  it('gives every cv.json a style of its own', () => {
+    const styled = TEMPLATES.filter((slug) => existsSync(cvFile(slug)));
+    const styles = styled.map((slug) => {
       const { name, headings, rules, density, accent } =
         registry.getCvTheme(slug);
       return JSON.stringify([name, headings, rules, density, accent]);
     });
-    expect(new Set(styles).size).toBe(TEMPLATES.length);
+    expect(new Set(styles).size).toBe(styled.length);
   });
 
   it.each<[keyof CvTheme, string]>([

@@ -8,7 +8,12 @@ import type {
   CvSectionKind,
 } from './cv-document.interface.js';
 import { CV_PAGE } from './cv-documents.constants.js';
-import type { CvRole, CvSizes, CvStyle } from './cv-style.js';
+import {
+  type CvRole,
+  type CvSizes,
+  type CvStyle,
+  LARGEST_SIZES,
+} from './cv-style.js';
 import type { CvTypesetter } from './cv-typesetter.js';
 
 export type CvTag = 'H1' | 'H2' | 'H3' | 'P';
@@ -232,7 +237,10 @@ function paginate(
   return { sizes, pages: page + 1, sections: placed, heights };
 }
 
-type CvMeasurer = Pick<CvTypesetter, 'advance' | 'ascent'>;
+export type CvMeasurer = Pick<
+  CvTypesetter,
+  'advance' | 'ascent' | 'widestAdvance'
+>;
 
 export class CvLayoutEngine {
   private readonly style: CvStyle;
@@ -508,6 +516,13 @@ export class CvLayoutEngine {
     return drafts;
   }
 
+  private cut(word: string, role: CvRole): string[] {
+    const maxWidth = CV_PAGE.width - 2 * this.style.margin;
+    const width = (text: string) =>
+      this.typesetter.widestAdvance(text, role) * LARGEST_SIZES[role];
+    return width(word) > maxWidth ? splitWord(word, maxWidth, width) : [word];
+  }
+
   private wrap(content: CvPart[], role: CvRole, size: number): CvPart[][] {
     const key = `${role} ${size} ${JSON.stringify(content)}`;
     let lines = this.wrapped.get(key);
@@ -538,17 +553,17 @@ export class CvLayoutEngine {
       used = 0;
     };
     for (const word of content) {
-      if (used + width(word.text) > maxWidth) {
+      const pieces = this.cut(word.text, role);
+      if (pieces.length > 1) {
         endLine();
       }
-      let rest = word.text;
-      if (width(rest) > maxWidth) {
-        const chunks = splitWord(rest, maxWidth, width);
-        rest = chunks.pop()!;
-        lines.push(...chunks.map((text) => [{ text, url: word.url }]));
-      }
-      line.push({ text: rest, url: word.url });
-      used += width(`${rest} `);
+      pieces.forEach((text, index) => {
+        if (index || used + width(text) > maxWidth) {
+          endLine();
+        }
+        line.push({ text, url: word.url });
+        used += width(`${text} `);
+      });
     }
     endLine();
     return lines;

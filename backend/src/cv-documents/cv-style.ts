@@ -88,6 +88,7 @@ const COMPACT: CvSizes = {
   entryGap: 4,
   paragraphGap: 1,
 };
+export const LARGEST_SIZES = AIRY;
 const DENSITIES: Record<CvDensity, CvSizes[]> = {
   airy: [AIRY, NORMAL, DENSE, COMPACT],
   normal: [NORMAL, DENSE, COMPACT],

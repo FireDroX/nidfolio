@@ -12,9 +12,8 @@ import {
   MAX_CAPPED_PARAGRAPHS,
   MAX_CV_PDF_PAGES,
 } from './cv-documents.constants.js';
-import { type CvLayout, CvLayoutEngine } from './cv-layout.js';
+import { type CvLayout, CvLayoutEngine, type CvMeasurer } from './cv-layout.js';
 import type { CvSizes, CvStyle } from './cv-style.js';
-import type { CvTypesetter } from './cv-typesetter.js';
 
 const SHRINK_STEP = 0.97;
 const ENTRIES_KINDS: CvEntriesKind[] = ['experience', 'education', 'projects'];
@@ -23,7 +22,7 @@ type ReducibleSection = Exclude<CvSection, { kind: 'profile' }>;
 
 export interface CvSetting {
   style: CvStyle;
-  typesetter: Pick<CvTypesetter, 'advance' | 'ascent'>;
+  typesetter: CvMeasurer;
 }
 
 export interface CvFit {
