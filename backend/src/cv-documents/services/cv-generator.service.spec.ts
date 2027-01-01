@@ -38,7 +38,12 @@ import {
 } from '../../projects/dto/create-project.dto.js';
 import type { Project } from '../../projects/entities/project.entity.js';
 import { URL_LENGTH } from '../../projects/web-address.js';
-import type { ThemeFont } from '../../rendering/theme/theme.interface.js';
+import type {
+  Theme,
+  ThemeFont,
+} from '../../rendering/theme/theme.interface.js';
+import { DEFAULT_CV_THEME } from '../../rendering/theme/theme.js';
+import type { TemplateRegistryService } from '../../templates/services/template-registry.service.js';
 import {
   CV_GENERATION_TIMEOUT_MS,
   MAX_CV_WORKER_HEAP_MB,
@@ -63,6 +68,23 @@ vi.mock('node:worker_threads', async (importOriginal) => {
 });
 
 const ORIGINS = { site: new URL('https://portfolios.example') } as Origins;
+const PALETTE = {
+  bg: '#ffffff',
+  surface: '#ffffff',
+  ink: '#1a1a1a',
+  muted: '#555555',
+  accent: '#1a1a1a',
+};
+const THEME: Theme = {
+  name: 'Plain',
+  mode: 'light',
+  colors: { dark: PALETTE, light: PALETTE },
+  fonts: { display: 'inter', text: 'inter' },
+};
+const TEMPLATES = {
+  getTheme: () => THEME,
+  getCvTheme: () => DEFAULT_CV_THEME,
+} as unknown as TemplateRegistryService;
 const NOTHING_LEFT_OUT = {
   shortenedDescriptions: 0,
   experiences: 0,
@@ -222,7 +244,8 @@ function bare(overrides: {
       lookingFor: null,
       availableFrom: null,
       durationMonths: null,
-      config: {},
+      template: { slug: 'plain' },
+      config: { version: 1 },
     } as unknown as CvRequest['portfolio'],
     content: {
       links: [],
@@ -381,7 +404,7 @@ function annotatedLinks(node: CvStructureNode): number {
 }
 
 describe('CvGeneratorService', () => {
-  const generator = new CvGeneratorService(ORIGINS);
+  const generator = new CvGeneratorService(ORIGINS, TEMPLATES);
 
   beforeAll(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
@@ -540,12 +563,12 @@ describe('CvGeneratorService', () => {
     const { pdf, omissions } = await generator.generate(
       bare({
         displayName: '\u{1F389}漢字',
-        headline: 'Việt Nam \u{1F389} 漢字, ễ',
+        headline: 'Việt Nam \u{1F389} 漢字, q\u0302',
         steps: [{ title: { fr: '漢字' }, description: { fr: '\u{1F389}' } }],
       }),
     );
     const content = await readCvPdf(pdf);
-    expect(content.text).toBe('camille Viet Nam, e');
+    expect(content.text).toBe('camille Việt Nam, q');
     expect(content.title).toBe('CV – camille');
     expect(
       content.pages
@@ -553,7 +576,7 @@ describe('CvGeneratorService', () => {
         .some(({ glyphs }) => glyphs.includes('\u0000')),
     ).toBe(false);
     expect(omissions.characters).toEqual(
-      expect.arrayContaining(['\u{1F389}', '漢', '字', 'ệ', 'ễ']),
+      expect.arrayContaining(['\u{1F389}', '漢', '字', 'q\u0302']),
     );
   });
 
@@ -748,7 +771,7 @@ describe('CvGeneratorService', () => {
   });
 
   it('refuses a generation once enough are waiting, then accepts again', async () => {
-    const service = new CvGeneratorService(ORIGINS);
+    const service = new CvGeneratorService(ORIGINS, TEMPLATES);
     const results = await Promise.allSettled(
       Array.from({ length: MAX_WAITING_CV_GENERATIONS + 2 }, () =>
         service.generate(bare({})),
@@ -762,7 +785,7 @@ describe('CvGeneratorService', () => {
 
   it('stops a generation that takes too long, then generates the next', async () => {
     const limits = { timeoutMs: 1, maxHeapMb: MAX_CV_WORKER_HEAP_MB };
-    const service = new CvGeneratorService(ORIGINS, limits);
+    const service = new CvGeneratorService(ORIGINS, TEMPLATES, limits);
     await expect(service.generate(bare({}))).rejects.toThrow(
       new Error('The CV generator took too long'),
     );

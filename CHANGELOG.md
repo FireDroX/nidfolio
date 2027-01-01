@@ -2,6 +2,11 @@
 
 Versions follow `<version>.<plan>.<ticket>`: one patch version per Jira ticket.
 
+## 1.2.11 — 2027-01-01
+
+- Groundwork for the CV in PDF: each template now gives the CV its own style (place of the name, section headings, rules, spacing and where the accent colour goes), with the colours and fonts of the portfolio, always readable on a white page. The text is the same whatever the template. No page uses it yet.
+- The CV in PDF now writes in full the letters that the chosen font lacks, such as Ł or the Vietnamese ones, instead of dropping them or their accents.
+
 ## 1.2.10 — 2027-01-01
 
 - Groundwork for a CV in PDF made from the portfolio: the server can now write one on one or two A4 pages, in French or English, with text that applicant tracking systems read in order, and it says what it had to leave out. No page uses it yet.

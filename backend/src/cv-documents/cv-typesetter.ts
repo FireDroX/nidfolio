@@ -8,6 +8,7 @@ import type { CvRole, CvStyle } from './cv-style.js';
 
 const FONTS_ROOT = path.join(PLATFORM_ROOT, 'cv-fonts');
 const SINGLE_WEIGHT: ThemeFont[] = ['dm-mono'];
+const FALLBACK_FONTS: ThemeFont[] = ['inter', 'familjen-grotesk'];
 const ROLES: Record<CvRole, { family: 'display' | 'text'; weight: number }> = {
   name: { family: 'display', weight: 700 },
   jobTitle: { family: 'display', weight: 400 },
@@ -22,6 +23,16 @@ interface Face {
   file: string;
   font: Font;
   codePoints: Map<number, number>;
+}
+
+interface RoleFaces {
+  chosen: Face;
+  fallback: Face[];
+}
+
+export interface CvSegment {
+  file: string;
+  text: string;
 }
 
 function rank(codePoint: number): number {
@@ -47,44 +58,60 @@ async function loadFace(file: string): Promise<Face> {
   return { file, font, codePoints: writtenCodePoints(font) };
 }
 
+const faces = new Map<string, Promise<Face>>();
+
+function face(name: ThemeFont, weight: number): Promise<Face> {
+  const file = path.join(
+    FONTS_ROOT,
+    `${name}-${SINGLE_WEIGHT.includes(name) ? 400 : weight}.ttf`,
+  );
+  const loaded = faces.get(file) ?? loadFace(file);
+  faces.set(file, loaded);
+  return loaded;
+}
+
 function spellOut(character: string): string {
   return character <= '\u2011' ? '-' : character.normalize('NFKC');
 }
 
-function canDraw({ font }: Face, grapheme: string): boolean {
+function has({ font }: Face, character: string): boolean {
+  return font.hasGlyphForCodePoint(character.codePointAt(0)!);
+}
+
+function written({ font, codePoints }: Face, character: string): string {
+  const codePoint = codePoints.get(
+    font.glyphForCodePoint(character.codePointAt(0)!).id,
+  );
+  return codePoint === undefined ? character : String.fromCodePoint(codePoint);
+}
+
+function canDraw(candidate: Face, grapheme: string): boolean {
   return (
     !/\p{M}/u.test(grapheme) &&
-    Array.from(grapheme).every((character) =>
-      font.hasGlyphForCodePoint(character.codePointAt(0)!),
-    )
+    Array.from(grapheme).every((character) => has(candidate, character))
   );
 }
 
 export class CvTypesetter {
-  private readonly faces: Record<CvRole, Face>;
+  private readonly faces: Record<CvRole, RoleFaces>;
   private readonly lost = new Set<string>();
   private readonly advances = new Map<string, number>();
 
-  private constructor(faces: Record<CvRole, Face>) {
-    this.faces = faces;
+  private constructor(roles: Record<CvRole, RoleFaces>) {
+    this.faces = roles;
   }
 
   static async load(fonts: CvStyle['fonts']): Promise<CvTypesetter> {
-    const loaded = new Map<string, Promise<Face>>();
     const entries = await Promise.all(
       Object.entries(ROLES).map(async ([role, { family, weight }]) => {
-        const name = fonts[family];
-        const file = path.join(
-          FONTS_ROOT,
-          `${name}-${SINGLE_WEIGHT.includes(name) ? 400 : weight}.ttf`,
+        const [chosen, ...fallback] = await Promise.all(
+          [fonts[family], ...FALLBACK_FONTS].map((name) => face(name, weight)),
         );
-        const face = loaded.get(file) ?? loadFace(file);
-        loaded.set(file, face);
-        return [role, await face] as const;
+        return [role, { chosen, fallback }] as const;
       }),
     );
     return new CvTypesetter(
-      Object.fromEntries(entries) as Record<CvRole, Face>,
+      Object.fromEntries(entries) as Record<CvRole, RoleFaces>,
     );
   }
 
@@ -93,38 +120,72 @@ export class CvTypesetter {
   }
 
   file(role: CvRole): string {
-    return this.faces[role].file;
+    return this.faces[role].chosen.file;
+  }
+
+  ascent(role: CvRole): number {
+    const { font } = this.faces[role].chosen;
+    return font.ascent / font.unitsPerEm;
   }
 
   clean(text: string, role: CvRole): string {
-    const face = this.faces[role];
+    const { fallback } = this.faces[role];
     const drawable = toDrawableText(
       text.replace(HYPHEN_OR_LIGATURE, (character) => {
         this.lost.add(character);
         return spellOut(character);
       }),
-      (grapheme) => canDraw(face, grapheme),
+      (grapheme) => fallback.some((candidate) => canDraw(candidate, grapheme)),
       (grapheme) => this.lost.add(grapheme),
     );
     return Array.from(drawable, (character) => {
-      const { id } = face.font.glyphForCodePoint(character.codePointAt(0)!);
-      const written = face.codePoints.get(id);
-      if (written === undefined || written === character.codePointAt(0)) {
-        return character;
+      const source = fallback.find((candidate) => has(candidate, character));
+      const kept = source ? written(source, character) : character;
+      if (kept !== character) {
+        this.lost.add(character);
       }
-      this.lost.add(character);
-      return String.fromCodePoint(written);
+      return kept;
     }).join('');
   }
 
+  segments(text: string, role: CvRole): CvSegment[] {
+    return this.split(text, role).map((segment) => ({
+      file: segment.face.file,
+      text: segment.text,
+    }));
+  }
+
   advance(text: string, role: CvRole): number {
-    const { file, font } = this.faces[role];
-    const key = `${file}\n${text}`;
+    const key = `${role}\n${text}`;
     let advance = this.advances.get(key);
     if (advance === undefined) {
-      advance = font.layout(text).advanceWidth / font.unitsPerEm;
+      advance = this.split(text, role).reduce(
+        (total, { face: { font }, text: part }) =>
+          total + font.layout(part).advanceWidth / font.unitsPerEm,
+        0,
+      );
       this.advances.set(key, advance);
     }
     return advance;
+  }
+
+  private split(text: string, role: CvRole): { face: Face; text: string }[] {
+    const { chosen, fallback } = this.faces[role];
+    const parts: { face: Face; text: string }[] = [];
+    for (const character of text) {
+      const previous = parts.at(-1);
+      const drawn =
+        [chosen, ...fallback].find(
+          (candidate) =>
+            has(candidate, character) &&
+            written(candidate, character) === character,
+        ) ?? chosen;
+      if (previous && (character === ' ' || previous.face === drawn)) {
+        previous.text += character;
+      } else {
+        parts.push({ face: drawn, text: character });
+      }
+    }
+    return parts;
   }
 }

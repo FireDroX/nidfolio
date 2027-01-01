@@ -29,6 +29,8 @@ export interface CvPaint {
   kind: 'text' | 'path' | 'image';
   tags: string[];
   glyphs: string;
+  color: string;
+  bounds: number[];
 }
 
 export interface CvPageContent {
@@ -59,6 +61,7 @@ export function cvRequest(
     portfolio: {
       ...demo.profile,
       status: 'published',
+      template: { slug: demo.template },
       config: { version: 1, ...demo.settings },
     } as unknown as Portfolio,
     content: {
@@ -142,6 +145,8 @@ export async function readCvPdf(pdf: Buffer): Promise<CvPdfContent> {
     const paints: CvPaint[] = [];
     const textModes: number[] = [];
     const tags: string[] = [];
+    const saved: string[] = [];
+    let color = '#000000';
     operators.fnArray.forEach((operator, index) => {
       const args = operators.argsArray[index] as unknown[];
       if (
@@ -149,6 +154,12 @@ export async function readCvPdf(pdf: Buffer): Promise<CvPdfContent> {
         operator === OPS.beginMarkedContentProps
       ) {
         tags.push(args[0] as string);
+      } else if (operator === OPS.save) {
+        saved.push(color);
+      } else if (operator === OPS.restore) {
+        color = saved.pop() ?? color;
+      } else if (operator === OPS.setFillRGBColor) {
+        color = args[0] as string;
       } else if (operator === OPS.endMarkedContent) {
         tags.pop();
       } else if (operator === OPS.setTextRenderingMode) {
@@ -157,15 +168,33 @@ export async function readCvPdf(pdf: Buffer): Promise<CvPdfContent> {
         const glyphs = (args[0] as ({ unicode: string } | number)[])
           .map((glyph) => (typeof glyph === 'number' ? '' : glyph.unicode))
           .join('');
-        paints.push({ kind: 'text', tags: [...tags], glyphs });
+        paints.push({
+          kind: 'text',
+          tags: [...tags],
+          glyphs,
+          color,
+          bounds: [],
+        });
       } else if (operator === OPS.constructPath) {
-        paints.push({ kind: 'path', tags: [...tags], glyphs: '' });
+        paints.push({
+          kind: 'path',
+          tags: [...tags],
+          glyphs: '',
+          color,
+          bounds: Array.from(args[2] as ArrayLike<number>),
+        });
       } else if (
         operator === OPS.paintImageXObject ||
         operator === OPS.paintInlineImageXObject ||
         operator === OPS.paintImageMaskXObject
       ) {
-        paints.push({ kind: 'image', tags: [...tags], glyphs: '' });
+        paints.push({
+          kind: 'image',
+          tags: [...tags],
+          glyphs: '',
+          color,
+          bounds: [],
+        });
       }
     });
     const [, , width, height] = page.view;

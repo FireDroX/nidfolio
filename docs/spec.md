@@ -448,7 +448,7 @@ Une version expirée compte comme absente ; la purge horaire des imports l'effac
 
 ## CV en PDF
 
-Le serveur sait produire, à partir du profil, du parcours, des compétences et des projets d'un portfolio, un CV en PDF au format A4, en français ou en anglais, que les logiciels de tri de candidatures (ATS) lisent dans l'ordre. Aucune route ne le sert encore : `CvGeneratorService.generate` reçoit le portfolio, son contenu, les projets à montrer, la langue, un titre facultatif (à défaut, l'accroche) et un téléphone facultatif (le portfolio n'en a pas), avec un style facultatif (polices, couleurs, marge, tailles ; Inter par défaut). Les textes absents dans la langue demandée viennent de la langue par défaut du portfolio.
+Le serveur sait produire, à partir du profil, du parcours, des compétences et des projets d'un portfolio, un CV en PDF au format A4, en français ou en anglais, que les logiciels de tri de candidatures (ATS) lisent dans l'ordre. Aucune route ne le sert encore : `CvGeneratorService.generate` reçoit le portfolio, son contenu, les projets à montrer, la langue, un titre facultatif (à défaut, l'accroche) et un téléphone facultatif (le portfolio n'en a pas), avec un style facultatif. Sans lui, le style est celui du modèle du portfolio ([`cv.json` et thème](#style-du-cv)) ; un style passé explicitement le remplace. Les textes absents dans la langue demandée viennent de la langue par défaut du portfolio.
 
 **Contenu**, dans cet ordre :
 1. Le nom, puis le titre.
@@ -463,16 +463,18 @@ Les titres de section sont ceux-là (en anglais : *Profile*, *Work experience*, 
 
 **Mise en page.** Une seule colonne, sans tableau, zone de texte, image, icône, en-tête, pied de page ni numéro de page. Les lignes ne se coupent qu'aux espaces ; seul un mot plus long que la ligne est coupé, sans trait d'union ajouté. Un titre de section, comme le titre et la ligne `lieu | dates` d'une étape, reste avec la ligne qui le suit.
 
-**Une page, deux au maximum.** Le serveur essaie, dans l'ordre : la taille normale sur une page, la taille compacte sur une page, la normale sur deux, la compacte sur deux. Si le contenu dépasse encore, il réduit en taille compacte et s'arrête dès que tout tient :
+**Une page, deux au maximum.** Le contenu gardé est choisi sans tenir compte du modèle, avec une mise en page de référence : la disposition et les tailles par défaut, et les polices choisies par l'étudiant, sinon Inter. Avec un style explicite, la référence est ce style. Le serveur essaie, dans l'ordre : la taille normale sur une page, la taille compacte sur une page, la normale sur deux, la compacte sur deux. Si le contenu dépasse encore, il réduit en taille compacte et s'arrête dès que tout tient :
 1. Les descriptions des étapes et des projets sont coupées à 600, puis 300, puis 150 caractères, à la fin d'un mot, avec `…`. Au-delà de 8 paragraphes, la présentation et chaque description voient les suivants réunis en un seul.
 2. Le dernier élément de la section la plus haute, parmi celles qui en ont plusieurs, est retiré, un à la fois (la plus ancienne étape, le dernier projet, la dernière catégorie).
 3. Puis les sections d'un seul élément sont retirées ; une catégorie de compétences seule perd d'abord ses dernières compétences.
 
 Le nom, le titre, les coordonnées, la disponibilité et la présentation ne sont jamais retirés. Rien n'est retiré en silence : avec le PDF, le service rend le nombre de pages et, dans `omissions`, le nombre de descriptions raccourcies, d'expériences, de formations, de projets, de catégories et de compétences retirés, que ce soit pour tenir en deux pages ou parce qu'il n'en reste rien une fois ôtés les caractères que la police ne peut pas écrire, et les caractères remplacés ou retirés (50 au plus).
 
-**Polices et caractères.** Les cinq polices réglables des modèles existent en `.ttf` statiques, latin et latin étendu réunis, dans `platform/cv-fonts/` (400 et 700 ; DM Mono n'a que la 400, qui sert aussi aux titres). Elles n'ont pas de table de substitution : ni ligature ni remplacement contextuel, pour qu'un caractère reste un glyphe. Un caractère que la police n'a pas est réduit à sa lettre de base, sinon retiré, et signalé ; quand un glyphe sert à plusieurs caractères, un seul est écrit ; un trait d'union insécable ou une ligature collée deviennent les caractères ordinaires. Un nom dont il ne reste rien est remplacé par le pseudo.
+Ce contenu est ensuite mis en page dans le style du modèle : sur une page, puis sur deux, en essayant ses espacements du plus large au plus serré (`airy` : aéré, normal, compact ; `normal` : normal, compact ; `dense` : serré, compact). Si rien ne tient, les tailles et les écarts compacts sont réduits par pas de 3 % jusqu'à tenir en deux pages, ou dans le nombre de pages de la référence quand elle en dépasse deux. Tous les modèles écrivent donc le même texte, dans le même ordre ; seul l'endroit où se coupe un mot plus long que la ligne peut dépendre de la police.
 
-**PDF.** Balisé (`Document`, `Sect`, `H1`, `H2`, `H3`, `P`, `Link` relié à son annotation), filets marqués comme décoratifs, langue `fr-FR` ou `en-GB`, titre `CV – <nom>` et auteur, polices intégrées avec leur table Unicode. Aucune conformité PDF/UA ou PDF/A n'est annoncée.
+**Polices et caractères.** Les cinq polices réglables des modèles existent en `.ttf` statiques, latin et latin étendu réunis, dans `platform/cv-fonts/` (400 et 700 ; DM Mono n'a que la 400, qui sert aussi aux titres). Elles n'ont pas de table de substitution : ni ligature ni remplacement contextuel, pour qu'un caractère reste un glyphe. Ce qui est écrit ne dépend pas de la police choisie : deux polices de secours, Inter puis Familjen Grotesk, à la même graisse, en décident. Un caractère qu'aucune n'a est réduit à sa lettre de base, sinon retiré, et signalé ; chaque caractère est dessiné dans la police choisie quand elle l'a, sinon dans une police de secours, sur la même ligne de base. Quand un glyphe sert à plusieurs caractères, un seul est écrit ; un trait d'union insécable ou une ligature collée deviennent les caractères ordinaires. Un nom dont il ne reste rien est remplacé par le pseudo.
+
+**PDF.** Balisé (`Document`, `Sect`, `H1`, `H2`, `H3`, `P`, `Link` relié à son annotation), filets et autres décorations des titres marqués comme décoratifs et dessinés avant leur texte, langue `fr-FR` ou `en-GB`, titre `CV – <nom>` et auteur, polices intégrées avec leur table Unicode. Aucune conformité PDF/UA ou PDF/A n'est annoncée.
 
 **Génération.** Dans un thread séparé, une à la fois : 5 au plus attendent, au-delà la réponse est 503. Un thread est arrêté après 15 secondes ou au-delà de 256 Mio de tas.
 
@@ -783,6 +785,7 @@ templates/signature/
   layout.liquid     <head>, menu, pied de page
   home.liquid  about.liquid  projects.liquid  project.liquid  contact.liquid
   achievements.liquid   facultatif : page des achievements
+  cv.json           facultatif : style du CV en PDF
   style.css
   assets/           polices et images du modèle
 ```
@@ -877,6 +880,22 @@ Règles :
 - La notification reste 5 secondes : toute animation se termine avant.
 - Sans animation, l'état au repos montre la face débloquée. Avec `prefers-reduced-motion: reduce`, la plateforme retire toutes les animations et transitions de la notification.
 - Un modèle ne masque jamais le texte de `.pl-toast__unlocked`.
+
+### Style du CV
+
+`cv.json` décrit le style du [CV en PDF](#cv-en-pdf) du modèle. Il est validé par un schéma : les cinq clés sont obligatoires, aucune autre n'est acceptée et chaque valeur vient d'une liste fermée. Il ne contient ni couleur, ni police, ni taille.
+
+| Clé | Valeurs | Effet |
+|---|---|---|
+| `name` | `left`, `center` | L'en-tête (nom, titre, coordonnées, disponibilité) est à gauche ou centré. Les sections restent à gauche. |
+| `headings` | `plain`, `spaced`, `bar`, `tinted`, `boxed`, `underlined` | Titres de section : simples ; aux lettres espacées de 0,05 em ; précédés d'une barre verticale ; sur un bandeau clair aux coins arrondis ; encadrés d'un trait fin ; soulignés au début d'un trait court et épais. |
+| `rules` | `none`, `thin`, `thick`, `dashed` | Filet sur toute la largeur sous chaque titre : aucun, fin, épais ou en tirets. |
+| `density` | `airy`, `normal`, `dense` | Espacements aérés avec un nom plus grand, normaux ou serrés. |
+| `accent` | liste sans doublon, qui peut être vide, parmi `name`, `jobTitle`, `headings`, `entryTitles`, `links`, `rules` | Ce qui prend la couleur d'accent : le nom, le titre, les titres de section, les titres des étapes et des projets, les liens, les décorations des titres de section. |
+
+Sans `cv.json`, le style est `{"name":"left","headings":"plain","rules":"thin","density":"normal","accent":[]}`. Un fichier invalide est refusé par les tests, et la génération échoue.
+
+Les couleurs et les polices sont celles du thème du portfolio, réglages de l'étudiant compris. La palette est toujours la claire, sur fond blanc, même en mode sombre. Une couleur d'accent sous 4,5:1 sur le blanc est assombrie en gardant sa teinte ; une couleur `ink` sous 4,5:1 est remplacée par le noir par défaut. Sur un bandeau, le titre atteint aussi 4,5:1 sur le fond du bandeau. Hors accent, le texte est en `ink` et les décorations sont grises. Le style ne change ni le texte ni son ordre : pas de capitales forcées, de caractère ajouté, de texte blanc ni d'image.
 
 ### Accessibilité et performances
 

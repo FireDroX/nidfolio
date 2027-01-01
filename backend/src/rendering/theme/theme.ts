@@ -1,4 +1,5 @@
 import type {
+  CvTheme,
   Palette,
   PortfolioConfig,
   Theme,
@@ -22,6 +23,14 @@ const FONT_FILES: Record<ThemeFont, string> = {
 };
 const LIGHT_MEDIA = '(prefers-color-scheme: light)';
 const DARK_MEDIA = '(prefers-color-scheme: dark)';
+
+export const DEFAULT_CV_THEME: CvTheme = {
+  name: 'left',
+  headings: 'plain',
+  rules: 'thin',
+  density: 'normal',
+  accent: [],
+};
 
 export function applyConfig(theme: Theme, config: PortfolioConfig): Theme {
   return {

@@ -7,7 +7,11 @@ import { fitCv } from './cv-fit.js';
 import type { CvBlock, CvLayout } from './cv-layout.js';
 import { DEFAULT_CV_STYLE } from './cv-style.js';
 
-const TYPESETTER = { advance: (text: string) => text.length * 0.5 };
+const TYPESETTER = {
+  advance: (text: string) => text.length * 0.5,
+  ascent: () => 1,
+};
+const SETTING = { style: DEFAULT_CV_STYLE, typesetter: TYPESETTER };
 
 function document(sections: CvSection[] = []): CvDocument {
   return {
@@ -66,8 +70,7 @@ const profile = (paragraphs: string[]): CvSection => ({
   paragraphs,
 });
 
-const fit = (sections: CvSection[]) =>
-  fitCv(document(sections), DEFAULT_CV_STYLE, TYPESETTER);
+const fit = (sections: CvSection[]) => fitCv(document(sections), SETTING);
 
 const text = ({ sections }: CvLayout) =>
   sections
@@ -220,5 +223,42 @@ describe('fitCv', () => {
     expect(layout.pages).toBeLessThanOrEqual(2);
     expect(omissions.experiences).toBe(0);
     expect(text(layout).join(' ').match(/\ba\b/g)).toHaveLength(300);
+  });
+
+  const wide = {
+    style: DEFAULT_CV_STYLE,
+    typesetter: {
+      advance: (value: string) => value.length * 0.9,
+      ascent: () => 1,
+    },
+  };
+
+  it.each([
+    ['fits', entries('experience', 24, 150)],
+    ['does not fit', entries('experience', 60, 150)],
+  ])(
+    'keeps what the reference keeps when it %s, and shrinks the rest',
+    (outcome, section) => {
+      const cv = document([section]);
+      const expected = fitCv(cv, SETTING);
+      expect(expected.omissions.experiences > 0).toBe(
+        outcome === 'does not fit',
+      );
+      const { layout, omissions } = fitCv(cv, wide, SETTING);
+      expect(omissions).toEqual(expected.omissions);
+      expect(layout.pages).toBe(2);
+      expect(layout.sizes.body).toBeLessThan(9.25);
+      expect(layout.sizes.lineHeight).toBe(1.3);
+      expect(text(layout).join(' ')).toBe(text(expected.layout).join(' '));
+    },
+  );
+
+  it('does not grow back what the reference removed in a narrower font', () => {
+    const cv = document([entries('experience', 60, 150)]);
+    const expected = fitCv(cv, wide);
+    const { layout, omissions } = fitCv(cv, SETTING, wide);
+    expect(omissions.experiences).toBeGreaterThan(0);
+    expect(omissions).toEqual(expected.omissions);
+    expect(layout.sizes.body).toBeGreaterThanOrEqual(9.25);
   });
 });
