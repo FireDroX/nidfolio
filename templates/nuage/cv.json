@@ -1,0 +1,7 @@
+{
+  "name": "center",
+  "headings": "tinted",
+  "rules": "none",
+  "density": "normal",
+  "accent": ["name", "headings", "rules"]
+}

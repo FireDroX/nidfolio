@@ -8,7 +8,12 @@ import type {
   CvSectionKind,
 } from './cv-document.interface.js';
 import { CV_PAGE } from './cv-documents.constants.js';
-import type { CvDensity, CvRole, CvSizes, CvStyle } from './cv-style.js';
+import {
+  type CvRole,
+  type CvSizes,
+  type CvStyle,
+  LARGEST_SIZES,
+} from './cv-style.js';
 import type { CvTypesetter } from './cv-typesetter.js';
 
 export type CvTag = 'H1' | 'H2' | 'H3' | 'P';
@@ -16,14 +21,36 @@ export type CvTag = 'H1' | 'H2' | 'H3' | 'P';
 export interface CvLine {
   page: number;
   top: number;
+  left: number;
   runs: CvPart[];
 }
+
+interface CvArea {
+  page: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+interface CvStroke {
+  page: number;
+  from: [number, number];
+  to: [number, number];
+  lineWidth: number;
+  dash: number | null;
+}
+
+export type CvShape =
+  | (CvArea & { kind: 'band'; radius: number })
+  | (CvArea & { kind: 'box'; lineWidth: number })
+  | (CvStroke & { kind: 'line' });
 
 export interface CvBlock {
   tag: CvTag;
   role: CvRole;
   lines: CvLine[];
-  rule: { page: number; top: number } | null;
+  shapes: CvShape[];
 }
 
 export interface CvLayout {
@@ -39,6 +66,7 @@ interface Draft {
   lines: CvPart[][];
   gap: number;
   keepWithNext: boolean;
+  centred: boolean;
 }
 
 interface DraftSection {
@@ -48,6 +76,40 @@ interface DraftSection {
 
 const RULE_SPACE = 4;
 const RULE_OFFSET = 1.5;
+const FRAMED_RULE_OFFSET = 3;
+const RULES = {
+  thin: { lineWidth: 0.5, dash: null },
+  thick: { lineWidth: 2, dash: null },
+  dashed: { lineWidth: 0.8, dash: 3 },
+};
+const LETTER_SPACING = 0.05;
+const HEADING_INDENTS: Record<CvStyle['headings'], number> = {
+  plain: 0,
+  spaced: 0,
+  bar: 0.9,
+  tinted: 0.7,
+  boxed: 0.6,
+  underlined: 0,
+};
+const BAR_WIDTH = 3;
+const BOX_WIDTH = 0.8;
+const BAND_RADIUS = 4;
+const UNDERLINE_WIDTH = 2.5;
+const UNDERLINE_LENGTH = 2.4;
+
+export function letterSpacing(
+  style: CvStyle,
+  role: CvRole,
+  size: number,
+): number {
+  return role === 'heading' && style.headings === 'spaced'
+    ? LETTER_SPACING * size
+    : 0;
+}
+
+function framed({ headings }: CvStyle): boolean {
+  return headings === 'tinted' || headings === 'boxed';
+}
 
 function words(text: string, url: string | null = null): CvPart[] {
   return text
@@ -118,10 +180,16 @@ function keptHeight(drafts: Draft[], from: number, sizes: CvSizes): number {
   return total + lineHeight(drafts[index], sizes);
 }
 
+interface Frame {
+  margin: number;
+  left: (draft: Draft, runs: CvPart[]) => number;
+  decorate: (draft: Draft, lines: CvLine[]) => CvShape[];
+}
+
 function paginate(
   sections: DraftSection[],
   sizes: CvSizes,
-  margin: number,
+  { margin, left, decorate }: Frame,
 ): CvLayout {
   const drafts = sections.flatMap((section) => section.drafts);
   const bottom = CV_PAGE.height - margin;
@@ -144,16 +212,17 @@ function paginate(
     y += y > margin ? draft.gap : 0;
     const lines = draft.lines.map((line) => {
       turnIfNeeded(leading);
-      const placed = { page, top: y, runs: toRuns(line) };
+      const runs = toRuns(line);
+      const placed = { page, top: y, left: left(draft, runs), runs };
       y += leading;
       return placed;
     });
-    let rule: CvBlock['rule'] = null;
+    let shapes: CvShape[] = [];
     if (draft.tag === 'H2') {
-      rule = { page, top: y + RULE_OFFSET };
+      shapes = decorate(draft, lines);
       y += RULE_SPACE;
     }
-    return { tag: draft.tag, role: draft.role, lines, rule };
+    return { tag: draft.tag, role: draft.role, lines, shapes };
   };
   const placed = sections.map((section) => section.drafts.map(place));
   const heights: CvLayout['heights'] = {};
@@ -168,18 +237,22 @@ function paginate(
   return { sizes, pages: page + 1, sections: placed, heights };
 }
 
+export type CvMeasurer = Pick<
+  CvTypesetter,
+  'advance' | 'ascent' | 'widestAdvance'
+>;
+
 export class CvLayoutEngine {
   private readonly style: CvStyle;
-  private readonly typesetter: Pick<CvTypesetter, 'advance'>;
+  private readonly typesetter: CvMeasurer;
   private readonly wrapped = new Map<string, CvPart[][]>();
 
-  constructor(style: CvStyle, typesetter: Pick<CvTypesetter, 'advance'>) {
+  constructor(style: CvStyle, typesetter: CvMeasurer) {
     this.style = style;
     this.typesetter = typesetter;
   }
 
-  layOut(document: CvDocument, density: CvDensity): CvLayout {
-    const sizes = this.style.sizes[density];
+  layOut(document: CvDocument, sizes: CvSizes): CvLayout {
     const sections = [
       { kind: null, drafts: this.toHeader(document, sizes) },
       ...document.sections.map((section) => ({
@@ -187,7 +260,124 @@ export class CvLayoutEngine {
         drafts: this.toSection(section, document, sizes),
       })),
     ];
-    return paginate(sections, sizes, this.style.margin);
+    return paginate(sections, sizes, {
+      margin: this.style.margin,
+      left: (draft, runs) => this.left(draft, runs, sizes),
+      decorate: (draft, lines) => this.decorate(draft, lines, sizes),
+    });
+  }
+
+  private width(text: string, role: CvRole, size: number): number {
+    return (
+      this.typesetter.advance(text, role) * size +
+      letterSpacing(this.style, role, size) * text.length
+    );
+  }
+
+  private indent(role: CvRole, size: number): number {
+    return role === 'heading' ? HEADING_INDENTS[this.style.headings] * size : 0;
+  }
+
+  private left(draft: Draft, runs: CvPart[], sizes: CvSizes): number {
+    const size = sizes[draft.role];
+    const left = this.style.margin + this.indent(draft.role, size);
+    if (!draft.centred) {
+      return left;
+    }
+    const used = this.lineWidth(runs, draft.role, size);
+    return left + (CV_PAGE.width - 2 * this.style.margin - used) / 2;
+  }
+
+  private lineWidth(runs: CvPart[], role: CvRole, size: number): number {
+    return runs.reduce(
+      (total, { text }) => total + this.width(text, role, size),
+      0,
+    );
+  }
+
+  private decorate(draft: Draft, lines: CvLine[], sizes: CvSizes): CvShape[] {
+    const { headings, rules, margin } = this.style;
+    const size = sizes[draft.role];
+    const first = lines[0];
+    const last = lines.at(-1)!;
+    const ascent = this.typesetter.ascent(draft.role) * size;
+    const end = last.top + lineHeight(draft, sizes);
+    const top = first.top + ascent - 1.02 * size;
+    const around = {
+      page: first.page,
+      y: top,
+      height: last.top + ascent + 0.4 * size - top,
+    };
+    const stroke = (
+      from: [number, number],
+      to: [number, number],
+      lineWidth: number,
+      dash: number | null = null,
+    ): CvShape => ({
+      kind: 'line',
+      page: last.page,
+      from,
+      to,
+      lineWidth,
+      dash,
+    });
+    const shapes: CvShape[] = [];
+    if (headings === 'tinted') {
+      shapes.push({
+        ...around,
+        kind: 'band',
+        x: margin,
+        width: CV_PAGE.width - 2 * margin,
+        radius: BAND_RADIUS,
+      });
+    }
+    if (headings === 'boxed') {
+      const widest = Math.max(
+        ...lines.map(({ runs }) => this.lineWidth(runs, draft.role, size)),
+      );
+      shapes.push({
+        ...around,
+        kind: 'box',
+        x: margin + BOX_WIDTH / 2,
+        width: widest + 2 * this.indent(draft.role, size),
+        lineWidth: BOX_WIDTH,
+      });
+    }
+    if (headings === 'bar') {
+      const x = margin + BAR_WIDTH / 2;
+      shapes.push(
+        stroke(
+          [x, first.top + ascent - 0.82 * size],
+          [x, last.top + ascent + 0.22 * size],
+          BAR_WIDTH,
+        ),
+      );
+    }
+    const below =
+      headings === 'underlined'
+        ? Math.max(end + RULE_OFFSET, last.top + ascent + 0.55 * size)
+        : end + (framed(this.style) ? FRAMED_RULE_OFFSET : RULE_OFFSET);
+    if (rules !== 'none') {
+      const { lineWidth, dash } = RULES[rules];
+      shapes.push(
+        stroke(
+          [margin, below],
+          [CV_PAGE.width - margin, below],
+          lineWidth,
+          dash,
+        ),
+      );
+    }
+    if (headings === 'underlined') {
+      shapes.push(
+        stroke(
+          [margin, below],
+          [margin + UNDERLINE_LENGTH * size, below],
+          UNDERLINE_WIDTH,
+        ),
+      );
+    }
+    return shapes;
   }
 
   private draft(
@@ -203,6 +393,7 @@ export class CvLayoutEngine {
       lines: this.wrap(content, role, sizes[role]),
       gap,
       keepWithNext: tag === 'H2',
+      centred: false,
     };
   }
 
@@ -229,6 +420,9 @@ export class CvLayoutEngine {
       drafts.push(
         this.draft('P', 'body', words(availability), sizes, sizes.entryGap),
       );
+    }
+    for (const draft of drafts) {
+      draft.centred = this.style.name === 'center';
     }
     return drafts;
   }
@@ -322,6 +516,13 @@ export class CvLayoutEngine {
     return drafts;
   }
 
+  private cut(word: string, role: CvRole): string[] {
+    const maxWidth = CV_PAGE.width - 2 * this.style.margin;
+    const width = (text: string) =>
+      this.typesetter.widestAdvance(text, role) * LARGEST_SIZES[role];
+    return width(word) > maxWidth ? splitWord(word, maxWidth, width) : [word];
+  }
+
   private wrap(content: CvPart[], role: CvRole, size: number): CvPart[][] {
     const key = `${role} ${size} ${JSON.stringify(content)}`;
     let lines = this.wrapped.get(key);
@@ -337,8 +538,10 @@ export class CvLayoutEngine {
     role: CvRole,
     size: number,
   ): CvPart[][] {
-    const maxWidth = CV_PAGE.width - 2 * this.style.margin;
-    const width = (text: string) => this.typesetter.advance(text, role) * size;
+    const padded = framed(this.style) ? 2 : 1;
+    const maxWidth =
+      CV_PAGE.width - 2 * this.style.margin - padded * this.indent(role, size);
+    const width = (text: string) => this.width(text, role, size);
     const lines: CvPart[][] = [];
     let line: CvPart[] = [];
     let used = 0;
@@ -350,17 +553,17 @@ export class CvLayoutEngine {
       used = 0;
     };
     for (const word of content) {
-      if (used + width(word.text) > maxWidth) {
+      const pieces = this.cut(word.text, role);
+      if (pieces.length > 1) {
         endLine();
       }
-      let rest = word.text;
-      if (width(rest) > maxWidth) {
-        const chunks = splitWord(rest, maxWidth, width);
-        rest = chunks.pop()!;
-        lines.push(...chunks.map((text) => [{ text, url: word.url }]));
-      }
-      line.push({ text: rest, url: word.url });
-      used += width(`${rest} `);
+      pieces.forEach((text, index) => {
+        if (index || used + width(text) > maxWidth) {
+          endLine();
+        }
+        line.push({ text, url: word.url });
+        used += width(`${text} `);
+      });
     }
     endLine();
     return lines;

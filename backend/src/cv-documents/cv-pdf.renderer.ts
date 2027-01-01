@@ -2,15 +2,23 @@ import { buffer } from 'node:stream/consumers';
 import PDFDocument from 'pdfkit';
 import { cleanDocument } from './cv-cleaning.js';
 import type { CvDocument, CvPdf, CvRemovals } from './cv-document.interface.js';
-import { CV_PAGE, MAX_REPORTED_CHARACTERS } from './cv-documents.constants.js';
+import { MAX_REPORTED_CHARACTERS } from './cv-documents.constants.js';
 import { fitCv } from './cv-fit.js';
-import type { CvBlock, CvLayout, CvLine, CvTag } from './cv-layout.js';
+import {
+  type CvBlock,
+  type CvLayout,
+  type CvLine,
+  type CvShape,
+  type CvTag,
+  letterSpacing,
+} from './cv-layout.js';
 import type { CvStyle } from './cv-style.js';
 import { CvTypesetter } from './cv-typesetter.js';
 
 export interface CvPdfTask {
   document: CvDocument;
   style: CvStyle;
+  reference: CvStyle;
 }
 
 type StructureElement = ReturnType<PDFKit.PDFDocument['struct']>;
@@ -21,15 +29,24 @@ interface DrawnBlock {
   links: Map<string, StructureElement>;
 }
 
+interface LineSetting {
+  style: CvStyle;
+  typesetter: CvTypesetter;
+  block: CvBlock;
+  size: number;
+  height: number;
+}
+
 function drawLine(
   pdf: PDFKit.PDFDocument,
   { element, tag, links }: DrawnBlock,
-  { top, runs }: CvLine,
-  { left, height }: { left: number; height: number },
+  { top, left, runs }: CvLine,
+  { style, typesetter, block: { role }, size, height }: LineSetting,
 ): void {
+  const baseline = top + typesetter.ascent(role) * size;
+  const characterSpacing = letterSpacing(style, role, size);
   let x = left;
   for (const { text, url } of runs) {
-    const width = pdf.widthOfString(text);
     let parent = element;
     if (url !== null) {
       let link = links.get(url);
@@ -41,16 +58,57 @@ function drawLine(
       parent = link;
     }
     parent.add(pdf.markStructureContent(url === null ? tag : 'Link'));
-    pdf.text(text, x, top, { lineBreak: false });
+    pdf.fillColor(url === null ? style.colors.text[role] : style.colors.link);
+    const start = x;
+    for (const segment of typesetter.segments(text, role)) {
+      pdf.font(segment.file).text(segment.text, x, baseline, {
+        lineBreak: false,
+        baseline: 'alphabetic',
+        characterSpacing,
+      });
+      x +=
+        pdf.widthOfString(segment.text) +
+        characterSpacing * segment.text.length;
+    }
     pdf.endMarkedContent();
     if (url !== null) {
-      pdf.link(x, top, width, height, url, {
+      pdf.link(start, top, x - start, height, url, {
         structParent: parent,
         Contents: new String(url),
       } as unknown as PDFKit.Mixins.AnnotationOption);
     }
-    x += width;
   }
+}
+
+function drawShape(
+  pdf: PDFKit.PDFDocument,
+  shape: CvShape,
+  { colors }: CvStyle,
+): void {
+  pdf.markContent('Artifact', { type: 'Layout' });
+  if (shape.kind === 'band') {
+    pdf
+      .roundedRect(shape.x, shape.y, shape.width, shape.height, shape.radius)
+      .fill(colors.tint);
+  } else if (shape.kind === 'box') {
+    pdf
+      .rect(shape.x, shape.y, shape.width, shape.height)
+      .lineWidth(shape.lineWidth)
+      .stroke(colors.decoration);
+  } else {
+    if (shape.dash !== null) {
+      pdf.dash(shape.dash, {});
+    }
+    pdf
+      .moveTo(...shape.from)
+      .lineTo(...shape.to)
+      .lineWidth(shape.lineWidth)
+      .stroke(colors.decoration);
+    if (shape.dash !== null) {
+      pdf.undash();
+    }
+  }
+  pdf.endMarkedContent();
 }
 
 function drawCv(
@@ -81,28 +139,18 @@ function drawCv(
     const element = pdf.struct(block.tag);
     section.add(element);
     const drawn = { element, tag: block.tag, links: new Map() };
+    for (const shape of block.shapes) {
+      turnTo(shape.page);
+      drawShape(pdf, shape, style);
+    }
+    const size = sizes[block.role];
+    const height = size * sizes.lineHeight;
     for (const line of block.lines) {
       turnTo(line.page);
-      pdf
-        .font(typesetter.file(block.role))
-        .fontSize(sizes[block.role])
-        .fillColor(style.colors.text);
-      drawLine(pdf, drawn, line, {
-        left: style.margin,
-        height: sizes[block.role] * sizes.lineHeight,
-      });
+      pdf.font(typesetter.file(block.role)).fontSize(size);
+      drawLine(pdf, drawn, line, { style, typesetter, block, size, height });
     }
     element.end();
-    if (block.rule) {
-      turnTo(block.rule.page);
-      pdf.markContent('Artifact', { type: 'Layout' });
-      pdf
-        .moveTo(style.margin, block.rule.top)
-        .lineTo(CV_PAGE.width - style.margin, block.rule.top)
-        .lineWidth(0.5)
-        .stroke(style.colors.rule);
-      pdf.endMarkedContent();
-    }
   };
   const root = pdf.struct('Document');
   pdf.addStructure(root);
@@ -122,10 +170,18 @@ function drawCv(
 export async function renderCvPdf({
   document,
   style,
+  reference,
 }: CvPdfTask): Promise<CvPdf> {
   const typesetter = await CvTypesetter.load(style.fonts);
   const { document: cleaned, removed } = cleanDocument(document, typesetter);
-  const { layout, omissions } = fitCv(cleaned, style, typesetter);
+  const { layout, omissions } = fitCv(
+    cleaned,
+    { style, typesetter },
+    {
+      style: reference,
+      typesetter: await CvTypesetter.load(reference.fonts),
+    },
+  );
   for (const kind of Object.keys(removed) as (keyof CvRemovals)[]) {
     omissions[kind] += removed[kind];
   }
